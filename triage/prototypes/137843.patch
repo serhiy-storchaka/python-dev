@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_compile.py b/Lib/test/test_compile.py
+index b17626252fb..e702fb890df 100644
+--- a/Lib/test/test_compile.py
++++ b/Lib/test/test_compile.py
+@@ -2795,6 +2795,18 @@ def test_compiles_to_extended_op_arg(self):
+             line=10_000 + 4, end_line=10_000 + 4,
+             column=2, end_column=9, occurrence=2)
+ 
++    def test_negated_comparison(self):
++        # gh-137843: The comparison does not include the "not".
++        for snippet, opcode in [
++            ('x = not a in b', 'CONTAINS_OP'),
++            ('x = not a is b', 'IS_OP'),
++            ('x = not a == b', 'COMPARE_OP'),
++        ]:
++            with self.subTest(snippet):
++                code = compile(snippet, '<test>', 'exec')
++                self.assertOpcodeSourcePositionIs(code, opcode,
++                    line=1, end_line=1, column=8, end_column=14)
++
+     def test_multiline_expression(self):
+         snippet = textwrap.dedent("""\
+             f(
+diff --git a/Python/flowgraph.c b/Python/flowgraph.c
+index fc676dc6feb..9685636a0fd 100644
+--- a/Python/flowgraph.c
++++ b/Python/flowgraph.c
+@@ -2566,6 +2566,7 @@ optimize_basic_block(PyObject *const_cache, basicblock *bb, PyObject *consts,
+                 if (nextop == TO_BOOL) {
+                     INSTR_SET_OP0(inst, NOP);
+                     INSTR_SET_OP1(&bb->b_instr[i + 1], COMPARE_OP, oparg | 16);
++                    INSTR_SET_LOC(&bb->b_instr[i + 1], inst->i_loc);
+                     continue;
+                 }
+                 break;
+@@ -2574,6 +2575,7 @@ optimize_basic_block(PyObject *const_cache, basicblock *bb, PyObject *consts,
+                 if (nextop == TO_BOOL) {
+                     INSTR_SET_OP0(inst, NOP);
+                     INSTR_SET_OP1(&bb->b_instr[i + 1], opcode, oparg);
++                    INSTR_SET_LOC(&bb->b_instr[i + 1], inst->i_loc);
+                     continue;
+                 }
+                 if (nextop == UNARY_NOT) {
+@@ -2581,6 +2583,7 @@ optimize_basic_block(PyObject *const_cache, basicblock *bb, PyObject *consts,
+                     int inverted = oparg ^ 1;
+                     assert(inverted == 0 || inverted == 1);
+                     INSTR_SET_OP1(&bb->b_instr[i + 1], opcode, inverted);
++                    INSTR_SET_LOC(&bb->b_instr[i + 1], inst->i_loc);
+                     continue;
+                 }
+                 break;
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-137843.Vb2cTn.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-137843.Vb2cTn.rst
+new file mode 100644
+index 00000000000..2901314819c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-137843.Vb2cTn.rst
+@@ -0,0 +1,2 @@
++Fix source positions of comparisons negated with ``not``: they no longer
++include the ``not`` operator.

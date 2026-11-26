@@ -1,0 +1,121 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..ba78c3e78fb 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -4860,6 +4860,36 @@ def test_posix_pty_functions(self):
+                     signal.signal(signal.SIGHUP, old_handler)
+         self.assertEqual(os.ptsname(mother_fd), os.ttyname(son_fd))
+ 
++    @unittest.skipUnless(hasattr(os, 'posix_openpt'), "need os.posix_openpt()")
++    @unittest.skipUnless(hasattr(os, 'grantpt'), "need os.grantpt()")
++    @unittest.skipUnless(hasattr(signal, 'SIGCHLD'), "need signal.SIGCHLD")
++    @threading_helper.requires_working_threading()
++    def test_grantpt_concurrent_keeps_sigchld_handler(self):
++        # gh-114727: grantpt() temporarily resets the SIGCHLD handler.
++        # Concurrent calls must not leave it reset.
++        calls = []
++        old_handler = signal.signal(signal.SIGCHLD,
++                                    lambda *args: calls.append(args))
++        self.addCleanup(signal.signal, signal.SIGCHLD, old_handler)
++        fds = []
++        for _ in range(4):
++            fd = os.posix_openpt(os.O_RDWR|os.O_NOCTTY)
++            self.addCleanup(os.close, fd)
++            fds.append(fd)
++
++        def make_worker(fd):
++            def worker():
++                for _ in range(100):
++                    os.grantpt(fd)
++            return worker
++
++        workers = [make_worker(fd) for fd in fds]
++        for _ in range(10):
++            threading_helper.run_concurrently(workers)
++            calls.clear()
++            signal.raise_signal(signal.SIGCHLD)
++            self.assertEqual(len(calls), 1)
++
+     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
+     @unittest.skipUnless(hasattr(os, 'spawnl'), "need os.spawnl()")
+     @support.requires_subprocess()
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 619154309b4..0ee3cb1a14a 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -9225,6 +9225,11 @@ os_posix_openpt_impl(PyObject *module, int oflag)
+ #endif /* HAVE_POSIX_OPENPT */
+ 
+ #ifdef HAVE_GRANTPT
++/* Serializes temporary changes of process-wide signal handlers around
++   grantpt() and similar calls.  Without it, concurrent calls in the
++   free-threaded build can save the temporary handler and "restore" it. */
++static PyMutex tmp_sighandler_mutex;
++
+ /*[clinic input]
+ os.grantpt
+ 
+@@ -9245,6 +9250,7 @@ os_grantpt_impl(PyObject *module, int fd)
+     int saved_errno;
+     PyOS_sighandler_t sig_saved;
+ 
++    PyMutex_Lock(&tmp_sighandler_mutex);
+     sig_saved = PyOS_setsig(SIGCHLD, SIG_DFL);
+ 
+     ret = grantpt(fd);
+@@ -9252,6 +9258,7 @@ os_grantpt_impl(PyObject *module, int fd)
+         saved_errno = errno;
+ 
+     PyOS_setsig(SIGCHLD, sig_saved);
++    PyMutex_Unlock(&tmp_sighandler_mutex);
+ 
+     if (ret == -1) {
+         errno = saved_errno;
+@@ -9415,12 +9422,14 @@ os_openpty_impl(PyObject *module)
+     if (master_fd < 0)
+         goto posix_error;
+ 
++    PyMutex_Lock(&tmp_sighandler_mutex);
+     sig_saved = PyOS_setsig(SIGCHLD, SIG_DFL);
+ 
+     /* change permission of slave */
+     if (grantpt(master_fd) < 0) {
+         int saved_errno = errno;
+         PyOS_setsig(SIGCHLD, sig_saved);
++        PyMutex_Unlock(&tmp_sighandler_mutex);
+         errno = saved_errno;
+         goto posix_error;
+     }
+@@ -9429,11 +9438,13 @@ os_openpty_impl(PyObject *module)
+     if (unlockpt(master_fd) < 0) {
+         int saved_errno = errno;
+         PyOS_setsig(SIGCHLD, sig_saved);
++        PyMutex_Unlock(&tmp_sighandler_mutex);
+         errno = saved_errno;
+         goto posix_error;
+     }
+ 
+     PyOS_setsig(SIGCHLD, sig_saved);
++    PyMutex_Unlock(&tmp_sighandler_mutex);
+ 
+     slave_name = ptsname(master_fd); /* get name of slave */
+     if (slave_name == NULL)
+@@ -9466,9 +9477,11 @@ os_openpty_impl(PyObject *module)
+ #ifdef TIOCNOTTY
+     if (!had_ctty && getsid(0) == getpid()) {
+         // Disown it; TIOCNOTTY sends SIGHUP to the session leader.
++        PyMutex_Lock(&tmp_sighandler_mutex);
+         PyOS_sighandler_t sig_saved = PyOS_setsig(SIGHUP, SIG_IGN);
+         ioctl(slave_fd, TIOCNOTTY);
+         PyOS_setsig(SIGHUP, sig_saved);
++        PyMutex_Unlock(&tmp_sighandler_mutex);
+     }
+ #endif
+ #endif /* defined(HAVE_STROPTS_H) && !defined(HAVE_DEV_PTC) */
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-114727.Sg7hNd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-114727.Sg7hNd.rst
+new file mode 100644
+index 00000000000..33b8614ebe9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-114727.Sg7hNd.rst
+@@ -0,0 +1 @@
++Fix a race condition in :func:`os.grantpt` and :func:`os.openpty` in the :term:`free-threaded build` which could leave the ``SIGCHLD`` signal handler reset to the default.

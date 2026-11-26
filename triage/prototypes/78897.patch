@@ -1,0 +1,63 @@
+diff --git a/Doc/library/unittest.mock.rst b/Doc/library/unittest.mock.rst
+index 1318ce7b7c7..d468f10312d 100644
+--- a/Doc/library/unittest.mock.rst
++++ b/Doc/library/unittest.mock.rst
+@@ -2200,6 +2200,7 @@ Methods and their defaults:
+ * ``__hash__``: default hash for the mock
+ * ``__str__``: default str for the mock
+ * ``__sizeof__``: default sizeof for the mock
++* ``__divmod__`` and ``__rdivmod__``: a pair of new :class:`MagicMock` instances
+ 
+ For example:
+ 
+diff --git a/Lib/test/test_unittest/testmock/testmagicmethods.py b/Lib/test/test_unittest/testmock/testmagicmethods.py
+index acdbd699d18..4b863a268e8 100644
+--- a/Lib/test/test_unittest/testmock/testmagicmethods.py
++++ b/Lib/test/test_unittest/testmock/testmagicmethods.py
+@@ -516,18 +516,17 @@ def test_matmul(self):
+ 
+     def test_divmod_and_rdivmod(self):
+         m = MagicMock()
+-        self.assertIsInstance(divmod(5, m), MagicMock)
++        q, r = divmod(5, m)
++        self.assertIsInstance(q, MagicMock)
++        self.assertIsInstance(r, MagicMock)
+         m.__divmod__.return_value = (2, 1)
+         self.assertEqual(divmod(m, 2), (2, 1))
+         m = MagicMock()
+-        foo = divmod(2, m)
+-        self.assertIsInstance(foo, MagicMock)
+-        foo_direct = m.__divmod__(2)
+-        self.assertIsInstance(foo_direct, MagicMock)
+-        bar = divmod(m, 2)
+-        self.assertIsInstance(bar, MagicMock)
+-        bar_direct = m.__rdivmod__(2)
+-        self.assertIsInstance(bar_direct, MagicMock)
++        for res in divmod(2, m), m.__rdivmod__(2), divmod(m, 2), m.__divmod__(2):
++            self.assertIsInstance(res, tuple)
++            self.assertEqual(len(res), 2)
++            self.assertIsInstance(res[0], MagicMock)
++            self.assertIsInstance(res[1], MagicMock)
+ 
+     # http://bugs.python.org/issue23310
+     # Check if you can change behaviour of magic methods in MagicMock init
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..8d8258c3d6c 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -2096,6 +2096,8 @@ def method(self, /, *args, **kw):
+     '__str__': lambda self: object.__str__(self),
+     '__sizeof__': lambda self: object.__sizeof__(self),
+     '__fspath__': lambda self: f"{type(self).__name__}/{self._extract_mock_name()}/{id(self)}",
++    '__divmod__': lambda self: (MagicMock(), MagicMock()),
++    '__rdivmod__': lambda self: (MagicMock(), MagicMock()),
+ }
+ 
+ _return_values = {
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78897.dvMd2p.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78897.dvMd2p.rst
+new file mode 100644
+index 00000000000..d0edac56eb4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78897.dvMd2p.rst
+@@ -0,0 +1 @@
++:meth:`!__divmod__` and :meth:`!__rdivmod__` of :class:`unittest.mock.MagicMock` now return a pair of new :class:`~unittest.mock.MagicMock` instances by default, so that the result can be unpacked.

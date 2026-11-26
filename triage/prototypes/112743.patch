@@ -1,0 +1,109 @@
+diff --git a/Lib/test/test_capi/test_misc.py b/Lib/test/test_capi/test_misc.py
+index b8f78144a38..7fe1d11b69e 100644
+--- a/Lib/test/test_capi/test_misc.py
++++ b/Lib/test/test_capi/test_misc.py
+@@ -681,6 +681,15 @@ def test_heaptype_with_negative_dict(self):
+         inst = _testcapi.HeapCTypeWithNegativeDict()
+         self.assertEqual({}, inst.__dict__)
+ 
++    def test_int_subclass_with_negative_dict(self):
++        cls = _testcapi.HeapCTypeLongWithNegativeDict
++        for value in (0, 1, -5, 2**100, -2**200):
++            with self.subTest(value=value):
++                inst = cls(value)
++                inst.foo = 42
++                self.assertEqual(inst.foo, 42)
++                self.assertEqual(inst, value)
++
+     def test_heaptype_with_weakref(self):
+         for cls in (
+             _testcapi.HeapCTypeWithWeakref,
+diff --git a/Modules/_testcapi/heaptype.c b/Modules/_testcapi/heaptype.c
+index 963f464c47b..19e04efbd3f 100644
+--- a/Modules/_testcapi/heaptype.c
++++ b/Modules/_testcapi/heaptype.c
+@@ -1079,6 +1079,37 @@ static PyType_Spec HeapCTypeWithNegativeDict_spec = {
+     HeapCTypeWithNegativeDict_slots
+ };
+ 
++static struct PyMemberDef heapctypelongwithnegativedict_members[] = {
++    {"__dictoffset__", Py_T_PYSSIZET, -(Py_ssize_t)sizeof(void*), Py_READONLY},
++    {NULL} /* Sentinel */
++};
++
++static int
++heapctypelongwithnegativedict_traverse(PyObject *self, visitproc visit,
++                                       void *arg)
++{
++    Py_VISIT(Py_TYPE(self));
++    PyObject **dictptr = _PyObject_GetDictPtr(self);
++    if (dictptr != NULL) {
++        Py_VISIT(*dictptr);
++    }
++    return 0;
++}
++
++static PyType_Slot HeapCTypeLongWithNegativeDict_slots[] = {
++    {Py_tp_members, heapctypelongwithnegativedict_members},
++    {Py_tp_traverse, heapctypelongwithnegativedict_traverse},
++    {0, 0},
++};
++
++static PyType_Spec HeapCTypeLongWithNegativeDict_spec = {
++    "_testcapi.HeapCTypeLongWithNegativeDict",
++    0,  /* set at runtime */
++    0,
++    Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HAVE_GC,
++    HeapCTypeLongWithNegativeDict_slots
++};
++
+ typedef struct {
+     PyObject_HEAD
+     PyObject *weakreflist;
+@@ -1443,6 +1474,12 @@ _PyTestCapi_Init_Heaptype(PyObject *m) {
+     PyObject *HeapCTypeWithNegativeDict = PyType_FromSpec(&HeapCTypeWithNegativeDict_spec);
+     ADD("HeapCTypeWithNegativeDict", HeapCTypeWithNegativeDict);
+ 
++    HeapCTypeLongWithNegativeDict_spec.basicsize =
++        (int)(PyLong_Type.tp_basicsize + sizeof(PyObject *));
++    PyObject *HeapCTypeLongWithNegativeDict = PyType_FromSpecWithBases(
++        &HeapCTypeLongWithNegativeDict_spec, (PyObject *)&PyLong_Type);
++    ADD("HeapCTypeLongWithNegativeDict", HeapCTypeLongWithNegativeDict);
++
+     PyObject *HeapCTypeWithManagedDict = PyType_FromSpec(&HeapCTypeWithManagedDict_spec);
+     ADD("HeapCTypeWithManagedDict", HeapCTypeWithManagedDict);
+ 
+diff --git a/Objects/object.c b/Objects/object.c
+index 1589e3523e6..6c6f95c1c52 100644
+--- a/Objects/object.c
++++ b/Objects/object.c
+@@ -1590,9 +1590,19 @@ _PyObject_ComputedDictPointer(PyObject *obj)
+     if (dictoffset < 0) {
+         assert(dictoffset != -1);
+ 
+-        Py_ssize_t tsize = Py_SIZE(obj);
+-        if (tsize < 0) {
+-            tsize = -tsize;
++        Py_ssize_t tsize;
++        if (PyLong_Check(obj)) {
++            /* int does not use ob_size, see long_subtype_new() */
++            tsize = _PyLong_DigitCount((PyLongObject *)obj);
++            if (tsize == 0) {
++                tsize = 1;
++            }
++        }
++        else {
++            tsize = Py_SIZE(obj);
++            if (tsize < 0) {
++                tsize = -tsize;
++            }
+         }
+         size_t size = _PyObject_VAR_SIZE(tp, tsize);
+         assert(size <= (size_t)PY_SSIZE_T_MAX);
+diff --git a/Misc/NEWS.d/next/C_API/2026-11-26-00-00-01.gh-issue-112743.nDoFf1.rst b/Misc/NEWS.d/next/C_API/2026-11-26-00-00-01.gh-issue-112743.nDoFf1.rst
+new file mode 100644
+index 00000000000..d0786b9c2d6
+--- /dev/null
++++ b/Misc/NEWS.d/next/C_API/2026-11-26-00-00-01.gh-issue-112743.nDoFf1.rst
+@@ -0,0 +1 @@
++Fix a crash when accessing attributes of an instance of a C-defined :class:`int` subclass with a negative :c:member:`~PyTypeObject.tp_dictoffset`.

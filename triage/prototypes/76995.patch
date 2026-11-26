@@ -1,0 +1,63 @@
+diff --git a/Lib/smtplib.py b/Lib/smtplib.py
+index 4cfc2338d99..91cf5059840 100644
+--- a/Lib/smtplib.py
++++ b/Lib/smtplib.py
+@@ -984,6 +984,12 @@ def send_message(self, msg, from_addr=None, to_addrs=None,
+                 g = email.generator.BytesGenerator(bytesmsg)
+             g.flatten(msg_copy, linesep='\r\n')
+             flatmsg = bytesmsg.getvalue()
++        if (not international and not flatmsg.isascii()
++                and self.has_extn('8bitmime')
++                and not any(opt.upper().startswith('BODY=')
++                            for opt in mail_options)):
++            # RFC 6152: declare an 8-bit body if the server supports it.
++            mail_options = (*mail_options, 'BODY=8BITMIME')
+         return self.sendmail(from_addr, to_addrs, flatmsg, mail_options,
+                              rcpt_options)
+ 
+diff --git a/Lib/test/test_smtplib.py b/Lib/test/test_smtplib.py
+index b8aac8c2020..6923decda5b 100644
+--- a/Lib/test/test_smtplib.py
++++ b/Lib/test/test_smtplib.py
+@@ -1536,6 +1536,32 @@ def test_send_message_uses_smtputf8_if_addrs_non_ascii(self):
+         self.assertIn('SMTPUTF8', self.serv.last_mail_options)
+         self.assertEqual(self.serv.last_rcpt_options, [])
+ 
++    def test_send_message_uses_8bitmime_if_body_non_ascii(self):
++        msg = EmailMessage()
++        msg['From'] = 'Paolo <foo@bar.com>'
++        msg['To'] = 'Dinsdale'
++        msg['Subject'] = 'Nudge nudge'
++        msg.set_content("oh l\xe0 l\xe0, know what I mean?\n")
++        smtp = smtplib.SMTP(
++            HOST, self.port, local_hostname='localhost',
++            timeout=support.LOOPBACK_TIMEOUT)
++        self.addCleanup(smtp.close)
++        self.assertEqual(smtp.send_message(msg), {})
++        self.assertIn('BODY=8BITMIME', self.serv.last_mail_options)
++        self.assertNotIn('SMTPUTF8', self.serv.last_mail_options)
++
++    def test_send_message_ascii_body_no_8bitmime(self):
++        msg = EmailMessage()
++        msg['From'] = 'Paolo <foo@bar.com>'
++        msg['To'] = 'Dinsdale'
++        msg.set_content("know what I mean?\n")
++        smtp = smtplib.SMTP(
++            HOST, self.port, local_hostname='localhost',
++            timeout=support.LOOPBACK_TIMEOUT)
++        self.addCleanup(smtp.close)
++        self.assertEqual(smtp.send_message(msg), {})
++        self.assertNotIn('BODY=8BITMIME', self.serv.last_mail_options)
++
+ 
+ EXPECTED_RESPONSE = encode_base64(b'\0psu\0doesnotexist', eol='')
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76995.Bd8mIm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76995.Bd8mIm.rst
+new file mode 100644
+index 00000000000..331679e5742
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76995.Bd8mIm.rst
+@@ -0,0 +1,3 @@
++:meth:`smtplib.SMTP.send_message` now adds ``BODY=8BITMIME`` to the ``MAIL``
++command when the message body is not ASCII and the server supports
++8BITMIME (:rfc:`6152`).

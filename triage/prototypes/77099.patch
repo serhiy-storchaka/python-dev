@@ -1,0 +1,58 @@
+diff --git a/Lib/idlelib/idle_test/test_pyparse.py b/Lib/idlelib/idle_test/test_pyparse.py
+index 601e8a93fdf..d23ae9be07f 100644
+--- a/Lib/idlelib/idle_test/test_pyparse.py
++++ b/Lib/idlelib/idle_test/test_pyparse.py
+@@ -256,8 +256,11 @@ def test_study2(self):
+                      0, 48, "'", None, ((0, 0), (0, 1), (48, 0))),
+             TestInfo(' # Comment\\\n',
+                      0, 12, '', None, ((0, 0), (1, 1), (12, 0))),
+-            # A comment without a space is a special case
++            # A comment without a space is not a special case (gh-77099).
+             TestInfo(' #Comment\\\n',
++                     0, 11, '', None, ((0, 0), (1, 1), (11, 0))),
++            # But commented-out code is.
++            TestInfo('##Comment\\\n',
+                      0, 0, '', None, ((0, 0),)),
+             # Backslash continuation.
+             TestInfo('a = (1 + 2) - 5 *\\\n',
+@@ -416,6 +419,14 @@ def test_get_base_indent_string(self):
+                  TestInfo('    def a(\n', '    '),
+                  TestInfo('\t\n    def a(\n', '    '),
+                  TestInfo('\t\n    # Comment.\n', '    '),
++                 # gh-77099: comment lines indent consistently,
++                 # regardless of the character after '#'.
++                 TestInfo('if 1:\n    if 2:\n        x\n    #\n', '    '),
++                 TestInfo('if 1:\n    if 2:\n        x\n    #x\n', '    '),
++                 TestInfo('if 1:\n    if 2:\n        x\n    # x\n', '    '),
++                 TestInfo('if 1:\n    if 2:\n        x\n#x\n', ''),
++                 # Commented-out code at the margin is ignored.
++                 TestInfo('if 1:\n    if 2:\n        x\n##x\n', '        '),
+                  )
+ 
+         for test in tests:
+diff --git a/Lib/idlelib/pyparse.py b/Lib/idlelib/pyparse.py
+index 2271b787f34..7d257a1c375 100644
+--- a/Lib/idlelib/pyparse.py
++++ b/Lib/idlelib/pyparse.py
+@@ -44,11 +44,10 @@
+     \b
+ """, re.VERBOSE | re.MULTILINE).search
+ 
+-# Match blank line or non-indenting comment line.
++# Match blank line or commented-out code line ("##" at the margin).
+ 
+ _junkre = re.compile(r"""
+-    [ \t]*
+-    (?: \# \S .* )?
++    (?: [ \t]* | \#\# .* )
+     \n
+ """, re.VERBOSE).match
+ 
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-77099.Jk3RmA.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-77099.Jk3RmA.rst
+new file mode 100644
+index 00000000000..2776f4e9af3
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-77099.Jk3RmA.rst
+@@ -0,0 +1,2 @@
++Make IDLE smart indentation after a comment line consistent, regardless of
++whether a space follows ``#``.

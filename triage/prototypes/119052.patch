@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..d6c3875d453 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -5745,6 +5745,22 @@ def test_mkdir(self):
+         with self.assertRaises(ValueError):
+             zf.mkdir("closed")
+ 
++    def test_mkdir_zipinfo_without_crc(self):
++        # gh-119052: mkdir() must not require CRC and sizes to be set.
++        directory = os.path.join(TESTFN2, "directory")
++        os.mkdir(directory)
++        with zipfile.ZipFile(TESTFN, "w") as zf:
++            zf.mkdir(zipfile.ZipInfo.from_file(directory, "directory"))
++            zf.mkdir(zipfile.ZipInfo("directory2/"))
++        with zipfile.ZipFile(TESTFN) as zf:
++            self.assertEqual(zf.namelist(), ["directory/", "directory2/"])
++            for zinfo in zf.infolist():
++                self.assertTrue(zinfo.is_dir())
++                self.assertEqual(zinfo.CRC, 0)
++                self.assertEqual(zinfo.file_size, 0)
++                self.assertEqual(zinfo.compress_size, 0)
++            self.assertIsNone(zf.testzip())
++
+     def test_create_directory_with_write(self):
+         with zipfile.ZipFile(TESTFN, "w") as zf:
+             zf.writestr(zipfile.ZipInfo('directory/'), '')
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..91f7b10813c 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -2571,8 +2571,6 @@ def write(self, filename, arcname=None,
+                                   strict_timestamps=self._strict_timestamps)
+ 
+         if zinfo.is_dir():
+-            zinfo.compress_size = 0
+-            zinfo.CRC = 0
+             self.mkdir(zinfo)
+         else:
+             if compress_type is not None:
+@@ -2632,13 +2630,14 @@ def mkdir(self, zinfo_or_directory_name, mode=511):
+             if not directory_name.endswith("/"):
+                 directory_name += "/"
+             zinfo = ZipInfo(directory_name)
+-            zinfo.compress_size = 0
+-            zinfo.CRC = 0
+             zinfo.external_attr = ((0o40000 | mode) & 0xFFFF) << 16
+-            zinfo.file_size = 0
+             zinfo.external_attr |= 0x10
+         else:
+             raise TypeError("Expected type str or ZipInfo")
++        # A directory entry has no data.
++        zinfo.compress_size = 0
++        zinfo.CRC = 0
++        zinfo.file_size = 0
+ 
+         if not self.fp:
+             raise ValueError(
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119052.mKd1rC.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119052.mKd1rC.rst
+new file mode 100644
+index 00000000000..f4272f8c299
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119052.mKd1rC.rst
+@@ -0,0 +1 @@
++Fix :meth:`zipfile.ZipFile.mkdir` raising :exc:`AttributeError` when passed a :class:`~zipfile.ZipInfo` without the ``CRC`` attribute, for example one created by :meth:`ZipInfo.from_file() <zipfile.ZipInfo.from_file>`.

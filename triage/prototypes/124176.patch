@@ -1,0 +1,54 @@
+diff --git a/Lib/test/test_unittest/testmock/testhelpers.py b/Lib/test/test_unittest/testmock/testhelpers.py
+index 476e9105063..cd6de8ec00c 100644
+--- a/Lib/test/test_unittest/testmock/testhelpers.py
++++ b/Lib/test/test_unittest/testmock/testhelpers.py
+@@ -1080,6 +1080,18 @@ class WithDefault:
+                 self.assertIsInstance(mock.a, int)
+                 self.assertIsInstance(mock.b, int)
+ 
++    def test_dataclass_narrow_default(self):
++        # gh-124176: the type of the default value takes precedence
++        # over the more general field type.
++        @dataclass
++        class WithNarrowDefault:
++            a: int | None
++            b: int | None = 30
++
++        mock = create_autospec(WithNarrowDefault, instance=True)
++        self.assertIsInstance(mock.a, types.UnionType)
++        self.assertIsInstance(mock.b, int)
++
+     def test_dataclass_with_method(self):
+         @dataclass
+         class WithMethod:
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..4404ecbd567 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -2775,11 +2775,16 @@ def create_autospec(spec, spec_set=False, instance=False, _parent=None,
+     is_async_func = _is_async_func(spec)
+     _kwargs = {'spec': spec}
+ 
+-    entries = [(entry, _missing) for entry in dir(spec)]
++    spec_dir = dir(spec)
++    entries = [(entry, _missing) for entry in spec_dir]
+     if is_type and instance and is_dataclass(spec):
+         is_dataclass_spec = True
+         dataclass_fields = fields(spec)
+-        entries.extend((f.name, f.type) for f in dataclass_fields)
++        # Fields with a class-level default are already mocked using
++        # the default value; only use the field type for the others.
++        spec_dir = set(spec_dir)
++        entries.extend((f.name, f.type) for f in dataclass_fields
++                       if f.name not in spec_dir)
+         dataclass_spec_list = [f.name for f in dataclass_fields]
+     else:
+         is_dataclass_spec = False
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-124176.Kd8sQw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-124176.Kd8sQw.rst
+new file mode 100644
+index 00000000000..f26a66c7ccb
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-124176.Kd8sQw.rst
+@@ -0,0 +1,2 @@
++:func:`unittest.mock.create_autospec` now again mocks dataclass fields that
++have a class-level default value using the type of the default value.

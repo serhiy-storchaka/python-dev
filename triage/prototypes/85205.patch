@@ -1,0 +1,52 @@
+diff --git a/Lib/test/test_readline.py b/Lib/test/test_readline.py
+index 074faf94d2d..5d6d1b060ac 100644
+--- a/Lib/test/test_readline.py
++++ b/Lib/test/test_readline.py
+@@ -4,6 +4,7 @@
+ import codecs
+ import locale
+ import os
++import signal
+ import sys
+ import sysconfig
+ import tempfile
+@@ -242,6 +243,21 @@ def test_init(self):
+                                               TERM='xterm-256color')
+         self.assertEqual(stdout, b'')
+ 
++    @unittest.skipUnless(hasattr(signal, 'SIGWINCH'), 'requires SIGWINCH')
++    def test_sigwinch_after_reimport(self):
++        # gh-85205: Loading the module twice must not make the SIGWINCH
++        # handler call itself recursively.
++        script = textwrap.dedent("""
++            import os, signal, sys
++            import readline
++            del sys.modules['readline']
++            import readline
++            os.kill(os.getpid(), signal.SIGWINCH)
++            print('done')
++        """)
++        rc, out, err = assert_python_ok('-c', script)
++        self.assertEqual(out.strip(), b'done')
++
+     def test_backend(self):
+         self.assertIn(readline.backend, ("readline", "editline"))
+ 
+diff --git a/Modules/readline.c b/Modules/readline.c
+index fab0d9aeaa8..6b000e28f61 100644
+--- a/Modules/readline.c
++++ b/Modules/readline.c
+@@ -1592,7 +1592,12 @@ setup_readline(readlinestate *mod_state)
+     rl_bind_key_in_map ('\033', rl_complete, emacs_meta_keymap);
+ #ifdef HAVE_RL_RESIZE_TERMINAL
+     /* Set up signal handler for window resize */
+-    sigwinch_ohandler = PyOS_setsig(SIGWINCH, readline_sigwinch_handler);
++    PyOS_sighandler_t ohandler = PyOS_setsig(SIGWINCH,
++                                             readline_sigwinch_handler);
++    /* gh-85205: Don't chain to ourselves if the module is loaded twice. */
++    if (ohandler != readline_sigwinch_handler) {
++        sigwinch_ohandler = ohandler;
++    }
+ #endif
+     /* Set our hook functions */
+     rl_startup_hook = on_startup_hook;

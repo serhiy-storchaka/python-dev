@@ -1,0 +1,161 @@
+diff --git a/Lib/dbm/sqlite3.py b/Lib/dbm/sqlite3.py
+index c8ee6f184b3..fd529fdceff 100644
+--- a/Lib/dbm/sqlite3.py
++++ b/Lib/dbm/sqlite3.py
+@@ -1,5 +1,6 @@
+ import os
+ import sqlite3
++import threading
+ from pathlib import Path
+ from contextlib import suppress, closing
+ from collections.abc import MutableMapping
+@@ -64,8 +65,13 @@ def __init__(self, path, /, *, flag, mode):
+             # Add immutable=1 to allow read-only SQLite access even if wal/shm missing
+             uri += "&immutable=1"
+ 
++        # The database can be used from any thread.  Cursors of the same
++        # connection share cached statements, so executing and fetching
++        # must be serialized.
++        self._lock = threading.RLock()
+         try:
+-            self._cx = sqlite3.connect(uri, autocommit=True, uri=True)
++            self._cx = sqlite3.connect(uri, autocommit=True, uri=True,
++                                       check_same_thread=False)
+         except sqlite3.Error as exc:
+             raise error(str(exc))
+ 
+@@ -77,46 +83,60 @@ def __init__(self, path, /, *, flag, mode):
+             if flag == "rwc":
+                 self._execute(BUILD_TABLE)
+ 
+-    def _execute(self, *args, **kwargs):
++    def _cursor(self, *args, **kwargs):
+         if not self._cx:
+             raise error(_ERR_CLOSED)
+         try:
+-            return closing(self._cx.execute(*args, **kwargs))
++            return self._cx.execute(*args, **kwargs)
+         except sqlite3.Error as exc:
+             raise error(str(exc))
+ 
++    def _execute(self, *args, **kwargs):
++        return closing(self._cursor(*args, **kwargs))
++
+     def __len__(self):
+-        with self._execute(GET_SIZE) as cu:
++        with self._lock, self._execute(GET_SIZE) as cu:
+             row = cu.fetchone()
+         return row[0]
+ 
+     def __getitem__(self, key):
+-        with self._execute(LOOKUP_KEY, (key,)) as cu:
++        with self._lock, self._execute(LOOKUP_KEY, (key,)) as cu:
+             row = cu.fetchone()
+         if not row:
+             raise KeyError(key)
+         return row[0]
+ 
+     def __setitem__(self, key, value):
+-        self._execute(STORE_KV, (key, value))
++        with self._lock, self._execute(STORE_KV, (key, value)):
++            pass
+ 
+     def __delitem__(self, key):
+-        with self._execute(DELETE_KEY, (key,)) as cu:
++        with self._lock, self._execute(DELETE_KEY, (key,)) as cu:
+             if not cu.rowcount:
+                 raise KeyError(key)
+ 
+     def __iter__(self):
++        with self._lock:
++            cu = self._cursor(ITER_KEYS)
+         try:
+-            with self._execute(ITER_KEYS) as cu:
+-                for row in cu:
++            try:
++                while True:
++                    with self._lock:
++                        row = cu.fetchone()
++                    if row is None:
++                        break
+                     yield row[0]
++            finally:
++                with self._lock:
++                    cu.close()
+         except sqlite3.Error as exc:
+             raise error(str(exc))
+ 
+     def close(self):
+-        if self._cx:
+-            self._cx.close()
+-            self._cx = None
++        with self._lock:
++            if self._cx:
++                self._cx.close()
++                self._cx = None
+ 
+     def keys(self):
+         return list(super().keys())
+@@ -128,7 +148,8 @@ def __exit__(self, *args):
+         self.close()
+ 
+     def reorganize(self):
+-        self._execute(REORGANIZE)
++        with self._lock, self._execute(REORGANIZE):
++            pass
+ 
+ 
+ def open(filename, /, flag="r", mode=0o666):
+diff --git a/Lib/test/test_dbm_sqlite3.py b/Lib/test/test_dbm_sqlite3.py
+index 0e87bb1c6e8..42e96df2893 100644
+--- a/Lib/test/test_dbm_sqlite3.py
++++ b/Lib/test/test_dbm_sqlite3.py
+@@ -1,11 +1,12 @@
+ import os
+ import stat
+ import sys
++import threading
+ import unittest
+ from contextlib import closing
+ from functools import partial
+ from pathlib import Path
+-from test.support import import_helper, os_helper
++from test.support import import_helper, os_helper, threading_helper
+ 
+ dbm_sqlite3 = import_helper.import_module("dbm.sqlite3")
+ # N.B. The test will fail on some platforms without sqlite3
+@@ -186,6 +187,27 @@ def test_readwrite_null_value(self):
+         with self.assertRaises(dbm_sqlite3.error):
+             self.db[b"key"] = None
+ 
++    @threading_helper.requires_working_threading()
++    def test_readwrite_other_thread(self):
++        # gh-131918: the database can be used from other threads.
++        self.db[b"key"] = b"value"
++        errors = []
++        def worker(i):
++            try:
++                for j in range(20):
++                    self.assertEqual(self.db[b"key"], b"value")
++                    self.db[b"key%d" % i] = b"%d" % j
++                    self.assertEqual(self.db[b"key%d" % i], b"%d" % j)
++                    self.assertIn(b"key", list(self.db))
++            except BaseException as exc:
++                errors.append(exc)
++        threads = [threading.Thread(target=worker, args=(i,))
++                   for i in range(4)]
++        with threading_helper.start_threads(threads):
++            pass
++        self.assertEqual(errors, [])
++        self.assertEqual(len(self.db), 5)
++
+ 
+ class Misuse(_SQLiteDbmTests):
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-131918.Sq3Thr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-131918.Sq3Thr.rst
+new file mode 100644
+index 00000000000..6ed5ecfa9b2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-131918.Sq3Thr.rst
+@@ -0,0 +1 @@
++:mod:`dbm.sqlite3` databases can now be used from threads other than the one that opened them.

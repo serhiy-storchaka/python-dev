@@ -1,0 +1,50 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..51f708010c7 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -614,7 +614,11 @@ def _copytree(entries, src, dst, symlinks, ignore, copy_function,
+         # catch the Error from the recursive copytree so that we can
+         # continue with other files
+         except Error as err:
+-            errors.extend(err.args[0])
++            if err.args and isinstance(err.args[0], list):
++                errors.extend(err.args[0])
++            else:
++                # e.g. SameFileError raised by copy_function
++                errors.append((srcname, dstname, str(err)))
+         except OSError as why:
+             errors.append((srcname, dstname, str(why)))
+     try:
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..6decf4876f5 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -879,6 +879,21 @@ def test_copytree_dirs_exist_ok(self):
+         with self.assertRaises(FileExistsError):
+             shutil.copytree(src_dir, dst_dir, dirs_exist_ok=False)
+ 
++    def test_copytree_same_file_error(self):
++        # gh-52217: an Error raised by copy_function with a string
++        # message must be recorded as one 3-tuple.
++        src_dir = self.mkdtemp()
++        self.addCleanup(shutil.rmtree, src_dir)
++        create_file((src_dir, 'foo'), 'abc')
++        with self.assertRaises(shutil.Error) as cm:
++            shutil.copytree(src_dir, src_dir, dirs_exist_ok=True)
++        errors = cm.exception.args[0]
++        self.assertEqual(len(errors), 1)
++        srcname, dstname, msg = errors[0]
++        self.assertEqual(srcname, os.path.join(src_dir, 'foo'))
++        self.assertEqual(dstname, os.path.join(src_dir, 'foo'))
++        self.assertIn('are the same file', msg)
++
+     @os_helper.skip_unless_symlink
+     def test_copytree_symlinks(self):
+         tmp_dir = self.mkdtemp()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-52217.cTrEe1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-52217.cTrEe1.rst
+new file mode 100644
+index 00000000000..c5dab2370d1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-52217.cTrEe1.rst
+@@ -0,0 +1 @@
++Fix :func:`shutil.copytree` recording a :exc:`shutil.Error` with a string message (such as :exc:`shutil.SameFileError`) as a list of single characters.

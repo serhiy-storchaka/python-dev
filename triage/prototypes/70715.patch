@@ -1,0 +1,52 @@
+diff --git a/Lib/test/test_builtin.py b/Lib/test/test_builtin.py
+index d21de4adc2a..a9894867c7f 100644
+--- a/Lib/test/test_builtin.py
++++ b/Lib/test/test_builtin.py
+@@ -3055,6 +3055,20 @@ def __del__(self):
+                                         PYTHONIOENCODING="ascii")
+         self.assertEqual(["before", "after"], out.decode().splitlines())
+ 
++    def test_open_at_shutdown(self):
++        # gh-70715: builtins.open is still available at shutdown
++        code = """if 1:
++            class C:
++                def __del__(self):
++                    print(open.__name__)
++
++            c = C()
++            c.cycle = c
++            """
++        rc, out, err = assert_python_ok("-c", code)
++        self.assertEqual(out.decode().strip(), "open")
++        self.assertEqual(err, b"")
++
+ 
+ @cpython_only
+ class ImmortalTests(unittest.TestCase):
+diff --git a/Python/pylifecycle.c b/Python/pylifecycle.c
+index 876e52604c7..aaaf15f0113 100644
+--- a/Python/pylifecycle.c
++++ b/Python/pylifecycle.c
+@@ -3160,6 +3160,15 @@ init_set_builtins_open(void)
+         Py_DECREF(wrapper);
+         goto error;
+     }
++    /* Also add it to the copy of builtins restored at shutdown,
++       so that open() is still available in destructors. */
++    PyInterpreterState *interp = _PyInterpreterState_GET();
++    if (interp->builtins_copy != NULL
++        && PyDict_SetItemString(interp->builtins_copy, "open", wrapper) < 0)
++    {
++        Py_DECREF(wrapper);
++        goto error;
++    }
+     Py_DECREF(wrapper);
+     goto done;
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-70715.oPn3Bt.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-70715.oPn3Bt.rst
+new file mode 100644
+index 00000000000..048c2a4a6c2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-70715.oPn3Bt.rst
+@@ -0,0 +1 @@
++:func:`open` is now available in destructors called during interpreter shutdown.

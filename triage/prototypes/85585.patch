@@ -1,0 +1,118 @@
+diff --git a/Lib/idlelib/idle_test/test_pyshell.py b/Lib/idlelib/idle_test/test_pyshell.py
+index 907606a4b1e..9a62dd579ca 100644
+--- a/Lib/idlelib/idle_test/test_pyshell.py
++++ b/Lib/idlelib/idle_test/test_pyshell.py
+@@ -165,6 +165,28 @@ def test_input_not_colorized(self):
+         color.recolorize_main()
+         self.assertEqual(len(text.tag_ranges('KEYWORD')), 4)
+ 
++    def test_readline_keeps_quit_request(self):
++        # gh-85585: exiting readline() does not consume a quit() request
++        # for the main loop, e.g. when IDLE is closed at an input() prompt.
++        shell = self.shell
++        root = self.root
++        result = []
++        def read():
++            result.append(shell.readline())
++        def close():
++            root.quit()  # As FileList does after closing the last window.
++            shell.stop_readline()
++        def timeout():
++            result.append('timeout')
++            root.quit()
++        root.after(10, read)
++        root.after(100, close)
++        timer = root.after(2000, timeout)
++        root.mainloop()
++        root.after_cancel(timer)
++        self.assertEqual(result, [''])
++        self.assertFalse(shell.reading)
++
+ 
+ class PyShellRemoveLastNewlineAndSurroundingWhitespaceTest(unittest.TestCase):
+     regexp = pyshell.PyShell._last_newline_re
+diff --git a/Lib/idlelib/pyshell.py b/Lib/idlelib/pyshell.py
+index 1aeabba0a72..9b93d044bec 100755
+--- a/Lib/idlelib/pyshell.py
++++ b/Lib/idlelib/pyshell.py
+@@ -20,6 +20,7 @@
+     fix_win_hidpi()
+ 
+ from tkinter import messagebox
++from tkinter import BooleanVar
+ 
+ from code import InteractiveInterpreter
+ import itertools
+@@ -1059,6 +1060,7 @@ def copy_with_prompts_callback(self, event=None):
+     endoffile = False
+     closing = False
+     _stop_readline_flag = False
++    _readline_done = None
+ 
+     def set_warning_stream(self, stream):
+         global warning_stream
+@@ -1199,18 +1201,28 @@ def stop_readline(self):
+         if not self.reading:  # no nested mainloop to exit.
+             return
+         self._stop_readline_flag = True
+-        self.top.quit()
++        self._exit_readline()
++
++    def _exit_readline(self):
++        if self._readline_done is not None:
++            self._readline_done.set(True)
+ 
+     def readline(self):
+         save = self.reading
++        save_done = self._readline_done
+         try:
+             self.reading = True
+             # Input is not Python code (gh-64007).
+             self.color.reading = True
+             self.color.removecolors()
+-            self.top.mainloop()  # nested mainloop()
++            # Wait in a nested event loop.  Do not use a nested mainloop(),
++            # because quitting it also consumes a quit() request for the
++            # main loop, e.g. when closing IDLE (gh-85585).
++            self._readline_done = done = BooleanVar(self.top)
++            self.top.wait_variable(done)
+         finally:
+             self.reading = save
++            self._readline_done = save_done
+             self.color.reading = save
+         if self._stop_readline_flag:
+             self._stop_readline_flag = False
+@@ -1250,7 +1262,7 @@ def cancel_callback(self, event=None):
+             else:
+                 self.interp.interrupt_subprocess()
+         if self.reading:
+-            self.top.quit()  # exit the nested mainloop() in readline()
++            self._exit_readline()
+         return "break"
+ 
+     def eof_callback(self, event):
+@@ -1265,7 +1277,7 @@ def eof_callback(self, event):
+         else:
+             self.canceled = False
+             self.endoffile = True
+-            self.top.quit()
++            self._exit_readline()
+         return "break"
+ 
+     def linefeed_callback(self, event):
+@@ -1351,7 +1363,7 @@ def enter_callback(self, event):
+             self.newline_and_indent_event(event)
+         self.text.update_idletasks()
+         if self.reading:
+-            self.top.quit() # Break out of recursive mainloop()
++            self._exit_readline()
+         else:
+             self.runit()
+         return "break"
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-85585.Qp3vLk.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-85585.Qp3vLk.rst
+new file mode 100644
+index 00000000000..0ab1262d6e3
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-85585.Qp3vLk.rst
+@@ -0,0 +1 @@
++Fix IDLE not exiting completely when closed while the Shell waits for input to :func:`input`.

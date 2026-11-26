@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_tokenize.py b/Lib/test/test_tokenize.py
+index 6d9f7f21f42..0fc8cc8a8f5 100644
+--- a/Lib/test/test_tokenize.py
++++ b/Lib/test/test_tokenize.py
+@@ -1511,6 +1511,30 @@ def test_cookie_second_line_noncommented_first_line(self):
+         expected = [b"print('\xc2\xa3')\n"]
+         self.assertEqual(consumed_lines, expected)
+ 
++    def test_cookie_lone_cr_line_terminator(self):
++        # gh-93608: a lone CR terminates a line, but a binary readline()
++        # does not split on it.
++        for src, enc in [
++            (b'\r# coding: latin-1\r\n', 'iso-8859-1'),
++            (b'#\r# coding: latin-1\rprint("\xe9")\r', 'iso-8859-1'),
++            (b'\r# coding: latin-1\n', 'iso-8859-1'),
++            (b'\xef\xbb\xbf\r# coding: utf-8\r\n', 'utf-8-sig'),
++            (b'\r\r# coding: latin-1\r\n', 'utf-8'),
++            (b'#\r\r# coding: latin-1\n', 'utf-8'),
++            (b'\n#\r# coding: latin-1\n', 'utf-8'),
++        ]:
++            with self.subTest(src=src):
++                lines = BytesIO(src).readlines()
++                encoding, consumed_lines = tokenize.detect_encoding(
++                    self.get_readline(lines))
++                self.assertEqual(encoding, enc)
++                expected = b''.join(lines[:len(consumed_lines)])
++                self.assertEqual(b''.join(consumed_lines),
++                                 expected.removeprefix(b'\xef\xbb\xbf'))
++        src = b'\n#\r# coding: latin-1\rprint("\xe9")\r'
++        readline = self.get_readline(BytesIO(src).readlines())
++        self.assertRaises(SyntaxError, tokenize.detect_encoding, readline)
++
+     def test_first_non_utf8_coding_line(self):
+         lines = (
+             b'#coding:iso-8859-15 \xa4\n',
+diff --git a/Lib/tokenize.py b/Lib/tokenize.py
+index 3cde65d0a70..129873e2896 100644
+--- a/Lib/tokenize.py
++++ b/Lib/tokenize.py
+@@ -434,20 +434,27 @@ def find_cookie(line):
+     if not first:
+         return default, []
+ 
+-    encoding = find_cookie(first)
++    # readline() of a binary file does not split lines on a lone CR,
++    # but the Python tokenizer treats it as a line terminator.
++    lines = first.splitlines(keepends=True)
++    encoding = find_cookie(lines[0])
+     if encoding:
+         check(first, encoding)
+         return encoding, [first]
+-    if not blank_re.match(first):
++    if not blank_re.match(lines[0]):
+         check(first, default)
+         return default, [first]
++    if len(lines) > 1:
++        encoding = find_cookie(lines[1]) or default
++        check(first, encoding)
++        return encoding, [first]
+ 
+     second = read_or_stop()
+     if not second:
+         check(first, default)
+         return default, [first]
+ 
+-    encoding = find_cookie(second)
++    encoding = find_cookie(second.splitlines(keepends=True)[0])
+     if encoding:
+         check(first + second, encoding)
+         return encoding, [first, second]

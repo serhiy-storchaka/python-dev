@@ -1,0 +1,118 @@
+diff --git a/Lib/os.py b/Lib/os.py
+index f999150150c..4b4354b4e6c 100644
+--- a/Lib/os.py
++++ b/Lib/os.py
+@@ -382,8 +382,24 @@ def walk(top, topdown=True, onerror=None, followlinks=False):
+     while stack:
+         top = stack.pop()
+         if isinstance(top, tuple):
+-            yield top
+-            continue
++            if len(top) == 3:
++                yield top
++                continue
++            # Top-down: resume iterating the sub-directories lazily, so that
++            # later modifications of dirs by the caller are taken into account.
++            prefix, subdirs = top
++            for dirname in subdirs:
++                new_path = prefix + dirname
++                # bpo-23605: os.path.islink() is used instead of caching
++                # entry.is_symlink() result during the loop on os.scandir()
++                # because the caller can replace the directory entry during
++                # the "yield".
++                if followlinks or not islink(new_path):
++                    break
++            else:
++                continue
++            stack.append(top)
++            top = new_path
+ 
+         dirs = []
+         nondirs = []
+@@ -440,14 +456,7 @@ def walk(top, topdown=True, onerror=None, followlinks=False):
+             # Traverse into sub-directories
+             if dirs:
+                 prefix = join(top, top[:0])  # Add trailing slash
+-                for dirname in reversed(dirs):
+-                    new_path = prefix + dirname
+-                    # bpo-23605: os.path.islink() is used instead of caching
+-                    # entry.is_symlink() result during the loop on os.scandir() because
+-                    # the caller can replace the directory entry during the "yield"
+-                    # above.
+-                    if followlinks or not islink(new_path):
+-                        stack.append(new_path)
++                stack.append((prefix, iter(dirs)))
+         else:
+             # Yield after sub-directory traversal if going bottom up
+             stack.append((top, dirs, nondirs))
+@@ -510,6 +519,7 @@ def fwalk(top=".", topdown=True, onerror=None, *, follow_symlinks=False, dir_fd=
+     _fwalk_walk = 0  # args: (isroot, dirfd, toppath, topname, entry)
+     _fwalk_yield = 1  # args: (toppath, dirnames, filenames, topfd)
+     _fwalk_close = 2  # args: dirfd
++    _fwalk_subdirs = 3  # args: (dirfd, toppath, iterator over dirnames)
+ 
+     def _fwalk(stack, isbytes, topdown, onerror, follow_symlinks):
+         # Note: This uses O(depth of the directory tree) file descriptors: if
+@@ -523,6 +533,17 @@ def _fwalk(stack, isbytes, topdown, onerror, follow_symlinks):
+         elif action == _fwalk_yield:
+             yield value
+             return
++        elif action == _fwalk_subdirs:
++            # Top-down: iterate the sub-directories lazily, so that later
++            # modifications of dirs by the caller are taken into account.
++            dirfd, toppath, subdirs = value
++            for name in subdirs:
++                break
++            else:
++                return
++            stack.append((action, value))
++            action = _fwalk_walk
++            value = (False, dirfd, toppath + name, name, None)
+         assert action == _fwalk_walk
+         isroot, dirfd, toppath, topname, entry = value
+         try:
+@@ -576,7 +597,9 @@ def _fwalk(stack, isbytes, topdown, onerror, follow_symlinks):
+             stack.append((_fwalk_yield, (toppath, dirs, nondirs, topfd)))
+ 
+         toppath = path.join(toppath, toppath[:0])  # Add trailing slash.
+-        if entries is None:
++        if topdown:
++            stack.append((_fwalk_subdirs, (topfd, toppath, iter(dirs))))
++        elif entries is None:
+             stack.extend(
+                 (_fwalk_walk, (False, topfd, toppath + name, name, None))
+                 for name in dirs[::-1])
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..ed9b1016b0c 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -1861,6 +1861,20 @@ def test_walk_prune(self, walk_path=None):
+     def test_file_like_path(self):
+         self.test_walk_prune(FakePath(self.walk_path))
+ 
++    def test_walk_late_dirs_modification(self):
++        # gh-102932: dirs can be modified after walking into its siblings.
++        base = os.path.join(os_helper.TESTFN, 'LATE')
++        for name in 'abc':
++            os.makedirs(os.path.join(base, name))
++        walk = os.fwalk if self.is_fwalk else os.walk
++        it = walk(base)
++        root, dirs, files, *_ = next(it)
++        dirs.sort()
++        self.assertEqual(dirs, ['a', 'b', 'c'])
++        self.assertEqual(next(it)[0], os.path.join(base, 'a'))
++        dirs.remove('b')
++        self.assertEqual([x[0] for x in it], [os.path.join(base, 'c')])
++
+     def test_walk_bottom_up(self):
+         # Walk bottom-up.
+         all = list(self.walk(self.walk_path, topdown=False))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102932.wLk3Zq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102932.wLk3Zq.rst
+new file mode 100644
+index 00000000000..52e88d552e1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102932.wLk3Zq.rst
+@@ -0,0 +1,3 @@
++:func:`os.walk` and :func:`os.fwalk` in top-down mode again take into account
++modifications of *dirnames* made after walking into its earlier entries, as
++before Python 3.12.

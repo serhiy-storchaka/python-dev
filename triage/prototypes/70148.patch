@@ -1,0 +1,67 @@
+diff --git a/Lib/subprocess.py b/Lib/subprocess.py
+index 3e9f58fb1f4..0d798f44d76 100644
+--- a/Lib/subprocess.py
++++ b/Lib/subprocess.py
+@@ -1038,8 +1038,10 @@ def __init__(self, args, bufsize=-1, executable=None,
+         # updated to prevent clobbering returncode if wait() or poll() are
+         # called from multiple threads at once.  After acquiring the lock,
+         # code must re-check self.returncode to see if another thread just
+-        # finished a waitpid() call.
+-        self._waitpid_lock = threading.Lock()
++        # finished a waitpid() call.  It is reentrant so that wait() or
++        # poll() can be called from a signal handler that interrupted
++        # a wait() call in the same thread.
++        self._waitpid_lock = threading.RLock()
+ 
+         self._input = None
+         self._communication_started = False
+@@ -2217,6 +2219,9 @@ def _handle_exitstatus(self, sts, _del_safe=_del_safe):
+             """All callers to this function MUST hold self._waitpid_lock."""
+             # This method is called (indirectly) by __del__, so it cannot
+             # refer to anything outside of its local scope.
++            if self.returncode is not None:
++                # Already set by a reentrant call from a signal handler.
++                return
+             if _del_safe.WIFSTOPPED(sts):
+                 self.returncode = -_del_safe.WSTOPSIG(sts)
+             else:
+diff --git a/Lib/test/test_subprocess.py b/Lib/test/test_subprocess.py
+index 23359d3147a..97fdf1271b1 100644
+--- a/Lib/test/test_subprocess.py
++++ b/Lib/test/test_subprocess.py
+@@ -3711,6 +3711,28 @@ def test_send_signal_race2(self):
+             p.send_signal(signal.SIGTERM)
+         p.kill()
+ 
++    @unittest.skipUnless(hasattr(signal, 'setitimer'), 'need signal.setitimer')
++    def test_wait_from_signal_handler(self):
++        # gh-70148: wait() called from a signal handler which interrupted
++        # wait() in the same thread must not deadlock.
++        code = textwrap.dedent("""
++            import signal, subprocess, sys
++            def handler(signum, frame):
++                p.kill()
++                print(p.wait())
++            signal.signal(signal.SIGALRM, handler)
++            p = subprocess.Popen([sys.executable, '-c',
++                                  'import time; time.sleep(60)'])
++            signal.setitimer(signal.ITIMER_REAL, 0.2)
++            print(p.wait())
++        """)
++        res = subprocess.run([sys.executable, '-c', code],
++                             capture_output=True, text=True,
++                             timeout=support.SHORT_TIMEOUT)
++        self.assertEqual(res.stderr, '')
++        rc = -signal.SIGKILL
++        self.assertEqual(res.stdout.split(), [str(rc), str(rc)])
++
+     def test_communicate_repeated_call_after_stdout_close(self):
+         proc = subprocess.Popen([sys.executable, '-c',
+                                  'import os, time; os.close(1), time.sleep(2)'],
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70148.Rl0cK5.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70148.Rl0cK5.rst
+new file mode 100644
+index 00000000000..5f9ecf80465
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70148.Rl0cK5.rst
+@@ -0,0 +1 @@
++Fix a deadlock in :meth:`subprocess.Popen.wait` when it is called from a signal handler that interrupted another :meth:`!wait` call in the same thread.

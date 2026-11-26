@@ -1,0 +1,39 @@
+diff --git a/Lib/test/test_turtle.py b/Lib/test/test_turtle.py
+index 88e18e7daa5..f4ebbda4a2d 100644
+--- a/Lib/test/test_turtle.py
++++ b/Lib/test/test_turtle.py
+@@ -694,6 +694,14 @@ def test_dot_signature(self):
+         self.assertRaises(turtle.TurtleGraphicsError, self.turtle.dot, 0, (0, 257, 0))
+         self.assertRaises(turtle.TurtleGraphicsError, self.turtle.dot, 0, 0, 257, 0)
+ 
++    def test_color_float_tuple_colormode_255(self):
++        # gh-71406: colors returned in colormode 255 are tuples of floats.
++        self.turtle.screen._colormode = 255
++        self.turtle.fillcolor((10.0, 20.0, 30.0))
++        self.assertEqual(self.turtle._fillcolor, "#0a141e")
++        self.turtle.pencolor(255.0, 127.6, 0.0)
++        self.assertEqual(self.turtle._pencolor, "#ff8000")
++
+     def test_circle_undo(self):
+         self.turtle.circle(50, 90)
+         self.turtle.undo()
+diff --git a/Lib/turtle.py b/Lib/turtle.py
+index a060d3aa651..e13922b83b8 100644
+--- a/Lib/turtle.py
++++ b/Lib/turtle.py
+@@ -1122,6 +1122,8 @@ def _colorstr(self, color):
+             raise TurtleGraphicsError("bad color arguments: %s" % str(color))
+         if self._colormode == 1.0:
+             r, g, b = [round(255.0*x) for x in (r, g, b)]
++        else:
++            r, g, b = [round(x) for x in (r, g, b)]
+         if not ((0 <= r <= 255) and (0 <= g <= 255) and (0 <= b <= 255)):
+             raise TurtleGraphicsError("bad color sequence: %s" % str(color))
+         return "#%02x%02x%02x" % (r, g, b)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-71406.fLtCo1.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-71406.fLtCo1.rst
+new file mode 100644
+index 00000000000..9f99718c177
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-71406.fLtCo1.rst
+@@ -0,0 +1 @@
++Colors in :mod:`turtle` now accept tuples of floats in colormode 255, such as those returned by :meth:`~turtle.RawTurtle.fillcolor` and :meth:`~turtle.RawTurtle.pencolor`.

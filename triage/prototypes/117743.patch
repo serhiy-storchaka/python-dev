@@ -1,0 +1,76 @@
+diff --git a/Lib/idlelib/browser.py b/Lib/idlelib/browser.py
+index 8b9060e5707..c8224735d5f 100644
+--- a/Lib/idlelib/browser.py
++++ b/Lib/idlelib/browser.py
+@@ -11,6 +11,7 @@
+ import os
+ import pyclbr
+ import sys
++import tokenize
+ 
+ from idlelib.config import idleConf
+ from idlelib import pyshell
+@@ -187,8 +188,17 @@ def listchildren(self):
+         dir, base = os.path.split(self.file)
+         name, _ = os.path.splitext(base)
+         try:
+-            tree = pyclbr.readmodule_ex(name, [dir] + sys.path)
+-        except ImportError:
++            if name == '__main__' or '.' in name:
++                # Not importable by this name, parse the file directly.
++                with tokenize.open(self.file) as f:
++                    source = f.read()
++                tree = pyclbr._create_tree(name, [dir] + sys.path,
++                                           self.file, source, {}, None)
++            else:
++                tree = pyclbr.readmodule_ex(name, [dir] + sys.path)
++        except (ImportError, OSError, SyntaxError, ValueError):
++            # SyntaxError: the file cannot be parsed.
++            # ValueError: e.g. '__main__.__spec__ is None'.
+             return []
+         return transform_children(tree, name)
+ 
+diff --git a/Lib/idlelib/idle_test/test_browser.py b/Lib/idlelib/idle_test/test_browser.py
+index 6cfea3888cd..b413dac0113 100644
+--- a/Lib/idlelib/idle_test/test_browser.py
++++ b/Lib/idlelib/idle_test/test_browser.py
+@@ -10,6 +10,7 @@
+ from collections import deque
+ import os.path
+ import pyclbr
++import tempfile
+ from tkinter import Tk
+ 
+ from idlelib.tree import TreeNode
+@@ -150,6 +151,22 @@ def test_listchildren(self):
+             browser.pyclbr.readmodule_ex = save_rex
+             browser.transform_children = save_tc
+ 
++    def test_listchildren_unimportable_files(self):
++        # gh-117743: __main__.py, dotted names and syntax errors.
++        with tempfile.TemporaryDirectory() as d:
++            files = {'__main__.py': 'def f(): pass\nclass C: pass\n',
++                     'a.b.py': 'def g(): pass\n',
++                     'bad.py': 'def h(): pass\ndef (\n'}
++            for fn, source in files.items():
++                with open(os.path.join(d, fn), 'w', encoding='utf-8') as f:
++                    f.write(source)
++            def names(fn):
++                mbt = browser.ModuleBrowserTreeItem(os.path.join(d, fn))
++                return [obj.name for obj in mbt.listchildren()]
++            self.assertEqual(names('__main__.py'), ['f', 'C'])
++            self.assertEqual(names('a.b.py'), ['g'])
++            self.assertEqual(names('bad.py'), [])
++
+     def test_getsublist(self):
+         mbt = self.mbt
+         mbt.listchildren = Func(result=[f0, C0])
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-117743.PyCl6r.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-117743.PyCl6r.rst
+new file mode 100644
+index 00000000000..3b58c8dc0e8
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-117743.PyCl6r.rst
+@@ -0,0 +1,3 @@
++The IDLE Module Browser now shows the content of files named
++:file:`__main__.py` or with a dot in the name and no longer raises an error
++for files with a syntax error.

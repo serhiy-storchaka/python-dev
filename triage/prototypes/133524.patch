@@ -1,0 +1,44 @@
+diff --git a/Python/instrumentation.c b/Python/instrumentation.c
+index 48daa91259d..63fde4616c0 100644
+--- a/Python/instrumentation.c
++++ b/Python/instrumentation.c
+@@ -260,6 +260,17 @@ monitors_are_empty(_Py_LocalMonitors m)
+     return true;
+ }
+ 
++static inline bool
++global_monitors_are_empty(PyInterpreterState *interp)
++{
++    for (int i = 0; i < _PY_MONITORING_UNGROUPED_EVENTS; i++) {
++        if (interp->monitors.tools[i]) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ static inline bool
+ multiple_tools(_Py_LocalMonitors *m)
+ {
+@@ -1081,6 +1092,9 @@ static bool
+ instrumentation_cross_checks(PyInterpreterState *interp, PyCodeObject *code)
+ {
+     ASSERT_WORLD_STOPPED_OR_LOCKED(code);
++    if (code->_co_monitoring == NULL) {
++        return global_monitors_are_empty(interp);
++    }
+     _Py_LocalMonitors expected = local_union(
+         interp->monitors,
+         code->_co_monitoring->local_monitors);
+@@ -1835,6 +1849,11 @@ force_instrument_lock_held(PyCodeObject *code, PyInterpreterState *interp)
+     if (code->co_flags & CO_NO_MONITORING_EVENTS) {
+         return 0;
+     }
++    if (code->_co_monitoring == NULL && global_monitors_are_empty(interp)) {
++        /* No events are active and the code has never been instrumented:
++         * there is nothing to do, avoid allocating instrumentation data. */
++        goto done;
++    }
+     if (update_instrumentation_data(code, interp)) {
+         return -1;
+     }

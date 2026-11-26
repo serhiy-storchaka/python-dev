@@ -1,0 +1,56 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..b6defbf6443 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -1715,10 +1715,9 @@ def _apply_pax_info(self, pax_headers, encoding, errors):
+         for keyword, value in pax_headers.items():
+             if keyword == "GNU.sparse.name":
+                 setattr(self, "path", value)
+-            elif keyword == "GNU.sparse.size":
+-                setattr(self, "size", int(value))
+-            elif keyword == "GNU.sparse.realsize":
+-                setattr(self, "size", int(value))
++            elif keyword in ("GNU.sparse.size", "GNU.sparse.realsize"):
++                # Applied below, they take precedence over "size".
++                pass
+             elif keyword in PAX_FIELDS:
+                 if keyword in PAX_NUMBER_FIELDS:
+                     try:
+@@ -1729,6 +1728,12 @@ def _apply_pax_info(self, pax_headers, encoding, errors):
+                     value = value.rstrip("/")
+                 setattr(self, keyword, value)
+ 
++        # The "size" keyword is the size of the data stored in the archive,
++        # the real size of a sparse file is given by the GNU keywords.
++        for keyword in ("GNU.sparse.size", "GNU.sparse.realsize"):
++            if keyword in pax_headers:
++                self.size = int(pax_headers[keyword])
++
+         self.pax_headers = pax_headers.copy()
+ 
+     def _decode_pax_field(self, value, encoding, fallback_encoding, fallback_errors):
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..b802c36e304 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -1548,6 +1548,20 @@ def test_sparse_file_10_pax_size(self):
+         with tarfile.open(fileobj=io.BytesIO(buf)) as tar:
+             self.assertEqual(tar.getnames(), ["sparse", "last"])
+             self.assertEqual(tar.extractfile("last").read(), data)
++            # gh-136601: the real size is used regardless of the order
++            # of the pax keywords.
++            member = tar.getmember("sparse")
++            self.assertEqual(member.size, realsize)
++            self.assertEqual(tar.extractfile(member).read(),
++                             bytes(realsize - len(data)) + data)
++
++        sparse.pax_headers = {"size": str(sparse.size),
++                              **sparse.pax_headers}
++        buf2 = sparse.tobuf(tarfile.PAX_FORMAT)
++        buf2 += buf[len(buf2):]
++        with tarfile.open(fileobj=io.BytesIO(buf2)) as tar:
++            self.assertEqual(tar.getnames(), ["sparse", "last"])
++            self.assertEqual(tar.getmember("sparse").size, realsize)
+ 
+     def test_pax_size_with_gnu_longname(self):
+         # gh-159435: a GNU long-name header between a pax header and its

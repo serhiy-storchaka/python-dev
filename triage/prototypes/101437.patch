@@ -1,0 +1,108 @@
+diff --git a/Lib/test/test_interpreters/test_api.py b/Lib/test/test_interpreters/test_api.py
+index e9a64915a1b..0cd6088e524 100644
+--- a/Lib/test/test_interpreters/test_api.py
++++ b/Lib/test/test_interpreters/test_api.py
+@@ -1053,6 +1053,28 @@ def test_fork(self):
+             content = file.read()
+             self.assertEqual(content, expected)
+ 
++    @support.requires_fork()
++    def test_fork_main_with_subinterpreters(self):
++        # gh-101437: the child process must be able to clear
++        # the other interpreters.
++        for config in ('isolated', 'legacy'):
++            with self.subTest(config):
++                interpid = _interpreters.create(config)
++                _interpreters.exec(interpid, dedent("""
++                    import threading
++                    ev = threading.Event()
++                    t = threading.Thread(target=ev.wait)
++                    t.start()
++                    """))
++                try:
++                    pid = os.fork()
++                    if pid == 0:
++                        os._exit(0)
++                    support.wait_process(pid, exitcode=0)
++                finally:
++                    _interpreters.exec(interpid, 'ev.set(); t.join()')
++                    _interpreters.destroy(interpid)
++
+     # XXX Is this still true?
+     @unittest.skip('Fails on FreeBSD')
+     def test_already_running(self):
+diff --git a/Python/pystate.c b/Python/pystate.c
+index 4c95669f9fa..7ae0ce9dec7 100644
+--- a/Python/pystate.c
++++ b/Python/pystate.c
+@@ -1158,30 +1158,52 @@ _PyInterpreterState_DeleteExceptMain(_PyRuntimeState *runtime)
+         return _PyStatus_ERR("not main interpreter");
+     }
+ 
++    // Unlink all interpreters except the main one.
+     HEAD_LOCK(runtime);
+     PyInterpreterState *interp = interpreters->head;
++    PyInterpreterState *others = NULL;
+     interpreters->head = NULL;
+     while (interp != NULL) {
++        PyInterpreterState *next = interp->next;
+         if (interp == interpreters->main) {
+-            interpreters->main->next = NULL;
+             interpreters->head = interp;
+-            interp = interp->next;
+-            continue;
+         }
+-
+-        // XXX Won't this fail since PyInterpreterState_Clear() requires
+-        // the "current" tstate to be set?
+-        PyInterpreterState_Clear(interp);  // XXX must activate?
+-        zapthreads(interp);
+-        PyInterpreterState *prev_interp = interp;
+-        interp = interp->next;
+-        free_interpreter(prev_interp);
++        else {
++            interp->next = others;
++            others = interp;
++        }
++        interp = next;
++    }
++    if (interpreters->head != NULL) {
++        interpreters->head->next = NULL;
+     }
+     HEAD_UNLOCK(runtime);
+ 
+     if (interpreters->head == NULL) {
+         return _PyStatus_ERR("missing main interpreter");
+     }
++
++    // Clear them.  PyInterpreterState_Clear() needs a current thread state
++    // of the interpreter being cleared (e.g. for its own allocator), so
++    // create a temporary one.  It is freed by zapthreads().
++    while (others != NULL) {
++        interp = others;
++        others = interp->next;
++        // The OS threads of the existing thread states are gone,
++        // and so are their gilstate bindings.
++        for (PyThreadState *p = interp->threads.head; p != NULL; p = p->next) {
++            p->_status.bound_gilstate = 0;
++        }
++        PyThreadState *temp = _PyThreadState_NewBound(
++            interp, _PyThreadState_WHENCE_FINI);
++        if (temp != NULL) {
++            _PyThreadState_Swap(runtime, temp);
++            PyInterpreterState_Clear(interp);
++            _PyThreadState_Swap(runtime, NULL);
++        }
++        zapthreads(interp);
++        free_interpreter(interp);
++    }
+     _PyThreadState_Swap(runtime, tstate);
+     return _PyStatus_OK();
+ }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-101437.Fk3sQx.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-101437.Fk3sQx.rst
+new file mode 100644
+index 00000000000..dd6eaef6964
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-101437.Fk3sQx.rst
+@@ -0,0 +1 @@
++Fix a crash in the child process after :func:`os.fork` when subinterpreters exist.

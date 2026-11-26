@@ -1,0 +1,42 @@
+diff --git a/Lib/http/cookies.py b/Lib/http/cookies.py
+index 57ee1bd12f6..6d531822f30 100644
+--- a/Lib/http/cookies.py
++++ b/Lib/http/cookies.py
+@@ -610,6 +610,9 @@ def __parse_string(self, str, patt=_CookiePattern):
+                     # mechanism as a whole, such as "$Version".
+                     # See RFC 2965. (Does anyone care?)
+                     continue
++                if key[1:].lower() not in Morsel._reserved:
++                    # Ignore unknown RFC 2965 attributes, such as "$Port".
++                    continue
+                 parsed_items.append((TYPE_ATTRIBUTE, key[1:], value))
+             elif key.lower() in Morsel._reserved:
+                 if not morsel_seen:
+diff --git a/Lib/test/test_http_cookies.py b/Lib/test/test_http_cookies.py
+index 6632c391598..b7795827e6e 100644
+--- a/Lib/test/test_http_cookies.py
++++ b/Lib/test/test_http_cookies.py
+@@ -290,6 +290,16 @@ def test_quoted_meta(self):
+         </script>
+         """)
+ 
++    def test_unknown_dollar_attribute(self):
++        # gh-44019: unknown RFC 2965 attributes like $Port are ignored.
++        C = cookies.SimpleCookie()
++        C.load('sessionid=a2be; $Path=/; $Domain=the VM; '
++               '$Port="8000"; other=1')
++        self.assertEqual(sorted(C), ['other', 'sessionid'])
++        self.assertEqual(C['sessionid'].value, 'a2be')
++        self.assertEqual(C['sessionid']['path'], '/')
++        self.assertEqual(C['sessionid']['domain'], 'the VM')
++
+     def test_invalid_cookies(self):
+         # Accepting these could be a security issue
+         C = cookies.SimpleCookie()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-44019.Pt8rQz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-44019.Pt8rQz.rst
+new file mode 100644
+index 00000000000..5de7fec1b54
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-44019.Pt8rQz.rst
+@@ -0,0 +1 @@
++Unknown RFC 2965 attributes such as ``$Port`` in a cookie string are now ignored by :mod:`http.cookies` instead of raising :exc:`~http.cookies.CookieError`.

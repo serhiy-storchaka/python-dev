@@ -1,0 +1,51 @@
+diff --git a/Lib/email/contentmanager.py b/Lib/email/contentmanager.py
+index c0090af7165..9e39f7055e9 100644
+--- a/Lib/email/contentmanager.py
++++ b/Lib/email/contentmanager.py
+@@ -95,6 +95,15 @@ def get_and_fixup_unknown_message_content(msg):
+                                  get_and_fixup_unknown_message_content)
+ 
+ 
++def get_unknown_content(msg):
++    # Unrecognized top-level media types (e.g. font, model, haptics) are
++    # treated as application/octet-stream, per RFC 2046, section 4.
++    if msg.get_content_maintype() == 'multipart':
++        raise KeyError(msg.get_content_type())
++    return msg.get_payload(decode=True)
++raw_data_manager.add_get_handler('', get_unknown_content)
++
++
+ def _prepare_set(msg, maintype, subtype, headers):
+     msg['Content-Type'] = '/'.join((maintype, subtype))
+     if headers:
+diff --git a/Lib/test/test_email/test_contentmanager.py b/Lib/test/test_email/test_contentmanager.py
+index 3115941f870..41ab5172fbf 100644
+--- a/Lib/test/test_email/test_contentmanager.py
++++ b/Lib/test/test_email/test_contentmanager.py
+@@ -238,6 +238,19 @@ def test_get_non_text(self):
+                 m = self._str_msg(template.format(maintype+'/foo'))
+                 self.assertEqual(raw_data_manager.get_content(m), b"bogus data")
+ 
++    def test_get_unknown_maintype(self):
++        # gh-86220: unknown top-level types are treated as binary data.
++        template = textwrap.dedent("""\
++            Content-Type: {}
++            Content-Transfer-Encoding: base64
++
++            Ym9ndXMgZGF0YQ==
++            """)
++        for ctype in 'font/woff2', 'model/gltf-binary', 'haptics/ivs', 'x-foo/bar':
++            with self.subTest(ctype=ctype):
++                m = self._str_msg(template.format(ctype))
++                self.assertEqual(raw_data_manager.get_content(m), b"bogus data")
++
+     def test_get_non_text_invalid_keyword(self):
+         m = self._str_msg(textwrap.dedent("""\
+             Content-Type: image/jpg
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86220.Fq3mRw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86220.Fq3mRw.rst
+new file mode 100644
+index 00000000000..7515d695ef5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86220.Fq3mRw.rst
+@@ -0,0 +1 @@
++:meth:`email.message.EmailMessage.get_content` now returns the raw payload as bytes for parts with an unrecognized top-level media type, such as ``font``, ``model`` or ``haptics``, instead of raising :exc:`KeyError`.

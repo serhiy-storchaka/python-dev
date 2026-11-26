@@ -1,0 +1,82 @@
+diff --git a/Lib/test/test_buffer.py b/Lib/test/test_buffer.py
+index f42a71cea31..dd2fd99862d 100644
+--- a/Lib/test/test_buffer.py
++++ b/Lib/test/test_buffer.py
+@@ -1205,6 +1205,10 @@ def test_ndarray_exceptions(self):
+             self.assertRaises(OverflowError, c, [1], shape=[2**128])
+             # prod(shape) * itemsize != len(items)
+             self.assertRaises(ValueError, c, [1,2,3,4,5], shape=[2,2], offset=3)
++            # prod(shape) overflows (gh-107595)
++            self.assertRaises(ValueError, c, [1,1], shape=[2**56, 2**58, 2**56])
++            self.assertRaises(ValueError, c, [1,1], shape=[2**62, 4],
++                              strides=[0, 0])
+ 
+             # Invalid strides.
+             self.assertRaises(ValueError, c, [1,2,3], shape=[3], strides=['1'])
+@@ -1213,6 +1217,10 @@ def test_ndarray_exceptions(self):
+ 
+             # Invalid combination of strides and shape.
+             self.assertRaises(ValueError, c, [1,2], shape=[2,1], strides=[1])
++            self.assertRaises(ValueError, c, [1,2], shape=[2**40, 2],
++                              strides=[2**40, 1])
++            self.assertRaises(ValueError, c, [1,2], shape=[2**40, 2],
++                              strides=[-2**40, 1], offset=1)
+             # Invalid combination of strides and format.
+             self.assertRaises(ValueError, c, [1,2,3,4], shape=[2], strides=[3],
+                               format="L")
+diff --git a/Modules/_testbuffer.c b/Modules/_testbuffer.c
+index 8b37dc7bb34..8f5d0fb5e86 100644
+--- a/Modules/_testbuffer.c
++++ b/Modules/_testbuffer.c
+@@ -949,6 +949,15 @@ verify_structure(Py_ssize_t len, Py_ssize_t itemsize, Py_ssize_t offset,
+         if (shape[n] == 0)
+             return 0;
+ 
++    /* Every single term below must fit in the buffer: this also
++       prevents overflow in the sums. */
++    for (n = 0; n < ndim; n++) {
++        if (strides[n] == PY_SSIZE_T_MIN ||
++            (strides[n] != 0 &&
++             shape[n] - 1 > len / (strides[n] < 0 ? -strides[n] : strides[n])))
++            goto invalid_combination;
++    }
++
+     imin = imax = 0;
+     for (n = 0; n < ndim; n++)
+         if (strides[n] <= 0)
+@@ -1105,6 +1114,24 @@ init_suboffsets(ndbuf_t *ndbuf)
+     return 0;
+ }
+ 
++/* Return 1 if the product of shape and itemsize fits in Py_ssize_t. */
++static int
++shape_product_fits(const Py_ssize_t *shape, Py_ssize_t ndim,
++                   Py_ssize_t itemsize)
++{
++    Py_ssize_t n, len = itemsize;
++
++    for (n = 0; n < ndim; n++)
++        if (shape[n] == 0)
++            return 1;
++    for (n = 0; n < ndim; n++) {
++        if (len > PY_SSIZE_T_MAX / shape[n])
++            return 0;
++        len *= shape[n];
++    }
++    return 1;
++}
++
+ static void
+ init_len(Py_buffer *base)
+ {
+@@ -1137,6 +1164,10 @@ init_structure(ndbuf_t *ndbuf, PyObject *shape, PyObject *strides,
+     base->shape = seq_as_ssize_array(shape, ndim, 1);
+     if (base->shape == NULL)
+         return -1;
++    if (!shape_product_fits(base->shape, ndim, base->itemsize)) {
++        PyErr_SetString(PyExc_ValueError, "shape is too large");
++        return -1;
++    }
+ 
+     /* strides */
+     if (strides) {

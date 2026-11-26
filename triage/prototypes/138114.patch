@@ -1,0 +1,56 @@
+diff --git a/Lib/test/test_hmac.py b/Lib/test/test_hmac.py
+index 722a274e4a4..a1fb91c0063 100644
+--- a/Lib/test/test_hmac.py
++++ b/Lib/test/test_hmac.py
+@@ -1623,6 +1623,18 @@ def test_compute_blake2s_32(self):
+         digest = self.hmac.compute_blake2s_32(key, msg)
+         self.assert_hmac_blake_correctness(digest, key, msg, self.blake2s)
+ 
++    def test_new_blake2(self):
++        # gh-138114: the vectorized BLAKE2 variants selected at runtime
++        # must be usable by the streaming HMAC interface.
++        for name, hashfunc in [('blake2b_32', self.blake2b),
++                               ('blake2s_32', self.blake2s)]:
++            with self.subTest(name):
++                key, msg = random.randbytes(8), random.randbytes(16)
++                h = self.hmac.new(key, msg[:5], digestmod=name)
++                h.update(msg[5:])
++                self.assert_hmac_blake_correctness(h.digest(), key, msg,
++                                                   hashfunc)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Makefile.pre.in b/Makefile.pre.in
+index c265f9b3e1e..636d8ca6faf 100644
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -255,6 +255,12 @@ LIBHACL_CFLAGS=@LIBHACL_CFLAGS@
+ LIBHACL_LDFLAGS=@LIBHACL_LDFLAGS@
+ LIBHACL_BLAKE2_SIMD128_CFLAGS=@LIBHACL_SIMD128_FLAGS@ -DHACL_CAN_COMPILE_VEC128
+ LIBHACL_BLAKE2_SIMD256_CFLAGS=@LIBHACL_SIMD256_FLAGS@ -DHACL_CAN_COMPILE_VEC256
++# Hacl_Streaming_HMAC.c only calls the vectorized BLAKE2 functions, so it
++# needs the HACL_CAN_COMPILE_VEC* macros, but not the SIMD compiler flags.
++# The universal2 wrappers are empty on ARM64, so they are excluded.
++LIBHACL_HMAC_CFLAGS= \
++	$(if $(filter Modules/_hacl/Hacl_Hash_Blake2s_Simd128.o,@LIBHACL_BLAKE2_SIMD128_OBJS@),-DHACL_CAN_COMPILE_VEC128) \
++	$(if $(filter Modules/_hacl/Hacl_Hash_Blake2b_Simd256.o,@LIBHACL_BLAKE2_SIMD256_OBJS@),-DHACL_CAN_COMPILE_VEC256)
+ 
+ # Module state, compiler flags and linker flags
+ # Empty CFLAGS and LDFLAGS are omitted.
+@@ -1583,7 +1589,7 @@ $(LIBHACL_BLAKE2_LIB_STATIC): $(LIBHACL_BLAKE2_OBJS)
+ Modules/_hacl/Hacl_HMAC.o: $(srcdir)/Modules/_hacl/Hacl_HMAC.c $(LIBHACL_HMAC_HEADERS)
+ 	$(CC) -c $(LIBHACL_CFLAGS) -o $@ $(srcdir)/Modules/_hacl/Hacl_HMAC.c
+ Modules/_hacl/Hacl_Streaming_HMAC.o: $(srcdir)/Modules/_hacl/Hacl_Streaming_HMAC.c $(LIBHACL_HMAC_HEADERS)
+-	$(CC) -Wno-unused-variable -c $(LIBHACL_CFLAGS) -o $@ $(srcdir)/Modules/_hacl/Hacl_Streaming_HMAC.c
++	$(CC) -Wno-unused-variable -c $(LIBHACL_CFLAGS) $(LIBHACL_HMAC_CFLAGS) -o $@ $(srcdir)/Modules/_hacl/Hacl_Streaming_HMAC.c
+ $(LIBHACL_HMAC_LIB_STATIC): $(LIBHACL_HMAC_OBJS)
+ 	-rm -f $@
+ 	$(AR) $(ARFLAGS) $@ $(LIBHACL_HMAC_OBJS)
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-00-00-00.gh-issue-138114.hmacVec.rst b/Misc/NEWS.d/next/Build/2026-11-26-00-00-00.gh-issue-138114.hmacVec.rst
+new file mode 100644
+index 00000000000..37c802ea3b7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-00-00-00.gh-issue-138114.hmacVec.rst
+@@ -0,0 +1 @@
++Fix the HACL* HMAC-BLAKE2 streaming interface (used by :func:`hmac.new` when OpenSSL is not available) on hosts supporting SIMD instructions: it raised :exc:`ValueError`.

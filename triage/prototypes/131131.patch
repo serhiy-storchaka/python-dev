@@ -1,0 +1,76 @@
+diff --git a/Modules/overlapped.c b/Modules/overlapped.c
+index f8b654594eb..0e96bd3420c 100644
+--- a/Modules/overlapped.c
++++ b/Modules/overlapped.c
+@@ -169,6 +169,9 @@ static LPFN_TRANSMITFILE Py_TransmitFile = NULL;
+                               &Guid##x, sizeof(Guid##x), &Py_##x,       \
+                               sizeof(Py_##x), &dwBytes, NULL, NULL))
+ 
++/* Called lazily on first use rather than at import time: creating
++   a socket fails if networking is unavailable (e.g. in Windows Safe Mode),
++   and the module should still be importable for overlapped file I/O. */
+ static int
+ initialize_function_pointers(void)
+ {
+@@ -1350,6 +1353,10 @@ _overlapped_Overlapped_AcceptEx_impl(OverlappedObject *self,
+         return NULL;
+     }
+ 
++    if (initialize_function_pointers() < 0) {
++        return NULL;
++    }
++
+     size = sizeof(struct sockaddr_in6) + 16;
+     buf = PyBytes_FromStringAndSize(NULL, size*2);
+     if (!buf)
+@@ -1467,6 +1474,10 @@ _overlapped_Overlapped_ConnectEx_impl(OverlappedObject *self,
+         return NULL;
+     }
+ 
++    if (initialize_function_pointers() < 0) {
++        return NULL;
++    }
++
+     Length = sizeof(AddressBuf);
+     Length = parse_address(AddressObj, Address, Length);
+     if (Length < 0)
+@@ -1513,6 +1524,10 @@ _overlapped_Overlapped_DisconnectEx_impl(OverlappedObject *self,
+         return NULL;
+     }
+ 
++    if (initialize_function_pointers() < 0) {
++        return NULL;
++    }
++
+     self->type = TYPE_DISCONNECT;
+     self->handle = Socket;
+ 
+@@ -1562,6 +1577,10 @@ _overlapped_Overlapped_TransmitFile_impl(OverlappedObject *self,
+         return NULL;
+     }
+ 
++    if (initialize_function_pointers() < 0) {
++        return NULL;
++    }
++
+     self->type = TYPE_TRANSMIT_FILE;
+     self->handle = Socket;
+     self->overlapped.Offset = offset;
+@@ -2050,10 +2069,6 @@ overlapped_exec(PyObject *module)
+ 
+     Py_DECREF(socket_module);
+ 
+-    if (initialize_function_pointers() < 0) {
+-        return -1;
+-    }
+-
+     PyTypeObject *overlapped_type = (PyTypeObject *)PyType_FromModuleAndSpec(
+         module, &overlapped_type_spec, NULL);
+     if (overlapped_type == NULL) {
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-131131.Xq7oLz.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-131131.Xq7oLz.rst
+new file mode 100644
+index 00000000000..8ae239470cd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-131131.Xq7oLz.rst
+@@ -0,0 +1 @@
++The :mod:`!_overlapped` module (and therefore :mod:`asyncio`) can now be imported when sockets cannot be created, for example in Windows Safe Mode. The socket extension function pointers are now initialized on first use.

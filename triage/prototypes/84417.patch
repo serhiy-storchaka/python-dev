@@ -1,0 +1,52 @@
+diff --git a/Lib/_strptime.py b/Lib/_strptime.py
+index a83d0a6f344..80153d94505 100644
+--- a/Lib/_strptime.py
++++ b/Lib/_strptime.py
+@@ -523,14 +523,12 @@ def _calc_julian_from_U_or_W(year, week_of_year, day_of_week, week_starts_Mon):
+     if not week_starts_Mon:
+         first_weekday = (first_weekday + 1) % 7
+         day_of_week = (day_of_week + 1) % 7
+-    # Need to watch out for a week 0 (when the first day of the year is not
+-    # the same as that specified by %U or %W).
++    # Week 0 contains the days preceding the first week start day.  It is
++    # always the week before week 1, even if it has no days in this year
++    # (when the year starts on the week start day).
+     week_0_length = (7 - first_weekday) % 7
+-    if week_of_year == 0:
+-        return 1 + day_of_week - first_weekday
+-    else:
+-        days_to_week = week_0_length + (7 * (week_of_year - 1))
+-        return 1 + days_to_week + day_of_week
++    days_to_week = week_0_length + (7 * (week_of_year - 1))
++    return 1 + days_to_week + day_of_week
+ 
+ 
+ def _strptime(data_string, format="%a %b %d %H:%M:%S %Y"):
+diff --git a/Lib/test/test_strptime.py b/Lib/test/test_strptime.py
+index d70837ea63f..7e2dd5d6ab3 100644
+--- a/Lib/test/test_strptime.py
++++ b/Lib/test/test_strptime.py
+@@ -873,6 +873,16 @@ def check(value, format, *expected):
+         check('2009 0 6', '%Y %W %w', 2009, 1, 3, 0, 0, 0, 5, 3)
+         check('2009 1 7', '%G %V %u', 2009, 1, 4, 0, 0, 0, 6, 4)
+ 
++        # gh-84417: week 0 of a year starting on the first day of the week
++        # is the last week of the previous year, not an alias of week 1.
++        check('2024 0 1', '%Y %W %w', 2023, 12, 25, 0, 0, 0, 0, 359)
++        check('2024 0 3', '%Y %W %w', 2023, 12, 27, 0, 0, 0, 2, 361)
++        check('2024 0 0', '%Y %W %w', 2023, 12, 31, 0, 0, 0, 6, 365)
++        check('2024 1 1', '%Y %W %w', 2024, 1, 1, 0, 0, 0, 0, 1)
++        check('2023 0 0', '%Y %U %w', 2022, 12, 25, 0, 0, 0, 6, 359)
++        check('2023 0 6', '%Y %U %w', 2022, 12, 31, 0, 0, 0, 5, 365)
++        check('2023 1 0', '%Y %U %w', 2023, 1, 1, 0, 0, 0, 6, 1)
++
+ 
+ class CacheTests(unittest.TestCase):
+     """Test that caching works properly."""
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84417.Wk0aLs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84417.Wk0aLs.rst
+new file mode 100644
+index 00000000000..56689b87d0e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84417.Wk0aLs.rst
+@@ -0,0 +1 @@
++Fix :func:`time.strptime` and :meth:`datetime.datetime.strptime` for week 0 (``%U`` or ``%W``) of a year that starts on the first day of the week: it is now the last week of the previous year instead of an alias of week 1.

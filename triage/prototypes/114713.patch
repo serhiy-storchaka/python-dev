@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_zoneinfo/test_zoneinfo.py b/Lib/test/test_zoneinfo/test_zoneinfo.py
+index 6656d7c1dc2..3bce8908304 100644
+--- a/Lib/test/test_zoneinfo/test_zoneinfo.py
++++ b/Lib/test/test_zoneinfo/test_zoneinfo.py
+@@ -252,6 +252,11 @@ def test_bad_keys_paths(self):
+             with self.assertRaises(ValueError):
+                 self.klass(bad_key)
+ 
++        # gh-114713: the key is shown with repr(), so that an empty key is
++        # visible in the error message.
++        with self.assertRaisesRegex(ValueError, "got: ''$"):
++            self.klass("")
++
+     def test_bad_zones(self):
+         bad_zones = [
+             b"",  # Empty file
+diff --git a/Lib/zoneinfo/_tzpath.py b/Lib/zoneinfo/_tzpath.py
+index 7b6396444fd..6fe996b8780 100644
+--- a/Lib/zoneinfo/_tzpath.py
++++ b/Lib/zoneinfo/_tzpath.py
+@@ -92,7 +92,7 @@ def find_tzfile(key):
+ def _validate_tzfile_path(path, _base=_TEST_PATH):
+     if os.path.isabs(path):
+         raise ValueError(
+-            f"ZoneInfo keys may not be absolute paths, got: {path}"
++            f"ZoneInfo keys may not be absolute paths, got: {path!r}"
+         )
+ 
+     # We only care about the kinds of path normalizations that would change the
+@@ -102,13 +102,13 @@ def _validate_tzfile_path(path, _base=_TEST_PATH):
+     new_path = os.path.normpath(path)
+     if len(new_path) != len(path):
+         raise ValueError(
+-            f"ZoneInfo keys must be normalized relative paths, got: {path}"
++            f"ZoneInfo keys must be normalized relative paths, got: {path!r}"
+         )
+ 
+     resolved = os.path.normpath(os.path.join(_base, new_path))
+     if not resolved.startswith(_base):
+         raise ValueError(
+-            f"ZoneInfo keys must refer to subdirectories of TZPATH, got: {path}"
++            f"ZoneInfo keys must refer to subdirectories of TZPATH, got: {path!r}"
+         )
+ 
+     # load_tzdata() joins the last "/"-separated component of the key to the
+@@ -119,7 +119,7 @@ def _validate_tzfile_path(path, _base=_TEST_PATH):
+         drive, root, _ = os.path.splitroot(component)
+         if drive or root:
+             raise ValueError(
+-                f"ZoneInfo keys must not contain drives or roots, got: {path}"
++                f"ZoneInfo keys must not contain drives or roots, got: {path!r}"
+             )
+ 
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-114713.Kp3vRb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-114713.Kp3vRb.rst
+new file mode 100644
+index 00000000000..39e79b4dad7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-114713.Kp3vRb.rst
+@@ -0,0 +1,2 @@
++Error messages for invalid :class:`zoneinfo.ZoneInfo` keys now show the key
++with :func:`repr`, so that an empty key is visible.

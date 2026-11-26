@@ -1,0 +1,41 @@
+diff --git a/Lib/email/_header_value_parser.py b/Lib/email/_header_value_parser.py
+index f396f4f9b32..8b4c66d66a6 100644
+--- a/Lib/email/_header_value_parser.py
++++ b/Lib/email/_header_value_parser.py
+@@ -2960,7 +2960,9 @@ def _refold_with_ew(parse_tree, lines, maxlen, encoding, *, policy):
+                         if len(encoded_part) > maxlen - len(lines[-1]):
+                             # But not on this one, so start a new one.
+                             newline = _steal_trailing_WSP_if_exists(lines)
+-                            # XXX what if encoded_part has no leading FWS?
++                            if not newline and not encoded_part[:1].isspace():
++                                # A folded line must start with whitespace.
++                                newline = ' '
+                             lines.append(newline)
+                         lines[-1] += encoded_part
+                         last_word_is_ew = False
+diff --git a/Lib/test/test_email/test__header_value_parser.py b/Lib/test/test_email/test__header_value_parser.py
+index 26e9249ba9e..9889b48d50f 100644
+--- a/Lib/test/test_email/test__header_value_parser.py
++++ b/Lib/test/test_email/test__header_value_parser.py
+@@ -3309,6 +3309,14 @@ def test_address_list_with_unicode_names(self):
+             '=?utf-8?q?H=C3=BCbsch?= Kaktus <beautiful@example.com>,\n'
+                 ' =?utf-8?q?bei=C3=9Ft_bei=C3=9Ft?= <biter@example.com>\n')
+ 
++    def test_address_list_with_unicode_names_no_space_after_comma(self):
++        # gh-89714: a folded line must start with whitespace.
++        self._test(parser.get_address_list(
++            'Ab Ć<abc@def.com>,Ab Ć<abc@def.com>,'
++                'Ab Ć<abc@def.com>,Ab Ć<abc@def.com>')[0],
++            'Ab =?utf-8?q?=C4=86?=<abc@def.com>,Ab =?utf-8?q?=C4=86?=<abc@def.com>,\n'
++                ' Ab =?utf-8?q?=C4=86?=<abc@def.com>,Ab =?utf-8?q?=C4=86?=<abc@def.com>\n')
++
+     def test_address_list_with_unicode_names_in_quotes(self):
+         self._test(parser.get_address_list(
+             '"Hübsch Kaktus" <beautiful@example.com>, '
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89714.Fh7wSp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89714.Fh7wSp.rst
+new file mode 100644
+index 00000000000..a8b3701410c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89714.Fh7wSp.rst
+@@ -0,0 +1 @@
++Fix folding of structured :mod:`email` headers containing non-ASCII text when there is no whitespace at the folding point, which produced an invalid header or raised :exc:`~email.errors.HeaderWriteError`.

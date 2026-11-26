@@ -1,0 +1,54 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..be79190015b 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -949,7 +949,14 @@ def getmodule(object, _filename=None):
+         return sys.modules.get(modulesbyfile[file])
+     # Update the filename to module name cache and check yet again
+     # Copy sys.modules in order to cope with changes while iterating
+-    for modname, module in sys.modules.copy().items():
++    modules = sys.modules.copy()
++    # Forget modules which were removed from sys.modules, so that the
++    # caches do not grow without bound.
++    for modname in [m for m in _filesbymodname if m not in modules]:
++        del _filesbymodname[modname]
++    for f in [f for f, m in modulesbyfile.items() if m not in modules]:
++        del modulesbyfile[f]
++    for modname, module in modules.items():
+         if ismodule(module) and hasattr(module, '__file__'):
+             f = module.__file__
+             if f == _filesbymodname.get(modname, None):
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..753fd7d8063 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -916,6 +916,22 @@ def test_getmodule(self):
+         # Check filename override
+         self.assertEqual(inspect.getmodule(None, modfile), mod)
+ 
++    def test_getmodule_cache_bounded(self):
++        # gh-116804: modules removed from sys.modules are evicted from
++        # the getmodule() caches.
++        code = compile('0', '/nonexistent/gh116804.py', 'eval')
++        for i in range(10):
++            name = f'gh116804_{i}'
++            m = types.ModuleType(name)
++            m.__file__ = f'/nonexistent/{name}.py'
++            with support.swap_item(sys.modules, name, m):
++                self.assertIsNone(inspect.getmodule(code))
++        inspect.getmodule(code)
++        self.assertFalse(any(name.startswith('gh116804_')
++                             for name in inspect._filesbymodname))
++        self.assertFalse(any(name.startswith('gh116804_')
++                             for name in inspect.modulesbyfile.values()))
++
+     def test_getmodule_file_not_found(self):
+         # See bpo-45406
+         def _getabsfile(obj, _filename):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-116804.Lq7mZc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-116804.Lq7mZc.rst
+new file mode 100644
+index 00000000000..7eed0ce8737
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-116804.Lq7mZc.rst
+@@ -0,0 +1 @@
++The caches used by :func:`inspect.getmodule` no longer grow without bound: modules removed from :data:`sys.modules` are now evicted.

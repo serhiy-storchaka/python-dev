@@ -1,0 +1,631 @@
+<title>CPython Issue Triage: Close as completed — c-api</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — c-api</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">145</span> interpreter-core</a><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-extension-modules.html"><span class="n">32</span> extension-modules</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">260</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="c-api">c-api (27)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (3)</option><option value="docs">docs (8)</option><option value="feature">feature (15)</option><option value="meta">meta (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">27</span></h2><details class="t" id="gh-140550" data-s="#140550 implement pep 793 – pymodexport type-feature interpreter-core topic-c-api  c-api feature implemented (3.15.0a2; 589a03a8ce6, gh-pr 140556; docs, what&#x27;s new and xxlimited follow-ups merged and backported to 3.15)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140550</span><span class="yr">2025</span><span class="ti">Implement PEP 793 – PyModExport</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.15.0a2; <a class="h" href="https://github.com/python/cpython/commit/589a03a8ce6">589a03a8ce</a>, <a href="https://github.com/python/cpython/pull/140556">PR <a class="h" href="https://github.com/python/cpython/issues/140556">#140556</a></a>; docs, What's New and xxlimited follow-ups merged and backported to 3.15)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140550">Open issue #140550</a> · opened 2025-10-24 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a2; <a class="h" href="https://github.com/python/cpython/commit/589a03a8ce6">589a03a8ce</a>, <a href="https://github.com/python/cpython/pull/140556">PR <a class="h" href="https://github.com/python/cpython/issues/140556">#140556</a></a>; docs, What's New and xxlimited follow-ups merged and backported to 3.15)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/importdl.c, Objects/moduleobject.c (PyModExport, PyModule_FromSlotsAndSpec)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git log; all mandatory checklist items ticked)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140556">#140556</a>, <a class="h" href="https://github.com/python/cpython/issues/141056">#141056</a>, <a class="h" href="https://github.com/python/cpython/issues/141197">#141197</a>, <a class="h" href="https://github.com/python/cpython/issues/141519">#141519</a>, <a class="h" href="https://github.com/python/cpython/issues/142583">#142583</a>, <a class="h" href="https://github.com/python/cpython/issues/142827">#142827</a>, <a class="h" href="https://github.com/python/cpython/issues/144340">#144340</a>, <a class="h" href="https://github.com/python/cpython/issues/149397">#149397</a>, <a class="h" href="https://github.com/python/cpython/issues/151661">#151661</a>, <a class="h" href="https://github.com/python/cpython/issues/157493">#157493</a>, <a class="h" href="https://github.com/python/cpython/issues/157539">#157539</a> (+3.15 backports) merged; <a class="h" href="https://github.com/python/cpython/issues/141349">#141349</a> merged (<a class="h" href="https://github.com/python/cpython/issues/141169">gh-141169</a>); <a class="h" href="https://github.com/python/cpython/issues/141511">#141511</a> open: optional stretch goal (test_cext still defines both PyInit_ and PyModExport_ deliberately), still applicable
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +3.15 (feature landed in 3.15)
+</li>
+<li><span class="k">Suggested action</span> PEP 793 is implemented in 3.15. Only optional stretch goals remain (load the DLL once, no <code>spec.name</code> requirement, non-static Py_mod_methods, PyModule_GetStateWithToken, <a class="h" href="https://github.com/python/cpython/issues/141511">#141511</a>); suggest closing as completed and moving those to a new issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140556">PR #140556</a> merged: gh-140550: Initial implementation of PEP 793 – PyModExport</li><li><a href="https://github.com/python/cpython/pull/141056">PR #141056</a> merged: gh-140550: Run make regen-limited-abi</li><li><a href="https://github.com/python/cpython/pull/141197">PR #141197</a> merged: gh-140550: PEP 793 reference documentation</li><li><a href="https://github.com/python/cpython/pull/141349">PR #141349</a> merged: gh-141169: Re-raise exception from findfuncptr</li><li><a href="https://github.com/python/cpython/pull/141511">PR #141511</a> open: gh-140550: Remove PyInit function from test_cext</li><li><a href="https://github.com/python/cpython/pull/141519">PR #141519</a> merged: gh-140550: Use a bool for the Py_mod_gil value</li><li><a href="https://github.com/python/cpython/pull/142583">PR #142583</a> merged: gh-140550: Correct error message for PyModExport (PEP 793) hook</li><li><a href="https://github.com/python/cpython/pull/142827">PR #142827</a> merged: gh-140550: Update xxlimited with 3.15 limited API &amp; PEP 697</li><li><a href="https://github.com/python/cpython/pull/144340">PR #144340</a> merged: gh-140550: allow slots that repeat information from PyModuleDef</li><li><a href="https://github.com/python/cpython/pull/149397">PR #149397</a> merged: gh-140550: Single What&#x27;s New highlight for PEPs 793, 803 and 820</li><li><a href="https://github.com/python/cpython/pull/149785">PR #149785</a> merged: [3.15] gh-140550: Update xxlimited with 3.15 limited API (GH-142827)</li><li><a href="https://github.com/python/cpython/pull/151661">PR #151661</a> merged: gh-140550: Docs notes for PEP 793</li><li><a href="https://github.com/python/cpython/pull/152064">PR #152064</a> merged: [3.15] gh-140550: Docs additions &amp; fixups for PEP 793 (GH-151661)</li><li><a href="https://github.com/python/cpython/pull/157493">PR #157493</a> merged: gh-140550: Enable limited C API tests on Free Threading in test_cext</li><li><a href="https://github.com/python/cpython/pull/157494">PR #157494</a> merged: [3.15] gh-140550: Fix PyABIInfo_VAR macro: avoid &quot;;&quot;</li><li><a href="https://github.com/python/cpython/pull/157539">PR #157539</a> merged: gh-140550: Fix PyABIInfo_VAR macro: avoid &quot;;&quot;</li><li><a href="https://github.com/python/cpython/pull/157560">PR #157560</a> merged: [3.15] gh-140550: Enable limited C API tests on Free Threading in test_cext (GH-157493)</li></ul></div></details><details class="t" id="gh-133644" data-s="#133644 remove deprecated c api objects slated for removal in 3.15 interpreter-core topic-c-api 3.15  c-api meta implemented (3.15: a2c4467d060 pyimport_importmodulenoblock, a5e05623507 pyweakref_getobject, 5044e85265d py_get* getters; the deferred items were removed on main for 3.16 under gh-158001: 7242fea93c1 global config variables, a5a4659548e py_setprogramname/pysys_setargv*)" data-a="c-api" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133644</span><span class="yr">2025</span><span class="ti">Remove deprecated C API objects slated for removal in 3.15</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">meta · C-API</span> IMPLEMENTED (3.15: <a class="h" href="https://github.com/python/cpython/commit/a2c4467d060">a2c4467d06</a> PyImport_ImportModuleNoBlock, <a class="h" href="https://github.com/python/cpython/commit/a5e05623507">a5e0562350</a> PyWeakref_GetObject, <a class="h" href="https://github.com/python/cpython/commit/5044e85265d">5044e85265</a> Py_Get* getters; the deferred items were removed on m…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133644">Open issue #133644</a> · opened 2025-05-08 · <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15: <a class="h" href="https://github.com/python/cpython/commit/a2c4467d060">a2c4467d06</a> PyImport_ImportModuleNoBlock, <a class="h" href="https://github.com/python/cpython/commit/a5e05623507">a5e0562350</a> PyWeakref_GetObject, <a class="h" href="https://github.com/python/cpython/commit/5044e85265d">5044e85265</a> Py_Get* getters; the deferred items were removed on main for 3.16 under <a class="h" href="https://github.com/python/cpython/issues/158001">gh-158001</a>: <a class="h" href="https://github.com/python/cpython/commit/7242fea93c1">7242fea93c</a> global config variables, <a class="h" href="https://github.com/python/cpython/commit/a5a4659548e">a5a4659548</a> Py_SetProgramName/PySys_SetArgv*)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> C-API · Include/
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git log; 3.15 branch still has global config vars and PySys_SetArgv*, main does not)
+</li>
+<li><span class="k">Cause</span> n/a (tracker)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133654">#133654</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/158001">gh-158001</a> work); <a class="h" href="https://github.com/python/cpython/issues/133655">#133655</a>, <a class="h" href="https://github.com/python/cpython/issues/133657">#133657</a>, <a class="h" href="https://github.com/python/cpython/issues/133661">#133661</a>, <a class="h" href="https://github.com/python/cpython/issues/133665">#133665</a>, <a class="h" href="https://github.com/python/cpython/issues/133749">#133749</a> (+backports) merged; <a class="h" href="https://github.com/python/cpython/issues/136277">#136277</a> open: obsolete (PySys_SetArgv* already removed on main by <a class="h" href="https://github.com/python/cpython/commit/a5a4659548e">a5a4659548</a>); <a class="h" href="https://github.com/python/cpython/issues/154759">#154759</a> open: tracked under <a class="h" href="https://github.com/python/cpython/issues/154757">gh-154757</a> (3.16 removals), Py_UNICODE_WIDE proposed for soft deprecation instead (capi-workgroup/decisions#99)
+</li>
+<li><span class="k">Prototype</span> none (tracker)
+</li>
+<li><span class="k">Labels</span> -3.15 (3.15 is released; work moved to 3.16 trackers)
+</li>
+<li><span class="k">Suggested action</span> All 3.15 removals landed; the deferred ones (global config vars, PySys_SetArgv*) were removed in 3.16 via <a class="h" href="https://github.com/python/cpython/issues/158001">gh-158001</a>, and Py_UNICODE is tracked in <a class="h" href="https://github.com/python/cpython/issues/154757">gh-154757</a>. Close as completed and close <a class="h" href="https://github.com/python/cpython/issues/136277">#136277</a> as superseded.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133654">PR #133654</a> closed: gh-133644: remove deprecated global configuration variables</li><li><a href="https://github.com/python/cpython/pull/133655">PR #133655</a> merged: gh-133644: remove deprecated `PyImport_ImportModuleNoBlock`</li><li><a href="https://github.com/python/cpython/pull/133657">PR #133657</a> merged: gh-133644: remove `PyWeakref_GetObject` and `PyWeakref_GET_OBJECT`</li><li><a href="https://github.com/python/cpython/pull/133661">PR #133661</a> merged: gh-133644: remove deprecated Python initialization getter functions</li><li><a href="https://github.com/python/cpython/pull/133665">PR #133665</a> merged: gh-133644: Avoid deprecated Py_SetProgramName() in _testembed.c</li><li><a href="https://github.com/python/cpython/pull/133749">PR #133749</a> merged: gh-133644: update `Py_InteractiveFlag` deprecation notice</li><li><a href="https://github.com/python/cpython/pull/133751">PR #133751</a> merged: [3.14] gh-133644: update `Py_InteractiveFlag` deprecation notice (GH-133749)</li><li><a href="https://github.com/python/cpython/pull/133752">PR #133752</a> merged: [3.13] gh-133644: update `Py_InteractiveFlag` deprecation notice (GH-133749)</li><li><a href="https://github.com/python/cpython/pull/136277">PR #136277</a> open: gh-133644: Remove `PySys_SetArgv*` for 3.15</li><li><a href="https://github.com/python/cpython/pull/154759">PR #154759</a> open: gh-154757: Remove the deprecated Py_UNICODE type</li></ul></div></details><details class="t" id="gh-133161" data-s="#133161 it is awkward to check whether an obj is of a particular heap type (defined in an extension module) type-feature topic-c-api  c-api feature implemented (3.14; 646f16bdeed, gh-pr 124163: `py_tp_token` + `pytype_getbasebytoken()`, which returns 1/0 without setting an exception when not found)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133161</span><span class="yr">2025</span><span class="ti">It is awkward to check whether an obj is of a particular heap type (defined in an extension module)</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/646f16bdeed">646f16bdee</a>, <a href="https://github.com/python/cpython/pull/124163">PR <a class="h" href="https://github.com/python/cpython/issues/124163">#124163</a></a>: <code>Py_tp_token</code> + <code>PyType_GetBaseByToken()</code>, which returns 1/0 without setting an exception when not found)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133161">Open issue #133161</a> · opened 2025-04-29 · <span class="lbl">type-feature</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/646f16bdeed">646f16bdee</a>, <a href="https://github.com/python/cpython/pull/124163">PR <a class="h" href="https://github.com/python/cpython/issues/124163">#124163</a></a>: <code>Py_tp_token</code> + <code>PyType_GetBaseByToken()</code>, which returns 1/0 without setting an exception when not found)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Objects/typeobject.c PyType_GetBaseByToken
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +3.14; close as completed
+</li>
+<li><span class="k">Suggested action</span> As answered in the thread, 3.14 provides <code>{Py_tp_token, Py_TP_USE_SPEC}</code> and <code>PyType_GetBaseByToken(Py_TYPE(obj), &amp;spec, NULL)</code>, which returns 0 (no exception) when the type does not match. A follow-up could mention it in Doc/howto/isolating-extensions.rst (only the abi3t migration guide mentions it now) and use it in arraymodule.c.
+</li></ul></div></details><details class="t" id="gh-131267" data-s="#131267 clarify the purpose of the pygilstate api and identify better alternatives docs topic-c-api 3.12 3.13 3.14 docs issues (todo) c-api docs docs-fixed (3.15; 2b7c28a4406, gh-149116 (pep 788), 2026-05-06, plus af6b3b825f3, gh-131087)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#131267</span><span class="yr">2025</span><span class="ti">Clarify the Purpose of the PyGILState API and Identify Better Alternatives</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a class="h" href="https://github.com/python/cpython/issues/149116">gh-149116</a> (PEP 788), 2026-05-06, plus <a class="h" href="https://github.com/python/cpython/commit/af6b3b825f3">af6b3b825f</a>, <a class="h" href="https://github.com/python/cpython/issues/131087">gh-131087</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131267">Open issue #131267</a> · opened 2025-03-14 · <span class="lbl">docs</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a class="h" href="https://github.com/python/cpython/issues/149116">gh-149116</a> (PEP 788), 2026-05-06, plus <a class="h" href="https://github.com/python/cpython/commit/af6b3b825f3">af6b3b825f</a>, <a class="h" href="https://github.com/python/cpython/issues/131087">gh-131087</a>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/threads.rst (GIL-state APIs)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main Doc/c-api/threads.rst
+</li>
+<li><span class="k">Cause</span> The docs now have a "GIL-state APIs" (legacy) section explaining the limitations (subinterpreters, finalization hangs), <code>PyGILState_Ensure</code>/<code>Release</code> are marked <code>soft-deprecated:: 3.15</code> and point to <code>PyThreadState_Ensure()</code>/<code>PyThreadState_EnsureFromView()</code>; <a class="h" href="https://github.com/python/cpython/issues/131087">gh-131087</a> improved the foreign-thread guidance.
+</li>
+<li><span class="k">Linked PRs</span> none listed (related: <a class="h" href="https://github.com/python/cpython/issues/131087">gh-131087</a> merged, <a class="h" href="https://github.com/python/cpython/issues/149116">gh-149116</a> merged)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.12 -3.13 -3.14 (the 3.15 docs carry the fix); project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> The PEP 788 implementation (<a class="h" href="https://github.com/python/cpython/issues/149116">gh-149116</a>, 3.15) rewrote this section: the <code>PyGILState_*</code> APIs are documented as legacy and soft-deprecated, with links to <code>PyThreadState_Ensure()</code>/<code>PyThreadState_EnsureFromView()</code>. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-131265" data-s="#131265 deprecate and then remove pygilstate_getthisthreadstate() type-feature interpreter-core topic-c-api  c-api feature implemented (3.15; soft deprecation by pep 788, 2b7c28a4406, gh-149116)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#131265</span><span class="yr">2025</span><span class="ti">Deprecate and Then Remove PyGILState_GetThisThreadState()</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.15; soft deprecation by PEP 788, <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">GH-149116</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131265">Open issue #131265</a> · opened 2025-03-14 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; soft deprecation by PEP 788, <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">GH-149116</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/threads.rst PyGILState_GetThisThreadState
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/c-api/threads.rst on main: "soft-deprecated:: 3.15, use PyThreadState_Get or PyThreadState_GetUnchecked")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok; close as completed
+</li>
+<li><span class="k">Suggested action</span> PEP 788 (3.15, <a href="https://github.com/python/cpython/pull/149116">GH-149116</a>) soft-deprecated <code>PyGILState_GetThisThreadState()</code> in favour of <code>PyThreadState_Get()</code>/<code>PyThreadState_GetUnchecked()</code>. Removal is not planned for a soft-deprecated API, so this can be closed as completed.
+</li></ul></div></details><details class="t" id="gh-130931" data-s="#130931 cython cannot use &quot;pycore_frame.h&quot; in py3.14a4 topic-c-api triaged  c-api bug fixed (3.14.0a7; 5c44d7d99c4, gh-pr 131249, 2025-03-19; plus b8367e7cf3d, gh-pr 131396)" data-a="c-api" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130931</span><span class="yr">2025</span><span class="ti">Cython cannot use &quot;pycore_frame.h&quot; in Py3.14a4</span><span class="bd"></span><span class="vd"><span class="ty">bug · C-API</span> FIXED (3.14.0a7; <a class="h" href="https://github.com/python/cpython/commit/5c44d7d99c4">5c44d7d99c</a>, <a href="https://github.com/python/cpython/pull/131249">PR <a class="h" href="https://github.com/python/cpython/issues/131249">#131249</a></a>, 2025-03-19; plus <a class="h" href="https://github.com/python/cpython/commit/b8367e7cf3d">b8367e7cf3</a>, <a href="https://github.com/python/cpython/pull/131396">PR <a class="h" href="https://github.com/python/cpython/issues/131396">#131396</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130931">Open issue #130931</a> · opened 2025-03-06 · <span class="lbl">topic-C-API</span> <span class="lbl">triaged</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a7; <a class="h" href="https://github.com/python/cpython/commit/5c44d7d99c4">5c44d7d99c</a>, <a href="https://github.com/python/cpython/pull/131249">PR <a class="h" href="https://github.com/python/cpython/issues/131249">#131249</a></a>, 2025-03-19; plus <a class="h" href="https://github.com/python/cpython/commit/b8367e7cf3d">b8367e7cf3</a>, <a href="https://github.com/python/cpython/pull/131396">PR <a class="h" href="https://github.com/python/cpython/issues/131396">#131396</a></a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> C-API · Include/internal/pycore_interpframe.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> pycore_frame.h pulled in C99/C++20-only constructs via pycore_stackref.h; the interpreter-frame parts were split into pycore_interpframe.h and pycore_typedefs.h.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131249">#131249</a> merged (fixed it), <a class="h" href="https://github.com/python/cpython/issues/131396">#131396</a> merged (fixed it), <a class="h" href="https://github.com/python/cpython/issues/135892">#135892</a> merged (related cleanup); <a class="h" href="https://github.com/python/cpython/issues/131246">#131246</a>, <a class="h" href="https://github.com/python/cpython/issues/131252">#131252</a> closed
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.14; close as completed
+</li>
+<li><span class="k">Suggested action</span> The original problem was fixed in 3.14.0a7 (<a href="https://github.com/python/cpython/pull/131249">GH-131249</a>, <a href="https://github.com/python/cpython/pull/131396">GH-131396</a>), as noted in the last comments. The remaining idea (a public API to add a traceback entry/push an extension frame, see the 2025-03-20 comments) should get its own feature issue; then this can be closed as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131246">PR #131246</a> closed: gh-118720: Add PyFrame_SetLineNumber() function</li><li><a href="https://github.com/python/cpython/pull/131249">PR #131249</a> merged: gh-130931: Add pycore_interpframe.h internal header</li><li><a href="https://github.com/python/cpython/pull/131252">PR #131252</a> closed: gh-130931: Add PyFrame_SetBack() function</li><li><a href="https://github.com/python/cpython/pull/131396">PR #131396</a> merged: gh-130931: Add pycore_typedefs.h internal header</li><li><a href="https://github.com/python/cpython/pull/135892">PR #135892</a> merged:  gh-135906: Use _PyObject_CAST in internal CPython headers</li></ul></div></details><details class="t" id="gh-124872" data-s="#124872 replace context enter and exit events with single &quot;context switched&quot; event type-feature interpreter-core  c-api feature implemented (3.14.0a2; bee112a94d6, gh-pr 125532, 2024-10-16)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124872</span><span class="yr">2024</span><span class="ti">Replace context enter and exit events with single &quot;context switched&quot; event</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/bee112a94d6">bee112a94d</a>, <a href="https://github.com/python/cpython/pull/125532">PR <a class="h" href="https://github.com/python/cpython/issues/125532">#125532</a></a>, 2024-10-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124872">Open issue #124872</a> · opened 2024-10-01 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/bee112a94d6">bee112a94d</a>, <a href="https://github.com/python/cpython/pull/125532">PR <a class="h" href="https://github.com/python/cpython/issues/125532">#125532</a></a>, 2024-10-16)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/context.c, Include/cpython/context.h (PyContext_AddWatcher)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.14 have only <code>Py_CONTEXT_SWITCHED</code>, emitted from <code>context_switched()</code> after enter/exit)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/125532">#125532</a> merged: implemented it (re-land of <a class="h" href="https://github.com/python/cpython/issues/124776">#124776</a>, which was reverted by <a class="h" href="https://github.com/python/cpython/commit/d3c82b9cced">d3c82b9cce</a>); <a class="h" href="https://github.com/python/cpython/issues/124737">#124737</a>, <a class="h" href="https://github.com/python/cpython/issues/124773">#124773</a>, <a class="h" href="https://github.com/python/cpython/issues/124774">#124774</a>, <a class="h" href="https://github.com/python/cpython/issues/125233">#125233</a>, <a class="h" href="https://github.com/python/cpython/issues/125285">#125285</a> merged: supporting changes; <a class="h" href="https://github.com/python/cpython/issues/124741">#124741</a> open (back up exception before calling the callback): not required for this issue, a separate robustness change that still applies (callbacks are called without saving the current exception); <a class="h" href="https://github.com/python/cpython/issues/125638">#125638</a> open (mark default context as entered): separate follow-up, main still passes <code>None</code> when <code>ts-&gt;context</code> is NULL
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The "switched" event replaced enter/exit in <a class="h" href="https://github.com/python/cpython/issues/125532">gh-125532</a> and shipped in 3.14. Close as completed; <a class="h" href="https://github.com/python/cpython/issues/124741">gh-124741</a> and <a class="h" href="https://github.com/python/cpython/issues/125638">gh-125638</a> are independent follow-ups and could get their own issues if still wanted.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124737">PR #124737</a> merged: gh-124872: Change PyContext_WatchCallback to take PyObject</li><li><a href="https://github.com/python/cpython/pull/124741">PR #124741</a> open: gh-124872: Back up exception before calling PyContext_WatchCallback</li><li><a href="https://github.com/python/cpython/pull/124773">PR #124773</a> merged: gh-124872: Refine contextvars documentation</li><li><a href="https://github.com/python/cpython/pull/124774">PR #124774</a> merged: gh-124872: Move PyThreadState to first argument for consistency</li><li><a href="https://github.com/python/cpython/pull/124776">PR #124776</a> merged: gh-124872: Replace enter/exit events with &quot;switched&quot;</li><li><a href="https://github.com/python/cpython/pull/125233">PR #125233</a> merged: [3.13] gh-124872: Refine contextvars documentation (GH-124773)</li><li><a href="https://github.com/python/cpython/pull/125285">PR #125285</a> merged: gh-124872: Rename blurb file to reference the correct issue</li><li><a href="https://github.com/python/cpython/pull/125532">PR #125532</a> merged: gh-124872: Replace enter/exit events with &quot;switched&quot;</li><li><a href="https://github.com/python/cpython/pull/125638">PR #125638</a> open: gh-124872: Mark the thread&#x27;s default context as entered</li></ul></div></details><details class="t" id="gh-116809" data-s="#116809 _pyerr_chainexceptions1 no longer avallable to extension modules in python 3.13 alpha headers type-bug topic-c-api 3.13 3.14  c-api bug fixed (3.13.0a6; 5e0a070dfe3, gh-pr 116900, 2024-03-16)" data-a="c-api" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116809</span><span class="yr">2024</span><span class="ti">_PyErr_ChainExceptions1 no longer avallable to extension modules in Python 3.13 alpha headers</span><span class="bd"></span><span class="vd"><span class="ty">bug · C-API</span> FIXED (3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/5e0a070dfe3">5e0a070dfe</a>, <a href="https://github.com/python/cpython/pull/116900">PR <a class="h" href="https://github.com/python/cpython/issues/116900">#116900</a></a>, 2024-03-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116809">Open issue #116809</a> · opened 2024-03-14 · <span class="lbl">type-bug</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/5e0a070dfe3">5e0a070dfe</a>, <a href="https://github.com/python/cpython/pull/116900">PR <a class="h" href="https://github.com/python/cpython/issues/116900">#116900</a></a>, 2024-03-16)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> C-API · Include/cpython/pyerrors.h (_PyErr_ChainExceptions1)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (the declaration is in Include/cpython/pyerrors.h on 3.13, 3.14, 3.15, main)
+</li>
+<li><span class="k">Cause</span> the function was moved to the internal C API in 3.13a1 (<a class="h" href="https://github.com/python/cpython/issues/106320">gh-106320</a>) and restored by <a href="https://github.com/python/cpython/pull/116900">GH-116900</a>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116900">#116900</a> merged: restored the function, fixing the reported regression
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.13 -3.14; +type-feature if kept open for a public API
+</li>
+<li><span class="k">Suggested action</span> <code>_PyErr_ChainExceptions1()</code> was restored in 3.13.0a6 (<a href="https://github.com/python/cpython/pull/116900">GH-116900</a>), so the regression is fixed. A public exception-chaining API was discussed, but its design is disputed (semantics, overwriting an existing context; PEP 490 was rejected). That should be a separate feature issue or a C API WG discussion. Suggest closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116900">PR #116900</a> merged: gh-116809: Restore removed _PyErr_ChainExceptions1() function</li></ul></div></details><details class="t" id="gh-102471" data-s="#102471 the c-api for python to c integer conversion is, to be frank, a mess. type-feature interpreter-core  c-api feature implemented (3.14; 4c6dca82925 gh-pr 120390 `pylong_{as,from}{int,uint}{32,64}`, 6446408d426 gh-pr 121339 pep 757 `pylong_export`/`pylongwriter`, plus `pylong_getsign`/`pylong_ispositive`/`isnegative`/`iszero`)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102471</span><span class="yr">2023</span><span class="ti">The C-API for Python to C integer conversion is, to be frank, a mess.</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/4c6dca82925">4c6dca8292</a> <a href="https://github.com/python/cpython/pull/120390">PR <a class="h" href="https://github.com/python/cpython/issues/120390">#120390</a></a> <code>PyLong_{As,From}{Int,UInt}{32,64}</code>, <a class="h" href="https://github.com/python/cpython/commit/6446408d426">6446408d42</a> <a href="https://github.com/python/cpython/pull/121339">PR <a class="h" href="https://github.com/python/cpython/issues/121339">#121339</a></a> PEP 757 <code>PyLong_Export</code>/<code>PyLongWriter</code>, plus `PyLong_…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102471">Open issue #102471</a> · opened 2023-03-06 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/4c6dca82925">4c6dca8292</a> <a href="https://github.com/python/cpython/pull/120390">PR <a class="h" href="https://github.com/python/cpython/issues/120390">#120390</a></a> <code>PyLong_{As,From}{Int,UInt}{32,64}</code>, <a class="h" href="https://github.com/python/cpython/commit/6446408d426">6446408d42</a> <a href="https://github.com/python/cpython/pull/121339">PR <a class="h" href="https://github.com/python/cpython/issues/121339">#121339</a></a> PEP 757 <code>PyLong_Export</code>/<code>PyLongWriter</code>, plus <code>PyLong_GetSign</code>/<code>PyLong_IsPositive</code>/<code>IsNegative</code>/<code>IsZero</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Objects/longobject.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/c-api/long.rst on main, all <code>versionadded:: 3.14</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121339">#121339</a>, <a class="h" href="https://github.com/python/cpython/issues/127925">#127925</a>, <a class="h" href="https://github.com/python/cpython/issues/128267">#128267</a>, <a class="h" href="https://github.com/python/cpython/issues/129338">#129338</a>, <a class="h" href="https://github.com/python/cpython/issues/129339">#129339</a> merged: PEP 757 implemented and decimal converted; <a class="h" href="https://github.com/python/cpython/issues/101685">#101685</a> merged (low-level opt-in API)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +topic-C-API -interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Everything requested here landed in 3.14: fixed-width conversions (<a class="h" href="https://github.com/python/cpython/issues/120390">gh-120390</a>), sign queries and the PEP 757 import/export API (<a class="h" href="https://github.com/python/cpython/issues/121339">gh-121339</a> and follow-ups). Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/101685">PR #101685</a> merged: GH-101291: Low level opt-in API for pylong</li><li><a href="https://github.com/python/cpython/pull/121339">PR #121339</a> merged: gh-102471, PEP 757: Add PyLong import and export API</li><li><a href="https://github.com/python/cpython/pull/127925">PR #127925</a> merged: gh-127937: convert decimal module to use import API for ints (PEP 757)</li><li><a href="https://github.com/python/cpython/pull/128267">PR #128267</a> merged: gh-102471: convert decimal module to use PyLong_Export API (PEP 757)</li><li><a href="https://github.com/python/cpython/pull/129338">PR #129338</a> merged: gh-102471: Credit Sergey B Kirpichev for PEP 757</li><li><a href="https://github.com/python/cpython/pull/129339">PR #129339</a> merged: gh-102471: Change PyLongWriter_Discard(NULL) to do nothing</li></ul></div></details><details class="t" id="gh-95707" data-s="#95707 support the use of the managed pre-header in  builtin classes. type-feature performance docs interpreter-core 3.12 3.13  c-api feature implemented (3.12/3.13; 0f733fffe8f, gh-96044, 3.12.0a1 docs; fc2cb86d210, gh-pr 108763, 3.13.0a1 public pyobject_visitmanageddict/clearmanageddict)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95707</span><span class="yr">2022</span><span class="ti">Support the use of the managed pre-header in  builtin classes.</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.12/3.13; <a class="h" href="https://github.com/python/cpython/commit/0f733fffe8f">0f733fffe8</a>, <a href="https://github.com/python/cpython/pull/96044">GH-96044</a>, 3.12.0a1 docs; <a class="h" href="https://github.com/python/cpython/commit/fc2cb86d210">fc2cb86d21</a>, <a href="https://github.com/python/cpython/pull/108763">PR <a class="h" href="https://github.com/python/cpython/issues/108763">#108763</a></a>, 3.13.0a1 public PyObject_VisitManagedDict/ClearManagedDict)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95707">Open issue #95707</a> · opened 2022-08-05 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">docs</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12/3.13; <a class="h" href="https://github.com/python/cpython/commit/0f733fffe8f">0f733fffe8</a>, <a href="https://github.com/python/cpython/pull/96044">GH-96044</a>, 3.12.0a1 docs; <a class="h" href="https://github.com/python/cpython/commit/fc2cb86d210">fc2cb86d21</a>, <a href="https://github.com/python/cpython/pull/108763">PR <a class="h" href="https://github.com/python/cpython/issues/108763">#108763</a></a>, 3.13.0a1 public PyObject_VisitManagedDict/ClearManagedDict)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Include/object.h (Py_TPFLAGS_MANAGED_DICT / Py_TPFLAGS_MANAGED_WEAKREF), Doc/c-api/typeobj.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/c-api/typeobj.rst and whatsnew/3.12 on main)
+</li>
+<li><span class="k">Cause</span> All three checklist items are done. The crash fixes and MANAGED_WEAKREF are in 3.12. Both flags are documented in typeobj.rst (GC requirement, traverse/clear helpers, inheritance), and tp_dictoffset/tp_weaklistoffset now say "use the MANAGED flag instead". The upgrade path is in whatsnew 3.12 "Porting to Python 3.12". Since 3.13 the helpers are public (<a class="h" href="https://github.com/python/cpython/issues/107073">gh-107073</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/95854">#95854</a> merged: fixed crashes; <a class="h" href="https://github.com/python/cpython/issues/95995">#95995</a> merged: signature fix; <a class="h" href="https://github.com/python/cpython/issues/104795">#104795</a> merged: _asyncio uses managed dict (unrelated follow-up)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.12 -3.13 (feature done); close
+</li>
+<li><span class="k">Suggested action</span> The flags are public and documented (typeobj.rst, plus the porting notes in whatsnew 3.12), and the visit/clear helpers became public in 3.13 (<a class="h" href="https://github.com/python/cpython/issues/107073">gh-107073</a>). The remaining checklist item is covered, so closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/95854">PR #95854</a> merged: GH-95707: Fix uses of `Py_TPFLAGS_MANAGED_DICT`</li><li><a href="https://github.com/python/cpython/pull/95995">PR #95995</a> merged: gh-95707: Fix function signature</li><li><a href="https://github.com/python/cpython/pull/104795">PR #104795</a> merged: GH-104787: use managed dict in `_asyncio`</li></ul></div></details><details class="t" id="gh-88380" data-s="#88380 pyarg_parse* for vectorcall? type-feature 3.11 topic-c-api topic-argument-clinic  c-api feature implemented (3.15; 9159287f58, gh-144283 (gh-144175), 2026-03-06)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88380</span><span class="yr">2021</span><span class="ti">PyArg_Parse* for vectorcall?</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9159287f58">9159287f58</a>, <a class="h" href="https://github.com/python/cpython/issues/144283">gh-144283</a> (<a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a>), 2026-03-06)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88380">Open issue #88380</a> · opened 2021-05-23 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">topic-C-API</span> <span class="lbl">topic-argument-clinic</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9159287f58">9159287f58</a>, <a class="h" href="https://github.com/python/cpython/issues/144283">gh-144283</a> (<a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a>), 2026-03-06)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/getargs.c, Include/cpython/modsupport.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Include/cpython/modsupport.h, Doc/c-api/arg.rst on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Python 3.15 added public <code>PyArg_ParseArray()</code> (METH_FASTCALL) and <code>PyArg_ParseArrayAndKeywords()</code> (METH_FASTCALL | METH_KEYWORDS, with a kwlist like <code>PyArg_ParseTupleAndKeywords</code>) in <a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a> / <a href="https://github.com/python/cpython/pull/144283">GH-144283</a>. That covers both the positional and the keyword variants asked for here, so close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a>).
+</li></ul></div></details><details class="t" id="gh-87422" data-s="#87422 document that pyerr_setinterrupt is async-signal-safe docs 3.11 topic-c-api 3.12 3.13  c-api docs docs-fixed (3.10; ba251c2ae6, gh-24755 (bpo-43356), 2021-03-11)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87422</span><span class="yr">2021</span><span class="ti">Document that PyErr_SetInterrupt is async-signal-safe</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/ba251c2ae6">ba251c2ae6</a>, <a href="https://github.com/python/cpython/pull/24755">GH-24755</a> (<a href="https://bugs.python.org/issue43356">bpo-43356</a>), 2021-03-11)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87422">Open issue #87422</a> · opened 2021-02-18 · <span class="lbl">docs</span> <span class="lbl">3.11</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/ba251c2ae6">ba251c2ae6</a>, <a href="https://github.com/python/cpython/pull/24755">GH-24755</a> (<a href="https://bugs.python.org/issue43356">bpo-43356</a>), 2021-03-11)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/exceptions.rst (PyErr_SetInterrupt, PyErr_SetInterruptEx)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/c-api/exceptions.rst on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already documented)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) -3.12; project Docs Status → Done if listed -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Both <code>PyErr_SetInterrupt()</code> and <code>PyErr_SetInterruptEx()</code> now carry the note "This function is async-signal-safe. It can be called without an attached thread state and from a C signal handler." (added by <a href="https://github.com/python/cpython/pull/24755">GH-24755</a> in 3.10). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-84880" data-s="#84880 pytype_fromspec*() overwrites the type&#x27;s &quot;__module__&quot; type-bug 3.10 (eol) 3.9 (eol) topic-c-api  c-api bug fixed (3.9.0b4; 24b8bad6d30, gh-pr 20273, 2020-06-10)" data-a="c-api" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84880</span><span class="yr">2020</span><span class="ti">PyType_FromSpec*() overwrites the type&#x27;s &quot;__module__&quot;</span><span class="bd"></span><span class="vd"><span class="ty">bug · C-API</span> FIXED (3.9.0b4; <a class="h" href="https://github.com/python/cpython/commit/24b8bad6d30">24b8bad6d3</a>, <a href="https://github.com/python/cpython/pull/20273">PR <a class="h" href="https://github.com/python/cpython/issues/20273">#20273</a></a>, 2020-06-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84880">Open issue #84880</a> · opened 2020-05-20 · <span class="lbl">type-bug</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>FIXED (3.9.0b4; <a class="h" href="https://github.com/python/cpython/commit/24b8bad6d30">24b8bad6d3</a>, <a href="https://github.com/python/cpython/pull/20273">PR <a class="h" href="https://github.com/python/cpython/issues/20273">#20273</a></a>, 2020-06-10)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> C-API · Objects/typeobject.c:PyType_FromMetaclass
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: PyType_FromMetaclass sets <code>__module__</code> only if <code>PyDict_Contains(dict, "__module__")</code> is false)
+</li>
+<li><span class="k">Cause</span> Fixed by <a href="https://bugs.python.org/issue40703">bpo-40703</a>: PyType_FromSpec() now leaves an existing <code>__module__</code> entry (e.g. from tp_members/tp_getset) alone. The only remaining item from the discussion is a regression test (none exists for a spec defining its own <code>__module__</code>).
+</li>
+<li><span class="k">Linked PRs</span> none (fix was <a href="https://github.com/python/cpython/pull/20273">GH-20273</a>, backported to 3.9 as <a href="https://github.com/python/cpython/pull/20782">GH-20782</a>)
+</li>
+<li><span class="k">Prototype</span> none (already fixed; a test would need a new _testcapi spec type)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL); optionally +tests +easy if kept open for the test
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.9 by <a href="https://github.com/python/cpython/pull/20273">GH-20273</a> (<a href="https://bugs.python.org/issue40703">bpo-40703</a>); <code>PyType_FromSpec()</code> only sets <code>__module__</code> when the type dict does not already define it. Closing as completed; a regression test can be added separately if desired.
+</li></ul></div></details><details class="t" id="gh-83841" data-s="#83841 contextvars: optional callbacks on state change stdlib 3.9 (eol)  c-api feature implemented (3.14; d87482bc4ee, gh-119333 / pr 119335) — c api context watchers (`pycontext_addwatcher`, event `py_context_switched`) let a native library be notified on every context switch; no python-level callback (rejected for performance reasons in the discussion)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83841</span><span class="yr">2020</span><span class="ti">Contextvars: Optional callbacks on state change</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/d87482bc4ee">d87482bc4e</a>, <a class="h" href="https://github.com/python/cpython/issues/119333">gh-119333</a> / <a href="https://github.com/python/cpython/pull/119335">PR <a class="h" href="https://github.com/python/cpython/issues/119335">#119335</a></a>) — C API context watchers (<code>PyContext_AddWatcher</code>, event <code>Py_CONTEXT_SWITCHED</code>) let a native library be n…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83841">Open issue #83841</a> · opened 2020-02-17 · <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/d87482bc4ee">d87482bc4e</a>, <a class="h" href="https://github.com/python/cpython/issues/119333">gh-119333</a> / <a href="https://github.com/python/cpython/pull/119335">PR <a class="h" href="https://github.com/python/cpython/issues/119335">#119335</a></a>) — C API context watchers (<code>PyContext_AddWatcher</code>, event <code>Py_CONTEXT_SWITCHED</code>) let a native library be notified on every context switch; no Python-level callback (rejected for performance reasons in the discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/context.c (PyContext_AddWatcher)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Include/cpython/context.h on 3.14 and main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +type-feature +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Python 3.14 added <code>PyContext_AddWatcher()</code> with a <code>Py_CONTEXT_SWITCHED</code> event (<a class="h" href="https://github.com/python/cpython/issues/119333">gh-119333</a>), which covers the native-library use case. A Python-level hook was considered too costly for asyncio context switching. Close as completed.
+</li></ul></div></details><details class="t" id="gh-83528" data-s="#83528 use of argument clinic like parsing and `meth_fastcall` support in extension modules type-feature topic-argument-clinic  c-api feature implemented (3.15; 9159287f58f, gh-pr 144283)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83528</span><span class="yr">2020</span><span class="ti">Use of argument clinic like parsing and `METH_FASTCALL` support in extension modules</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9159287f58f">9159287f58</a>, <a href="https://github.com/python/cpython/pull/144283">PR <a class="h" href="https://github.com/python/cpython/issues/144283">#144283</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83528">Open issue #83528</a> · opened 2020-01-15 · <span class="lbl">type-feature</span> <span class="lbl">topic-argument-clinic</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9159287f58f">9159287f58</a>, <a href="https://github.com/python/cpython/pull/144283">PR <a class="h" href="https://github.com/python/cpython/issues/144283">#144283</a></a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/getargs.c PyArg_ParseArrayAndKeywords
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Include/cpython/modsupport.h on main and 3.15)
+</li>
+<li><span class="k">Cause</span> The request was a public API for parsing <code>METH_FASTCALL | METH_KEYWORDS</code> arguments instead of the private <code>_PyArg_UnpackKeywords</code>. 3.15 added <code>PyArg_ParseArray()</code> and <code>PyArg_ParseArrayAndKeywords()</code> (<a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a>, first in v3.15.0a7). Argument Clinic itself now uses them in its fallback paths. The faster cached-parser variant (<code>_PyArg_Parser</code>) is still private.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> 3.15 added the public <code>PyArg_ParseArray()</code> / <code>PyArg_ParseArrayAndKeywords()</code> (<a class="h" href="https://github.com/python/cpython/issues/144175">gh-144175</a>) for parsing vectorcall/<code>METH_FASTCALL</code> arguments without the private <code>_PyArg_UnpackKeywords</code>. Closing as completed; exposing the cached <code>_PyArg_Parser</code> machinery would be a separate C API WG proposal.
+</li></ul></div></details><details class="t" id="gh-80528" data-s="#80528 renaming the constants for the .flags of pymemberdef interpreter-core 3.8 (eol)  c-api feature implemented (3.12; 4d82f628c44, gh-pr 99014)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80528</span><span class="yr">2019</span><span class="ti">Renaming the constants for the .flags of PyMemberDef</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/4d82f628c44">4d82f628c4</a>, <a href="https://github.com/python/cpython/pull/99014">PR <a class="h" href="https://github.com/python/cpython/issues/99014">#99014</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80528">Open issue #80528</a> · opened 2019-03-18 · <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/4d82f628c44">4d82f628c4</a>, <a href="https://github.com/python/cpython/pull/99014">PR <a class="h" href="https://github.com/python/cpython/issues/99014">#99014</a></a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Include/descrobject.h (PyMemberDef flags)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Include/descrobject.h)
+</li>
+<li><span class="k">Cause</span> The request was for prefixed flag names. <a class="h" href="https://github.com/python/cpython/issues/47146">gh-47146</a> (<a href="https://github.com/python/cpython/pull/99014">GH-99014</a>, 3.12.0a3, 2022-11-22) added <code>Py_READONLY</code>, <code>Py_AUDIT_READ</code>, <code>Py_RELATIVE_OFFSET</code> and <code>Py_T_*</code>, documented them in c-api/structures.rst, and soft-deprecated structmember.h. The RESTRICTED constants were dropped from use by <a href="https://github.com/python/cpython/pull/12684">GH-12684</a>. No <code>Py_READWRITE</code> was added; the docs say "0" means read-write, which is enough.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo PRs 12410/12527 were closed; 12684 was merged)
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +type-feature +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a href="https://github.com/python/cpython/pull/99014">GH-99014</a>), the flags have <code>Py_</code>-prefixed names (<code>Py_READONLY</code>, <code>Py_AUDIT_READ</code>, …) and the old <code>structmember.h</code> names are soft-deprecated. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-80055" data-s="#80055 clarify that the (...) convertor to pyarg_parsetuple... accepts any sequence. docs  c-api docs docs-fixed (3.14; 0e4cf9ce7c7, gh-pr 128374, 2025-04-08)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80055</span><span class="yr">2019</span><span class="ti">Clarify that the (...) convertor to PyArg_ParseTuple... accepts any sequence.</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/0e4cf9ce7c7">0e4cf9ce7c</a>, <a href="https://github.com/python/cpython/pull/128374">PR <a class="h" href="https://github.com/python/cpython/issues/128374">#128374</a></a>, 2025-04-08)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80055">Open issue #80055</a> · opened 2019-02-01 · <span class="lbl">docs</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/0e4cf9ce7c7">0e4cf9ce7c</a>, <a href="https://github.com/python/cpython/pull/128374">PR <a class="h" href="https://github.com/python/cpython/issues/128374">#128374</a></a>, 2025-04-08)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/arg.rst (`<code>(items)</code>` format unit)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> The entry now reads "`<code>(items)</code>` (sequence)" and says that the object must be a sequence (not str/bytes/bytearray), and must be a tuple when *items* contains format units that store borrowed buffers or references (the <a href="https://bugs.python.org/issue6083">bpo-6083</a> refcount problem).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> ok (+3.14 informational)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/128374">GH-128374</a> (<a class="h" href="https://github.com/python/cpython/issues/50333">gh-50333</a>) in 3.14: the <code>(items)</code> entry is now typed "sequence" and documents when a tuple is required. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-79601" data-s="#79601 how to migrate a c-extension module to one that supports subinerpreters? type-feature docs topic-subinterpreters topic-c-api docs issues (todo) subinterpreters (todo) c-api docs docs-fixed (3.11 docs; e6ec6f5b50e, gh-94489, 2022-07-05, plus the follow-up 7afe1adb008, gh-136211, 2025-07-02, backported to 3.13/3.14)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79601</span><span class="yr">2018</span><span class="ti">how to migrate a c-extension module to one that supports subinerpreters?</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.11 docs; <a class="h" href="https://github.com/python/cpython/commit/e6ec6f5b50e">e6ec6f5b50</a>, <a href="https://github.com/python/cpython/pull/94489">GH-94489</a>, 2022-07-05, plus the follow-up <a class="h" href="https://github.com/python/cpython/commit/7afe1adb008">7afe1adb00</a>, <a href="https://github.com/python/cpython/pull/136211">GH-136211</a>, 2025-07-02, backported to 3.13/3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79601">Open issue #79601</a> · opened 2018-12-05 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">topic-C-API</span> · projects: docs issues (Todo), Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.11 docs; <a class="h" href="https://github.com/python/cpython/commit/e6ec6f5b50e">e6ec6f5b50</a>, <a href="https://github.com/python/cpython/pull/94489">GH-94489</a>, 2022-07-05, plus the follow-up <a class="h" href="https://github.com/python/cpython/commit/7afe1adb008">7afe1adb00</a>, <a href="https://github.com/python/cpython/pull/136211">GH-136211</a>, 2025-07-02, backported to 3.13/3.14)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/howto/isolating-extensions.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/howto/isolating-extensions.rst on main)
+</li>
+<li><span class="k">Cause</span> n/a. The "Isolating Extension Modules" HOWTO (from PEP 630) answers the request. The issue was kept open only to track replacing the capi-sig mailing-list pointer, and <a href="https://github.com/python/cpython/pull/136211">GH-136211</a> now points to the discuss.python.org C-API category.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -type-feature; project docs issues Status → Done; project Subinterpreters Status → Done
+</li>
+<li><span class="k">Suggested action</span> The "Isolating Extension Modules" HOWTO covers migrating an extension to multi-phase init and module state. Its contact pointer now refers to the discuss.python.org C-API category (<a href="https://github.com/python/cpython/pull/136211">GH-136211</a>), which was the last follow-up tracked here. Close as completed.
+</li></ul></div></details><details class="t" id="gh-79551" data-s="#79551 add _pyeval_settrace(tstate, func, arg) function type-feature interpreter-core 3.9 (eol)  c-api feature implemented (3.9; 309d7cc5df4, gh-18975 `_pyeval_settrace(tstate, ...)`; the actual need, tracing all running threads, is covered since 3.12 by `pyeval_settraceallthreads()`/`threading.settrace_all_threads()`, e34c82abeb7, gh-93504, and by `sys.monitoring` (pep 669))" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79551</span><span class="yr">2018</span><span class="ti">Add _PyEval_SetTrace(tstate, func, arg) function</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.9; <a class="h" href="https://github.com/python/cpython/commit/309d7cc5df4">309d7cc5df</a>, <a href="https://github.com/python/cpython/pull/18975">GH-18975</a> <code>_PyEval_SetTrace(tstate, ...)</code>; the actual need, tracing all running threads, is covered since 3.12 by `PyEval_SetTrac…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79551">Open issue #79551</a> · opened 2018-12-01 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.9; <a class="h" href="https://github.com/python/cpython/commit/309d7cc5df4">309d7cc5df</a>, <a href="https://github.com/python/cpython/pull/18975">GH-18975</a> <code>_PyEval_SetTrace(tstate, ...)</code>; the actual need, tracing all running threads, is covered since 3.12 by <code>PyEval_SetTraceAllThreads()</code>/<code>threading.settrace_all_threads()</code>, <a class="h" href="https://github.com/python/cpython/commit/e34c82abeb7">e34c82abeb</a>, <a href="https://github.com/python/cpython/pull/93504">GH-93504</a>, and by <code>sys.monitoring</code> (PEP 669))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/legacy_tracing.c:_PyEval_SetTrace / PyEval_SetTraceAllThreads
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Include/cpython/ceval.h, Include/internal/pycore_ceval.h)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/18975">#18975</a>, <a class="h" href="https://github.com/python/cpython/issues/18977">#18977</a>, <a class="h" href="https://github.com/python/cpython/issues/19029">#19029</a> (bpo-era PRs, merged per the comments)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>_PyEval_SetTrace()</code> was added in 3.9 (<a href="https://github.com/python/cpython/pull/18975">GH-18975</a>). Setting a trace function for all threads is public API since 3.12 (<code>PyEval_SetTraceAllThreads()</code>, <code>threading.settrace_all_threads()</code>), and PEP 669 <code>sys.monitoring</code> is interpreter-wide. Close as completed.
+</li></ul></div></details><details class="t" id="gh-78659" data-s="#78659 possibly misleading/wrong documentation about pymoduledef.m_free type-feature docs 3.8 (eol) 3.7 (eol)  c-api docs docs-fixed (3.11; 10faada7095, gh-pr 27581, 2021-08-04)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78659</span><span class="yr">2018</span><span class="ti">Possibly misleading/wrong documentation about PyModuleDef.m_free</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/10faada7095">10faada709</a>, <a href="https://github.com/python/cpython/pull/27581">PR <a class="h" href="https://github.com/python/cpython/issues/27581">#27581</a></a>, 2021-08-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78659">Open issue #78659</a> · opened 2018-08-23 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/10faada7095">10faada709</a>, <a href="https://github.com/python/cpython/pull/27581">PR <a class="h" href="https://github.com/python/cpython/issues/27581">#27581</a></a>, 2021-08-04)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/module.rst (PyModuleDef.m_clear/m_free), Doc/howto/cporting.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13 docs)
+</li>
+<li><span class="k">Cause</span> The m_clear docs now state that, like tp_clear, it is not always called before deallocation and m_free is called directly; the 3.15 <code>Py_mod_state_clear</code> slot docs repeat this. The cporting howto example that omitted m_free was removed (the howto now only links to external guides).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -type-feature +docs only; -3.8 -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The C API docs now say that <code>m_clear</code> is not always called and that <code>m_free</code> is called directly in that case (<a href="https://github.com/python/cpython/pull/27581">GH-27581</a>), and the porting howto with the incomplete example was replaced by links. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-76493" data-s="#76493 create py_atexitregister c api type-feature topic-c-api  c-api feature implemented (3.13; 8bdae1424b5, gh-107359: `pyunstable_atexit(interp, func, data)` registers a c callback that runs with the atexit callbacks, while the runtime still works. fixed, documented and tested in 3.13.x/3.14 by d5d84c3f13f, gh-127793)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76493</span><span class="yr">2017</span><span class="ti">Create Py_AtExitRegister C API</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.13; <a class="h" href="https://github.com/python/cpython/commit/8bdae1424b5">8bdae1424b</a>, <a class="h" href="https://github.com/python/cpython/issues/107359">gh-107359</a>: <code>PyUnstable_AtExit(interp, func, data)</code> registers a C callback that runs with the atexit callbacks, while the runtim…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76493">Open issue #76493</a> · opened 2017-12-13 · <span class="lbl">type-feature</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13; <a class="h" href="https://github.com/python/cpython/commit/8bdae1424b5">8bdae1424b</a>, <a class="h" href="https://github.com/python/cpython/issues/107359">gh-107359</a>: <code>PyUnstable_AtExit(interp, func, data)</code> registers a C callback that runs with the atexit callbacks, while the runtime still works. Fixed, documented and tested in 3.13.x/3.14 by <a class="h" href="https://github.com/python/cpython/commit/d5d84c3f13f">d5d84c3f13</a>, <a class="h" href="https://github.com/python/cpython/issues/127793">gh-127793</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Include/cpython/pylifecycle.h:PyUnstable_AtExit, Modules/atexitmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: documented in Doc/c-api/interp-lifecycle.rst, versionadded 3.13)
+</li>
+<li><span class="k">Cause</span> n/a. The API matches vstinner's 2019 proposal (a C function plus a <code>void *data</code> pointer, run early in finalization).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Implemented as <code>PyUnstable_AtExit()</code> in 3.13 (<a class="h" href="https://github.com/python/cpython/issues/107359">gh-107359</a>, documented in <a class="h" href="https://github.com/python/cpython/issues/127793">gh-127793</a>). Close as completed. Promoting it to a stable public API (<code>Py_AtExitRegister</code>) can be a separate request if needed.
+</li></ul></div></details><details class="t" id="gh-66409" data-s="#66409 make pyvenv style virtual environments easier to configure when embedding python type-feature tests docs topic-venv docs issues (todo) c-api docs docs-fixed (3.14; 2b0e2b2893, gh-126987, 2024-11-26, documents that `pyvenv.cfg` next to `pyconfig.executable` (or in its parent) is used when `home` is not set; getpath fix 34e840f9dd, gh-pr 127974, 2025-01-08, 3.14.0a4)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66409</span><span class="yr">2014</span><span class="ti">Make pyvenv style virtual environments easier to configure when embedding Python</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/2b0e2b2893">2b0e2b2893</a>, <a href="https://github.com/python/cpython/pull/126987">GH-126987</a>, 2024-11-26, documents that <code>pyvenv.cfg</code> next to <code>PyConfig.executable</code> (or in its parent) is used when <code>home</code> is not se…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66409">Open issue #66409</a> · opened 2014-08-17 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">docs</span> <span class="lbl">topic-venv</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/2b0e2b2893">2b0e2b2893</a>, <a href="https://github.com/python/cpython/pull/126987">GH-126987</a>, 2024-11-26, documents that <code>pyvenv.cfg</code> next to <code>PyConfig.executable</code> (or in its parent) is used when <code>home</code> is not set; getpath fix <a class="h" href="https://github.com/python/cpython/commit/34e840f9dd">34e840f9dd</a>, <a href="https://github.com/python/cpython/pull/127974">PR <a class="h" href="https://github.com/python/cpython/issues/127974">#127974</a></a>, 2025-01-08, 3.14.0a4)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Modules/getpath.py, Doc/c-api/init_config.rst (Python Path Configuration)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/getpath.py, Doc/c-api/init_config.rst)
+</li>
+<li><span class="k">Cause</span> <code>PYTHONHOME</code>/<code>PyConfig.home</code> is by design the *base* installation, so pointing it at a venv cannot work; the supported route is setting <code>executable</code> (or <code>program_name</code>) to the venv's python.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/127974">#127974</a> merged: fixed the exec_prefix part of the embedding path search (not the whole request)
+</li>
+<li><span class="k">Prototype</span> none (remaining work is an explanatory example and a policy decision)
+</li>
+<li><span class="k">Labels</span> -tests -type-feature +topic-C-API; project docs issues Status → Done if closed
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 the path configuration docs say that <code>pyvenv.cfg</code> next to <code>PyConfig.executable</code> is honoured when <code>home</code> is not set. Making <code>home</code> point to a venv is not planned, because <code>home</code> is the base install. If wanted, add an explicit embedding example in a new, smaller issue, but note that the maintainers disagreed on whether to promise this behaviour. Otherwise close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/127974">PR #127974</a> merged: GH-66409: check if exec_prefix is the same as prefix before searching executable_dir</li></ul></div></details><details class="t" id="gh-64432" data-s="#64432 re-enable buffer api slots for heap types type-feature extension-modules  c-api feature implemented (3.10 for heap types / 3.11 for the stable abi; f7c4e236429, gh-20648 bpo-40724, 2020-06-06; f66c857572a, gh-29991 bpo-45459, 2022-02-02)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64432</span><span class="yr">2014</span><span class="ti">Re-enable buffer API slots for heap types</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.10 for heap types / 3.11 for the stable ABI; <a class="h" href="https://github.com/python/cpython/commit/f7c4e236429">f7c4e23642</a>, <a href="https://github.com/python/cpython/pull/20648">GH-20648</a> <a href="https://bugs.python.org/issue40724">bpo-40724</a>, 2020-06-06; <a class="h" href="https://github.com/python/cpython/commit/f66c857572a">f66c857572</a>, <a href="https://github.com/python/cpython/pull/29991">GH-29991</a> <a href="https://bugs.python.org/issue45459">bpo-45459</a>, 2022-02-02)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64432">Open issue #64432</a> · opened 2014-01-13 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.10 for heap types / 3.11 for the stable ABI; <a class="h" href="https://github.com/python/cpython/commit/f7c4e236429">f7c4e23642</a>, <a href="https://github.com/python/cpython/pull/20648">GH-20648</a> <a href="https://bugs.python.org/issue40724">bpo-40724</a>, 2020-06-06; <a class="h" href="https://github.com/python/cpython/commit/f66c857572a">f66c857572</a>, <a href="https://github.com/python/cpython/pull/29991">GH-29991</a> <a href="https://bugs.python.org/issue45459">bpo-45459</a>, 2022-02-02)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Include/typeslots.h (now Include/slots_generated.h), PyType_FromSpec
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Py_bf_getbuffer/Py_bf_releasebuffer defined and accepted by PyType_FromSpec on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> <code>Py_bf_getbuffer</code>/<code>Py_bf_releasebuffer</code> can be set from type specs since 3.10 (<a href="https://github.com/python/cpython/pull/20648">GH-20648</a>), and the buffer API is part of the limited API since 3.11 (<a href="https://github.com/python/cpython/pull/29991">GH-29991</a>). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-60399" data-s="#60399 difficult or impossible to figure out how garbage collector and weak references should interact for user-defined extension types type-bug docs  c-api docs docs-fixed (3.9; 6df421fe87, gh-18754 (bpo-39778), 2020-03-02 — tp_traverse docs say the weak reference list must not be visited; newtypes.rst (1d80a56173, gh-6337, 3.8) says tp_dealloc only calls pyobject_clearweakrefs; py_tpflags_managed_weakref is now recommended so the field is managed by the interpreter)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60399</span><span class="yr">2012</span><span class="ti">Difficult or impossible to figure out how garbage collector and weak references should interact for user-defined extension types</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/6df421fe87">6df421fe87</a>, <a href="https://github.com/python/cpython/pull/18754">GH-18754</a> (<a href="https://bugs.python.org/issue39778">bpo-39778</a>), 2020-03-02 — tp_traverse docs say the weak reference list must not be visited; newtypes.rst (<a class="h" href="https://github.com/python/cpython/commit/1d80a56173">1d80a56173</a>, GH-…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60399">Open issue #60399</a> · opened 2012-10-11 · <span class="lbl">type-bug</span> <span class="lbl">docs</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/6df421fe87">6df421fe87</a>, <a href="https://github.com/python/cpython/pull/18754">GH-18754</a> (<a href="https://bugs.python.org/issue39778">bpo-39778</a>), 2020-03-02 — tp_traverse docs say the weak reference list must not be visited; newtypes.rst (<a class="h" href="https://github.com/python/cpython/commit/1d80a56173">1d80a56173</a>, <a href="https://github.com/python/cpython/pull/6337">GH-6337</a>, 3.8) says tp_dealloc only calls PyObject_ClearWeakRefs; Py_TPFLAGS_MANAGED_WEAKREF is now recommended so the field is managed by the interpreter)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/gcsupport.rst (tp_traverse), Doc/extending/newtypes.rst (Weak Reference Support)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of Doc/c-api/gcsupport.rst, typeobj.rst, weakref.rst, extending/newtypes.rst on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already documented)
+</li>
+<li><span class="k">Labels</span> -type-bug; project +Docs, Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed: the tp_traverse docs now say the weak reference list must <strong>not</strong> be visited because the instance does not own its weak references (<a href="https://bugs.python.org/issue39778">bpo-39778</a>, 3.9), and the extending tutorial says the only thing tp_dealloc has to do is call <code>PyObject_ClearWeakRefs()</code>. With <code>Py_TPFLAGS_MANAGED_WEAKREF</code> (3.12) the interpreter manages the slot. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-59956" data-s="#59956 [subinterpreters] make the pygilstate api compatible with subinterpreters type-feature topic-subinterpreters topic-c-api subinterpreters (todo) c-api feature implemented (3.15.0; 2b7c28a440, gh-pr 149116 (pep 788), 2026-05-06)" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59956</span><span class="yr">2012</span><span class="ti">[subinterpreters] Make the PyGILState API compatible with subinterpreters</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> IMPLEMENTED (3.15.0; <a class="h" href="https://github.com/python/cpython/commit/2b7c28a440">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">PR <a class="h" href="https://github.com/python/cpython/issues/149116">#149116</a></a> (PEP 788), 2026-05-06)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59956">Open issue #59956</a> · opened 2012-08-21 · <span class="lbl">type-feature</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">topic-C-API</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0; <a class="h" href="https://github.com/python/cpython/commit/2b7c28a440">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">PR <a class="h" href="https://github.com/python/cpython/issues/149116">#149116</a></a> (PEP 788), 2026-05-06)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Python/pystate.c:PyGILState_Ensure, Include/pystate.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.15: <code>PyThreadState_Ensure(PyInterpreterGuard *)</code> / <code>PyThreadState_EnsureFromView()</code> in Include/pystate.h; <code>PyGILState_*</code> soft-deprecated in Doc/c-api/threads.rst)
+</li>
+<li><span class="k">Cause</span> the bug part (GILState and the "current" tstate getting out of sync) was fixed in 3.12 by <a class="h" href="https://github.com/python/cpython/issues/101431">gh-101431</a>/gh-101625; the remaining feature (choose the interpreter for a new thread state) is now provided by PEP 788's <code>PyThreadState_Ensure()</code> with an interpreter guard/view.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/101161">#101161</a>, <a class="h" href="https://github.com/python/cpython/issues/101172">#101172</a>, <a class="h" href="https://github.com/python/cpython/issues/101209">#101209</a>, <a class="h" href="https://github.com/python/cpython/issues/101308">#101308</a>, <a class="h" href="https://github.com/python/cpython/issues/101431">#101431</a>, <a class="h" href="https://github.com/python/cpython/issues/101625">#101625</a> merged (cleanups + partial fix of the bug part, 3.12); <a class="h" href="https://github.com/python/cpython/issues/103324">#103324</a> merged (<a class="h" href="https://github.com/python/cpython/issues/103323">gh-103323</a>, current tstate in a thread-local)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.15 if kept; project Subinterpreters Status → Done
+</li>
+<li><span class="k">Suggested action</span> The GILState consistency bug was fixed in 3.12 (<a class="h" href="https://github.com/python/cpython/issues/101431">gh-101431</a>), and PEP 788 (implemented in 3.15, <a class="h" href="https://github.com/python/cpython/issues/149101">gh-149101</a>) adds <code>PyThreadState_Ensure()</code>, which takes an interpreter guard, so a foreign thread can attach to any interpreter. <code>PyGILState_Ensure()</code> is soft-deprecated in its favour. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/101161">PR #101161</a> merged: gh-59956: Clarify GILState-related Code</li><li><a href="https://github.com/python/cpython/pull/101172">PR #101172</a> merged: gh-59956: Fix Function Groupings in pystate.c</li><li><a href="https://github.com/python/cpython/pull/101209">PR #101209</a> merged: gh-59956: Allow the &quot;Trashcan&quot; Mechanism to Work Without a Thread State</li><li><a href="https://github.com/python/cpython/pull/101308">PR #101308</a> merged: gh-59956:  Clarify Runtime State Status Expectations</li><li><a href="https://github.com/python/cpython/pull/101431">PR #101431</a> merged: gh-59956: Partial Fix for GILState API Compatibility with Subinterpreters</li><li><a href="https://github.com/python/cpython/pull/101625">PR #101625</a> merged: gh-59956: Add a Test to Verify GILState Matches the &quot;Current&quot; Thread State</li><li><a href="https://github.com/python/cpython/pull/103324">PR #103324</a> merged: gh-103323: Get the &quot;Current&quot; Thread State from a Thread-Local Variable</li></ul></div></details><details class="t" id="gh-57630" data-s="#57630 pycfunction_* are not documented anywhere docs topic-c-api docs issues (todo) c-api docs docs-fixed (3.14.1, 3.15; be699d6c7c8, gh-pr 141253, 2025-11-16; earlier pycfunction_new*/pycmethod_new in a482bc67ee7, gh-pr 112557, 3.13)" data-a="c-api" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57630</span><span class="yr">2011</span><span class="ti">PyCFunction_* are not documented anywhere</span><span class="bd"></span><span class="vd"><span class="ty">docs · C-API</span> DOCS-FIXED (3.14.1, 3.15; <a class="h" href="https://github.com/python/cpython/commit/be699d6c7c8">be699d6c7c</a>, <a href="https://github.com/python/cpython/pull/141253">PR <a class="h" href="https://github.com/python/cpython/issues/141253">#141253</a></a>, 2025-11-16; earlier PyCFunction_New*/PyCMethod_New in <a class="h" href="https://github.com/python/cpython/commit/a482bc67ee7">a482bc67ee</a>, <a href="https://github.com/python/cpython/pull/112557">PR <a class="h" href="https://github.com/python/cpython/issues/112557">#112557</a></a>, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57630">Open issue #57630</a> · opened 2011-11-17 · <span class="lbl">docs</span> <span class="lbl">topic-C-API</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.14.1, 3.15; <a class="h" href="https://github.com/python/cpython/commit/be699d6c7c8">be699d6c7c</a>, <a href="https://github.com/python/cpython/pull/141253">PR <a class="h" href="https://github.com/python/cpython/issues/141253">#141253</a></a>, 2025-11-16; earlier PyCFunction_New*/PyCMethod_New in <a class="h" href="https://github.com/python/cpython/commit/a482bc67ee7">a482bc67ee</a>, <a href="https://github.com/python/cpython/pull/112557">PR <a class="h" href="https://github.com/python/cpython/issues/112557">#112557</a></a>, 3.13)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> C-API · Doc/c-api/structures.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of Doc/c-api/structures.rst on main and git history
+</li>
+<li><span class="k">Cause</span> n/a. PyCFunction_Type, PyCMethod_Type, Check/CheckExact, New/NewEx, PyCMethod_New, GetFlags/GetFunction/GetSelf and the GET_* macros are now all documented. PyCFunction_Call was removed from the C API in 3.13.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> All public <code>PyCFunction_*</code>/<code>PyCMethod_*</code> APIs are now documented in "Common Object Structures" (<a class="h" href="https://github.com/python/cpython/issues/102468">gh-102468</a>, and <a class="h" href="https://github.com/python/cpython/issues/141004">gh-141004</a> via <a href="https://github.com/python/cpython/pull/141253">GH-141253</a>, backported to 3.14.1). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-47703" data-s="#47703 pytype_ready doesn&#x27;t ensure that all bases are ready type-feature interpreter-core  c-api feature fixed (3.4.3; 104b9e0ccac, bpo-22735, 2015-02-05): a non-ready type in `tp_bases` now gives a clean `typeerror: cannot extend an incomplete type &#x27;...&#x27;` instead of crashing in the mro computation" data-a="c-api" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#47703</span><span class="yr">2008</span><span class="ti">PyType_Ready doesn&#x27;t ensure that all bases are ready</span><span class="bd"></span><span class="vd"><span class="ty">feature · C-API</span> FIXED (3.4.3; <a class="h" href="https://github.com/python/cpython/commit/104b9e0ccac">104b9e0cca</a>, <a href="https://bugs.python.org/issue22735">bpo-22735</a>, 2015-02-05): a non-ready type in <code>tp_bases</code> now gives a clean <code>TypeError: Cannot extend an incomplete type '...'</code> instead…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/47703">Open issue #47703</a> · opened 2008-07-27 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.4.3; <a class="h" href="https://github.com/python/cpython/commit/104b9e0ccac">104b9e0cca</a>, <a href="https://bugs.python.org/issue22735">bpo-22735</a>, 2015-02-05): a non-ready type in <code>tp_bases</code> now gives a clean <code>TypeError: Cannot extend an incomplete type '...'</code> instead of crashing in the MRO computation</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> C-API · Objects/typeobject.c:mro_implementation_unlocked
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13–3.16)
+</li>
+<li><span class="k">Cause</span> <code>PyType_Ready</code> readies <code>tp_base</code> implicitly but not the other entries of <code>tp_bases</code>; <code>mro_implementation</code> used to dereference their NULL <code>tp_mro</code>
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implicit readying of all bases is not wanted: it can recurse infinitely via a custom <code>mro()</code>, see <a href="https://bugs.python.org/issue22735">bpo-22735</a>)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://bugs.python.org/issue22735">bpo-22735</a> (3.4.3, <a class="h" href="https://github.com/python/cpython/commit/104b9e0ccac">104b9e0cca</a>) <code>mro_implementation</code> checks every base and raises <code>TypeError("Cannot extend an incomplete type ...")</code> when one is not ready, which is the assertion-instead-of-crash asked for here. Readying every base implicitly is still not done (it can recurse via a custom <code>mro()</code>); extensions must call <code>PyType_Ready()</code> on their bases first. Close as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

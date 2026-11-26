@@ -1,0 +1,63 @@
+diff --git a/Lib/concurrent/futures/_base.py b/Lib/concurrent/futures/_base.py
+index e4388bfa2e8..6a3a4f59e6f 100644
+--- a/Lib/concurrent/futures/_base.py
++++ b/Lib/concurrent/futures/_base.py
+@@ -228,13 +228,14 @@ def as_completed(fs, timeout=None):
+             if timeout is None:
+                 wait_timeout = None
+             else:
+-                wait_timeout = end_time - time.monotonic()
+-                if wait_timeout < 0:
+-                    raise TimeoutError(
+-                            '%d (of %d) futures unfinished' % (
+-                            len(pending), total_futures))
+-
+-            waiter.event.wait(wait_timeout)
++                # Even if the timeout has expired, check for futures which
++                # have completed in the meantime before raising TimeoutError.
++                wait_timeout = max(end_time - time.monotonic(), 0)
++
++            if not waiter.event.wait(wait_timeout):
++                raise TimeoutError(
++                        '%d (of %d) futures unfinished' % (
++                        len(pending), total_futures))
+ 
+             with waiter.lock:
+                 finished = waiter.finished_futures
+diff --git a/Lib/test/test_concurrent_futures/test_as_completed.py b/Lib/test/test_concurrent_futures/test_as_completed.py
+index 31c7bb3ebd8..c80fe44ca5a 100644
+--- a/Lib/test/test_concurrent_futures/test_as_completed.py
++++ b/Lib/test/test_concurrent_futures/test_as_completed.py
+@@ -101,6 +101,25 @@ def test_free_reference_yielded_future(self):
+             if futures_list:
+                 futures_list[0].set_result("test")
+ 
++    def test_completed_after_timeout_expired(self):
++        # gh-73919: futures which completed before the timeout expired
++        # are yielded even if the timeout has expired in the meantime.
++        future1 = create_future(state=FINISHED, result=1)
++        future2 = Future()
++        completed = []
++        for future in futures.as_completed([future1, future2], timeout=0.1):
++            completed.append(future)
++            if future is future1:
++                future2.set_result(2)
++                time.sleep(0.2)
++        self.assertEqual(completed, [future1, future2])
++
++        future3 = Future()
++        with self.assertRaises(futures.TimeoutError):
++            for future in futures.as_completed([future1, future3],
++                                               timeout=0.1):
++                time.sleep(0.2)
++
+     def test_correct_timeout_exception_msg(self):
+         futures_list = [CANCELLED_AND_NOTIFIED_FUTURE, PENDING_FUTURE,
+                         RUNNING_FUTURE, SUCCESSFUL_FUTURE]
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73919.aSc0mP.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73919.aSc0mP.rst
+new file mode 100644
+index 00000000000..f23688a2e66
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73919.aSc0mP.rst
+@@ -0,0 +1 @@
++:func:`concurrent.futures.as_completed` no longer raises :exc:`TimeoutError` if the remaining futures have completed before the timeout expired, but have not been yielded yet.

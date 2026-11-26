@@ -1,0 +1,510 @@
+<title>CPython Issue Triage: Confirmed bugs — tarfile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — tarfile</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="tarfile">tarfile (20)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (19)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">19</span></h2><details class="t" id="gh-137396" data-s="#137396 guard against negative offset/length values in tarfile&#x27;s gnu sparse extraction type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#137396</span><span class="yr">2025</span><span class="ti">Guard against negative offset/length values in tarfile&#x27;s GNU sparse extraction</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/137396">Open issue #137396</a> · opened 2025-08-04 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarInfo._proc_sparse (and the pax GNU sparse parsers)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: patched the old-GNU sparse struct of <code>gnu/sparse</code> in testtar.tar to base-256 -1; the member parses with <code>sparse=[(4096, -1), …]</code> / <code>[(-1, 4096), …]</code>; extraction then silently writes wrong data (negative numbytes) or fails with a bare <code>OSError: [Errno 22] Invalid argument</code> from a negative seek (negative offset) instead of a tarfile error
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py <code>_proc_sparse</code> only skips zero entries (<code>if offset and numbytes</code>); <code>nti()</code> returns negative values for base-256 fields, and the pax sparse formats (0.0/0.1/1.0) use plain <code>int()</code> without range checks. Not a security issue (agreed in the discussion): only corrupted output or an unclear error.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/137805">#137805</a> open (raise InvalidHeaderError for negative offset/numbytes): still needed, should also cover the pax sparse variants; <a class="h" href="https://github.com/python/cpython/issues/138726">#138726</a> closed
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: negative sparse offsets/sizes are accepted and lead to corrupted extraction or a bare <code>OSError</code>. <a class="h" href="https://github.com/python/cpython/issues/137805">gh-137805</a> (InvalidHeaderError on negative values) is the way to go; please make it validate the pax GNU sparse maps too.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/137805">PR #137805</a> open: gh-137396: Raise InvalidHeaderError when offset or numbytes is negative</li><li><a href="https://github.com/python/cpython/pull/138726">PR #138726</a> closed: gh-137396: tarfile: Guard against negative offset/length in GNU sparse headers</li></ul></div></details><details class="t" id="gh-136601" data-s="#136601 tarfile indeterminate tarinfo.size when pax headers contain `size` and `gnu.sparse.realsize` keys at the same time type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#136601</span><span class="yr">2025</span><span class="ti">tarfile indeterminate TarInfo.size when PAX headers contain `size` and `GNU.sparse.realsize` keys at the same time</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136601.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136601">Open issue #136601</a> · opened 2025-07-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarInfo._apply_pax_info
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a synthetic GNU sparse 1.0 pax member (realsize 1 MiB, data 544 bytes): with GNU tar's key order (sparse keys first, <code>size</code> last) <code>TarInfo.size</code> is 544 and <code>extractfile()</code> returns 544 bytes instead of 1 MiB; with <code>size</code> first it is correct
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py <code>_apply_pax_info</code> sets <code>size</code> from <code>GNU.sparse.realsize</code>/<code>GNU.sparse.size</code> and from the <code>size</code> keyword in dict order, so the last one wins. The offset part (<a class="h" href="close-completed-other-areas.html#gh-136602">#136602</a>) was fixed by <a class="h" href="https://github.com/python/cpython/issues/83869">gh-83869</a>, but the size semantics still depend on order. GNU tar writes <code>size</code> only for data &gt; 8 GiB, so it shows up with large sparse files.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/136622">#136622</a> open ("Always set TarInfo.size to the real file size for sparse files"): still needed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136601.patch">136601.patch</a> (25 changed lines, extends test GNUReadTest.test_sparse_file_10_pax_size)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible after the <a class="h" href="https://github.com/python/cpython/issues/83869">gh-83869</a> fix: when the pax header has both <code>GNU.sparse.realsize</code> and <code>size</code>, <code>TarInfo.size</code> depends on key order, and with GNU tar's order the real size is lost. Apply the GNU sparse size keywords after the loop so they always take precedence (<a class="h" href="https://github.com/python/cpython/issues/136622">gh-136622</a> does the same).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/136622">PR #136622</a> open: gh-136601: Always set `TarInfo.size` to the real file size for sparse files</li></ul></div></details><details class="t" id="gh-129255" data-s="#129255 tarfile: tarfile.offset attribute is not updated with the remainder when closing a tarfile type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129255</span><span class="yr">2025</span><span class="ti">tarfile: TarFile.offset attribute is not updated with the remainder when closing a TarFile</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129255">Open issue #129255</a> · opened 2025-01-24 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.close
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with the reporter's script: file size 10240, <code>tar.offset</code> 2048
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py <code>TarFile.close()</code> writes the end-of-archive blocks (offset is advanced for them) and the record padding, but does not add the padding to <code>self.offset</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133919">#133919</a> open: still needed (implements the reporter's one-line fix + test); <a class="h" href="https://github.com/python/cpython/issues/150278">#150278</a> merged (<a class="h" href="https://github.com/python/cpython/issues/150075">gh-150075</a>, member offsets in addfile) is unrelated to close()
+</li>
+<li><span class="k">Prototype</span> none (open PR is equivalent)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: after <code>close()</code> <code>tar.offset</code> excludes the record padding. <a class="h" href="https://github.com/python/cpython/issues/133919">gh-133919</a> adds <code>self.offset += RECORDSIZE - remainder</code>; it looks ready for review. Note <code>offset</code> is an undocumented attribute, so this may be treated as a main-only change.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133919">PR #133919</a> open: gh-129255: tarfile: Update tarfile.offset with the remainder on close</li><li><a href="https://github.com/python/cpython/pull/150278">PR #150278</a> merged: gh-150075: tar.addfile() doesn&#x27;t set member offsets</li></ul></div></details><details class="t" id="gh-124293" data-s="#124293 &#x27;_stream&#x27; object has no attribute &#x27;seekable&#x27; type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124293</span><span class="yr">2024</span><span class="ti">&#x27;_Stream&#x27; object has no attribute &#x27;seekable&#x27;</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124293">Open issue #124293</a> · opened 2024-09-20 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · _FileInFile.seekable / _Stream
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with the reporter's script (<code>r|</code> mode): <code>f.seekable()</code> and <code>f.seek(0)</code> raise <code>AttributeError: '_Stream' object has no attribute 'seekable'</code>
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py <code>_FileInFile.seekable()</code> delegates to <code>self.fileobj.seekable()</code>, which <code>_Stream</code> does not define; <code>BufferedReader.seek()</code> calls <code>raw.seekable()</code> too. Returning True (as suggested in the comments) breaks test_tarfile because <code>_Stream.seek()</code> only supports forward seeks; returning False (ExFileObject then raises <code>io.UnsupportedOperation</code>) is the consistent choice.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/159854">#159854</a> open ("Fix tar stream seekability checks"): still needed, no equivalent change on main
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. Member file objects from stream mode should report <code>seekable() == False</code> (so <code>seek()</code> raises <code>io.UnsupportedOperation</code>) instead of raising AttributeError; <a class="h" href="https://github.com/python/cpython/issues/159854">gh-159854</a> is the PR to review.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/159854">PR #159854</a> open: gh-124293: Fix tar stream seekability checks</li></ul></div></details><details class="t" id="gh-122736" data-s="#122736 tarfile: extracting symlink using extractfile results in keyerror: linkname not found type-bug stdlib tarfile issues 🗄️ (todo) tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122736</span><span class="yr">2024</span><span class="ti">tarfile: Extracting symlink using extractfile results in Keyerror: linkname not found</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122736.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122736">Open issue #122736</a> · opened 2024-08-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️ (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile._find_link_target
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (wt build) with a symlink <code>test/abs -&gt; /usr/bin/env</code>: <code>KeyError: "linkname 'test//usr/bin/env' not found"</code>, also when the archive does contain a member <code>/usr/bin/env</code>; same code on 3.13–3.15
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py <code>_find_link_target</code> always prefixes the symlink's directory to <code>linkname</code>, even when the target is absolute. For a target that is really outside the archive a KeyError is the documented outcome (the member's target "does not appear in the archive"), but the computed name is wrong and an absolute target that is archived is not found. Hard links to unarchived files raising KeyError (comment) is expected.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122736.patch">122736.patch</a> (28 changed lines, test MiscReadTest.test_extractfile_absolute_symlink)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_find_link_target()</code> joins an absolute symlink target to the link's directory, producing <code>test//usr/bin/env</code>. Use the absolute target as is, so archived targets are found and the KeyError names the real target; a KeyError remains expected when the target is not in the archive (possibly worth stating in the <code>extractfile()</code> docs).
+</li></ul></div></details><details class="t" id="gh-120740" data-s="#120740 tarfile silently stops/skips on bad member header (e.g. checksum mismatch) type-bug tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#120740</span><span class="yr">2024</span><span class="ti">tarfile silently stops/skips on bad member header (e.g. checksum mismatch)</span><span class="bd"></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120740">Open issue #120740</a> · opened 2024-06-19 · <span class="lbl">type-bug</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.next
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's archive (corrupted checksum of the 2nd member): <code>getmembers()</code> returns only <code>['foo']</code> with no error even with errorlevel=2; with <code>ignore_zeros=True</code> the bad header is skipped silently (only a <code>_dbg</code> level-2 message)
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py TarFile.next treats InvalidHeaderError (and TruncatedHeaderError/EmptyHeaderError) at offset != 0 as end of archive; only a bad *first* header raises ReadError. <code>errorlevel</code> is not consulted for reading.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change: whether to raise ReadError, warn, or honour errorlevel when reading needs a decision; raising unconditionally would break reading of archives with trailing garbage)
+</li>
+<li><span class="k">Labels</span> +stdlib +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: an invalid header after the first member is treated as end-of-archive without any error, so members after it are lost silently. A possible fix is to raise <code>ReadError</code> for invalid (non-zero, non-EOF) headers when <code>errorlevel</code> &gt; 0, or at least emit a warning; needs a maintainer decision.
+</li></ul></div></details><details class="t" id="gh-108254" data-s="#108254 tarfile.extract skips chmod when works in a podman container type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108254</span><span class="yr">2023</span><span class="ti">tarfile.extract skips chmod when works in a podman container</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108254.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108254">Open issue #108254</a> · opened 2023-08-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile._extract_member / TarFile.chown
+</li>
+<li><span class="k">Platform</span> OS-linux (rootless containers / user namespaces: running as uid 0 where chown fails)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with <code>os.geteuid</code> mocked to 0 and <code>os.chown</code> raising OSError (EINVAL): a 0o755 member is extracted as 0o664 (umask default) and the error is silent at the default errorlevel.
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile._extract_member: <code>chown()</code> raises ExtractError, which skips the following <code>chmod()</code> and <code>utime()</code> calls.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108254.patch">108254.patch</a> (40 changed lines incl. NEWS, test ChownFailureTest) — when chown fails, still apply the mode (with S_ISUID/S_ISGID cleared, as noted in the discussion for safety) and mtime, then re-raise the chown error.
+</li>
+<li><span class="k">Labels</span> +OS-linux +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: a failed <code>chown()</code> (e.g. in a rootless container) makes <code>_extract_member()</code> skip <code>chmod()</code> and <code>utime()</code>, losing executable bits silently. Proposed fix: still restore mode and mtime, dropping set-user-ID/set-group-ID bits since the file does not have the intended owner (prototype available).
+</li></ul></div></details><details class="t" id="gh-106980" data-s="#106980 `tarfile.extractall` seeks backwards type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106980</span><span class="yr">2023</span><span class="ti">`TarFile.extractall` seeks backwards</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/106980.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106980">Open issue #106980</a> · opened 2023-07-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.makelink_with_filter
+</li>
+<li><span class="k">Platform</span> generic (link creation failing; reported on Windows)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux with <code>os.link</code> patched to raise OSError: <code>r|bz2</code> extraction of an archive with a hard link aborts with <code>StreamError: seeking backwards is not allowed</code>.
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile.makelink_with_filter: when a link cannot be created, the fallback re-extracts the target member from the archive via <code>_find_link_target()</code>/<code>extractfile()</code>, which needs to seek backwards in a stream. As the maintainer said, this is expected; only the error is unhelpful and aborts the whole extraction.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/106980.patch">106980.patch</a> (28 changed lines incl. NEWS, test StreamLinkFallbackTest) — in stream mode the fallback raises <code>ExtractError("cannot emulate link ... in stream mode")</code> (non-fatal at the default errorlevel, like the existing "unable to resolve link" case), as suggested in the discussion.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: when links cannot be created, the link fallback has to re-read the target from the archive, which is impossible in stream mode. Proposed fix: raise a clear <code>ExtractError</code> instead of <code>StreamError</code>, so the remaining members are still extracted (prototype available). Why <code>os.link</code> failed for the reporter on NTFS is unknown (maybe a FAexFAT or network volume).
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-73798">#73798</a> (tarfile link extraction in stream mode)
+</li></ul></div></details><details class="t" id="gh-104125" data-s="#104125 lib/tarfile.py: is_tarfile scans all the bytes of a sparse file (full of null bytes) instead of fast termination type-bug stdlib tarfile issues 🗄️ tarfile performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104125</span><span class="yr">2023</span><span class="ti">Lib/tarfile.py: is_tarfile scans all the bytes of a sparse file (full of null bytes) instead of fast termination</span><span class="bd"></span><span class="vd"><span class="ty">performance · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104125">Open issue #104125</a> · opened 2023-05-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> tarfile · is_tarfile / TarFile.xzopen (lzma, compression._common._streams.DecompressReader)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.13 (debug builds): <code>is_tarfile()</code> on a 200 MiB all-zero file reads the whole file (~88 s on main debug build); <code>tarfile.open(mode='r:xz')</code> on 2 MiB of zeros takes ~0.3–0.9 s; <code>mode='r:'</code> returns immediately. The profile shows all the time in <code>xzopen</code>.
+</li>
+<li><span class="k">Cause</span> The slowdown is not in the tar header loop (without <code>ignore_zeros</code> it stops at the first zero block; with <code>ignore_zeros=True</code> reading all blocks is the documented behaviour). It is in <code>TarFile.open()</code>, which tries the compressed openers first: <code>LZMADecompressor(FORMAT_AUTO)</code> treats 13 zero bytes as a valid empty legacy <code>.lzma</code> stream (props 0, dict size 0, size 0), and <code>DecompressReader.read()</code> keeps starting a new stream for each 13 bytes until EOF, so <code>xzopen</code> decompresses the whole file before failing with "not an lzma file". (Also note that an all-zero file is accepted as an empty tar archive, as GNU tar does.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fix belongs in the multi-stream logic of compression._common._streams / lzma (e.g. stop after an empty legacy-format stream, or let tarfile.xzopen use FORMAT_XZ only); needs a design choice)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-performance +3.14 +3.15 +3.16; consider +topic-compression
+</li>
+<li><span class="k">Suggested action</span> Confirmed, but the cause is the <code>r:xz</code> probe: <code>lzma</code> in <code>FORMAT_AUTO</code> parses runs of NUL bytes as a sequence of empty legacy <code>.lzma</code> streams, so <code>tarfile.open()</code>/<code>is_tarfile()</code> reads the entire file. Possible fixes: have <code>tarfile.xzopen</code> use <code>FORMAT_XZ</code> (tar.xz is never in the legacy format... though <code>.tar.lzma</code> exists) or make <code>DecompressReader</code> stop concatenating legacy <code>.lzma</code> streams that produce no output.
+</li></ul></div></details><details class="t" id="gh-95763" data-s="#95763 tarfile extraction does not work on windows type-bug os-windows stdlib 3.11 3.10 (eol) 3.12 triaged tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95763</span><span class="yr">2022</span><span class="ti">Tarfile extraction does not work on Windows</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/95763.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95763">Open issue #95763</a> · opened 2022-08-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">triaged</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile._find_link_target / TarFile.makelink_with_filter
+</li>
+<li><span class="k">Platform</span> generic (seen on Windows without symlink privilege; reproducible on Linux by making os.symlink fail)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux with <code>os.symlink</code> patched to raise OSError: symlink <code>var/run -&gt; /run</code> gives RecursionError with filter='fully_trusted' and filter='tar'; the default 'data' filter (3.14+) rejects the absolute link with AbsoluteLinkError, so the default extraction no longer recurses.
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile._find_link_target: the target of a symlink is joined to the link's directory even when it is absolute (<code>var</code> + <code>/run</code> → <code>var//run</code> → normalized <code>var/run</code>), so the symlink resolves to itself and the copy-fallback recurses forever; the same happens for a relative self-link (<code>var/run -&gt; run</code>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/95763.patch">95763.patch</a> (31 changed lines incl. NEWS, tests LinkFallbackTest) — <code>_find_link_target</code> raises KeyError (→ ExtractError "unable to resolve link inside archive") for absolute symlink targets and when the resolved member is the link itself. Longer cycles (a→b→a) are not handled.
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 +3.14 +3.15 +3.16; drop OS-windows (generic)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all branches whenever the link fallback is used (no symlink privilege) with the <code>tar</code> or <code>fully_trusted</code> filter: an absolute symlink target resolves to the link itself and recursion follows. Proposed fix: treat absolute and self-referencing targets as unresolvable (ExtractError) in <code>_find_link_target()</code>; see also <a class="h" href="close-completed-other-areas.html#gh-67417">gh-67417</a>.
+</li></ul></div></details><details class="t" id="gh-89680" data-s="#89680 tarfile.add skips files when tarfile name matches a directory stdlib 3.8 (eol) tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89680</span><span class="yr">2021</span><span class="ti">TarFile.add skips files when tarfile name matches a directory</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89680.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89680">Open issue #89680</a> · opened 2021-10-18 · <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.add
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>tarfile.open(name=d, mode='w', fileobj=BytesIO())</code>, then <code>add(d)</code> gives an empty archive)
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile.add: the "don't archive the archive itself" check compares <code>os.path.abspath(name)</code> with <code>self.name</code>, which is taken from the *name* argument even when *fileobj* is given; a directory with that name is silently skipped together with its contents.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89680.patch">89680.patch</a> (21 changed lines, test test_add_directory_with_archive_name) — skips only when the path is not a directory (an archive can never be a directory)
+</li>
+<li><span class="k">Labels</span> +type-bug -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: the self-archiving guard in <code>TarFile.add()</code> also triggers for a directory whose path equals the *name* given together with *fileobj*. Fix: don't apply the guard to directories (prototype available); a more thorough fix could use <code>os.path.samefile()</code> against the open archive file.
+</li></ul></div></details><details class="t" id="gh-83243" data-s="#83243 valueerror in tarfile.getmembers type-bug stdlib 3.7 (eol) tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83243</span><span class="yr">2019</span><span class="ti">ValueError in TarFile.getmembers</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83243.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83243">Open issue #83243</a> · opened 2019-12-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.next
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (second member with a base-256 size field of 2**87: OverflowError from BytesIO.seek, ValueError from a real file); fuzzer attachment unavailable
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile.next calls <code>self.fileobj.seek(self.offset - 1)</code> with an offset computed from an unchecked huge size, so the seek raises OverflowError/ValueError instead of ReadError.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83243.patch">83243.patch</a> (18 changed lines, test OffsetValidationTests.test_huge_size, NEWS) — converts OverflowError/ValueError from that seek into ReadError("unexpected end of data")
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16; project Tarfile issues
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: a member size too large for seek() escapes as OverflowError/ValueError from <code>TarFile.next()</code>. Catching them around the seek and raising <code>ReadError("unexpected end of data")</code>, as for a truncated archive, is a small fix (draft patch available).
+</li></ul></div></details><details class="t" id="gh-82467" data-s="#82467 tarfile forgets set sgid when targetpath has it type-bug stdlib 3.7 (eol) tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.14; same code in 3.15, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82467</span><span class="yr">2019</span><span class="ti">tarfile forgets set sgid when targetpath has it</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/82467.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.14; same code in 3.15, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82467">Open issue #82467</a> · opened 2019-09-26 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; same code in 3.15, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.chmod
+</li>
+<li><span class="k">Platform</span> OS-linux (System V setgid-directory semantics)
+</li>
+<li><span class="k">Tested</span> main, 3.14: extracting a directory member (mode 0755) into a setgid directory with <code>filter='tar'</code> or <code>'fully_trusted'</code> gives 0o40755 (setgid cleared), GNU tar gives 0o42755; the default <code>data</code> filter (3.14+) ignores directory modes, so the bit survives there
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:chmod calls os.chmod(targetpath, tarinfo.mode), which clears the S_ISGID bit the kernel set on the new directory when it inherited it from the parent.
+</li>
+<li><span class="k">Linked PRs</span> none (attachment patch unavailable)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/82467.patch">82467.patch</a> (36 changed lines, test SetgidDirectoryTest.test_inherited_setgid_bit_is_kept, NEWS) — for directories, ORs the current S_ISGID bit into the mode passed to chmod
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16; project Tarfile issues
+</li>
+<li><span class="k">Suggested action</span> <code>TarFile.chmod()</code> overwrites the setgid bit that a new directory inherits from a setgid parent; GNU tar keeps it. Keeping the existing S_ISGID bit for directories fixes it (draft patch available). Only affects the <code>tar</code>/<code>fully_trusted</code> filters, since <code>data</code> does not set directory modes.
+</li></ul></div></details><details class="t" id="gh-73798" data-s="#73798 tarfile.extract() suffers from hard links inside tarball type-bug stdlib 3.9 (eol) 3.8 (eol) 3.7 (eol) tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73798</span><span class="yr">2017</span><span class="ti">TarFile.extract() suffers from hard links inside tarball</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73798.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73798">Open issue #73798</a> · opened 2017-02-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.makelink_with_filter
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a GNU tar archive <code>tar cf hl.tar test.txt test.txt</code> (2nd entry is <code>hrw… test.txt link to test.txt</code>): extractall() unlinks the just-extracted file and extracts the regular member a second time (3 <code>_extract_member</code> calls); in stream mode (<code>'r|'</code>) extractall() fails with <code>StreamError: seeking backwards is not allowed</code>
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:makelink_with_filter() unlinks <code>targetpath</code> (which is the link target itself), so os.link() fails with FileNotFoundError and the fallback re-extracts the target member from the archive
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/5753">PR <a class="h" href="https://github.com/python/cpython/issues/5753">#5753</a></a> for 2.7 referenced in the text was never merged)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73798.patch">73798.patch</a> (28 changed lines incl. NEWS; skip the link when <code>targetpath</code> already is the same inode as the link target (<code>os.path.samestat(lstat(targetpath), stat(link_target))</code>); test HardlinkTest.test_extract_hardlink_to_itself, random-access and stream modes)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: a self-referencing hard link (GNU tar writes one when a file is listed twice) causes the file to be deleted and extracted again, and breaks stream extraction with <code>StreamError</code>. Fix: do nothing when the target path is already the same file as the link target; small patch ready.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-106980">#106980</a> (tarfile link extraction in stream mode)
+</li></ul></div></details><details class="t" id="gh-71777" data-s="#71777 tarfile module next() method hides exceptions type-bug stdlib 3.11 tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71777</span><span class="yr">2016</span><span class="ti">tarfile module next() method hides exceptions</span><span class="bd"></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71777">Open issue #71777</a> · opened 2016-07-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.next
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: a 3-member ustar archive with a corrupted checksum in the 2nd header: <code>getnames()</code> silently returns <code>['a']</code>, with no error or warning
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:TarFile.next() treats InvalidHeaderError (and Empty/TruncatedHeaderError) after offset 0 as end of archive, intentionally (<a href="https://bugs.python.org/issue6123">bpo-6123</a>); GNU tar reports "Skipping to next header" and exits non-zero
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour decision: raising ReadError could break archives with trailing garbage; a gentler option is raising only when <code>errorlevel</code> &gt; 1, or a warning)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case: a corrupt header mid-archive silently truncates the member list, so data loss goes unnoticed. Proposal: raise <code>ReadError</code> for an invalid (non-zero) header after the first member, at least when <code>errorlevel &gt;= 2</code>, and document the current behaviour of <code>ignore_zeros</code>.
+</li></ul></div></details><details class="t" id="gh-70627" data-s="#70627 tarfile._fileinfile.seekable is broken in stream mode type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70627</span><span class="yr">2016</span><span class="ti">tarfile._FileInFile.seekable is broken in stream mode</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70627.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70627">Open issue #70627</a> · opened 2016-02-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · _Stream (missing seekable()), _FileInFile.seekable
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>tar.extractfile(tar.next()).seekable()</code> on an <code>'r|'</code>/<code>'r|*'</code> archive raises <code>AttributeError: '_Stream' object has no attribute 'seekable'</code>
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:_FileInFile.seekable() delegates to <code>self.fileobj.seekable()</code>, and <code>_Stream</code> (which only supports forward seeking) has no such method; test_extractfile_attrs (<a class="h" href="https://github.com/python/cpython/issues/115961">gh-115961</a>) currently asserts the AttributeError
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70627.patch">70627.patch</a> (16 changed lines incl. NEWS; <code>_Stream.seekable()</code> returns False; test_extractfile_attrs updated to expect <code>seekable() is not is_stream</code>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Still reproducible; it breaks consumers such as boto3 that call <code>seekable()</code>. Adding <code>_Stream.seekable()</code> returning <code>False</code> fixes it (a one-method patch; the existing test that asserts the <code>AttributeError</code> needs updating).
+</li></ul></div></details><details class="t" id="gh-64173" data-s="#64173 tarfile doesn&#x27;t overwrite symlink by directory type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64173</span><span class="yr">2013</span><span class="ti">tarfile doesn&#x27;t overwrite symlink by directory</span><span class="bd"></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64173">Open issue #64173</a> · opened 2013-12-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.makedir / _extract_member
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: destination has <code>foo -&gt; ../other</code>, archive has directory <code>foo/</code> with <code>foo/file</code>; with <code>filter='fully_trusted'</code> the symlink is kept and <code>file</code> lands in <code>other/</code>; with the default <code>'data'</code> filter <code>OutsideDestinationError</code>. GNU tar 1.3x replaces the symlink with a directory (unless <code>--keep-directory-symlink</code>).
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:makedir() ignores <code>FileExistsError</code> and so follows an existing symlink; the data filter resolves the path through the symlink and rejects it
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/11445">#11445</a> closed (unmerged)
+</li>
+<li><span class="k">Prototype</span> none (behaviour change with security implications and interaction with the data filter; needs design, e.g. GNU-like replacement plus an opt-out)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case: <code>extractall()</code> writes through an existing directory symlink (or, with the default <code>data</code> filter, refuses), whereas GNU tar replaces it. Since 3.14 the default filter already prevents the escape, so this is mostly a compatibility/feature question; decide whether to follow GNU tar (with an opt-out like <code>--keep-directory-symlink</code>) or close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/11445">PR #11445</a> closed: gh-64173: Make extractall method of tarfile overwrites directory sym…</li></ul></div></details><details class="t" id="gh-56108" data-s="#56108 tarfile.gettarinfo modifies self.inodes type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56108</span><span class="yr">2011</span><span class="ti">TarFile.gettarinfo modifies self.inodes</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/56108.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56108">Open issue #56108</a> · opened 2011-04-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.gettarinfo / TarFile.addfile
+</li>
+<li><span class="k">Platform</span> generic (POSIX hard links)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>tar.add(f1, filter=lambda t: None); tar.add(f2)</code> (f2 a hard link of f1) stores f2 as LNKTYPE → <code>f1</code>, which is not in the archive; the 2024 comment's case (gettarinfo, rename to <code>foo</code>, addfile, then add f2) stores f2 as a link to <code>f1</code> instead of <code>foo</code>
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:gettarinfo() stores <code>self.inodes[inode] = arcname</code> before the TarInfo is filtered, renamed or actually added
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/56108.patch">56108.patch</a> (50 changed lines incl. NEWS; gettarinfo keeps the inode in a private <code>TarInfo._inode</code> slot and addfile() records it under the archived name; tests HardlinkTest.test_gettarinfo_does_not_record_inode, test_add_hardlink_filtered, test_add_hardlink_renamed; test_link_size updated, as it relied on gettarinfo() alone recording the target)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: recording the inode in <code>gettarinfo()</code> creates dangling or wrong hard links when an <code>add()</code> filter excludes or renames a member. Recording it in <code>addfile()</code> under the archived name fixes it; a small behaviour change (calling <code>gettarinfo()</code> alone no longer marks the target), so probably main only.
+</li></ul></div></details><details class="t" id="gh-54969" data-s="#54969 tarfile doesn&#x27;t handle sysfs well type-bug stdlib tarfile issues 🗄️ tarfile bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#54969</span><span class="yr">2010</span><span class="ti">tarfile doesn&#x27;t handle sysfs well</span><span class="bd"></span><span class="vd"><span class="ty">bug · tarfile</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/54969">Open issue #54969</a> · opened 2010-12-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.addfile / copyfileobj
+</li>
+<li><span class="k">Platform</span> OS-linux (sysfs/procfs files whose st_size differs from content)
+</li>
+<li><span class="k">Tested</span> <code>tf.add("/sys/class/net/lo/mtu")</code> (st_size 4096, a few bytes of content) on main, 3.14, 3.13: <code>OSError: unexpected end of data</code>
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:copyfileobj() raises when the file yields fewer bytes than the <code>size</code> recorded from lstat by gettarinfo(); addfile() has already written the header, so the archive is left with a truncated member. GNU tar instead pads with NULs and warns "File shrank". (The 2023 comment about short reads of PAGE_SIZE applies to GNU tar's read loop; Python's buffered read() already loops to EOF.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a behaviour decision: pad with NULs plus a warning, like GNU tar, versus raising before writing the header)
+</li>
+<li><span class="k">Labels</span> +OS-linux +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>tarfile</code> trusts <code>st_size</code> and fails mid-member on sysfs files, leaving a corrupt archive. A fix could follow GNU tar (pad the shrunk file with zeros and emit a warning); needs agreement on the behaviour.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">1</span></h2><details class="t" id="gh-74623" data-s="#74623 tarfile would fail to extract tarballs with files under r/o directories (twice) type-bug tarfile issues 🗄️ tarfile bug partly (the default `data` filter (3.14+) adds the owner write bit, so it works; with `filter=&#x27;fully_trusted&#x27;`/`&#x27;tar&#x27;` (and 3.13&#x27;s default) extracting an archive with a read-only file added twice, or over an existing read-only file, still fails with permissionerror, whereas gnu tar replaces the file)" data-a="tarfile" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74623</span><span class="yr">2017</span><span class="ti">tarfile would fail to extract tarballs with files under R/O directories (twice)</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74623.patch">patch</a></span><span class="vd"><span class="ty">bug · tarfile</span> PARTLY (the default <code>data</code> filter (3.14+) adds the owner write bit, so it works; with <code>filter='fully_trusted'</code>/<code>'tar'</code> (and 3.13's default) extracting an archi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74623">Open issue #74623</a> · opened 2017-05-23 · <span class="lbl">type-bug</span> · projects: Tarfile issues 🗄️</p><div class="lab">Verdict</div><p>PARTLY (the default <code>data</code> filter (3.14+) adds the owner write bit, so it works; with <code>filter='fully_trusted'</code>/<code>'tar'</code> (and 3.13's default) extracting an archive with a read-only file added twice, or over an existing read-only file, still fails with PermissionError, whereas GNU tar replaces the file)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> tarfile · TarFile.makefile
+</li>
+<li><span class="k">Platform</span> generic (POSIX, non-root)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: archive with <code>ro</code> (mode 0o444) added twice: <code>fully_trusted</code> → <code>PermissionError</code>; <code>data</code> → ok
+</li>
+<li><span class="k">Cause</span> Lib/tarfile.py:makefile() opens the existing target with <code>open(targetpath, "wb")</code>; GNU tar unlinks and recreates the file on failure
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/1808">#1808</a> closed, <a class="h" href="https://github.com/python/cpython/issues/103174">#103174</a> closed (both delayed chmod of all files; not merged)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74623.patch">74623.patch</a> (31 changed lines incl. NEWS; on PermissionError, unlink an existing regular non-symlink file and retry; test test_extract_over_readonly_file)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> With the default <code>data</code> filter since 3.14 this works, but other filters still fail on an existing read-only file. Proposed: on <code>PermissionError</code>, unlink the existing regular file and retry, as GNU tar does (small patch); otherwise close as not planned, since the default filter covers it.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/1808">PR #1808</a> closed: gh-74623: Avoid untar errors when write-protected files are tarred twice</li><li><a href="https://github.com/python/cpython/pull/103174">PR #103174</a> closed: gh-74623: Avoid untar errors when write-protected files are tarred twice</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

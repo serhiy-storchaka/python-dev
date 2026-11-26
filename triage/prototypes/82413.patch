@@ -1,0 +1,49 @@
+diff --git a/Lib/email/headerregistry.py b/Lib/email/headerregistry.py
+index 48cd85a65ba..3df11b7ee80 100644
+--- a/Lib/email/headerregistry.py
++++ b/Lib/email/headerregistry.py
+@@ -69,7 +69,9 @@ def addr_spec(self):
+         according to RFC 5322 rules, but with no Content Transfer Encoding.
+         """
+         lp = self.username
+-        if not parser.DOT_ATOM_ENDS.isdisjoint(lp):
++        if (not parser.DOT_ATOM_ENDS.isdisjoint(lp)
++                or (not lp and self.domain)):
++            # An empty local part must be written as a quoted string.
+             lp = parser.quote_string(lp)
+         if self.domain:
+             return lp + '@' + self.domain
+diff --git a/Lib/test/test_email/test_headerregistry.py b/Lib/test/test_email/test_headerregistry.py
+index c118fd5e20d..2a778ada130 100644
+--- a/Lib/test/test_email/test_headerregistry.py
++++ b/Lib/test/test_email/test_headerregistry.py
+@@ -1520,8 +1520,8 @@ def test_domain_only(self):
+         self.assertEqual(a.display_name, '')
+         self.assertEqual(a.username, '')
+         self.assertEqual(a.domain, 'buzz')
+-        self.assertEqual(a.addr_spec, '@buzz')
+-        self.assertEqual(str(a), '@buzz')
++        self.assertEqual(a.addr_spec, '""@buzz')
++        self.assertEqual(str(a), '""@buzz')
+ 
+     def test_username_only(self):
+         # This isn't really a valid address.
+@@ -1550,6 +1550,18 @@ def test_quoting(self):
+         self.assertEqual(a.addr_spec, '"bad name"@example.com')
+         self.assertEqual(str(a), '"Sara J." <"bad name"@example.com>')
+ 
++    def test_empty_local_part(self):
++        a = Address('Nobody', '', 'example.org')
++        self.assertEqual(a.addr_spec, '""@example.org')
++        self.assertEqual(str(a), 'Nobody <""@example.org>')
++        a = Address(addr_spec='""@example.org')
++        self.assertEqual(a.username, '')
++        self.assertEqual(a.domain, 'example.org')
++        self.assertEqual(a.addr_spec, '""@example.org')
++        h = headerregistry.HeaderRegistry()('From', 'Nobody <""@example.org>')
++        self.assertEqual(h.addresses[0].addr_spec, '""@example.org')
++        self.assertEqual(str(h.addresses[0]), 'Nobody <""@example.org>')
++
+     def test_il8n(self):
+         a = Address('Éric', 'wők', 'exàmple.com')
+         self.assertEqual(a.display_name, 'Éric')

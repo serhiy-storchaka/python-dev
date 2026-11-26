@@ -1,0 +1,50 @@
+diff --git a/Lib/email/policy.py b/Lib/email/policy.py
+index 1f9cd8c378f..5f3abf7f4ae 100644
+--- a/Lib/email/policy.py
++++ b/Lib/email/policy.py
+@@ -12,6 +12,7 @@
+     validate_header_name
+ )
+ from email.utils import _has_surrogates
++from email.header import Header
+ from email.headerregistry import HeaderRegistry as HeaderRegistry
+ from email.contentmanager import raw_data_manager
+ from email.message import EmailMessage
+@@ -147,6 +148,8 @@ def header_store_parse(self, name, value):
+         validate_header_name(name)
+         if hasattr(value, 'name') and value.name.lower() == name.lower():
+             return (name, value)
++        if isinstance(value, Header):
++            value = str(value)
+         if isinstance(value, str) and len(value.splitlines())>1:
+             # XXX this error message isn't quite right when we use splitlines
+             # (see issue 22233), but I'm not sure what should happen here.
+diff --git a/Lib/test/test_email/test_policy.py b/Lib/test/test_email/test_policy.py
+index 90e8e558029..1f7b03b428b 100644
+--- a/Lib/test/test_email/test_policy.py
++++ b/Lib/test/test_email/test_policy.py
+@@ -428,6 +428,17 @@ def test_header_store_parse_rejects_newlines(self):
+                           instance.header_store_parse,
+                           'From', 'spam\negg@foo.py')
+ 
++    def test_header_store_parse_header_object(self):
++        # gh-100261: legacy Header objects are accepted.
++        from email.header import Header
++        for policy in email.policy.default, email.policy.SMTP:
++            with self.subTest(policy=policy):
++                msg = email.message.Message(policy=policy)
++                msg['Subject'] = Header('p\xf6stal', 'iso-8859-1')
++                self.assertEqual(msg['Subject'], 'p\xf6stal')
++                self.assertIn('Subject: =?utf-8?q?p=C3=B6stal?=',
++                              msg.as_string())
++
+ 
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-100261.Hd4rQw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-100261.Hd4rQw.rst
+new file mode 100644
+index 00000000000..ffee6dd74a6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-100261.Hd4rQw.rst
+@@ -0,0 +1 @@
++Setting a header to an :class:`email.header.Header` object no longer raises :exc:`TypeError` with the :class:`~email.policy.EmailPolicy` policies.

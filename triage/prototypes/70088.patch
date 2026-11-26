@@ -1,0 +1,43 @@
+diff --git a/Lib/test/test_unittest/test_break.py b/Lib/test/test_unittest/test_break.py
+index 1da98af3e74..b1645a2b837 100644
+--- a/Lib/test/test_unittest/test_break.py
++++ b/Lib/test/test_unittest/test_break.py
+@@ -54,6 +54,8 @@ def testInstallHandler(self):
+         unittest.installHandler()
+         self.assertNotEqual(signal.getsignal(signal.SIGINT), default_handler)
+ 
++        result = unittest.TestResult()
++        unittest.registerResult(result)
+         try:
+             pid = os.getpid()
+             os.kill(pid, signal.SIGINT)
+@@ -62,6 +64,15 @@ def testInstallHandler(self):
+ 
+         self.assertTrue(unittest.signals._interrupt_handler.called)
+ 
++    def testInterruptWithoutResults(self):
++        # gh-70088: the first interrupt is not ignored if there is no
++        # registered result to stop.
++        if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
++            self.skipTest("test requires SIGINT to not be ignored")
++        unittest.installHandler()
++        with self.assertRaises(KeyboardInterrupt):
++            os.kill(os.getpid(), signal.SIGINT)
++
+     def testRegisterResult(self):
+         result = unittest.TestResult()
+         self.assertNotIn(result, unittest.signals._results)
+diff --git a/Lib/unittest/signals.py b/Lib/unittest/signals.py
+index e6a5fc52439..2b10392d07c 100644
+--- a/Lib/unittest/signals.py
++++ b/Lib/unittest/signals.py
+@@ -32,7 +32,8 @@ def __call__(self, signum, frame):
+             # to the default handler
+             self.default_handler(signum, frame)
+ 
+-        if self.called:
++        if self.called or not _results:
++            # Second interrupt, or nobody to stop gracefully.
+             self.default_handler(signum, frame)
+         self.called = True
+         for result in _results.keys():

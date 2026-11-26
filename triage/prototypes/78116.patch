@@ -1,0 +1,64 @@
+diff --git a/Lib/ntpath.py b/Lib/ntpath.py
+index a515dda420f..6772acb5141 100644
+--- a/Lib/ntpath.py
++++ b/Lib/ntpath.py
+@@ -265,6 +265,24 @@ def dirname(p, /):
+     return split(p)[0]
+ 
+ 
++# Are two filenames really pointing to the same file?
++def samefile(f1, f2, /):
++    """Test whether two pathnames reference the same actual file or directory
++
++    This is determined by the volume serial number and file index and
++    raises an exception if an os.stat() call on either pathname fails.
++    """
++    s1 = os.stat(f1)
++    s2 = os.stat(f2)
++    if not samestat(s1, s2):
++        return False
++    if s1.st_ino and s1.st_dev:
++        return True
++    # Some file systems (e.g. WebDAV, offline files or cloud drives) report
++    # zero volume serial numbers or file indices.  Compare the final paths.
++    return normcase(realpath(f1)) == normcase(realpath(f2))
++
++
+ # Is a path a mount point?
+ # Any drive letter root (eg c:\)
+ # Any share UNC (eg \\server\share)
+diff --git a/Lib/test/test_ntpath.py b/Lib/test/test_ntpath.py
+index e24d3918cfa..3063e3270ae 100644
+--- a/Lib/test/test_ntpath.py
++++ b/Lib/test/test_ntpath.py
+@@ -6,6 +6,7 @@
+ import subprocess
+ import sys
+ import unittest
++import unittest.mock
+ import warnings
+ from ntpath import ALL_BUT_LAST, ALLOW_MISSING
+ from test import support
+@@ -1472,6 +1473,14 @@ def test_ismount(self):
+             self.assertTrue(ntpath.ismount(b"\\\\localhost\\c$"))
+             self.assertTrue(ntpath.ismount(b"\\\\localhost\\c$\\"))
+ 
++    def test_samefile_zero_ino_dev(self):
++        # gh-78116: zero st_dev and st_ino do not identify a file.
++        st = os.stat_result((0o100644, 0, 0, 1, 0, 0, 0, 0, 0, 0))
++        with unittest.mock.patch.object(ntpath.os, 'stat', return_value=st):
++            self.assertFalse(ntpath.samefile('Z:\\spam', 'Z:\\eggs'))
++            self.assertTrue(ntpath.samefile('Z:\\spam', 'z:\\SPAM'))
++            self.assertTrue(ntpath.samefile('Z:\\spam', 'Z:\\x\\..\\spam'))
++
+     def test_ismount_invalid_paths(self):
+         ismount = ntpath.ismount
+         self.assertFalse(ismount("c:\\\udfff"))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78116.Rk7wQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78116.Rk7wQe.rst
+new file mode 100644
+index 00000000000..6bf4c49869b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78116.Rk7wQe.rst
+@@ -0,0 +1,2 @@
++:func:`os.path.samefile` on Windows no longer returns ``True`` for different
++files on file systems that report zero volume serial numbers or file indices.

@@ -1,0 +1,66 @@
+diff --git a/Lib/getpass.py b/Lib/getpass.py
+index b9eec4c57ab..c960fd75ef6 100644
+--- a/Lib/getpass.py
++++ b/Lib/getpass.py
+@@ -168,6 +168,11 @@ def win_getpass(prompt='Password: ', stream=None, *, echo_char=None):
+             break
+         if c == '\003':
+             raise KeyboardInterrupt
++        if c == '\0':
++            # A function key, an arrow key or a dead key: getwch() returns
++            # a NUL followed by the key code.  Ignore both.
++            msvcrt.getwch()
++            continue
+         if c == '\b':
+             if echo_char and pw:
+                 msvcrt.putwch('\b')
+diff --git a/Lib/test/test_getpass.py b/Lib/test/test_getpass.py
+index 23f8a328506..2282bb18fd2 100644
+--- a/Lib/test/test_getpass.py
++++ b/Lib/test/test_getpass.py
+@@ -322,6 +322,38 @@ def test_echo_char_replaces_input_with_asterisks(self):
+                                                term_ctrl_chars=mock.ANY)
+             self.assertEqual(result, mock_result)
+ 
++class WinGetpassTest(unittest.TestCase):
++
++    def win_getpass(self, keys, **kwargs):
++        stdin = mock.Mock(spec=StringIO)
++        stdin.isatty.return_value = True
++        with mock.patch('getpass.msvcrt', create=True) as msvcrt, \
++                mock.patch('sys.stdin', stdin), \
++                mock.patch('sys.__stdin__', stdin):
++            msvcrt.getwch.side_effect = list(keys)
++            result = getpass.win_getpass(**kwargs)
++        echoed = ''.join(c.args[0] for c in msvcrt.putwch.call_args_list)
++        return result, echoed
++
++    def test_reads_from_console(self):
++        self.assertEqual(self.win_getpass('abc\r', prompt='P: '),
++                         ('abc', 'P: \r\n'))
++
++    def test_backspace(self):
++        self.assertEqual(self.win_getpass('abd\bc\r', echo_char='*'),
++                         ('abc', 'Password: ***\b \b*\r\n'))
++
++    def test_ignores_extended_keys(self):
++        # gh-67026: function keys, arrow keys and dead keys are
++        # returned as a NUL followed by the key code.
++        self.assertEqual(self.win_getpass('a\0;\0\x83~b\r', echo_char='*'),
++                         ('a~b', 'Password: ***\r\n'))
++
++    def test_ctrl_c(self):
++        with self.assertRaises(KeyboardInterrupt):
++            self.win_getpass('ab\x03')
++
++
+ class GetpassEchoCharTest(unittest.TestCase):
+ 
+     def test_accept_none(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-67026.DeadKy.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-67026.DeadKy.rst
+new file mode 100644
+index 00000000000..d2b24ce5cda
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-67026.DeadKy.rst
+@@ -0,0 +1 @@
++On Windows, :func:`getpass.getpass` now ignores function keys, arrow keys and dead keys instead of adding garbage characters to the password.

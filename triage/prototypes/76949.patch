@@ -1,0 +1,101 @@
+diff --git a/Lib/test/test_descr.py b/Lib/test/test_descr.py
+index 2f5953ba096..df123908513 100644
+--- a/Lib/test/test_descr.py
++++ b/Lib/test/test_descr.py
+@@ -1947,7 +1947,6 @@ class D(C):
+         self.assertEqual(b.foo, 3)
+         self.assertEqual(b.__class__, D)
+ 
+-    @unittest.expectedFailure
+     def test_bad_new(self):
+         self.assertRaises(TypeError, object.__new__)
+         self.assertRaises(TypeError, object.__new__, '')
+@@ -1959,6 +1958,13 @@ class C(object):
+         class C(list):
+             __new__ = object.__new__
+         self.assertRaises(TypeError, C)
++        # gh-78543
++        class C:
++            __new__ = tuple.__new__
++        self.assertRaises(TypeError, C)
++        class C:
++            __new__ = int.__new__
++        self.assertRaises(TypeError, C)
+ 
+     def test_object_new(self):
+         class A(object):
+@@ -1994,7 +2000,6 @@ def __init__(self, foo):
+         object.__init__(A(3))
+         self.assertRaises(TypeError, object.__init__, A(3), 5)
+ 
+-    @unittest.expectedFailure
+     def test_restored_object_new(self):
+         class A(object):
+             def __new__(cls, *args, **kwargs):
+@@ -2018,6 +2023,23 @@ def __init__(self, foo):
+         self.assertEqual(b.foo, 3)
+         self.assertEqual(b.__class__, B)
+ 
++    def test_object_new_after_bases_assignment(self):
++        # gh-76949: object.__new__ should accept extra arguments
++        # if __new__ is no longer overridden after changing __bases__.
++        class A:
++            def __init__(self, foo):
++                self.foo = foo
++        class B:
++            def __new__(cls, *args, **kwargs):
++                return object.__new__(cls)
++        class C(B):
++            def __init__(self, foo):
++                self.foo = foo
++        C.__bases__ = (A,)
++        self.assertEqual(C(3).foo, 3)
++        C.__bases__ = (B,)
++        self.assertEqual(C(3).foo, 3)
++
+     def test_altmro(self):
+         # Testing mro() and overriding it...
+         class A(object):
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..07b1c3f9a45 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -12210,8 +12210,29 @@ update_one_slot(PyTypeObject *type, pytype_slotdef *p, pytype_slotdef **next_p,
+                PyType_GenericNew), after performing various
+                sanity checks and constructing a new argument
+                list.  Cut all that nonsense short -- this speeds
+-               up instance creation tremendously. */
+-            specific = (void *)type->tp_new;
++               up instance creation tremendously.
++               Use the tp_new of the type that owns the wrapper rather
++               than the current one, which may be stale after
++               __bases__ assignment or deleting __new__.
++               If it would not be safe (the same check as in
++               tp_new_wrapper(), e.g. __new__ = tuple.__new__ in
++               an unrelated class), use the generic slot, so that
++               tp_new_wrapper() raises TypeError. */
++            PyTypeObject *owner = (PyTypeObject *)PyCFunction_GET_SELF(descr);
++            assert(owner != NULL && PyType_Check(owner));
++            PyTypeObject *staticbase = type->tp_base;
++            while (staticbase && staticbase->tp_new == slot_tp_new) {
++                staticbase = staticbase->tp_base;
++            }
++            if (PyType_IsSubtype(type, owner) &&
++                (staticbase == NULL || staticbase->tp_new == owner->tp_new))
++            {
++                specific = (void *)owner->tp_new;
++            }
++            else {
++                use_generic = 1;
++                generic = p->function;
++            }
+             /* XXX I'm not 100% sure that there isn't a hole
+                in this reasoning that requires additional
+                sanity checks.  I'll buy the first person to
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-76949.Xq3Lb7.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-76949.Xq3Lb7.rst
+new file mode 100644
+index 00000000000..2c2ff18bda3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-76949.Xq3Lb7.rst
+@@ -0,0 +1 @@
++Fix :meth:`object.__new__` rejecting extra arguments after assigning :attr:`~type.__bases__` or deleting ``__new__``, and creating instances of a class whose ``__new__`` is set to the ``__new__`` of an unrelated built-in type no longer silently calls :meth:`!object.__new__`.

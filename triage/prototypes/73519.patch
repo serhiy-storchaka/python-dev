@@ -1,0 +1,56 @@
+diff --git a/Lib/configparser.py b/Lib/configparser.py
+index b7a0b0b5689..b45bab935ac 100644
+--- a/Lib/configparser.py
++++ b/Lib/configparser.py
+@@ -1286,11 +1286,13 @@ def _join_multiline_values(self):
+         all_sections = itertools.chain((defaults,), self._sections.items())
+         for section, options in all_sections:
+             for name, val in options.items():
++                # Only values read by the current read() are lists.
++                # Values from earlier reads or set() were already processed.
+                 if isinstance(val, list):
+                     val = '\n'.join(val).rstrip()
+-                options[name] = self._interpolation.before_read(
+-                    self, section, name, val
+-                )
++                    options[name] = self._interpolation.before_read(
++                        self, section, name, val
++                    )
+ 
+     def _read_defaults(self, defaults):
+         """Read the defaults passed in the initializer.
+diff --git a/Lib/test/test_configparser.py b/Lib/test/test_configparser.py
+index 61b8d1c527d..35c48095502 100644
+--- a/Lib/test/test_configparser.py
++++ b/Lib/test/test_configparser.py
+@@ -1495,6 +1495,23 @@ def test_other_errors(self):
+             cf['interpolation fail']['case6'] = "BLACK $ABBATH"
+ 
+ 
++class BeforeReadTestCase(unittest.TestCase):
++    def test_before_read_called_once(self):
++        # gh-73519: values from earlier reads are not processed again.
++        class Interpolation(configparser.Interpolation):
++            def before_read(self, parser, section, option, value):
++                return value + '+'
++        cf = configparser.ConfigParser(interpolation=Interpolation())
++        cf.read_string("[s]\na = 1\nc = x\n  y\n")
++        cf.read_string("[t]\nb = 2\n")
++        cf.set('t', 'd', '3')
++        cf.read_string("[s]\nc = z\n")
++        self.assertEqual(cf['s']['a'], '1+')
++        self.assertEqual(cf['t']['b'], '2+')
++        self.assertEqual(cf['t']['d'], '3')
++        self.assertEqual(cf['s']['c'], 'z+')
++
++
+ class ConfigParserTestCaseNoValue(ConfigParserTestCase):
+     allow_no_value = True
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-73519.Pz4nWc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-73519.Pz4nWc.rst
+new file mode 100644
+index 00000000000..d735cc5e470
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-73519.Pz4nWc.rst
+@@ -0,0 +1 @@
++:class:`configparser.ConfigParser` no longer passes values from earlier reads or set by :meth:`~configparser.ConfigParser.set` to the ``before_read()`` method of the interpolation again on every new read.

@@ -1,0 +1,63 @@
+diff --git a/Doc/library/gzip.rst b/Doc/library/gzip.rst
+index cd55deccbe3..e2e7878c164 100644
+--- a/Doc/library/gzip.rst
++++ b/Doc/library/gzip.rst
+@@ -92,6 +92,10 @@ The module defines the following items:
+    :class:`io.BytesIO` object, or any other object which simulates a file.  It
+    defaults to ``None``, in which case *filename* is opened to provide a file
+    object.
++   When writing, *fileobj* must write all the data passed to its
++   :meth:`~io.BufferedIOBase.write` method, like a :term:`binary file`
++   opened with buffering; raw streams which can perform partial writes
++   (such as :class:`io.FileIO`) are not supported.
+ 
+    When *fileobj* is not ``None``, the *filename* argument is only used to be
+    included in the :program:`gzip` file header, which may include the original
+diff --git a/Lib/gzip.py b/Lib/gzip.py
+index 48c4ae4920f..319b33ff87f 100644
+--- a/Lib/gzip.py
++++ b/Lib/gzip.py
+@@ -516,6 +516,9 @@ def _read_gzip_header(fp):
+     magic = fp.read(2)
+     if not magic:
+         return None
++    if len(magic) == 1:
++        # fp may be unbuffered, i.e. return short reads.
++        magic += fp.read(1)
+ 
+     if magic != b'\037\213':
+         raise BadGzipFile('Not a gzipped file (%r)' % magic)
+diff --git a/Lib/test/test_gzip.py b/Lib/test/test_gzip.py
+index b0706fdcabf..d8ec08cd39c 100644
+--- a/Lib/test/test_gzip.py
++++ b/Lib/test/test_gzip.py
+@@ -915,6 +915,22 @@ def test_read_truncated(self):
+             with gzip.GzipFile(fileobj=io.BytesIO(truncated[:i])) as f:
+                 self.assertRaises(EOFError, f.read, 1)
+ 
++    def test_short_reads(self):
++        # gh-72622: the underlying file may return short reads.
++        class ShortReader(io.RawIOBase):
++            def __init__(self, data):
++                self.data = io.BytesIO(data)
++            def readable(self):
++                return True
++            def readinto(self, b):
++                data = self.data.read(1)
++                b[:len(data)] = data
++                return len(data)
++        data = b'data' * 100
++        compressed = gzip.compress(data) + gzip.compress(data) + b'\0\0'
++        with gzip.GzipFile(fileobj=ShortReader(compressed)) as f:
++            self.assertEqual(f.read(), data * 2)
++
+     def test_read_with_extra(self):
+         # Gzip data with an extra field
+         gzdata = (b'\x1f\x8b\x08\x04\xb2\x17cQ\x02\xff'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72622.Shrt1R.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72622.Shrt1R.rst
+new file mode 100644
+index 00000000000..d45ed4d9555
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72622.Shrt1R.rst
+@@ -0,0 +1 @@
++:class:`gzip.GzipFile` now correctly reads a file whose underlying stream returns short reads of the header.

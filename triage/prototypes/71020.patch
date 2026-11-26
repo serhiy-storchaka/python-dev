@@ -1,0 +1,64 @@
+diff --git a/Lib/test/test_ctypes/test_callbacks.py b/Lib/test/test_ctypes/test_callbacks.py
+index 7d746749130..1ab81e18af2 100644
+--- a/Lib/test/test_ctypes/test_callbacks.py
++++ b/Lib/test/test_ctypes/test_callbacks.py
+@@ -560,6 +560,31 @@ def cb():
+ 
+         self.assertEqual(_testfunc_callback_int_to_longlong(cb), -1)
+ 
++    def test_return_simple_cdata(self):
++        # gh-71020: callbacks can return instances of the result type.
++        class SubInt(c_int):
++            pass
++        dll = CDLL(_ctypes_test.__file__)
++        for restype, value in [(c_int, c_int(-1)),
++                               (SubInt, SubInt(-1)),
++                               (c_int, SubInt(-1))]:
++            with self.subTest(restype=restype, value=value):
++                CALLBACK = CFUNCTYPE(restype)
++                func = dll._testfunc_callback_int_to_longlong
++                func.argtypes = [CALLBACK]
++                func.restype = c_longlong
++
++                @CALLBACK
++                def cb():
++                    return value
++
++                self.assertEqual(func(cb), -1)
++
++        @CFUNCTYPE(c_double)
++        def cb():
++            return c_double(1.5)
++        self.assertEqual(cb(), 1.5)
++
+     def test_import_does_not_open_fds(self):
+         # gh-135893: Importing ctypes must not allocate a libffi closure,
+         # which can leave a file descriptor open for the rest of the
+diff --git a/Modules/_ctypes/callbacks.c b/Modules/_ctypes/callbacks.c
+index e54111b8a4f..50e6695be53 100644
+--- a/Modules/_ctypes/callbacks.c
++++ b/Modules/_ctypes/callbacks.c
+@@ -295,7 +295,22 @@ static void _CallPythonObject(ctypes_state *st,
+                be the result.  EXCEPT when restype is py_object - Python
+                itself knows how to manage the refcount of these objects.
+             */
+-            PyObject *keep = setfunc(resmem, result, restype->size);
++            PyObject *keep;
++            if (setfunc != _ctypes_get_fielddesc("O")->setfunc
++                && PyObject_TypeCheck(result, (PyTypeObject *)restype_obj))
++            {
++                /* gh-71020: an instance of the result type (or of its
++                   subclass) is copied by value. */
++                assert(CDataObject_Check(st, result));
++                CDataObject *cd = (CDataObject *)result;
++                Py_BEGIN_CRITICAL_SECTION(cd);
++                memcpy(resmem, cd->b_ptr, restype->size);
++                Py_END_CRITICAL_SECTION();
++                keep = Py_NewRef(Py_None);
++            }
++            else {
++                keep = setfunc(resmem, result, restype->size);
++            }
+ 
+             if (narrow && keep != NULL) {
+                 ffi_arg widened;

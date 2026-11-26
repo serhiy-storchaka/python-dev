@@ -1,0 +1,51 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..73fe30dce42 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -524,8 +524,8 @@ def get_server(self):
+             else:
+                 raise ProcessError(
+                     "Unknown state {!r}".format(self._state.value))
+-        return Server(self._registry, self._address,
+-                      self._authkey, self._serializer)
++        return self._Server(self._registry, self._address,
++                            self._authkey, self._serializer)
+ 
+     def connect(self):
+         '''
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..069436fdb2b 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3934,6 +3934,24 @@ def test_rapid_restart(self):
+                 self.addCleanup(manager.shutdown)
+ 
+ 
++class TestManagerGetServer(unittest.TestCase):
++
++    def test_get_server_uses_server_class(self):
++        # gh-55059: get_server() must honour the _Server class attribute.
++        class MyServer(multiprocessing.managers.Server):
++            pass
++
++        class MyManager(multiprocessing.managers.BaseManager):
++            _Server = MyServer
++
++        manager = MyManager(address=(socket_helper.HOST, 0))
++        server = manager.get_server()
++        try:
++            self.assertIsInstance(server, MyServer)
++        finally:
++            server.listener.close()
++
++
+ class FakeConnection:
+     def send(self, payload):
+         pass
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55059.mPgS5v.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55059.mPgS5v.rst
+new file mode 100644
+index 00000000000..5fa357c61e6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55059.mPgS5v.rst
+@@ -0,0 +1 @@
++:meth:`multiprocessing.managers.BaseManager.get_server` now creates the server using the class's ``_Server`` attribute, consistent with :meth:`~multiprocessing.managers.BaseManager.start`.

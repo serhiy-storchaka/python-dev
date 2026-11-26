@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..fc5d312eb3a 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -32,7 +32,7 @@
+     TESTFN, unlink, rmtree, temp_dir, temp_cwd, fd_count, FakePath,
+     with_source_date_epoch, without_source_date_epoch,
+ )
+-from test.support.import_helper import ensure_lazy_imports
++from test.support.import_helper import ensure_lazy_imports, import_module
+ from test.support.warnings_helper import (
+     check_no_resource_warning, ignore_warnings,
+ )
+@@ -4005,6 +4005,18 @@ def extractall(self, ar):
+ 
+ 
+ class OtherTests(unittest.TestCase):
++    def test_too_short_file_mmap(self):
++        # mmap.seek() raises ValueError, not OSError, for negative positions.
++        mmap = import_module('mmap')
++        with open(TESTFN, 'wb') as f:
++            f.write(b'hello')
++        self.addCleanup(unlink, TESTFN)
++        with open(TESTFN, 'rb') as f, \
++             mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
++            self.assertFalse(zipfile.is_zipfile(mm))
++            with self.assertRaises(zipfile.BadZipFile):
++                zipfile.ZipFile(mm)
++
+     def test_open_via_zip_info(self):
+         # Create the ZIP archive
+         with zipfile.ZipFile(TESTFN2, "w", zipfile.ZIP_STORED) as zipfp:
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..c2cde47059b 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -356,10 +356,11 @@ def _EndRecData(fpin):
+     # Check to see if this is ZIP file with no archive comment (the
+     # "end of central directory" structure should be the last item in the
+     # file if this is the case).
+-    try:
+-        fpin.seek(-sizeEndCentDir, 2)
+-    except OSError:
++    if filesize < sizeEndCentDir:
++        # Not all file-like objects raise OSError for seeking before
++        # the start (e.g. mmap raises ValueError), so check explicitly.
+         return None
++    fpin.seek(filesize - sizeEndCentDir)
+     data = fpin.read(sizeEndCentDir)
+     if (len(data) == sizeEndCentDir and
+         data[0:4] == stringEndArchive and
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-73654.Vb4mTq.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-73654.Vb4mTq.rst
+new file mode 100644
+index 00000000000..b7febc6f247
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-73654.Vb4mTq.rst
+@@ -0,0 +1,2 @@
++:func:`zipfile.is_zipfile` and :class:`zipfile.ZipFile` no longer raise
++:exc:`ValueError` for a too short :class:`mmap.mmap` object.

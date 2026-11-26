@@ -1,0 +1,78 @@
+diff --git a/Lib/ntpath.py b/Lib/ntpath.py
+index a515dda420f..005e951edde 100644
+--- a/Lib/ntpath.py
++++ b/Lib/ntpath.py
+@@ -482,11 +482,13 @@ def normpath(path):
+             altsep = b'/'
+             curdir = b'.'
+             pardir = b'..'
++            colon = b':'
+         else:
+             sep = '\\'
+             altsep = '/'
+             curdir = '.'
+             pardir = '..'
++            colon = ':'
+         path = path.replace(altsep, sep)
+         drive, root, path = splitroot(path)
+         prefix = drive + root
+@@ -505,9 +507,10 @@ def normpath(path):
+                     i += 1
+             else:
+                 i += 1
+-        # If the path is now empty, substitute '.'
+-        if not prefix and not comps:
+-            comps.append(curdir)
++        # If the path is now empty, substitute '.'.  Also prepend '.' to
++        # avoid changing the meaning of a path (e.g. "./C:/x" -> "C:/x").
++        if not prefix and (not comps or comps[0][1:2] == colon):
++            comps.insert(0, curdir)
+         return prefix + sep.join(comps)
+ 
+ 
+diff --git a/Lib/test/test_ntpath.py b/Lib/test/test_ntpath.py
+index e24d3918cfa..fa01c2f9529 100644
+--- a/Lib/test/test_ntpath.py
++++ b/Lib/test/test_ntpath.py
+@@ -473,6 +473,12 @@ def test_normpath(self):
+         tester("ntpath.normpath('\\\\')", '\\\\')
+         tester("ntpath.normpath('//?/UNC/server/share/..')", '\\\\?\\UNC\\server\\share\\')
+ 
++        # gh-100162: don't turn a relative path into a drive path.
++        tester("ntpath.normpath('./C:/x')", r'.\C:\x')
++        tester("ntpath.normpath('.\\C:')", r'.\C:')
++        tester("ntpath.normpath('a/../C:eggs')", r'.\C:eggs')
++        tester("ntpath.normpath('a/../b/C:eggs')", r'b\C:eggs')
++
+     def test_normpath_invalid_paths(self):
+         normpath = ntpath.normpath
+         self.assertEqual(normpath('fo\x00o'), 'fo\x00o')
+diff --git a/Python/fileutils.c b/Python/fileutils.c
+index 3ea0f59f69a..a7007b75b52 100644
+--- a/Python/fileutils.c
++++ b/Python/fileutils.c
+@@ -2756,6 +2756,16 @@ _Py_normpath_and_size(wchar_t *path, Py_ssize_t size, Py_ssize_t *normsize)
+         --p2;
+     }
+     *normsize = p2 - path + 1;
++#ifdef MS_WINDOWS
++    // Do not turn a relative path into a drive path ("./C:/x" -> "C:/x").
++    // The input was at least two characters longer, so there is room.
++    if (!drvsize && !rootsize && *normsize >= 2 && path[1] == L':') {
++        memmove(&path[2], path, (*normsize + 1) * sizeof(wchar_t));
++        path[0] = L'.';
++        path[1] = SEP;
++        *normsize += 2;
++    }
++#endif
+ #undef SEP_OR_END
+ #undef IS_SEP
+ #undef IS_END
+diff --git a/Misc/NEWS.d/next/Security/2026-11-26-12-00-00.gh-issue-100162.nRmP7q.rst b/Misc/NEWS.d/next/Security/2026-11-26-12-00-00.gh-issue-100162.nRmP7q.rst
+new file mode 100644
+index 00000000000..e23a9797927
+--- /dev/null
++++ b/Misc/NEWS.d/next/Security/2026-11-26-12-00-00.gh-issue-100162.nRmP7q.rst
+@@ -0,0 +1,2 @@
++:func:`os.path.normpath` on Windows no longer turns a relative path such as
++``.\C:\x`` into a drive path: a leading ``.\`` is kept in this case.

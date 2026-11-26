@@ -1,0 +1,47 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..afdac130ca7 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -407,7 +407,8 @@ def _copyxattr(src, dst, *, follow_symlinks=True):
+         try:
+             names = os.listxattr(src, follow_symlinks=follow_symlinks)
+         except OSError as e:
+-            if e.errno not in (errno.ENOTSUP, errno.ENODATA, errno.EINVAL):
++            if e.errno not in (errno.ENOTSUP, errno.ENODATA, errno.EINVAL,
++                               errno.ENOSYS):
+                 raise
+             return
+         for name in names:
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..bca3749f5f4 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -1444,6 +1444,21 @@ def _raise_on_src(fname, *, follow_symlinks=True):
+         self.assertEqual(os.getxattr(dst, 'user.the_value'), b'fiddly')
+         self.assertEqual(os.getxattr(dstro, 'user.the_value'), b'fiddly')
+ 
++    @unittest.skipUnless(hasattr(os, 'listxattr'), 'requires os.listxattr')
++    def test_copyxattr_unsupported_by_fs(self):
++        # gh-78489: some filesystems (e.g. CIFS) report ENOSYS.
++        tmp_dir = self.mkdtemp()
++        src = os.path.join(tmp_dir, 'foo')
++        create_file(src, 'foo')
++        dst = os.path.join(tmp_dir, 'bar')
++        create_file(dst, 'bar')
++        for err in (errno.ENOTSUP, errno.ENODATA, errno.EINVAL, errno.ENOSYS):
++            with self.subTest(errno=errno.errorcode[err]):
++                with unittest.mock.patch('os.listxattr',
++                                         side_effect=OSError(err, 'error')):
++                    shutil._copyxattr(src, dst)
++                    shutil.copystat(src, dst)
++
+     @os_helper.skip_unless_symlink
+     @os_helper.skip_unless_xattr
+     @os_helper.skip_unless_dac_override
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78489.Xa5Nsy.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78489.Xa5Nsy.rst
+new file mode 100644
+index 00000000000..28f5b3a5e44
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78489.Xa5Nsy.rst
+@@ -0,0 +1 @@
++:func:`shutil.copystat` no longer fails when the filesystem reports :data:`errno.ENOSYS` for listing extended attributes.

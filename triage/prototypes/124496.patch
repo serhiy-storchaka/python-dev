@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_type_aliases.py b/Lib/test/test_type_aliases.py
+index d80a7fbfd18..d8576485991 100644
+--- a/Lib/test/test_type_aliases.py
++++ b/Lib/test/test_type_aliases.py
+@@ -168,6 +168,16 @@ def test_subscripting(self):
+         self.assertIs(specialized2.__origin__, VeryGeneric)
+         self.assertEqual(specialized2.__args__, (int, str, float, [bool, range]))
+ 
++    def test_hash_paramspec_list(self):
++        type ParamSpecAlias[**P] = Callable[P, int]
++        type VeryGeneric[T, *Ts, **P] = Callable[P, tuple[T, *Ts]]
++        T = TypeVar("T")
++        self.assertEqual(hash(ParamSpecAlias[[T]]), hash(ParamSpecAlias[[T]]))
++        self.assertEqual(hash(VeryGeneric[int, str, [bool, range]]),
++                         hash(VeryGeneric[int, str, [bool, range]]))
++        self.assertEqual(len({ParamSpecAlias[[int]], ParamSpecAlias[[int]],
++                              ParamSpecAlias[[str]]}), 2)
++
+     def test___name__(self):
+         type TypeAliasLocal = GlobalTypeAlias
+ 
+diff --git a/Objects/genericaliasobject.c b/Objects/genericaliasobject.c
+index 2633b9af81c..55e2a92a52b 100644
+--- a/Objects/genericaliasobject.c
++++ b/Objects/genericaliasobject.c
+@@ -635,7 +635,43 @@ ga_hash(PyObject *self)
+     if (h0 == -1) {
+         return -1;
+     }
+-    Py_hash_t h1 = PyObject_Hash(alias->args);
++    PyObject *args = alias->args;
++    Py_ssize_t n = PyTuple_GET_SIZE(args);
++    int has_list = 0;
++    for (Py_ssize_t i = 0; i < n; i++) {
++        if (PyList_Check(PyTuple_GET_ITEM(args, i))) {
++            has_list = 1;
++            break;
++        }
++    }
++    Py_hash_t h1;
++    if (!has_list) {
++        h1 = PyObject_Hash(args);
++    }
++    else {
++        // ParamSpec substitutions are stored as lists (e.g. Alias[[int, str]]).
++        // Hash them as tuples, so that such aliases are hashable.
++        PyObject *tmp = PyTuple_New(n);
++        if (tmp == NULL) {
++            return -1;
++        }
++        for (Py_ssize_t i = 0; i < n; i++) {
++            PyObject *arg = PyTuple_GET_ITEM(args, i);
++            if (PyList_Check(arg)) {
++                arg = PyList_AsTuple(arg);
++                if (arg == NULL) {
++                    Py_DECREF(tmp);
++                    return -1;
++                }
++            }
++            else {
++                Py_INCREF(arg);
++            }
++            PyTuple_SET_ITEM(tmp, i, arg);
++        }
++        h1 = PyObject_Hash(tmp);
++        Py_DECREF(tmp);
++    }
+     if (h1 == -1) {
+         return -1;
+     }

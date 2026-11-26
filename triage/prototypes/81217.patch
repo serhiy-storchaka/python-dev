@@ -1,0 +1,66 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..228d95bff5c 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -2675,11 +2675,9 @@ def read(self, size=None):
+             return result
+ 
+     def __next__(self):
+-        self._telling = False
+         line = self.readline()
+         if not line:
+             self._snapshot = None
+-            self._telling = self._seekable
+             raise StopIteration
+         return line
+ 
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..db929fcad9f 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -593,9 +593,16 @@ def test_telling(self):
+         self.assertEqual(f.readline(), "\xff\n")
+         self.assertEqual(f.tell(), p2)
+         f.seek(0)
+-        for line in f:
++        for line, p in zip(f, (p1, p2)):
+             self.assertEqual(line, "\xff\n")
+-            self.assertRaises(OSError, f.tell)
++            self.assertEqual(f.tell(), p)
++        self.assertEqual(f.tell(), p2)
++        # tell() and seek() work after next() (gh-81217).
++        f.seek(0)
++        self.assertEqual(next(f), "\xff\n")
++        self.assertEqual(f.tell(), p1)
++        f.seek(p1)
++        self.assertEqual(f.readline(), "\xff\n")
+         self.assertEqual(f.tell(), p2)
+         f.close()
+ 
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..afb8235cb35 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -3352,7 +3352,6 @@ textiowrapper_iternext_impl(textio *self)
+ 
+     CHECK_ATTACHED(self);
+ 
+-    self->telling = 0;
+     if (Py_IS_TYPE(self, self->state->PyTextIOWrapper_Type)) {
+         /* Skip method call overhead for speed */
+         line = _textiowrapper_readline(self, -1);
+@@ -3375,7 +3374,6 @@ textiowrapper_iternext_impl(textio *self)
+         /* Reached EOF or would have blocked */
+         Py_DECREF(line);
+         Py_CLEAR(self->snapshot);
+-        self->telling = self->seekable;
+         return NULL;
+     }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81217.Tq3nVd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81217.Tq3nVd.rst
+new file mode 100644
+index 00000000000..2627eacc950
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81217.Tq3nVd.rst
+@@ -0,0 +1 @@
++:meth:`io.TextIOWrapper.tell` no longer raises :exc:`OSError` after iterating the file with :func:`next`.

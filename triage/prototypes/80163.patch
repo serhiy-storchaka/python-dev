@@ -1,0 +1,74 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..4de45e4d66f 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -2479,6 +2479,69 @@ def test_remove_nothing(self):
+         self.assertTrue(os.path.exists(os_helper.TESTFN))
+ 
+ 
++class RenamesTests(unittest.TestCase):
++    def setUp(self):
++        os.makedirs(os_helper.TESTFN)
++
++    def tearDown(self):
++        os_helper.rmtree(os_helper.TESTFN)
++
++    def test_renames_file(self):
++        base = os_helper.TESTFN
++        src = os.path.join(base, 'a', 'b', 'file.txt')
++        os.makedirs(os.path.dirname(src))
++        create_file(src, b'content')
++        dst = os.path.join(base, 'c', 'd', 'new.txt')
++        os.renames(src, dst)
++        with open(dst, 'rb') as f:
++            self.assertEqual(f.read(), b'content')
++        # Empty source directories are pruned.
++        self.assertFalse(os.path.exists(os.path.join(base, 'a')))
++        self.assertTrue(os.path.isdir(base))
++
++    def test_renames_directory(self):
++        base = os_helper.TESTFN
++        src = os.path.join(base, 'a', 'b')
++        os.makedirs(src)
++        create_file(os.path.join(src, 'file.txt'))
++        dst = os.path.join(base, 'c', 'd')
++        os.renames(src, dst)
++        self.assertTrue(os.path.isfile(os.path.join(dst, 'file.txt')))
++        self.assertFalse(os.path.exists(os.path.join(base, 'a')))
++
++    def test_renames_keeps_nonempty_source_dirs(self):
++        base = os_helper.TESTFN
++        src = os.path.join(base, 'a', 'b', 'file.txt')
++        os.makedirs(os.path.dirname(src))
++        create_file(src)
++        create_file(os.path.join(base, 'a', 'other.txt'))
++        dst = os.path.join(base, 'new.txt')
++        os.renames(src, dst)
++        self.assertTrue(os.path.isfile(dst))
++        self.assertFalse(os.path.exists(os.path.join(base, 'a', 'b')))
++        self.assertTrue(os.path.isfile(os.path.join(base, 'a', 'other.txt')))
++
++    def test_renames_existing_target_dir(self):
++        base = os_helper.TESTFN
++        src = os.path.join(base, 'file.txt')
++        create_file(src)
++        os.mkdir(os.path.join(base, 'dir'))
++        dst = os.path.join(base, 'dir', 'file.txt')
++        os.renames(src, dst)
++        self.assertTrue(os.path.isfile(dst))
++        self.assertFalse(os.path.exists(src))
++        self.assertTrue(os.path.isdir(base))
++
++    def test_renames_nonexistent_source(self):
++        base = os_helper.TESTFN
++        src = os.path.join(base, 'missing')
++        dst = os.path.join(base, 'x', 'y', 'z')
++        with self.assertRaises(FileNotFoundError):
++            os.renames(src, dst)
++        # The new intermediate directories are not removed on failure.
++        self.assertTrue(os.path.isdir(os.path.join(base, 'x', 'y')))
++
++
+ @unittest.skipIf(support.is_wasi, "WASI has no /dev/null")
+ class DevNullTests(unittest.TestCase):
+     def test_devnull(self):

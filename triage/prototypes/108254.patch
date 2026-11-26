@@ -1,0 +1,71 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..f0f0e54fe56 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -2748,7 +2748,20 @@ def _extract_member(self, tarinfo, targetpath, set_attrs=True,
+             set_attrs = False
+ 
+         if set_attrs:
+-            self.chown(tarinfo, targetpath, numeric_owner)
++            try:
++                self.chown(tarinfo, targetpath, numeric_owner)
++            except ExtractError:
++                # Still restore the mode and the modification time, but
++                # don't set the set-user-ID and set-group-ID bits on a file
++                # that does not have the intended owner.
++                if not tarinfo.issym():
++                    if tarinfo.mode is not None:
++                        tarinfo = tarinfo.replace(
++                            mode=tarinfo.mode & ~(stat.S_ISUID | stat.S_ISGID),
++                            deep=False)
++                    self.chmod(tarinfo, targetpath)
++                    self.utime(tarinfo, targetpath)
++                raise
+             if not tarinfo.issym():
+                 self.chmod(tarinfo, targetpath)
+                 self.utime(tarinfo, targetpath)
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..ba939c1eec9 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -3693,6 +3693,33 @@ def root_is_uid_gid_0():
+ 
+ @unittest.skipUnless(hasattr(os, 'chown'), "missing os.chown")
+ @unittest.skipUnless(hasattr(os, 'geteuid'), "missing os.geteuid")
++class ChownFailureTest(unittest.TestCase):
++
++    @unittest.skipUnless(hasattr(os, 'geteuid'), 'requires os.geteuid')
++    @unittest.skipUnless(hasattr(os, 'chown'), 'requires os.chown')
++    @os_helper.skip_unless_working_chmod
++    def test_mode_set_when_chown_fails(self):
++        # gh-108254: the mode must be restored even if chown() fails,
++        # but without the set-user-ID and set-group-ID bits.
++        fobj = io.BytesIO()
++        with tarfile.open(fileobj=fobj, mode="w") as tar:
++            for name, mode in ("exe", 0o755), ("suid", 0o6755):
++                t = tarfile.TarInfo(name)
++                t.mode = mode
++                t.uid = t.gid = 12345
++                tar.addfile(t)
++        fobj.seek(0)
++        dest = os.path.join(TEMPDIR, "chownfail")
++        self.addCleanup(os_helper.rmtree, dest)
++        with tarfile.open(fileobj=fobj) as tar, \
++             unittest.mock.patch("os.geteuid", return_value=0), \
++             unittest.mock.patch("os.chown", side_effect=OSError):
++            tar.extractall(dest, filter="fully_trusted")
++        for name, mode in ("exe", 0o755), ("suid", 0o755):
++            st = os.stat(os.path.join(dest, name))
++            self.assertEqual(stat.S_IMODE(st.st_mode), mode)
++
++
+ class NumericOwnerTest(unittest.TestCase):
+     # mock the following:
+     #  os.chown: so we can test what's being called
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108254.Hb7rKw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108254.Hb7rKw.rst
+new file mode 100644
+index 00000000000..fdd65570d35
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108254.Hb7rKw.rst
+@@ -0,0 +1 @@
++When :mod:`tarfile` fails to change the owner of an extracted file, it now still sets its permissions (without the set-user-ID and set-group-ID bits) and modification time.

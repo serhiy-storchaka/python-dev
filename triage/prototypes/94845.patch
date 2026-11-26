@@ -1,0 +1,70 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..28552d16c8a 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -721,21 +721,22 @@ def _init_fn(fields, std_fields, kw_only_fields, frozen, has_post_init,
+ def _frozen_set_del_attr(cls, fields, func_builder):
+     locals = {'__class__': cls,
+               'FrozenInstanceError': FrozenInstanceError}
+-    condition = 'type(self) is __class__'
+-    if fields:
+-        condition += ' or name in {' + ', '.join(repr(f.name) for f in fields) + '}'
++    locals['__dataclass_field_names__'] = frozenset(f.name for f in fields)
++    condition = 'type(self) is __class__ or name in __dataclass_field_names__'
++    # gh-94845: Only call it a field if it is one.
++    kind = "{'field' if name in __dataclass_field_names__ else 'attribute'}"
+ 
+     func_builder.add_fn('__setattr__',
+                         ('self', 'name', 'value'),
+                         (f'  if {condition}:',
+-                          '   raise FrozenInstanceError(f"cannot assign to field {name!r}")',
++                          f'   raise FrozenInstanceError(f"cannot assign to {kind} {{name!r}}")',
+                          f'  super(__class__, self).__setattr__(name, value)'),
+                         locals=locals,
+                         overwrite_error=True)
+     func_builder.add_fn('__delattr__',
+                         ('self', 'name'),
+                         (f'  if {condition}:',
+-                          '   raise FrozenInstanceError(f"cannot delete field {name!r}")',
++                          f'   raise FrozenInstanceError(f"cannot delete {kind} {{name!r}}")',
+                          f'  super(__class__, self).__delattr__(name)'),
+                         locals=locals,
+                         overwrite_error=True)
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..55b7ea48474 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -3142,6 +3142,26 @@ class TestFrozen(unittest.TestCase):
+     # Some tests have a subtest with a slotted dataclass.
+     # See https://github.com/python/cpython/issues/105936 for the reasons.
+ 
++    def test_frozen_error_message(self):
++        # gh-94845: non-field attributes are not called fields.
++        @dataclass(frozen=True)
++        class C:
++            x: int = 1
++            y = 2
++        c = C()
++        with self.assertRaisesRegex(FrozenInstanceError,
++                                    "cannot assign to field 'x'"):
++            c.x = 3
++        with self.assertRaisesRegex(FrozenInstanceError,
++                                    "cannot assign to attribute 'y'"):
++            c.y = 3
++        with self.assertRaisesRegex(FrozenInstanceError,
++                                    "cannot delete field 'x'"):
++            del c.x
++        with self.assertRaisesRegex(FrozenInstanceError,
++                                    "cannot delete attribute 'y'"):
++            del c.y
++
+     def test_frozen(self):
+         for slots in (False, True):
+             with self.subTest(slots=slots):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-94845.fRz3nE.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-94845.fRz3nE.rst
+new file mode 100644
+index 00000000000..6e7c1504461
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-94845.fRz3nE.rst
+@@ -0,0 +1 @@
++The :exc:`~dataclasses.FrozenInstanceError` raised when assigning to or deleting a non-field attribute of a frozen :mod:`dataclass <dataclasses>` instance no longer calls it a field.

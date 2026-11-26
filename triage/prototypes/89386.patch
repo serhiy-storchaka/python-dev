@@ -1,0 +1,57 @@
+diff --git a/Lib/pty.py b/Lib/pty.py
+index 4b25ac32c8d..971c4ddcb62 100644
+--- a/Lib/pty.py
++++ b/Lib/pty.py
+@@ -149,7 +149,12 @@ def _copy(master_fd, master_read=_read, stdin_read=_read):
+             i_buf = i_buf[n:]
+ 
+         if stdin_avail and STDIN_FILENO in rfds:
+-            data = stdin_read(STDIN_FILENO)
++            try:
++                data = stdin_read(STDIN_FILENO)
++            except OSError:
++                # E.g. EIO when reading from the controlling terminal
++                # in a background process group.
++                data = b""
+             if not data:
+                 stdin_avail = False
+             else:
+diff --git a/Lib/test/test_pty.py b/Lib/test/test_pty.py
+index 7e4f4828ce0..37a1d0f1a8e 100644
+--- a/Lib/test/test_pty.py
++++ b/Lib/test/test_pty.py
+@@ -415,6 +415,34 @@ def test__copy_to_each(self):
+         self.assertEqual(os.read(read_from_stdout_fd, 20), b'from master')
+         self.assertEqual(os.read(masters[1], 20), b'from stdin')
+ 
++    def test__copy_stdin_read_error(self):
++        """Test that an error reading stdin is treated as EOF on stdin."""
++        read_from_stdout_fd, mock_stdout_fd = self._pipe()
++        pty.STDOUT_FILENO = mock_stdout_fd
++        mock_stdin_fd, write_to_stdin_fd = self._pipe()
++        pty.STDIN_FILENO = mock_stdin_fd
++        socketpair = self._socketpair()
++        masters = [s.fileno() for s in socketpair]
++
++        def stdin_read(fd):
++            raise OSError(errno.EIO, 'Input/output error')
++
++        write_all(masters[1], b'from master')
++        write_all(write_to_stdin_fd, b'from stdin')
++        socketpair[1].close()
++
++        # stdin is no longer selected after the read error.
++        pty.select = self._mock_select
++        self.select_input.append(([mock_stdin_fd, masters[0]], [], []))
++        self.select_output.append(([mock_stdin_fd], [], []))
++        self.select_input.append(([masters[0]], [], []))
++        self.select_output.append(([masters[0]], [], []))
++        self.select_input.append(([masters[0]], [mock_stdout_fd], []))
++        self.select_output.append(([masters[0]], [mock_stdout_fd], []))
++
++        pty._copy(masters[0], stdin_read=stdin_read)
++        self.assertEqual(os.read(read_from_stdout_fd, 20), b'from master')
++
+     def test__restore_tty_mode_normal_return(self):
+         """Test that spawn resets the tty mode no when _copy returns normally."""
+ 

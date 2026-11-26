@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_exceptions.py b/Lib/test/test_exceptions.py
+index 3883c0efb9a..8977a5bf751 100644
+--- a/Lib/test/test_exceptions.py
++++ b/Lib/test/test_exceptions.py
+@@ -2271,6 +2271,16 @@ def raise_custom(name):
+ 
+ class ImportErrorTests(unittest.TestCase):
+ 
++    def test_signature(self):
++        import inspect
++        expected = '(*args, name=None, path=None)'
++        for exc in ImportError, ModuleNotFoundError:
++            with self.subTest(exc=exc):
++                self.assertEqual(str(inspect.signature(exc)), expected)
++        self.assertEqual(ImportError.__doc__,
++                         "Import can't find module, "
++                         "or can't find name in module.")
++
+     def test_attributes(self):
+         # Setting 'name' and 'path' should not be a problem.
+         exc = ImportError('test')
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..1f8217101e5 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -6329,9 +6329,12 @@ def test_builtins_have_signatures(self):
+             'memoryview': {'cast', 'hex'},
+             'str': {'count', 'endswith', 'find', 'index', 'maketrans', 'rfind', 'rindex', 'startswith'},
+         }
++        good_exceptions = {'ImportError', 'ImportCycleError',
++                           'ModuleNotFoundError'}
+         self._test_module_has_signatures(builtins,
+                 no_signature, unsupported_signature,
+-                methods_no_signature, methods_unsupported_signature)
++                methods_no_signature, methods_unsupported_signature,
++                good_exceptions)
+ 
+     def test_types_module_has_signatures(self):
+         unsupported_signature = {'CellType'}
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-65776.Xa5ImpS.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-65776.Xa5ImpS.rst
+new file mode 100644
+index 00000000000..599c7a3b56d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-65776.Xa5ImpS.rst
+@@ -0,0 +1 @@
++Add a signature for :exc:`ImportError` and its subclasses, shown by :func:`help` and :func:`inspect.signature`.
+diff --git a/Objects/exceptions.c b/Objects/exceptions.c
+index dc0ba0d7e53..01baed52f5b 100644
+--- a/Objects/exceptions.c
++++ b/Objects/exceptions.c
+@@ -1986,6 +1986,8 @@ static PyTypeObject _PyExc_ImportError = {
+     .tp_str = ImportError_str,
+     .tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HAVE_GC,
+     .tp_doc = PyDoc_STR(
++        "ImportError(*args, name=None, path=None)\n"
++        "--\n\n"
+         "Import can't find module, "
+         "or can't find name in module."),
+     .tp_traverse = ImportError_traverse,

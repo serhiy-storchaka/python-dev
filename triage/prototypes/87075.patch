@@ -1,0 +1,72 @@
+diff --git a/Lib/email/_header_value_parser.py b/Lib/email/_header_value_parser.py
+index f396f4f9b32..8cc38b082a9 100644
+--- a/Lib/email/_header_value_parser.py
++++ b/Lib/email/_header_value_parser.py
+@@ -152,7 +152,10 @@ def value(self):
+ 
+     @property
+     def all_defects(self):
+-        return sum((x.all_defects for x in self), self.defects)
++        defects = list(self.defects)
++        for x in self:
++            defects.extend(x.all_defects)
++        return defects
+ 
+     def startswith_fws(self):
+         return self[0].startswith_fws()
+@@ -2647,6 +2650,17 @@ def parse_mime_parameters(value):
+     """
+     mime_parameters = MimeParameters()
+     while value:
++        if value[0] == ';':
++            # Handle a run of empty parameter entries at once to avoid
++            # quadratic behavior.
++            rest = value.lstrip(';')
++            for _ in range(len(value) - len(rest)):
++                mime_parameters.defects.append(errors.InvalidHeaderDefect(
++                    "parameter entry with no content"))
++                mime_parameters.append(
++                    ValueTerminal(';', 'parameter-separator'))
++            value = rest
++            continue
+         try:
+             token, value = get_parameter(value)
+             mime_parameters.append(token)
+diff --git a/Lib/test/test_email/test__header_value_parser.py b/Lib/test/test_email/test__header_value_parser.py
+index 26e9249ba9e..c7183486945 100644
+--- a/Lib/test/test_email/test__header_value_parser.py
++++ b/Lib/test/test_email/test__header_value_parser.py
+@@ -3144,8 +3144,26 @@ def mime_parameters_as_value(self,
+             'r*=\'a\'"',
+             [('r', '"')],
+             [errors.InvalidHeaderDefect]*2),
++
++        'empty_entries': (
++            ';;a=1;;; b=2',
++            ' a="1"; b="2"',
++            ';;a=1;;; b=2',
++            [('a', '1'), ('b', '2')],
++            [errors.InvalidHeaderDefect]*4),
+     }
+ 
++    def test_many_empty_entries(self):
++        # gh-87075: This used to take quadratic time.
++        n = 100_000
++        value = 'a=1' + ';' * n + ' b=2'
++        mime_parameters = parser.parse_mime_parameters(value)
++        self.assertEqual(str(mime_parameters), ' a="1"; b="2"')
++        self.assertEqual(mime_parameters.value, value)
++        self.assertEqual(list(mime_parameters.params),
++                         [('a', '1'), ('b', '2')])
++        self.assertEqual(len(mime_parameters.all_defects), n - 1)
++
+ @parameterize
+ class Test_parse_mime_version(TestParserMixin, TestEmailBase):
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87075.Qd7hY2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87075.Qd7hY2.rst
+new file mode 100644
+index 00000000000..48b0093a9cf
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87075.Qd7hY2.rst
+@@ -0,0 +1 @@
++Fix quadratic complexity in parsing MIME parameters with many empty entries (like ``;;;;``) in :mod:`email` with the modern policies.

@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_dynamicclassattribute.py b/Lib/test/test_dynamicclassattribute.py
+index b19be33c72f..21af01e3c27 100644
+--- a/Lib/test/test_dynamicclassattribute.py
++++ b/Lib/test/test_dynamicclassattribute.py
+@@ -145,6 +145,20 @@ def test_property_getter_doc_override(self):
+         self.assertEqual(newgetter.spam, 8)
+         self.assertEqual(newgetter.__class__.__dict__['spam'].__doc__, "new docstring")
+ 
++    def test_property_explicit_doc(self):
++        # gh-140972: an explicit doc, even empty, is used as is
++        def getter(self):
++            """getter docstring"""
++        self.assertEqual(DynamicClassAttribute(doc='').__doc__, '')
++        self.assertEqual(DynamicClassAttribute(getter, doc='').__doc__, '')
++        self.assertEqual(DynamicClassAttribute(getter, doc='x').__doc__, 'x')
++        self.assertIsNone(DynamicClassAttribute().__doc__)
++        self.assertIsNone(DynamicClassAttribute(lambda self: 1).__doc__)
++        self.assertEqual(DynamicClassAttribute(getter).__doc__,
++                         'getter docstring')
++        attr = DynamicClassAttribute(doc='').setter(getter).deleter(getter)
++        self.assertEqual(attr.__doc__, '')
++
+     def test_property___isabstractmethod__descriptor(self):
+         for val in (True, False, [], [1], '', '1'):
+             class C(object):
+diff --git a/Lib/types.py b/Lib/types.py
+index 6c069591ab2..7cea220ca83 100644
+--- a/Lib/types.py
++++ b/Lib/types.py
+@@ -215,8 +215,10 @@ def __init__(self, fget=None, fset=None, fdel=None, doc=None):
+         self.fset = fset
+         self.fdel = fdel
+         # next two lines make DynamicClassAttribute act the same as property
+-        self.__doc__ = doc or fget.__doc__
+         self.overwrite_doc = doc is None
++        if doc is None and fget is not None:
++            doc = fget.__doc__
++        self.__doc__ = doc
+         # support for abstract methods
+         self.__isabstractmethod__ = bool(getattr(fget, '__isabstractmethod__', False))
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-140972.DcaDoc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-140972.DcaDoc.rst
+new file mode 100644
+index 00000000000..3b35a070dd5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-140972.DcaDoc.rst
+@@ -0,0 +1 @@
++:class:`types.DynamicClassAttribute` now keeps an explicitly passed empty docstring and no longer uses the docstring of :data:`None` when no getter is given.

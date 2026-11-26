@@ -1,0 +1,67 @@
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..b3300bce454 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -14,7 +14,6 @@
+ import os
+ import dis
+ from os.path import normcase
+-import _pickle
+ import pickle
+ import shutil
+ import stat
+@@ -1535,9 +1534,12 @@ def test(): pass
+     @unittest.skipIf(MISSING_C_DOCSTRINGS,
+                      "Signature information for builtins requires docstrings")
+     def test_getfullargspec_builtin_methods(self):
+-        self.assertFullArgSpecEquals(_pickle.Pickler.dump, ['self', 'obj'])
+-
+-        self.assertFullArgSpecEquals(_pickle.Pickler(io.BytesIO()).dump, ['self', 'obj'])
++        # method_descriptor and builtin_function_or_method
++        self.assertFullArgSpecEquals(list.append, ['self', 'object'])
++        self.assertFullArgSpecEquals([].append, ['self', 'object'])
++        # method_descriptor and builtin_method (METH_METHOD)
++        self.assertFullArgSpecEquals(io.BytesIO.getbuffer, ['self'])
++        self.assertFullArgSpecEquals(io.BytesIO().getbuffer, ['self'])
+ 
+         self.assertFullArgSpecEquals(
+              os.stat,
+@@ -3439,9 +3441,11 @@ def p(name): return signature.parameters[name].default
+ 
+         # normal method
+         # (PyMethodDescr_Type, "method_descriptor")
+-        test_unbound_method(_pickle.Pickler.dump)
+-        d = _pickle.Pickler(io.StringIO())
+-        test_callable(d.dump)
++        test_unbound_method(list.append)
++        test_callable([].append)
++        # method with defining class (METH_METHOD)
++        test_unbound_method(io.BytesIO.getbuffer)
++        test_callable(io.BytesIO().getbuffer)
+ 
+         # static method
+         test_callable(bytes.maketrans)
+@@ -4826,11 +4830,10 @@ class D(C): pass
+     @unittest.skipIf(MISSING_C_DOCSTRINGS,
+                      "Signature information for builtins requires docstrings")
+     def test_signature_on_builtin_class(self):
+-        expected = ('(file, protocol=None, fix_imports=True, '
+-                    'buffer_callback=None)')
+-        self.assertEqual(str(inspect.signature(_pickle.Pickler)), expected)
++        expected = "(initial_value='', newline='\\n')"
++        self.assertEqual(str(inspect.signature(io.StringIO)), expected)
+ 
+-        class P(_pickle.Pickler): pass
++        class P(io.StringIO): pass
+         class EmptyTrait: pass
+         class P2(EmptyTrait, P): pass
+         self.assertEqual(str(inspect.signature(P)), expected)
+@@ -5368,7 +5371,7 @@ class foo: pass
+                      "Signature information for builtins requires docstrings")
+     def test_signature_from_callable_builtin_obj(self):
+         class MySignature(inspect.Signature): pass
+-        sig = MySignature.from_callable(_pickle.Pickler)
++        sig = MySignature.from_callable(io.StringIO)
+         self.assertIsInstance(sig, MySignature)
+ 
+     def test_signature_definition_order_preserved_on_kwonly(self):

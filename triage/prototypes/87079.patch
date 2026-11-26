@@ -1,0 +1,47 @@
+--- a/Lib/asyncio/proactor_events.py
++++ b/Lib/asyncio/proactor_events.py
+@@ -721,7 +721,11 @@
+             return
+ 
+         if threading.current_thread() is threading.main_thread():
+-            signal.set_wakeup_fd(-1)
++            # Do not reset the wakeup fd if it was replaced by another
++            # event loop or by user code.
++            fd = signal.set_wakeup_fd(-1)
++            if fd != -1 and fd != self._csock.fileno():
++                signal.set_wakeup_fd(fd)
+         # Call these methods before closing the event loop (before calling
+         # BaseEventLoop.close), because they can schedule callbacks with
+         # call_soon(), which is forbidden when the event loop is closed.
+--- a/Lib/test/test_asyncio/test_windows_events.py
++++ b/Lib/test/test_asyncio/test_windows_events.py
+@@ -79,6 +79,29 @@
+             self.close_loop(loop)
+         thread.join()
+ 
++    def test_ctrl_c_after_closing_other_loop(self):
++        # gh-87079: closing a loop must not reset the wakeup fd
++        # installed by another loop.
++        def SIGINT_after_delay():
++            time.sleep(0.1)
++            signal.raise_signal(signal.SIGINT)
++
++        thread = threading.Thread(target=SIGINT_after_delay)
++        loop1 = asyncio.new_event_loop()
++        loop = asyncio.new_event_loop()
++        self.close_loop(loop1)
++        try:
++            loop.call_soon(thread.start)
++            loop.call_later(support.SHORT_TIMEOUT, loop.stop)
++            loop.run_forever()
++            self.fail("should not fall through 'run_forever'")
++        except KeyboardInterrupt:
++            pass
++        finally:
++            self.close_loop(loop)
++        thread.join()
++        self.assertEqual(signal.set_wakeup_fd(-1), -1)
++
+ 
+ class ProactorMultithreading(WindowsEventsTestCase):
+     def test_run_from_nonmain_thread(self):

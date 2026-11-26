@@ -1,0 +1,56 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..ff1c564614e 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -658,8 +658,9 @@ def request_path(request):
+ 
+ def request_port(request):
+     host = request.host
+-    i = host.find(':')
+-    if i >= 0:
++    i = host.rfind(':')
++    # A colon inside the brackets of an IPv6 address is not a port separator.
++    if i >= 0 and ']' not in host[i:]:
+         port = host[i+1:]
+         try:
+             int(port)
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..f4dd54a3fb7 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -913,6 +913,26 @@ def test_request_port(self):
+         req = urllib.request.Request("http://www.acme.com/",
+                                      headers={"Host": "www.acme.com:4321"})
+         self.assertEqual(request_port(req), DEFAULT_HTTP_PORT)
++        # gh-135993: IPv6 addresses
++        req = urllib.request.Request("http://[::1]:1234/")
++        self.assertEqual(request_port(req), "1234")
++        req = urllib.request.Request("http://[::1]/")
++        self.assertEqual(request_port(req), DEFAULT_HTTP_PORT)
++        req = urllib.request.Request("http://[2001:db8::1]:8080/")
++        self.assertEqual(request_port(req), "8080")
++
++    def test_port_ok_ipv6(self):
++        pol = DefaultCookiePolicy(rfc2965=True)
++        c = CookieJar(pol)
++        req = urllib.request.Request("http://[::1]:1234/")
++        res = FakeResponse(["Set-Cookie2: foo=bar; Version=1; Port=\"1234\""],
++                           "http://[::1]:1234/")
++        cookie, = c.make_cookies(res, req)
++        self.assertTrue(pol.set_ok_port(cookie, req))
++        self.assertTrue(pol.return_ok_port(cookie, req))
++        req = urllib.request.Request("http://[::1]:4321/")
++        self.assertFalse(pol.set_ok_port(cookie, req))
++        self.assertFalse(pol.return_ok_port(cookie, req))
+ 
+     def test_request_host(self):
+         # this request is illegal (RFC2616, 14.2.3)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-135993.Pv6nRt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-135993.Pv6nRt.rst
+new file mode 100644
+index 00000000000..bea561b3afb
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-135993.Pv6nRt.rst
+@@ -0,0 +1,3 @@
++Fix port checks in :class:`http.cookiejar.DefaultCookiePolicy` for requests
++to IPv6 addresses: the port of a host like ``[::1]:1234`` is now parsed
++correctly.

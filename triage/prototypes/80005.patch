@@ -1,0 +1,47 @@
+diff --git a/Lib/http/cookies.py b/Lib/http/cookies.py
+index 57ee1bd12f6..c844ee24e6c 100644
+--- a/Lib/http/cookies.py
++++ b/Lib/http/cookies.py
+@@ -481,8 +481,9 @@ def OutputString(self, attrs=None):
+     "(?:[^\\"]|\\.)*"                  # Any double-quoted string
+     |                                  # or
+     # Special case for "expires" attr
+-    (\w{3,6}day|\w{3}),\s              # Day of the week or abbreviated day
+-    [\w\d\s-]{9,11}\s[\d:]{8}\sGMT     # Date and time in specific format
++    (\w{3,6}day|\w{3}),\s*             # Day of the week or abbreviated day
++    [\w\d\s-]{9,11}\s[\d:]{8}\s        # Date and time in specific format
++    (?:GMT|[+-]0000)                   # Time zone
+     |                                  # or
+     [""" + _LegalValueChars + r"""]*      # Any word or empty string
+     )                                # End of group 'val'
+diff --git a/Lib/test/test_http_cookies.py b/Lib/test/test_http_cookies.py
+index 6632c391598..87321abb3d8 100644
+--- a/Lib/test/test_http_cookies.py
++++ b/Lib/test/test_http_cookies.py
+@@ -105,6 +105,19 @@ def test_obsolete_rfc850_date_format(self):
+                 self.assertIn(cookie_name, C)
+                 self.assertEqual(C[cookie_name].get('expires'), case['output'])
+ 
++    def test_lenient_expires_format(self):
++        # gh-80005: no space after the comma, numeric zero time zone.
++        for expires in ['Thu,31 Jan 2019 05:56:00 GMT',
++                        'Mon, 22 Apr 2019 23:27:18 -0000',
++                        'Mon, 22 Apr 2019 23:27:18 +0000']:
++            with self.subTest(expires=expires):
++                C = cookies.SimpleCookie()
++                C.load(f'key=value; Path=/; expires={expires}; Secure')
++                self.assertEqual(C['key'].value, 'value')
++                self.assertEqual(C['key']['expires'], expires)
++                self.assertEqual(C['key']['path'], '/')
++                self.assertIs(C['key']['secure'], True)
++
+     def test_unquote(self):
+         cases = [
+             (r'a="b=\""', 'b="'),
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80005.Rq8wXz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80005.Rq8wXz.rst
+new file mode 100644
+index 00000000000..b1ffdea9337
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80005.Rq8wXz.rst
+@@ -0,0 +1 @@
++:meth:`http.cookies.BaseCookie.load` now accepts an *expires* attribute without a space after the comma or with a ``-0000`` or ``+0000`` time zone.

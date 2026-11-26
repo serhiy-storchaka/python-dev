@@ -1,0 +1,63 @@
+diff --git a/Lib/site.py b/Lib/site.py
+index d763168afbd..7c74ba3aa0a 100644
+--- a/Lib/site.py
++++ b/Lib/site.py
+@@ -682,7 +682,11 @@ def _get_path(userbase):
+     implementation = _get_implementation()
+     implementation_lower = implementation.lower()
+     if os.name == 'nt':
+-        ver_nodot = sys.winver.replace('.', '')
++        try:
++            ver_nodot = sys.winver.replace('.', '')
++        except AttributeError:
++            # sys.winver is only set in the DLL build
++            ver_nodot = f'{version[0]}{version[1]}{abi_thread}'
+         return f'{userbase}\\{implementation}{ver_nodot}\\site-packages'
+ 
+     if sys.platform == 'darwin' and sys._framework:
+diff --git a/Lib/sysconfig/__init__.py b/Lib/sysconfig/__init__.py
+index aeb0a904e9c..2d1f6960704 100644
+--- a/Lib/sysconfig/__init__.py
++++ b/Lib/sysconfig/__init__.py
+@@ -554,7 +554,12 @@ def _init_config_vars():
+     try:
+         _CONFIG_VARS['py_version_nodot_plat'] = sys.winver.replace('.', '')
+     except AttributeError:
+-        _CONFIG_VARS['py_version_nodot_plat'] = ''
++        if os.name == 'nt':
++            # sys.winver is only set in the DLL build
++            _CONFIG_VARS['py_version_nodot_plat'] = (
++                _PY_VERSION_SHORT_NO_DOT + ('t' if 't' in abiflags else ''))
++        else:
++            _CONFIG_VARS['py_version_nodot_plat'] = ''
+ 
+     if os.name == 'nt':
+         _init_non_posix(_CONFIG_VARS)
+diff --git a/Lib/test/test_site.py b/Lib/test/test_site.py
+index 9bc7bc8b710..9d602938bb6 100644
+--- a/Lib/test/test_site.py
++++ b/Lib/test/test_site.py
+@@ -281,6 +281,16 @@ def test_get_path(self):
+         self.assertEqual(os.path.normpath(site._get_path(site._getuserbase())),
+                          sysconfig.get_path('purelib', scheme))
+ 
++    @unittest.skipIf(hasattr(sys, 'winver'), 'requires no sys.winver')
++    def test_get_path_nt_without_winver(self):
++        # gh-89786: sys.winver is not set in a static build on Windows
++        abi_thread = 't' if 't' in getattr(sys, 'abiflags', '') else ''
++        ver = f'{sys.version_info[0]}{sys.version_info[1]}{abi_thread}'
++        with mock.patch('os.name', 'nt'):
++            path = site._get_path('userbase')
++        self.assertEqual(path,
++            f'userbase\\{site._get_implementation()}{ver}\\site-packages')
++
+     @unittest.skipUnless(site.ENABLE_USER_SITE, "requires access to PEP 370 "
+                           "user-site (site.ENABLE_USER_SITE)")
+     @support.requires_subprocess()
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-89786.Wv8sTq.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-89786.Wv8sTq.rst
+new file mode 100644
+index 00000000000..a20e802464f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-89786.Wv8sTq.rst
+@@ -0,0 +1 @@
++Fix :mod:`site` and :mod:`sysconfig` user site-packages paths in static Windows builds, where :data:`sys.winver` is not defined.

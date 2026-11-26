@@ -1,0 +1,84 @@
+diff --git a/Lib/test/test_unittest/testmock/testasync.py b/Lib/test/test_unittest/testmock/testasync.py
+index f96aef7325f..f18cc1e03f2 100644
+--- a/Lib/test/test_unittest/testmock/testasync.py
++++ b/Lib/test/test_unittest/testmock/testasync.py
+@@ -245,24 +245,28 @@ async def main():
+ 
+     def test_autospec_checks_signature(self):
+         spec = create_autospec(async_func_args)
+-        # signature is not checked when called
+-        awaitable = spec()
+-        self.assertListEqual(spec.mock_calls, [])
+-
+-        async def main():
+-            await awaitable
+-
+-        # but it is checked when awaited
++        # signature is checked when called, before running the mock
+         with self.assertRaises(TypeError):
+-            run(main())
+-
+-        # _checksig_ raises before running or awaiting the mock
++            spec()
+         self.assertListEqual(spec.mock_calls, [])
+         self.assertEqual(spec.await_count, 0)
+         self.assertIsNone(spec.await_args)
+         self.assertEqual(spec.await_args_list, [])
+         spec.assert_not_awaited()
+ 
++    def test_autospec_records_call_before_await(self):
++        # gh-137594: the call is recorded when the coroutine is created
++        spec = create_autospec(async_func_args)
++        awaitable = spec(1, 2, c=3)
++        spec.assert_called_once_with(1, 2, c=3)
++        self.assertEqual(spec.mock_calls, [call(1, 2, c=3)])
++        spec.assert_not_awaited()
++
++        async def main():
++            await awaitable
++        run(main())
++        spec.assert_awaited_once_with(1, 2, c=3)
++
+     def test_patch_with_autospec(self):
+ 
+         async def test_async():
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..86901c4699c 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -208,7 +208,7 @@ def checksig(*args, **kwargs):
+     return funcopy
+ 
+ def _set_async_signature(mock, original, instance=False, is_async_mock=False):
+-    # creates an async function with signature (*args, **kwargs) that delegates to a
++    # creates a coroutine function with signature (*args, **kwargs) that delegates to a
+     # mock. It still does signature checking by calling a lambda with the same
+     # signature as the original.
+ 
+@@ -220,11 +220,14 @@ def checksig(*args, **kwargs):
+ 
+     name = original.__name__
+     context = {'_checksig_': checksig, 'mock': mock}
+-    src = """async def %s(*args, **kwargs):
++    # Use a regular function marked as a coroutine function, so that the
++    # signature is checked and the call is recorded at call time, as for
++    # synchronous functions and non-autospecced AsyncMocks.
++    src = """def %s(*args, **kwargs):
+     _checksig_(*args, **kwargs)
+-    return await mock(*args, **kwargs)""" % name
++    return mock(*args, **kwargs)""" % name
+     exec (src, context)
+-    funcopy = context[name]
++    funcopy = inspect.markcoroutinefunction(context[name])
+     _setup_func(funcopy, mock, sig)
+     _setup_async_mock(funcopy)
+     return funcopy
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-137594.aCkSiG.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-137594.aCkSiG.rst
+new file mode 100644
+index 00000000000..7aca68df1fe
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-137594.aCkSiG.rst
+@@ -0,0 +1,3 @@
++Calling an autospecced :term:`coroutine function` mock created by
++:func:`unittest.mock.create_autospec` now checks the signature and records
++the call immediately, not only when the returned coroutine is awaited.

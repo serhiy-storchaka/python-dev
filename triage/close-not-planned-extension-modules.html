@@ -1,0 +1,577 @@
+<title>CPython Issue Triage: Close as not planned — extension-modules</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — extension-modules</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">100</span> interpreter-core</a><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-extension-modules.html"><span class="n">24</span> extension-modules</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">374</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="extension-modules">extension-modules (24)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="crash">crash (2)</option><option value="feature">feature (10)</option><option value="meta">meta (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">24</span></h2><details class="t" id="gh-118171" data-s="#118171 python coredump with libffi 3.4.2 type-crash  extension-modules crash not-a-bug (custom build with a statically linked self-built libffi 3.4.2 and patched configure; crash inside llvmlite&#x27;s callback with bogus `userdata`; 3.9/3.11 are eol/security-only)" data-a="extension-modules" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118171</span><span class="yr">2024</span><span class="ti">python coredump with libffi 3.4.2</span><span class="bd"></span><span class="vd"><span class="ty">crash · extension-modules</span> NOT-A-BUG (custom build with a statically linked self-built libffi 3.4.2 and patched configure; crash inside llvmlite's callback with bogus <code>userdata</code>; 3.9/3.1…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118171">Open issue #118171</a> · opened 2024-04-23 · <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (custom build with a statically linked self-built libffi 3.4.2 and patched configure; crash inside llvmlite's callback with bogus <code>userdata</code>; 3.9/3.11 are EOL/security-only)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> extension-modules/_ctypes · Modules/_ctypes/callbacks.c:closure_fcn
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading; main reference build uses system libffi 3.5 (libffi.so.8) and ctypes callbacks work there
+</li>
+<li><span class="k">Cause</span> Most likely the reporter's static libffi 3.4.x build (closures/static trampolines broken with <code>-Bstatic</code>/hand-patched <code>-pie</code>), the same symptom as the closed <a class="h" href="https://github.com/python/cpython/issues/88722">#88722</a> (test_ctypes crashing on libffi 3.4.2). The second backtrace mixes a 3.11 <code>_ctypes</code> with 3.9.11 sources, which also suggests a broken build environment.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> +pending +topic-ctypes; drop to no version
+</li>
+<li><span class="k">Suggested action</span> ctypes works with libffi 3.4/3.5 in CI and in distribution builds. This crash comes from a self-built static libffi 3.4.2 (cf. <a class="h" href="https://github.com/python/cpython/issues/88722">#88722</a>), so please retry with libffi ≥ 3.4.4 linked as a shared library and a current Python. Close as not planned (or as a duplicate of <a class="h" href="https://github.com/python/cpython/issues/88722">#88722</a>).
+</li></ul></div></details><details class="t" id="gh-118143" data-s="#118143 sending many signals to a python process crashes the interpreter type-bug signal issues 📡 (todo) extension-modules bug not-a-bug (i/o in a signal handler re-enters the non-reentrant stdout buffer; the reporter could not reproduce with a handler that does no i/o)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118143</span><span class="yr">2024</span><span class="ti">Sending many signals to a Python process crashes the interpreter</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (I/O in a signal handler re-enters the non-reentrant stdout buffer; the reporter could not reproduce with a handler that does no I/O)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118143">Open issue #118143</a> · opened 2024-04-22 · <span class="lbl">type-bug</span> · projects: Signal issues 📡 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (I/O in a signal handler re-enters the non-reentrant stdout buffer; the reporter could not reproduce with a handler that does no I/O)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/signal · Modules/_io/bufferedio.c (reentrancy check)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading; the analysis in the discussion (no failure without print() in the handler)
+</li>
+<li><span class="k">Cause</span> print() in the handler interrupts print()/flush of the same BufferedWriter -&gt; "RuntimeError: reentrant call"; the uncaught RuntimeError ends the main thread, and once finalization restores SIG_DFL further SIGUSR1 signals kill the process ("User defined signal 1").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (see the docs prototype for <a class="h" href="docs-docs.html#gh-112608">#112608</a>)
+</li>
+<li><span class="k">Labels</span> project Signal issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> All the failure modes come from doing I/O in the handler (documented in the <code>io</code> *Reentrancy* section; <a class="h" href="docs-docs.html#gh-112608">#112608</a> tracks mentioning it in the <code>signal</code> docs). The "User defined signal 1" exit happens after the <code>RuntimeError</code> has already ended the program and the default handlers were restored. Closing as not planned; see <a class="h" href="docs-docs.html#gh-112608">#112608</a>.
+</li></ul></div></details><details class="t" id="gh-112190" data-s="#112190 unable to send the `ctrl_break_event` signal to the process in no console mode on windows (pythonw / pyinstaller) type-bug signal issues 📡 (todo) extension-modules bug not-a-bug (windows limitation: generateconsolectrlevent needs the caller to share the target&#x27;s console; pythonw has none. the systemerror in the traceback was fixed in 3.13.2/3.14 by d997ba45ed9/939df0f9f6a, gh-128932)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112190</span><span class="yr">2023</span><span class="ti">Unable to send the `CTRL_BREAK_EVENT` signal to the process in no console mode on windows (pythonw / pyinstaller)</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (Windows limitation: GenerateConsoleCtrlEvent needs the caller to share the target's console; pythonw has none. The SystemError in the traceback was …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112190">Open issue #112190</a> · opened 2023-11-17 · <span class="lbl">type-bug</span> · projects: Signal issues 📡 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (Windows limitation: GenerateConsoleCtrlEvent needs the caller to share the target's console; pythonw has none. The SystemError in the traceback was fixed in 3.13.2/3.14 by <a class="h" href="https://github.com/python/cpython/commit/d997ba45ed9">d997ba45ed</a>/939df0f9f6a, <a href="https://github.com/python/cpython/pull/128932">GH-128932</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_kill_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main os_kill_impl now returns the OSError directly)
+</li>
+<li><span class="k">Cause</span> GenerateConsoleCtrlEvent fails with ERROR_INVALID_HANDLE without a console; 3.11's os_kill_impl set the error and fell through to OpenProcess/TerminateProcess, producing "returned a result with an exception set".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug / fixed part)
+</li>
+<li><span class="k">Labels</span> +OS-windows; project Signal issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Sending <code>CTRL_BREAK_EVENT</code> requires the sender to be attached to the target's console, which <code>pythonw.exe</code> is not (see the workarounds above: allocate a hidden console). The <code>SystemError</code> from <code>os.kill()</code> was a separate bug fixed in 3.13.2 and 3.14 (<a href="https://github.com/python/cpython/pull/128932">GH-128932</a>); it now raises <code>OSError</code> cleanly. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-107537" data-s="#107537 errno.einval != errno.wsaeinval (and others) on windows type-bug os-windows  extension-modules bug not-a-bug (deliberate: the crt itself uses einval/ebadf/eacces/efauleintr/emfile and enotempty, so they keep their c values, and winerror_to_errno maps wsaeintr/wsaebadf/wsaeacces/wsaefaulwsaeinval/wsaemfile to `winerror - 10000`, so `oserror.errno == errno.einval` already works portably)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107537</span><span class="yr">2023</span><span class="ti">errno.EINVAL != errno.WSAEINVAL (and others) on windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (deliberate: the CRT itself uses EINVAL/EBADF/EACCES/EFAULEINTR/EMFILE and ENOTEMPTY, so they keep their C values, and winerror_to_errno maps WSAEINT…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107537">Open issue #107537</a> · opened 2023-08-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (deliberate: the CRT itself uses EINVAL/EBADF/EACCES/EFAULEINTR/EMFILE and ENOTEMPTY, so they keep their C values, and winerror_to_errno maps WSAEINTR/WSAEBADF/WSAEACCES/WSAEFAULWSAEINVAL/WSAEMFILE to <code>winerror - 10000</code>, so <code>OSError.errno == errno.EINVAL</code> already works portably)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/errno · Modules/errnomodule.c, PC/errmap.h:winerror_to_errno
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/errnomodule.c and PC/errmap.h)
+</li>
+<li><span class="k">Cause</span> The mapping in PC/errmap.h was added by <a href="https://bugs.python.org/issue37705">bpo-37705</a> (<a class="h" href="https://github.com/python/cpython/commit/19052a11314">19052a1131</a>, <a href="https://github.com/python/cpython/pull/15623">GH-15623</a>, first in 3.9.0a1); the reporter's <code>sendto</code> WSAEINVAL case was the remaining path not going through it, which the reporter says was fixed via <a class="h" href="https://github.com/python/cpython/issues/90931">gh-90931</a> (backported).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no bug)
+</li>
+<li><span class="k">Labels</span> +pending (or close)
+</li>
+<li><span class="k">Suggested action</span> As explained by eryksun, the split is intentional: errno values the C runtime uses keep their C values and Winsock codes for them are translated to those values by <code>winerror_to_errno()</code> (since 3.9), so portable code can compare with <code>errno.EINVAL</code>. Closing as not planned; a comment in errnomodule.c explaining why those six are not <code>#undef</code>ed would be welcome.
+</li></ul></div></details><details class="t" id="gh-98825" data-s="#98825 associate thread-local data/context with a faulthandler traceback type-feature  extension-modules feature superseded (since 3.14 faulthandler prints the os thread name, settable via threading.current_thread().name, as a short per-thread context)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98825</span><span class="yr">2022</span><span class="ti">Associate thread-local data/context with a faulthandler traceback</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> SUPERSEDED (since 3.14 faulthandler prints the OS thread name, settable via threading.current_thread().name, as a short per-thread context)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98825">Open issue #98825</a> · opened 2022-10-28 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>SUPERSEDED (since 3.14 faulthandler prints the OS thread name, settable via threading.current_thread().name, as a short per-thread context)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/faulthandler · Modules/faulthandler.c / Python/traceback.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (comment by vstinner, 2026-04-30)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/98826">#98826</a> closed (unmerged; added a context field to PyThreadState)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok (type-feature; +3.16 if kept open)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 the faulthandler output includes the thread name, which can carry a short context string (limited to 15 bytes on Linux). An arbitrary-length context would need python-ideas/Discourse support; suggest closing as not planned unless someone wants to pursue it there.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/98826">PR #98826</a> closed: Gh-98825: Add a context to PyState, surface it on segfaults</li></ul></div></details><details class="t" id="gh-90071" data-s="#90071 readline + gtk + pytest seg fault with python 3.7 and 3.10 on ci stdlib 3.10 (eol) 3.7 (eol) type-crash  extension-modules crash not-a-bug (third-party: gtk pulled in an old libedit whose `replace_history_entry()` (left `data` uninitialized) interposed gnu readline&#x27;s symbols; the crash went away with a newer libedit, per the commenter)" data-a="extension-modules" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90071</span><span class="yr">2021</span><span class="ti">readline + GTK + Pytest Seg Fault with Python 3.7 and 3.10 on CI</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · extension-modules</span> NOT-A-BUG (third-party: GTK pulled in an old libedit whose <code>replace_history_entry()</code> (left <code>data</code> uninitialized) interposed GNU readline's symbols; the crash w…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90071">Open issue #90071</a> · opened 2021-11-28 · <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (third-party: GTK pulled in an old libedit whose <code>replace_history_entry()</code> (left <code>data</code> uninitialized) interposed GNU readline's symbols; the crash went away with a newer libedit, per the commenter)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> extension-modules/readline · Modules/readline.c:_py_free_history_entry
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (cannot reproduce the mixed libedit/libreadline symbol setup)
+</li>
+<li><span class="k">Cause</span> <code>_py_free_history_entry()</code> frees <code>entry-&gt;data</code>, which CPython never sets; with the mixed-library setup it held garbage.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/100599">#100599</a> open: removes the <code>free(data)</code> calls; harmless defensive change but optional (the original crash was in a broken library mix; a core dev objected to papering over it)
+</li>
+<li><span class="k">Prototype</span> none (third-party cause)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.10 (EOL) +extension-modules -stdlib
+</li>
+<li><span class="k">Suggested action</span> The crash came from libedit's <code>replace_history_entry()</code> being mixed with GNU readline (fixed in newer libedit). CPython never sets <code>data</code>, so <a href="https://github.com/python/cpython/pull/100599">PR <a class="h" href="https://github.com/python/cpython/issues/100599">#100599</a></a> (don't free it) is an optional hardening; decide on it, then close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/100599">PR #100599</a> open: gh-90071: Stop freeing data which was never allocated</li></ul></div></details><details class="t" id="gh-89649" data-s="#89649 stop using internal apis in _xxsubinterpretersmodule.c. extension-modules 3.11  extension-modules meta outdated (done once in e6373c0d8b5, gh-105258 (gh-101524), 2023-06; the module was then renamed `_interpreters` (gh-117791) and, as the backend of `concurrent.interpreters` (pep 734, 3.14), deliberately uses `pycore_*` internal apis again)" data-a="extension-modules" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89649</span><span class="yr">2021</span><span class="ti">Stop using internal APIs in _xxsubinterpretersmodule.c.</span><span class="bd"></span><span class="vd"><span class="ty">meta · extension-modules</span> OUTDATED (done once in <a class="h" href="https://github.com/python/cpython/commit/e6373c0d8b5">e6373c0d8b</a>, <a class="h" href="https://github.com/python/cpython/issues/105258">gh-105258</a> (<a class="h" href="https://github.com/python/cpython/issues/101524">gh-101524</a>), 2023-06; the module was then renamed <code>_interpreters</code> (<a class="h" href="https://github.com/python/cpython/issues/117791">gh-117791</a>) and, as the backend of `concurrent.…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89649">Open issue #89649</a> · opened 2021-10-15 · <span class="lbl">extension-modules</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>OUTDATED (done once in <a class="h" href="https://github.com/python/cpython/commit/e6373c0d8b5">e6373c0d8b</a>, <a class="h" href="https://github.com/python/cpython/issues/105258">gh-105258</a> (<a class="h" href="https://github.com/python/cpython/issues/101524">gh-101524</a>), 2023-06; the module was then renamed <code>_interpreters</code> (<a class="h" href="https://github.com/python/cpython/issues/117791">gh-117791</a>) and, as the backend of <code>concurrent.interpreters</code> (PEP 734, 3.14), deliberately uses <code>pycore_*</code> internal APIs again)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> extension-modules/_interpreters · Modules/_interpretersmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>_interpretersmodule.c</code> defines <code>Py_BUILD_CORE_MODULE</code> and includes about ten <code>pycore_*.h</code> headers)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +topic-subinterpreters
+</li>
+<li><span class="k">Suggested action</span> <a class="h" href="https://github.com/python/cpython/issues/105258">gh-105258</a> removed the internal C API usage in 2023, but the design changed afterwards: the module is now <code>_interpreters</code>, the stdlib backend of <code>concurrent.interpreters</code> (PEP 734), and intentionally uses internal APIs (crossinterp, pystate …). Closing as not planned unless the public-API-only goal still stands.
+</li></ul></div></details><details class="t" id="gh-87297" data-s="#87297 mmap duplicate reads and writes on arm64 platform stdlib 3.7 (eol)  extension-modules feature not-a-bug (`mmap.write()` and slice assignment copy with `memcpy()`, whose access width/count is unspecified; mmio on device memory needs exact-width volatile accesses, which `memoryview(m).cast(&#x27;i&#x27;)[i] = v` already gives, as the reporter found)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87297</span><span class="yr">2021</span><span class="ti">MMAP duplicate reads and writes on ARM64 platform</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> NOT-A-BUG (<code>mmap.write()</code> and slice assignment copy with <code>memcpy()</code>, whose access width/count is unspecified; MMIO on device memory needs exact-width volatile …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87297">Open issue #87297</a> · opened 2021-02-04 · <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>mmap.write()</code> and slice assignment copy with <code>memcpy()</code>, whose access width/count is unspecified; MMIO on device memory needs exact-width volatile accesses, which <code>memoryview(m).cast('I')[i] = v</code> already gives, as the reporter found)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/mmap · Modules/mmapmodule.c (write / ass_subscript via memcpy)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main: mmapmodule.c still uses <code>memcpy</code> in write and slice assignment); /dev/mem access not tested by policy
+</li>
+<li><span class="k">Cause</span> libc <code>memcpy</code> on AArch64 may use overlapping/duplicated loads/stores for small sizes; fine for RAM, visible on an MMIO bus.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug; device-register access is out of scope for mmap)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +type-feature (if kept)
+</li>
+<li><span class="k">Suggested action</span> <code>mmap</code> copies data with <code>memcpy()</code>, which does not guarantee a particular number or width of bus transactions, so it is not suitable for writing hardware registers. Use a typed memoryview (<code>memoryview(m).cast('I')[i] = value</code>), which performs a single aligned store, or ctypes. Closing as not planned (a docs note could be added if someone wants).
+</li></ul></div></details><details class="t" id="gh-86792" data-s="#86792 readline history, vi-editingmode and ansi color codes bug type-bug stdlib 3.9 (eol)  extension-modules bug not-a-bug (gnu readline needs non-printing sequences in the prompt wrapped in `\001`…`\002` (rl_prompt_starend_ignore) to compute the prompt width; unwrapped ansi codes confuse redisplay)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86792</span><span class="yr">2020</span><span class="ti">readline history, vi-editingmode and ANSI color codes bug</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (GNU readline needs non-printing sequences in the prompt wrapped in <code>\001</code>…<code>\002</code> (RL_PROMPT_STAREND_IGNORE) to compute the prompt width; unwrapped A…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86792">Open issue #86792</a> · opened 2020-12-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (GNU readline needs non-printing sequences in the prompt wrapped in <code>\001</code>…<code>\002</code> (RL_PROMPT_STAREND_IGNORE) to compute the prompt width; unwrapped ANSI codes confuse redisplay)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/readline · input() prompt handling
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> the prompt passed to <code>input()</code> is given to libreadline unchanged; readline counts the escape bytes as visible characters, so cursor positioning is off.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (library behaviour; workaround known)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> As noted in the last comment, wrap the invisible escape sequences as <code>"\001\033[31m\002"</code> … <code>"\001\033[0m\002"</code>; readline then computes the prompt width correctly. A short note in the readline docs could help (none mentions <code>\001</code>/<code>\002</code> now). Close as not planned.
+</li></ul></div></details><details class="t" id="gh-86627" data-s="#86627 os.statvfs_result doesn&#x27;t show f_fsid type-bug stdlib 3.10 (eol) os issues 💻 (todo) extension-modules feature not-a-bug (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence would change len()/unpacking of the result)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86627</span><span class="yr">2020</span><span class="ti">os.statvfs_result doesn&#x27;t show f_fsid</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> NOT-A-BUG (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86627">Open issue #86627</a> · opened 2020-11-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence would change len()/unpacking of the result)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · statvfs_result_desc (Modules/posixmodule.c), structseq repr
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: repr has 10 fields, <code>s.f_fsid</code> works, <code>len(s) == 10</code>; stat_result repr likewise omits its named-only fields
+</li>
+<li><span class="k">Cause</span> Objects/structseq.c structseq_repr iterates only over n_in_sequence fields; f_fsid was intentionally added as a non-sequence field (<a href="https://bugs.python.org/issue32143">bpo-32143</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23511">#23511</a> closed: not needed
+</li>
+<li><span class="k">Prototype</span> none (design question)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>f_fsid</code> is deliberately a named-only attribute so that the tuple shape of <code>statvfs_result</code> stays compatible; <code>repr()</code> of all struct sequences (e.g. <code>stat_result</code>) shows only the tuple fields. Showing named-only fields in the repr would be a general structseq change that should be proposed separately. Closing as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23511">PR #23511</a> closed: gh-86627: show f_fsid when pring os.statvfs object</li></ul></div></details><details class="t" id="gh-85341" data-s="#85341 socket.inet_pton raised when pass an ipv6 address like &quot;[::]&quot; to it type-bug stdlib 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-socket  extension-modules bug not-a-bug (`[::]` is url/host-port notation (rfc 3986), not an ipv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it only where the os getaddrinfo() tolerates brackets (windows), not on linux)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85341</span><span class="yr">2020</span><span class="ti">socket.inet_pton raised when pass an IPv6 address like &quot;[::]&quot; to it</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (<code>[::]</code> is URL/host-port notation (RFC 3986), not an IPv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it onl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85341">Open issue #85341</a> · opened 2020-06-30 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>[::]</code> is URL/host-port notation (RFC 3986), not an IPv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it only where the OS getaddrinfo() tolerates brackets (Windows), not on Linux)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:socket_inet_pton, setipaddr
+</li>
+<li><span class="k">Platform</span> generic (difference seen on Windows)
+</li>
+<li><span class="k">Tested</span> main on Linux: <code>inet_pton(AF_INET6, '[::]')</code> raises OSError; bind/connect were judged from the comments and code (setipaddr passes the host string to getaddrinfo unchanged)
+</li>
+<li><span class="k">Cause</span> n/a (platform getaddrinfo behaviour; Python does not parse brackets)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Square brackets are part of URL syntax, not of the IPv6 address, so <code>inet_pton()</code> rejecting them is correct. Accepting brackets in <code>bind()</code>/<code>connect()</code> on Windows comes from the OS resolver. Strip them yourself (e.g. <code>urllib.parse.urlsplit(...).hostname</code>). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-85300" data-s="#85300 signal handlers should not hang during blocked main thread type-bug extension-modules 3.8 (eol) 3.7 (eol) signal issues 📡 (todo) threading issues 🧵 extension-modules bug not-a-bug (handlers run in the main thread by design; blocking waits in the main thread are interrupted and the handler runs at once)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85300</span><span class="yr">2020</span><span class="ti">Signal handlers should not hang during blocked main thread</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (handlers run in the main thread by design; blocking waits in the main thread are interrupted and the handler runs at once)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85300">Open issue #85300</a> · opened 2020-06-26 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: Signal issues 📡 (Todo), Threading issues 🧵</p><div class="lab">Verdict</div><p>NOT-A-BUG (handlers run in the main thread by design; blocking waits in the main thread are interrupted and the handler runs at once)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/signal · Modules/signalmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: with the main thread blocked in <code>Event.wait()</code>, <code>Lock.acquire()</code> and <code>Thread.join()</code>, a SIGUSR1 handler runs immediately (0.5 s after start, when the signal is sent); attachment unavailable
+</li>
+<li><span class="k">Cause</span> Python-level handlers are run by the eval loop of the main thread (documented in "Execution of Python signal handlers" and "Signals and threads"); only long-running C code that does not check for signals delays them, which is also documented.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented behaviour)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 (EOL); project Signal issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Python signal handlers always run in the main thread, from the eval loop; this is documented in the *Execution of Python signal handlers* and *Signals and threads* sections, including the caveat about long-running C code. Blocking calls such as <code>Lock.acquire()</code>, <code>Event.wait()</code> and <code>Thread.join()</code> in the main thread are interrupted by signals on POSIX, and the handler runs immediately. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-81789" data-s="#81789 _thread: acquire_lock,release_lock still in use while declared to be &quot;gone&quot; in documentation type-feature stdlib 3.7 (eol) threading issues 🧵 extension-modules feature not-a-bug (undocumented legacy aliases of `acquire()`/`release()`/`locked()`; reporter accepted the explanation)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81789</span><span class="yr">2019</span><span class="ti">_thread: acquire_lock,release_lock still in use while declared to be &quot;gone&quot; in Documentation</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> NOT-A-BUG (undocumented legacy aliases of <code>acquire()</code>/<code>release()</code>/<code>locked()</code>; reporter accepted the explanation)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81789">Open issue #81789</a> · opened 2019-07-17 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>NOT-A-BUG (undocumented legacy aliases of <code>acquire()</code>/<code>release()</code>/<code>locked()</code>; reporter accepted the explanation)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/_thread · Modules/_threadmodule.c (_thread.lock.acquire_lock/release_lock/locked_lock aliases)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 — <code>_thread.allocate_lock().acquire_lock()</code> works silently, even with <code>-W error</code>; <code>threading.RLock</code> has no such aliases
+</li>
+<li><span class="k">Cause</span> the 3.0 cleanup removed them from the public <code>threading</code> API; the C aliases on <code>_thread.lock</code> were kept (now clinic aliases since <a class="h" href="https://github.com/python/cpython/commit/31bbea14778">31bbea1477</a>) and are deliberately undocumented.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no bug; a deprecation would be a separate decision)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The aliases are undocumented on purpose and the reporter withdrew the report. Closing as not planned; if someone wants them deprecated (DeprecationWarning on <code>_thread.lock.acquire_lock</code>/<code>release_lock</code>/<code>locked_lock</code>), please open a new issue.
+</li></ul></div></details><details class="t" id="gh-81723" data-s="#81723 udp sendto() sends duplicate packets type-bug stdlib 3.7 (eol) topic-socket  extension-modules bug not-a-bug (sock_sendto issues a single sendto() system call per call; the duplicates seen on windows 10 were almost certainly a wireshark/nic capture artefact, and no repro was ever given)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81723</span><span class="yr">2019</span><span class="ti">UDP sendto() sends duplicate packets</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (sock_sendto issues a single sendto() system call per call; the duplicates seen on Windows 10 were almost certainly a Wireshark/NIC capture artefact,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81723">Open issue #81723</a> · opened 2019-07-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (sock_sendto issues a single sendto() system call per call; the duplicates seen on Windows 10 were almost certainly a Wireshark/NIC capture artefact, and no repro was ever given)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_sendto
+</li>
+<li><span class="k">Platform</span> OS-windows (reporter); generic code
+</li>
+<li><span class="k">Tested</span> main on Linux over loopback: 200 sendto() calls delivered exactly 200 datagrams; code reading of sock_sendto (one syscall, retried only on EINTR, which cannot happen after a successful send)
+</li>
+<li><span class="k">Cause</span> n/a (outside Python: capture artefact or NIC/driver behaviour on the point-to-point link, as the reporter suspected)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +pending
+</li>
+<li><span class="k">Suggested action</span> <code>socket.sendto()</code> makes exactly one <code>sendto()</code> system call, so Python cannot duplicate datagrams; the duplicates come from the capture setup or driver. The reporter never answered the 2019 request for a repro. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-74896" data-s="#74896 getaddrinfo invalid port number type-bug extension-modules 3.7 (eol) topic-socket  extension-modules bug not-a-bug (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); cpython deliberately passes the port to the c library as a string and leaves validation to it, see gh-74895 / 928752ce4c2)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74896</span><span class="yr">2017</span><span class="ti">getaddrinfo invalid port number</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); CPython deliberately passes the port to the C library as a string and le…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74896">Open issue #74896</a> · opened 2017-06-20 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); CPython deliberately passes the port to the C library as a string and leaves validation to it, see <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> / <a class="h" href="https://github.com/python/cpython/commit/928752ce4c2">928752ce4c</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c _socket_getaddrinfo_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on glibc: <code>getaddrinfo('127.0.0.1', 960179, …, AI_NUMERICHOST|AI_NUMERICSERV)</code> → port 42675, 65536 → port 0
+</li>
+<li><span class="k">Cause</span> glibc's getaddrinfo uses htons() on the parsed number without a range check.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (validation intentionally left to the platform per <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a>)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still happens with glibc, but this is glibc bug 16208; musl and the BSDs reject such ports. In <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> it was decided that <code>getaddrinfo()</code> should leave port validation to the platform's C library, so closing as not planned (third-party); a Python-level range check for int ports could be reconsidered in a new issue if wanted.
+</li></ul></div></details><details class="t" id="gh-70933" data-s="#70933 struct.pack(): trailing padding bytes on x64 type-bug extension-modules 3.7 (eol) struct, memoryview and array issues 🏗️ (todo) extension-modules bug not-a-bug (documented behaviour: native mode does not add trailing padding; use a zero-count code such as `&#x27;0q&#x27;` to align the end)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70933</span><span class="yr">2016</span><span class="ti">struct.pack(): trailing padding bytes on x64</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (documented behaviour: native mode does not add trailing padding; use a zero-count code such as <code>'0Q'</code> to align the end)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70933">Open issue #70933</a> · opened 2016-04-13 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> · projects: Struct, memoryview and array issues 🏗️ (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented behaviour: native mode does not add trailing padding; use a zero-count code such as <code>'0Q'</code> to align the end)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_struct · Modules/_struct.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>struct.pack("BQB",1,2,3)</code> -&gt; 17 bytes, as documented)
+</li>
+<li><span class="k">Cause</span> struct aligns only before each item; trailing padding requires an explicit <code>0&lt;code&gt;</code> per the docs (note at the end of "Byte Order, Size, and Alignment")
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented design)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> This is documented behaviour since Python 2.6 (<code>pack('llh0l', ...)</code> example) and changing it would break existing formats. Any automatic trailing padding belongs to a future <code>T{...}</code> (PEP 3118) struct syntax. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-68255" data-s="#68255 weakproxy is an instance of collections.iterator type-bug stdlib weak reference issues extension-modules bug not-a-bug (by design: the single proxy type must define every special method so it can delegate; `isinstance()` with abcs checks `type(p)` as well as the forwarded `__class__`)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68255</span><span class="yr">2015</span><span class="ti">Weakproxy is an instance of collections.Iterator</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (by design: the single proxy type must define every special method so it can delegate; <code>isinstance()</code> with ABCs checks <code>type(p)</code> as well as the forwa…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68255">Open issue #68255</a> · opened 2015-04-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Weak reference issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (by design: the single proxy type must define every special method so it can delegate; <code>isinstance()</code> with ABCs checks <code>type(p)</code> as well as the forwarded <code>__class__</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_weakref · Objects/weakrefobject.c (_PyWeakref_ProxyType)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (proxy of a plain object is still an instance of Container, Hashable, Iterable, Iterator, Sized, Reversible)
+</li>
+<li><span class="k">Cause</span> <code>ProxyType</code> defines <code>__iter__</code>, <code>__next__</code>, <code>__len__</code>, <code>__contains__</code>, <code>__reversed__</code> for delegation, so the ABC subclass hooks accept <code>type(p)</code>; Hashable comes from the referent's class via <code>__class__</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not fixable without per-referent proxy types; core devs in the thread kept the status quo on hashing too)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As Antoine explained, a proxy has to define all special methods so it can delegate them, so it cannot know in advance whether its referent is an iterator; ABC checks on proxies are unreliable by design. Fred Drake also preferred to keep proxies unhashable. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-62894" data-s="#62894 getxattr on linux zfs native filesystem happily returns partial values type-bug stdlib os issues 💻 (todo) extension-modules bug not-a-bug (filesystem bug in a 2013 zfs-on-linux release that filled a too-small buffer instead of failing with erange as getxattr(2) requires; cpython correctly relies on erange; current openzfs follows the kernel api, which i could not check here)" data-a="extension-modules" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62894</span><span class="yr">2013</span><span class="ti">getxattr on Linux ZFS native filesystem happily returns partial values</span><span class="bd"></span><span class="vd"><span class="ty">bug · extension-modules</span> NOT-A-BUG (filesystem bug in a 2013 ZFS-on-Linux release that filled a too-small buffer instead of failing with ERANGE as getxattr(2) requires; CPython correct…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62894">Open issue #62894</a> · opened 2013-08-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (filesystem bug in a 2013 ZFS-on-Linux release that filled a too-small buffer instead of failing with ERANGE as getxattr(2) requires; CPython correctly relies on ERANGE; current OpenZFS follows the kernel API, which I could not check here)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_getxattr_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main still retries only on ERANGE with 128 then XATTR_SIZE_MAX bytes); no ZFS available
+</li>
+<li><span class="k">Cause</span> third-party filesystem driver ignoring the getxattr(2) contract
+</li>
+<li><span class="k">Linked PRs</span> none (2013 bpo patch retried when the buffer was exactly full; never committed)
+</li>
+<li><span class="k">Prototype</span> none (workaround for a third-party bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> CPython follows the getxattr(2) contract (ERANGE when the buffer is too small); the truncation was a ZFS-on-Linux bug of that time. Unless someone can still reproduce it with current OpenZFS, close as not planned (third-party).
+</li></ul></div></details><details class="t" id="gh-54804" data-s="#54804 adding a syslog.conf reader in syslog type-feature stdlib  extension-modules feature rejected (core dev assessment in the issue, 2022: `syslog` is a thin wrapper of syslog(3) and there is no standard config format across rsyslog/syslog-ng/journald)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#54804</span><span class="yr">2010</span><span class="ti">Adding a syslog.conf reader in syslog</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> REJECTED (core dev assessment in the issue, 2022: <code>syslog</code> is a thin wrapper of syslog(3) and there is no standard config format across rsyslog/syslog-ng/journ…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/54804">Open issue #54804</a> · opened 2010-12-01 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REJECTED (core dev assessment in the issue, 2022: <code>syslog</code> is a thin wrapper of syslog(3) and there is no standard config format across rsyslog/syslog-ng/journald)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/syslog · Modules/syslogmodule.c
+</li>
+<li><span class="k">Platform</span> OS-unix
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a; the syslog(3) API offers no way to query the daemon's routing configuration.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As noted above, <code>syslog</code> wraps the syslog(3) C API, which cannot report where messages are routed, and daemon configuration formats differ (classic syslogd, rsyslog, syslog-ng, journald). This is better served by a PyPI package. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-52461" data-s="#52461 add exception logging function to syslog module type-feature extension-modules  extension-modules feature superseded (logging.handlers.sysloghandler plus logging.exception()/sys.excepthook covers the need; patches were python 2.7-only and abandoned in 2010)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52461</span><span class="yr">2010</span><span class="ti">Add exception logging function to syslog module</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> SUPERSEDED (logging.handlers.SysLogHandler plus logging.exception()/sys.excepthook covers the need; patches were Python 2.7-only and abandoned in 2010)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52461">Open issue #52461</a> · opened 2010-03-23 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span></p><div class="lab">Verdict</div><p>SUPERSEDED (logging.handlers.SysLogHandler plus logging.exception()/sys.excepthook covers the need; patches were Python 2.7-only and abandoned in 2010)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/syslog · Modules/syslogmodule.c
+</li>
+<li><span class="k">Platform</span> OS-unix
+</li>
+<li><span class="k">Tested</span> code reading (main has no exception helper in syslogmodule.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> The same result is a few lines of Python: <code>logging.handlers.SysLogHandler</code> with <code>logger.exception()</code>, or a <code>sys.excepthook</code> that calls <code>traceback.format_exception()</code> and <code>syslog.syslog()</code>. The Python 2 patches were abandoned and nobody has asked for this since 2014, so I suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-50054" data-s="#50054 add an &#x27;offset&#x27; argument to zlib.decompress type-feature extension-modules compression issues 🗜 extension-modules feature outdated (no agreed api since 2010: a return type that depends on an argument was objected to, and in python 3 `zlib.decompress(memoryview(buf)[pos:])` already avoids the copy. `decompressobj().unused_data` gives the tail (tested since bpo-16350). the remaining gap, a way to get the end position of a stream, is better requested as a fresh, cross-module (zlib/bz2/lzma/zstd) proposal)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#50054</span><span class="yr">2009</span><span class="ti">Add an &#x27;offset&#x27; argument to zlib.decompress</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> OUTDATED (no agreed API since 2010: a return type that depends on an argument was objected to, and in Python 3 <code>zlib.decompress(memoryview(buf)[pos:])</code> already…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/50054">Open issue #50054</a> · opened 2009-04-21 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> · projects: Compression issues 🗜</p><div class="lab">Verdict</div><p>OUTDATED (no agreed API since 2010: a return type that depends on an argument was objected to, and in Python 3 <code>zlib.decompress(memoryview(buf)[pos:])</code> already avoids the copy. <code>decompressobj().unused_data</code> gives the tail (tested since <a href="https://bugs.python.org/issue16350">bpo-16350</a>). The remaining gap, a way to get the end position of a stream, is better requested as a fresh, cross-module (zlib/bz2/lzma/zstd) proposal)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/zlib · Modules/zlibmodule.c <code>zlib_decompress_impl</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>zlib.decompress</code> signature <code>(data, /, wbits, bufsize)</code> has no offset; decompressing from a memoryview slice works
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API not agreed)
+</li>
+<li><span class="k">Labels</span> ok (or close)
+</li>
+<li><span class="k">Suggested action</span> In Python 3, <code>zlib.decompress(memoryview(data)[offset:])</code> decompresses from an offset without copying, and <code>decompressobj().unused_data</code> exposes the remaining data. An API that returns a tuple only when <code>offset</code> is given was rejected in the discussion, and nobody has proposed an alternative since 2015. Closing as not planned; a consistent "consumed bytes" API for all compression modules could be proposed on Discourse.
+</li></ul></div></details><details class="t" id="gh-49975" data-s="#49975 process sysv-semaphore support type-feature stdlib  extension-modules feature superseded (multiprocessing.semaphore/boundedsemaphore (posix named semaphores) and the third-party sysv_ipc package cover the need)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#49975</span><span class="yr">2009</span><span class="ti">process SysV-Semaphore support</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> SUPERSEDED (multiprocessing.Semaphore/BoundedSemaphore (POSIX named semaphores) and the third-party sysv_ipc package cover the need)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/49975">Open issue #49975</a> · opened 2009-04-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>SUPERSEDED (multiprocessing.Semaphore/BoundedSemaphore (POSIX named semaphores) and the third-party sysv_ipc package cover the need)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · (new semget/semop/semctl wrappers)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Inter-process semaphores are available via <code>multiprocessing.Semaphore</code>, and full SysV IPC is provided by the maintained third-party <code>sysv_ipc</code> package; no core dev showed interest in adding SysV IPC to the stdlib in 13+ years. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-47423" data-s="#47423 external strftime for python? type-feature extension-modules date and time issues 🕰️ extension-modules feature superseded (the motivating year &lt; 1900 limitation was removed in bpo-1777412: 73ea29cb03 (3.2) and 301f1217ac (3.3); a bundled strftime never got consensus)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#47423</span><span class="yr">2008</span><span class="ti">external strftime for Python?</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> SUPERSEDED (the motivating year &lt; 1900 limitation was removed in bpo-1777412: <a class="h" href="https://github.com/python/cpython/commit/73ea29cb03">73ea29cb03</a> (3.2) and <a class="h" href="https://github.com/python/cpython/commit/301f1217ac">301f1217ac</a> (3.3); a bundled strftime never got consensus)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/47423">Open issue #47423</a> · opened 2008-06-23 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> · projects: Date and time issues 🕰️</p><div class="lab">Verdict</div><p>SUPERSEDED (the motivating year &lt; 1900 limitation was removed in bpo-1777412: <a class="h" href="https://github.com/python/cpython/commit/73ea29cb03">73ea29cb03</a> (3.2) and <a class="h" href="https://github.com/python/cpython/commit/301f1217ac">301f1217ac</a> (3.3); a bundled strftime never got consensus)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/time · Modules/timemodule.c:time_strftime, Modules/_datetimemodule.c:wrap_strftime
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.16 (<code>time.strftime</code> for year 1 and <code>date(5,1,1).strftime('%Y %F %G')</code> work on Linux)
+</li>
+<li><span class="k">Cause</span> The request was to bundle a BSD strftime to work around platform strftime limits on years before 1900 (xmlrpclib). Those limits were removed in CPython itself; the remaining idea (own locale-aware strftime, or CLDR/TR35 patterns) is a large design project with licensing and locale-data issues and has been dormant since 2012.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok (or close)
+</li>
+<li><span class="k">Suggested action</span> The original motivation (dates before 1900, see bpo-1777412) was fixed in 3.2/3.3. Reimplementing strftime with its own locale support would need a Discourse discussion; closing as not planned.
+</li></ul></div></details><details class="t" id="gh-44335" data-s="#44335 posix capabilities support type-feature extension-modules os issues 💻 (todo) extension-modules feature superseded (third-party bindings: libcap-ng&#x27;s `capng` python module, python-prctl; never merged in ~20 years)" data-a="extension-modules" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#44335</span><span class="yr">2006</span><span class="ti">POSIX capabilities support</span><span class="bd"></span><span class="vd"><span class="ty">feature · extension-modules</span> SUPERSEDED (third-party bindings: libcap-ng's <code>capng</code> Python module, python-prctl; never merged in ~20 years)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/44335">Open issue #44335</a> · opened 2006-12-13 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>SUPERSEDED (third-party bindings: libcap-ng's <code>capng</code> Python module, python-prctl; never merged in ~20 years)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (no cap_* functions in posixmodule.c on main)
+</li>
+<li><span class="k">Cause</span> n/a; the 2006-2008 patches wrap libcap; discussion (2011) wanted a separate optional <code>_linuxcap</code> module to avoid a hard libcap dependency, and nobody followed up. The functions are Linux-specific (the POSIX.1e draft was withdrawn).
+</li>
+<li><span class="k">Linked PRs</span> bpo <a href="https://github.com/python/cpython/pull/15815">PR <a class="h" href="https://github.com/python/cpython/issues/15815">#15815</a></a> (2019) is not in the linked list; nothing equivalent is on main
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Capabilities are Linux-only (the POSIX.1e draft was withdrawn) and are well served by third-party bindings (libcap-ng's <code>capng</code>, <code>python-prctl</code>). Adding a new libcap dependency to the stdlib would need a Discourse discussion; suggest closing as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

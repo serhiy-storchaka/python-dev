@@ -1,0 +1,49 @@
+diff --git a/Lib/http/server.py b/Lib/http/server.py
+index 2fdfc78725e..89c5ebdc759 100644
+--- a/Lib/http/server.py
++++ b/Lib/http/server.py
+@@ -937,6 +937,11 @@ def translate_path(self, path):
+         probably be diagnosed.)
+ 
+         """
++        # Accept the absolute-form of the request-target (RFC 9112, 3.2.2).
++        if not path.startswith('/'):
++            parts = urllib.parse.urlsplit(path)
++            if parts.scheme.lower() in ('http', 'https') and parts.netloc:
++                path = parts.path or '/'
+         # abandon query parameters
+         path = path.split('#', 1)[0]
+         path = path.split('?', 1)[0]
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..8ed845b3a31 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -783,6 +783,21 @@ def test_get_dir_redirect_location_domain_injection_bug(self):
+         # follows that isn't important in this Location: header.
+         self.assertStartsWith(location, 'https://pypi.org/')
+ 
++    def test_get_absolute_form(self):
++        # gh-132741: a server must accept the absolute-form request-target.
++        url = f'http://{self.HOST}:{self.PORT}{self.base_url}'
++        response = self.request(url + '/test')
++        self.check_status_and_reason(response, HTTPStatus.OK, data=self.data)
++        response = self.request(url + '/test?q=1')
++        self.check_status_and_reason(response, HTTPStatus.OK, data=self.data)
++        response = self.request(url + '/')
++        self.check_status_and_reason(response, HTTPStatus.OK)
++        response = self.request(url + '/test/')
++        self.check_status_and_reason(response, HTTPStatus.NOT_FOUND)
++        response = self.request(url)
++        self.check_status_and_reason(response, HTTPStatus.MOVED_PERMANENTLY)
++        self.assertEqual(response.getheader('Location'), url + '/')
++
+     def test_get(self):
+         #constructs the path relative to the root directory of the HTTPServer
+         response = self.request(self.base_url + '/test')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-132741.YWJzRm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-132741.YWJzRm.rst
+new file mode 100644
+index 00000000000..6b925e778e8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-132741.YWJzRm.rst
+@@ -0,0 +1 @@
++:class:`http.server.SimpleHTTPRequestHandler` now accepts the absolute-form of the request-target (``GET http://host/path``).

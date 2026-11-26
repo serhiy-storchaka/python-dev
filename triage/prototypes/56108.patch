@@ -1,0 +1,118 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..f0b913a9347 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -983,6 +983,7 @@ class TarInfo(object):
+         sparse = 'Sparse member information.',
+         _sparse_structs = None,
+         _link_target = None,
++        _inode = None,
+         )
+ 
+     def __init__(self, name=""):
+@@ -1008,6 +1009,7 @@ def __init__(self, name=""):
+ 
+         self.sparse = None      # sparse member information
+         self.pax_headers = {}   # pax header information
++        self._inode = None
+ 
+     @property
+     def path(self):
+@@ -2298,11 +2300,11 @@ def gettarinfo(self, name=None, arcname=None, fileobj=None):
+                 type = LNKTYPE
+                 linkname = self.inodes[inode]
+             else:
+-                # The inode is added only if its valid.
+-                # For win32 it is always 0.
+                 type = REGTYPE
+-                if inode[0]:
+-                    self.inodes[inode] = arcname
++                # The inode is recorded by addfile() only if it is valid.
++                # For win32 it is always 0.
++                if not inode[0]:
++                    inode = None
+         elif stat.S_ISDIR(stmd):
+             type = DIRTYPE
+         elif stat.S_ISFIFO(stmd):
+@@ -2330,6 +2332,8 @@ def gettarinfo(self, name=None, arcname=None, fileobj=None):
+         tarinfo.mtime = statres.st_mtime
+         tarinfo.type = type
+         tarinfo.linkname = linkname
++        if type == REGTYPE:
++            tarinfo._inode = inode
+ 
+         # Calls to pwd.getpwuid() and grp.getgrgid() tend to be expensive. To
+         # speed things up, cache the resolved usernames and group names.
+@@ -2480,6 +2484,13 @@ def addfile(self, tarinfo, fileobj=None):
+                 blocks += 1
+             self.offset += blocks * BLOCKSIZE
+ 
++        # Record the inode of an archived regular file created by
++        # gettarinfo(), so that further hard links to it are stored
++        # as LNKTYPE members referring to its name in the archive.
++        inode = getattr(tarinfo, '_inode', None)
++        if inode is not None and tarinfo.isreg():
++            self.inodes[inode] = tarinfo.name
++
+         self.members.append(tarinfo)
+ 
+     def _get_filter_function(self, filter):
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..da347fbab7a 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -1903,7 +1903,7 @@ def test_link_size(self):
+             tar = tarfile.open(tmpname, self.mode)
+             try:
+                 # Record the link target in the inodes list.
+-                tar.gettarinfo(target)
++                tar.add(target)
+                 tarinfo = tar.gettarinfo(link)
+                 self.assertEqual(tarinfo.size, 0)
+             finally:
+@@ -2647,6 +2647,35 @@ def test_dereference_hardlink(self):
+         self.assertEqual(tarinfo.type, tarfile.REGTYPE,
+                 "dereferencing hardlink failed")
+ 
++    def test_gettarinfo_does_not_record_inode(self):
++        # gh-56108: Only archived files are recorded as hard link targets.
++        with tarfile.open(tmpname, "w") as tar:
++            tar.gettarinfo(self.foo)
++            tarinfo = tar.gettarinfo(self.bar)
++            self.assertEqual(tarinfo.type, tarfile.REGTYPE)
++
++    def test_add_hardlink_filtered(self):
++        # gh-56108: A hard link must not refer to an excluded member.
++        with tarfile.open(tmpname, "w") as tar:
++            tar.add(self.foo, filter=lambda t: None)
++            tar.add(self.bar)
++        with tarfile.open(tmpname) as tar:
++            [tarinfo] = tar.getmembers()
++            self.assertEqual(tarinfo.type, tarfile.REGTYPE)
++
++    def test_add_hardlink_renamed(self):
++        # gh-56108: A hard link refers to the name actually archived.
++        with tarfile.open(tmpname, "w") as tar:
++            tarinfo = tar.gettarinfo(self.foo)
++            tarinfo.name = "renamed"
++            with open(self.foo, "rb") as f:
++                tar.addfile(tarinfo, f)
++            tar.add(self.bar)
++        with tarfile.open(tmpname) as tar:
++            tarinfo = tar.getmember(self.bar.lstrip("/"))
++            self.assertEqual(tarinfo.type, tarfile.LNKTYPE)
++            self.assertEqual(tarinfo.linkname, "renamed")
++
+ 
+ class PaxWriteTest(GNUWriteTest):
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56108.tInOdE.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56108.tInOdE.rst
+new file mode 100644
+index 00000000000..4b0975c0975
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56108.tInOdE.rst
+@@ -0,0 +1,4 @@
++:meth:`tarfile.TarFile.gettarinfo` no longer records the file as a hard link
++target; it is now recorded by :meth:`~tarfile.TarFile.addfile` under the name
++actually archived, so hard links no longer refer to renamed or filtered-out
++members.

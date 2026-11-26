@@ -1,0 +1,53 @@
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..35de674b5ed 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -769,6 +769,28 @@ def test_sysconfig_config_vars_no_prefix_cache(self):
+         self.assertEqual(config_vars['exec_prefix'], sys.exec_prefix)
+         self.assertEqual(config_vars['platbase'], sys.exec_prefix)
+ 
++    @unittest.skipUnless(os.name == 'posix', 'python-config.py is POSIX only')
++    @unittest.skipIf(is_wasi, "Incompatible with WASI mapdir and OOT builds")
++    @unittest.skipIf(is_android or is_apple_mobile,
++                     'Android and iOS do not ship python-config')
++    @requires_subprocess()
++    def test_python_config_py_ldflags_libdir(self):
++        # gh-88348: like python-config.sh, python-config.py --ldflags must
++        # include -L for the directory containing libpython.
++        if is_python_build():
++            script = os.path.join(_PROJECT_BASE, 'python-config.py')
++        else:
++            script = os.path.join(get_config_var('LIBPL'), 'python-config.py')
++        if not os.path.isfile(script):
++            self.skipTest(f'{script!r} does not exist')
++        for args in ['--ldflags'], ['--ldflags', '--embed']:
++            with self.subTest(args=args):
++                proc = subprocess.run([sys.executable, script, *args],
++                                      capture_output=True, text=True)
++                self.assertEqual(proc.returncode, 0, proc.stderr)
++                self.assertIn('-L' + get_config_var('LIBDIR'),
++                              proc.stdout.split())
++
+     @unittest.skipUnless(os.name == 'posix', 'python-config.sh is POSIX only')
+     @unittest.skipIf(is_wasi, "Incompatible with WASI mapdir and OOT builds")
+     @unittest.skipIf(is_android or is_apple_mobile,
+diff --git a/Misc/python-config.in b/Misc/python-config.in
+index dd5d161ab22..7a7a18db551 100644
+--- a/Misc/python-config.in
++++ b/Misc/python-config.in
+@@ -60,6 +60,7 @@ for opt in opt_flags:
+         # add the prefix/lib/pythonX.Y/config dir, but only if there is no
+         # shared library in prefix/lib/.
+         if opt == '--ldflags':
++            libs.insert(0, '-L' + getvar('LIBDIR'))
+             if not getvar('Py_ENABLE_SHARED'):
+                 libs.insert(0, '-L' + getvar('LIBPL'))
+         print(' '.join(libs))
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-88348.PyCfgL1.rst b/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-88348.PyCfgL1.rst
+new file mode 100644
+index 00000000000..8e4d1fbec28
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-88348.PyCfgL1.rst
+@@ -0,0 +1,2 @@
++:program:`python-config.py` ``--ldflags`` now includes ``-L`` for the
++library directory, like the shell script variant of :program:`python-config`.

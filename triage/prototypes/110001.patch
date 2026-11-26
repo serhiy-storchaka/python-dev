@@ -1,0 +1,51 @@
+diff --git a/Lib/test/test_wsgiref.py b/Lib/test/test_wsgiref.py
+index 56438522409..fc1733616ea 100644
+--- a/Lib/test/test_wsgiref.py
++++ b/Lib/test/test_wsgiref.py
+@@ -879,6 +879,24 @@ def app(e, s):
+             b"data",
+             h.stdout.getvalue())
+ 
++    def testNonIterableResult(self):
++        # gh-110001: returning a bytes or str object instead of
++        # an iterable of bytes gives a clear error message.
++        for result in b"data", "data":
++            with self.subTest(result=result):
++                def app(e, s):
++                    s("200 OK", [("Content-Type", "text/plain")])
++                    return result
++
++                h = ErrorHandler()
++                h.run(app)
++                self.assertIn("AssertionError: application must return "
++                              "an iterable of bytes, not %s"
++                              % type(result).__name__,
++                              h.stderr.getvalue())
++                self.assertStartsWith(h.stdout.getvalue(),
++                                      b"Status: 500 ")
++
+     def testCloseOnError(self):
+         side_effects = {'close_called': False}
+         MSG = b"Some output has been sent"
+diff --git a/Lib/wsgiref/handlers.py b/Lib/wsgiref/handlers.py
+index b82862deea7..b8d8c07d4fd 100644
+--- a/Lib/wsgiref/handlers.py
++++ b/Lib/wsgiref/handlers.py
+@@ -180,6 +180,10 @@ def finish_response(self):
+         'self.close()' once the response is finished.
+         """
+         try:
++            if isinstance(self.result, (bytes, str)):
++                raise AssertionError(
++                    "application must return an iterable of bytes, "
++                    "not %s" % type(self.result).__name__)
+             if not self.result_is_file() or not self.sendfile():
+                 for data in self.result:
+                     self.write(data)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-110001.Lb4Tm8.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-110001.Lb4Tm8.rst
+new file mode 100644
+index 00000000000..befaf15d56d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-110001.Lb4Tm8.rst
+@@ -0,0 +1 @@
++The :mod:`wsgiref` handlers now give a clear error message if the application returns a :class:`bytes` or :class:`str` object instead of an iterable of bytes.

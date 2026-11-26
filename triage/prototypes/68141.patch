@@ -1,0 +1,37 @@
+diff --git a/Lib/test/test_mmap.py b/Lib/test/test_mmap.py
+index 59be17455a4..aee960ea6d6 100644
+--- a/Lib/test/test_mmap.py
++++ b/Lib/test/test_mmap.py
+@@ -1270,6 +1270,22 @@ def test_set_name(self):
+                 m2.set_name('should_fail')
+ 
+ 
++def _supports_sparse_files():
++    # Create a file with a 16 MiB hole and check that the hole does not
++    # occupy disk space.
++    size = 16 * 1024 * 1024
++    try:
++        with open(TESTFN, 'w+b') as f:
++            f.seek(size)
++            f.write(b' ')
++            f.flush()
++            os.fsync(f.fileno())
++            blocks = getattr(os.fstat(f.fileno()), 'st_blocks', None)
++    finally:
++        unlink(TESTFN)
++    return blocks is not None and blocks * 512 < size // 2
++
++
+ class LargeMmapTests(unittest.TestCase):
+ 
+     def setUp(self):
+@@ -1279,7 +1295,8 @@ def tearDown(self):
+         unlink(TESTFN)
+ 
+     def _make_test_file(self, num_zeroes, tail):
+-        if sys.platform[:3] == 'win' or is_apple:
++        if (sys.platform[:3] == 'win' or is_apple
++                or not _supports_sparse_files()):
+             requires('largefile',
+                 'test requires %s bytes and a long time to run' % str(0x180000000))
+         f = open(TESTFN, 'w+b')

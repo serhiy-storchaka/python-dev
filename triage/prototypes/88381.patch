@@ -1,0 +1,62 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..2d40f7f2d32 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -2346,7 +2346,9 @@ def callback(path, modname, desc, modules=modules):
+                     modules[modname] = 1
+             def onerror(modname):
+                 callback(None, modname, None)
+-            ModuleScanner().run(callback, onerror=onerror)
++            with warnings.catch_warnings():
++                warnings.filterwarnings('ignore') # ignore problems during import
++                ModuleScanner().run(callback, onerror=onerror)
+             self.list(modules.keys())
+             self.output.write('''
+ Enter any module name to get more help.  Or, type "modules spam" to search
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..ebaa465dac7 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -20,6 +20,7 @@
+ import unittest.mock
+ import urllib.parse
+ import urllib.request
++import warnings
+ import xml.etree
+ import xml.etree.ElementTree
+ import textwrap
+@@ -1458,6 +1459,27 @@ def test_apropos_empty_doc(self):
+             pydoc.apropos('')
+         self.assertIn('walkpkg', stdout.getvalue())
+ 
++    def test_listmodules_with_package_warning(self):
++        # gh-88381: warnings emitted when importing packages are suppressed
++        pkgdir = os.path.join(TESTFN, 'warnpkg')
++        os.mkdir(pkgdir)
++        self.addCleanup(rmtree, pkgdir)
++        init_path = os.path.join(pkgdir, '__init__.py')
++        with open(init_path, 'w') as fobj:
++            fobj.write("import warnings\n"
++                       "warnings.warn('warnpkg', DeprecationWarning)\n")
++        self.addCleanup(sys.modules.pop, 'warnpkg', None)
++        importlib.invalidate_caches()
++        output = StringIO()
++        helper = pydoc.Helper(output=output)
++        with (self.restrict_walk_packages(path=[TESTFN]),
++              import_helper.DirsOnSysPath(TESTFN)):
++            with warnings.catch_warnings(record=True) as w:
++                warnings.simplefilter('always')
++                helper.listmodules()
++        self.assertIn('warnpkg', output.getvalue())
++        self.assertEqual(w, [])
++
+     def test_url_search_package_error(self):
+         # URL handler search should cope with packages that raise exceptions
+         pkgdir = os.path.join(TESTFN, "test_error_package")
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88381.pDwArn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88381.pDwArn.rst
+new file mode 100644
+index 00000000000..5fd76514701
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88381.pDwArn.rst
+@@ -0,0 +1 @@
++:mod:`pydoc` no longer shows warnings emitted when importing packages while listing modules with ``help("modules")``.

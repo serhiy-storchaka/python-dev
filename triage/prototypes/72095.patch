@@ -1,0 +1,64 @@
+diff --git a/Lib/test/test_threading.py b/Lib/test/test_threading.py
+index 96b43936be9..859e006644e 100644
+--- a/Lib/test/test_threading.py
++++ b/Lib/test/test_threading.py
+@@ -194,6 +194,33 @@ def test_lock_or_none(self):
+         import types
+         self.assertIsInstance(threading.Lock | None, types.UnionType)
+ 
++    @threading_helper.reap_threads
++    def test_concurrent_start(self):
++        # gh-72095: starting the same thread concurrently from several
++        # threads must start it once and raise RuntimeError otherwise.
++        nthreads = 4
++        for _ in range(50):
++            started = []
++            thread = threading.Thread(target=started.append, args=(1,))
++            barrier = threading.Barrier(nthreads)
++            errors = []
++            def start():
++                barrier.wait()
++                try:
++                    thread.start()
++                except RuntimeError:
++                    errors.append(1)
++            starters = [threading.Thread(target=start)
++                        for _ in range(nthreads)]
++            with threading_helper.catch_threading_exception() as cm:
++                with threading_helper.start_threads(starters):
++                    pass
++                thread.join()
++                self.assertIsNone(cm.exc_value)
++            self.assertEqual(started, [1])
++            self.assertEqual(len(errors), nthreads - 1)
++            self.assertNotIn(thread, threading._limbo)
++
+     # Create a bunch of threads, let each do some work, wait until all are
+     # done.
+     def test_various_ops(self):
+diff --git a/Lib/threading.py b/Lib/threading.py
+index 507d40a1baa..5cef9276329 100644
+--- a/Lib/threading.py
++++ b/Lib/threading.py
+@@ -1122,10 +1122,11 @@ def start(self):
+         if not self._initialized:
+             raise RuntimeError("thread.__init__() not called")
+ 
+-        if self._started.is_set():
+-            raise RuntimeError("threads can only be started once")
+-
+         with _active_limbo_lock:
++            # Check under the lock to prevent a race with a concurrent
++            # start() of the same thread object.
++            if self._started.is_set() or self in _limbo:
++                raise RuntimeError("threads can only be started once")
+             _limbo[self] = self
+ 
+         if self._context is None:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-72095.Lm7bRt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-72095.Lm7bRt.rst
+new file mode 100644
+index 00000000000..5bc442883a3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-72095.Lm7bRt.rst
+@@ -0,0 +1 @@
++Fix a race condition in :meth:`threading.Thread.start` when the same thread is started concurrently from several threads: it now raises :exc:`RuntimeError` instead of a :exc:`KeyError` in the new thread or an assertion failure.

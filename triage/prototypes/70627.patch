@@ -1,0 +1,52 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..55fdcd6c50a 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -509,6 +509,10 @@ def close(self):
+             if not self._extfileobj:
+                 self.fileobj.close()
+ 
++    def seekable(self):
++        # Only forward seeking is supported.
++        return False
++
+     def _init_read_gz(self):
+         """Initialize for reading a gzip compressed fileobj.
+         """
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..9ba1a1a6f46 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -548,10 +548,7 @@ def test_extractfile_attrs(self):
+             self.assertEqual(fobj.mode, 'rb')
+             self.assertIs(fobj.readable(), True)
+             self.assertIs(fobj.writable(), False)
+-            if self.is_stream:
+-                self.assertRaises(AttributeError, fobj.seekable)
+-            else:
+-                self.assertIs(fobj.seekable(), True)
++            self.assertIs(fobj.seekable(), not self.is_stream)
+             self.assertIs(fobj.closed, False)
+         self.assertIs(fobj.closed, True)
+         self.assertEqual(fobj.name, 'ustar/regtype')
+@@ -559,10 +556,7 @@ def test_extractfile_attrs(self):
+         self.assertEqual(fobj.mode, 'rb')
+         self.assertIs(fobj.readable(), True)
+         self.assertIs(fobj.writable(), False)
+-        if self.is_stream:
+-            self.assertRaises(AttributeError, fobj.seekable)
+-        else:
+-            self.assertIs(fobj.seekable(), True)
++        self.assertIs(fobj.seekable(), not self.is_stream)
+ 
+ 
+ class ReadSizeRecorder(io.BytesIO):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-70627.sEekAb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-70627.sEekAb.rst
+new file mode 100644
+index 00000000000..b53134a8540
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-70627.sEekAb.rst
+@@ -0,0 +1,3 @@
++The :meth:`~io.IOBase.seekable` method of file objects returned by
++:meth:`tarfile.TarFile.extractfile` for archives opened in stream mode now
++returns ``False`` instead of raising :exc:`AttributeError`.

@@ -1,0 +1,50 @@
+diff --git a/Lib/pstats.py b/Lib/pstats.py
+index 07ecda07796..fcdacf9952f 100644
+--- a/Lib/pstats.py
++++ b/Lib/pstats.py
+@@ -154,11 +154,9 @@ def load_stats(self, arg):
+             arg.create_stats()
+             self.stats = arg.stats
+             arg.stats = {}
+-            return
+-        if not self.stats:
++        else:
+             raise TypeError("Cannot create or construct a %r object from %r"
+                             % (self.__class__, arg))
+-        return
+ 
+     def get_top_level_stats(self):
+         for func, (cc, nc, tt, ct, callers) in self.stats.items():
+diff --git a/Lib/test/test_pstats.py b/Lib/test/test_pstats.py
+index a26a8c1d522..513efe032e3 100644
+--- a/Lib/test/test_pstats.py
++++ b/Lib/test/test_pstats.py
+@@ -72,6 +72,21 @@ def test_loading_wrong_types(self):
+         with self.assertRaises(TypeError):
+             stats.load_stats(42)
+ 
++    def test_loading_empty_stats(self):
++        # gh-109500: empty profiling data should not be rejected.
++        empty = cProfile.Profile()
++        nonempty = cProfile.Profile()
++        nonempty.runcall(len, '')
++        with tempfile.NamedTemporaryFile(delete=False) as f:
++            filename = f.name
++        self.addCleanup(os.remove, filename)
++        cProfile.Profile().dump_stats(filename)
++        self.assertEqual(pstats.Stats(filename).stats, {})
++        self.assertEqual(pstats.Stats(empty).stats, {})
++        stats = pstats.Stats(nonempty, filename, empty)
++        self.assertEqual(len(stats.stats), 2)
++        stats.print_stats()
++
+     def test_sort_stats_int(self):
+         valid_args = {-1: 'stdname',
+                       0: 'calls',
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109500.EmPtYs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109500.EmPtYs.rst
+new file mode 100644
+index 00000000000..665391727ac
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109500.EmPtYs.rst
+@@ -0,0 +1 @@
++Allow :class:`pstats.Stats` to load files and profilers with empty profiling data.

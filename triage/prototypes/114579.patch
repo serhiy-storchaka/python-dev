@@ -1,0 +1,67 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..a968542d741 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -1371,8 +1371,14 @@ def get_message(self, key):
+         assert n >= 0
+         body = self._file.read(n)
+         body = body.replace(linesep, b'\n')
+-        msg = BabylMessage(original_headers.getvalue() + body)
+-        msg.set_visible(visible_headers.getvalue())
++        headers = original_headers.getvalue()
++        visible = visible_headers.getvalue()
++        if not headers and visible:
++            # Empty original headers mean that they are the same as
++            # the visible headers.
++            headers = visible + b'\n'
++        msg = BabylMessage(headers + body)
++        msg.set_visible(visible)
+         if key in self._labels:
+             msg.set_labels(self._labels[key])
+         return msg
+@@ -1388,11 +1394,17 @@ def get_bytes(self, key):
+             if line == b'*** EOOH ***' + linesep or not line:
+                 break
+             original_headers.write(line.replace(linesep, b'\n'))
++        visible_headers = io.BytesIO()
+         while True:
+             line = self._file.readline()
+             if line == linesep or not line:
+                 break
++            visible_headers.write(line.replace(linesep, b'\n'))
+         headers = original_headers.getvalue()
++        if not headers:
++            headers = visible_headers.getvalue()
++            if headers:
++                headers += b'\n'
+         n = stop - self._file.tell()
+         assert n >= 0
+         data = self._file.read(n)
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..1ff3588e03f 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1546,6 +1546,23 @@ def test_no_visible_headers(self):
+         self.assertEqual(self._box.get_bytes(key),
+                          (self._template % 0).encode('ascii'))
+ 
++    def test_empty_original_headers(self):
++        # gh-114579: empty original headers mean that they are the same
++        # as the visible headers
++        self._box.close()
++        with open(self._path, 'w', newline='') as f:
++            f.write('BABYL OPTIONS:\nVersion: 5\nLabels:\n\x1f'
++                    '\x0c\n1,,\n*** EOOH ***\nFrom: foo\nSubject: bar\n'
++                    '\nbody\n\x1f')
++        self._box = self._factory(self._path)
++        msg = self._box[0]
++        self.assertEqual(msg.items(), [('From', 'foo'), ('Subject', 'bar')])
++        self.assertEqual(msg.get_visible().items(),
++                         [('From', 'foo'), ('Subject', 'bar')])
++        self.assertEqual(msg.get_payload(), 'body')
++        self.assertEqual(self._box.get_bytes(0),
++                         b'From: foo\nSubject: bar\n\nbody')
++
+ 
+ class FakeFileLikeObject:
+ 

@@ -1,0 +1,76 @@
+diff --git a/Lib/test/test_zoneinfo/test_zoneinfo.py b/Lib/test/test_zoneinfo/test_zoneinfo.py
+index 6656d7c1dc2..11e32404704 100644
+--- a/Lib/test/test_zoneinfo/test_zoneinfo.py
++++ b/Lib/test/test_zoneinfo/test_zoneinfo.py
+@@ -25,6 +25,7 @@
+ from test.support.os_helper import EnvironmentVarGuard, FakePath
+ from test.test_zoneinfo import _support as test_support
+ from test.test_zoneinfo._support import TZPATH_TEST_LOCK, ZoneInfoTestBase
++from test.support import import_helper
+ from test.support.import_helper import import_module, CleanImport
+ from test.support.script_helper import assert_python_ok
+ 
+@@ -2677,5 +2678,22 @@ def _Pacific_Kiritimati():
+     _FIXED_OFFSET_ZONES = None
+ 
+ 
++class LoadTzdataTest(unittest.TestCase):
++    def test_bad_keys_with_tzdata(self):
++        # gh-96463: keys that cannot be file names should raise
++        # ZoneInfoNotFoundError, not OSError or ValueError.
++        from zoneinfo import _common
++        with tempfile.TemporaryDirectory() as tmp:
++            os.makedirs(os.path.join(tmp, "tzdata", "zoneinfo"))
++            for name in ("tzdata", os.path.join("tzdata", "zoneinfo")):
++                open(os.path.join(tmp, name, "__init__.py"), "w").close()
++            with (import_helper.DirsOnSysPath(tmp),
++                  import_helper.isolated_modules()):
++                for key in ["a" * 300, "a/" + "b" * 300, "a\0b"]:
++                    with self.subTest(key=key[:10]):
++                        with self.assertRaises(_common.ZoneInfoNotFoundError):
++                            _common.load_tzdata(key)
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/Lib/zoneinfo/_common.py b/Lib/zoneinfo/_common.py
+index 071ca714be3..07f10f681ad 100644
+--- a/Lib/zoneinfo/_common.py
++++ b/Lib/zoneinfo/_common.py
+@@ -14,8 +14,9 @@ def load_tzdata(key):
+         if path.is_dir():
+             raise IsADirectoryError
+         return path.open("rb")
+-    except (ImportError, FileNotFoundError, UnicodeEncodeError, IsADirectoryError):
+-        # There are four types of exception that can be raised that all amount
++    except (ImportError, FileNotFoundError, UnicodeEncodeError, IsADirectoryError,
++            ValueError):
++        # There are five types of exception that can be raised that all amount
+         # to "we cannot find this key":
+         #
+         # ImportError: If package_name doesn't exist (e.g. if tzdata is not
+@@ -26,6 +27,14 @@ def load_tzdata(key):
+         # UnicodeEncodeError: If package_name or resource_name are not UTF-8,
+         #   such as keys containing a surrogate character.
+         # IsADirectoryError: If package_name without a resource_name specified.
++        # ValueError: If the key contains a null character.
++        raise ZoneInfoNotFoundError(f"No time zone found with key {key!r}")
++    except OSError as e:
++        # gh-96463: The key cannot be a valid file name (too long, or contains
++        # characters not allowed in file names on Windows).
++        import errno
++        if e.errno not in (errno.ENAMETOOLONG, errno.EINVAL):
++            raise
+         raise ZoneInfoNotFoundError(f"No time zone found with key {key!r}")
+ 
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96463.Zk3pQw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96463.Zk3pQw.rst
+new file mode 100644
+index 00000000000..9e78b812211
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96463.Zk3pQw.rst
+@@ -0,0 +1,4 @@
++:class:`zoneinfo.ZoneInfo` now raises :exc:`~zoneinfo.ZoneInfoNotFoundError` instead of
++:exc:`OSError` or :exc:`ValueError` for keys that cannot be file names
++(too long, or containing a null character or characters not allowed on
++Windows) when the :pypi:`tzdata` package is installed.

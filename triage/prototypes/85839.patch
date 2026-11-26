@@ -1,0 +1,53 @@
+diff --git a/Lib/multiprocessing/heap.py b/Lib/multiprocessing/heap.py
+index 5c835648395..ae8aae23e3a 100644
+--- a/Lib/multiprocessing/heap.py
++++ b/Lib/multiprocessing/heap.py
+@@ -328,6 +328,11 @@ def __init__(self, size):
+         self._state = (block, size)
+         util.Finalize(self, BufferWrapper._heap.free, args=(block,))
+ 
+-    def create_memoryview(self):
++    def __buffer__(self, flags):
+         (arena, start, stop), size = self._state
+         return memoryview(arena.buffer)[start:start+size]
++
++    def create_memoryview(self):
++        # The returned memoryview keeps a reference to self, so the block
++        # is not freed while the memoryview (or its slices) is alive.
++        return memoryview(self)
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..2cdee5a251a 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -4693,6 +4693,24 @@ def test_free_from_gc(self):
+             a.buddy = b
+             b.buddy = a
+ 
++    def test_memoryview_keeps_block_alive(self):
++        # gh-85839: the memoryview must keep the block allocated.
++        b = multiprocessing.heap.BufferWrapper(10)
++        m = b.create_memoryview()
++        m[:] = b'x' * 10
++        wr = weakref.ref(b)
++        del b
++        gc.collect()
++        self.assertIsNotNone(wr())
++        b2 = multiprocessing.heap.BufferWrapper(10)
++        m2 = b2.create_memoryview()
++        m2[:] = b'y' * 10
++        self.assertEqual(bytes(m), b'x' * 10)
++        m.release()
++        del m
++        gc.collect()
++        self.assertIsNone(wr())
++
+ #
+ #
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85839.Hk3pQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85839.Hk3pQa.rst
+new file mode 100644
+index 00000000000..20f87867457
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85839.Hk3pQa.rst
+@@ -0,0 +1 @@
++Memoryviews returned by :meth:`!multiprocessing.heap.BufferWrapper.create_memoryview` now keep the allocated block alive, so it can no longer be reused while the memoryview exists.

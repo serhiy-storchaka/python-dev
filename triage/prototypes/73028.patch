@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_capi/test_misc.py b/Lib/test/test_capi/test_misc.py
+index b8f78144a38..3de276006f6 100644
+--- a/Lib/test/test_capi/test_misc.py
++++ b/Lib/test/test_capi/test_misc.py
+@@ -94,6 +94,21 @@ def test_instancemethod(self):
+         self.assertEqual(testfunction.attribute, "test")
+         self.assertRaises(AttributeError, setattr, inst.testfunction, "attribute", "test")
+ 
++    def test_instancemethod_hash(self):
++        # gh-73028: instancemethod objects are hashable
++        im1 = _testcapi.instancemethod(testfunction)
++        im2 = _testcapi.instancemethod(testfunction)
++        self.assertEqual(im1, im2)
++        self.assertEqual(hash(im1), hash(im2))
++        self.assertEqual(hash(im1), hash(testfunction))
++        self.assertEqual(len({im1, im2}), 1)
++
++        class Unhashable:
++            __hash__ = None
++            def __call__(self):
++                pass
++        self.assertRaises(TypeError, hash, _testcapi.instancemethod(Unhashable()))
++
+     @support.requires_subprocess()
+     def test_no_FatalError_infinite_loop(self):
+         code = textwrap.dedent("""
+diff --git a/Objects/classobject.c b/Objects/classobject.c
+index dbfdc9262cf..b82ddc4a7b7 100644
+--- a/Objects/classobject.c
++++ b/Objects/classobject.c
+@@ -468,6 +468,12 @@ instancemethod_richcompare(PyObject *self, PyObject *other, int op)
+     return Py_NewRef(res);
+ }
+ 
++static Py_hash_t
++instancemethod_hash(PyObject *self)
++{
++    return PyObject_Hash(PyInstanceMethod_GET_FUNCTION(self));
++}
++
+ static PyObject *
+ instancemethod_repr(PyObject *self)
+ {
+@@ -522,6 +528,7 @@ PyTypeObject PyInstanceMethod_Type = {
+     .tp_basicsize = sizeof(PyInstanceMethodObject),
+     .tp_dealloc = instancemethod_dealloc,
+     .tp_repr = instancemethod_repr,
++    .tp_hash = instancemethod_hash,
+     .tp_call = instancemethod_call,
+     .tp_getattro = instancemethod_getattro,
+     .tp_setattro = PyObject_GenericSetAttr,
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-73028.Qm7rT2.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-73028.Qm7rT2.rst
+new file mode 100644
+index 00000000000..49e04db4f12
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-73028.Qm7rT2.rst
+@@ -0,0 +1 @@
++:c:type:`PyInstanceMethod_Type` objects are now hashable.

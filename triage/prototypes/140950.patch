@@ -1,0 +1,48 @@
+diff --git a/Lib/shlex.py b/Lib/shlex.py
+index c7ffc918d53..374fd2ac049 100644
+--- a/Lib/shlex.py
++++ b/Lib/shlex.py
+@@ -81,6 +81,9 @@ def push_source(self, newstream, newfile=None):
+         self.infile = newfile
+         self.instream = newstream
+         self.lineno = 1
++        if self.state is None:
++            # The previous stream was exhausted; start reading the new one.
++            self.state = ' '
+         if self.debug:
+             if newfile is not None:
+                 print('shlex: pushing to file %s' % (self.infile,))
+diff --git a/Lib/test/test_shlex.py b/Lib/test/test_shlex.py
+index 4c0cd88bbcd..05c5315a865 100644
+--- a/Lib/test/test_shlex.py
++++ b/Lib/test/test_shlex.py
+@@ -514,6 +514,21 @@ def testSourceInclusion(self):
+         s.sourcehook = lambda f: (f, io.StringIO("included"))
+         self.assertEqual(list(s), ["included", "remaining"])
+ 
++    def testSourceInclusionAtEOF(self):
++        s = shlex.shlex("trigger filename")
++        s.source = "trigger"
++        s.sourcehook = lambda f: (f, io.StringIO("included"))
++        self.assertEqual(list(s), ["included"])
++
++    def testPushSourceAfterEOF(self):
++        s = shlex.shlex("a")
++        self.assertEqual(s.get_token(), "a")
++        self.assertEqual(s.get_token(), "")
++        s.push_source("b c")
++        self.assertEqual(s.get_token(), "b")
++        self.assertEqual(s.get_token(), "c")
++        self.assertEqual(s.get_token(), "")
++
+     def testGetTokenPopsPushbackDebug(self):
+         s = shlex.shlex("")
+         s.push_token("hello")
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-140950.pShSrc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-140950.pShSrc.rst
+new file mode 100644
+index 00000000000..d23258110d7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-140950.pShSrc.rst
+@@ -0,0 +1,2 @@
++Fix :meth:`shlex.shlex.push_source` ignoring the new input source if the
++current one was already exhausted.

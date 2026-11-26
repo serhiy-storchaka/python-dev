@@ -1,0 +1,55 @@
+diff --git a/Lib/multiprocessing/util.py b/Lib/multiprocessing/util.py
+index 28d5d30f7ac..87f30eb4536 100644
+--- a/Lib/multiprocessing/util.py
++++ b/Lib/multiprocessing/util.py
+@@ -513,8 +513,12 @@ def __exit__(self, *args):
+ 
+ 
+ class ForkAwareLocal(threading.local):
+-    def __init__(self):
++    def __new__(cls):
++        # threading.local calls __init__() in every thread which accesses
++        # the object, so register the after-fork callback only once.
++        self = super().__new__(cls)
+         register_after_fork(self, lambda obj : obj.__dict__.clear())
++        return self
+     def __reduce__(self):
+         return type(self), ()
+ 
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..537196eee9b 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -6229,6 +6229,25 @@ def test_lock(self):
+         join_process(p)
+         self.assertLessEqual(new_size, old_size)
+ 
++
++class TestForkAwareLocal(unittest.TestCase):
++
++    def test_register_after_fork_once(self):
++        # gh-70368: accessing a ForkAwareLocal from other threads should not
++        # add new entries to the after fork registry.
++        local = util.ForkAwareLocal()
++        def count():
++            return sum(1 for obj in util._afterfork_registry.values()
++                       if obj is local)
++        self.assertEqual(count(), 1)
++        def target():
++            local.x = 1
++        for _ in range(5):
++            t = threading.Thread(target=target)
++            t.start()
++            t.join()
++        self.assertEqual(count(), 1)
++
+ #
+ # Check that non-forked child processes do not inherit unneeded fds/handles
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70368.FkLcl1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70368.FkLcl1.rst
+new file mode 100644
+index 00000000000..4692c774de7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70368.FkLcl1.rst
+@@ -0,0 +1 @@
++Fix a memory leak in :class:`!multiprocessing.util.ForkAwareLocal`: a new after-fork callback was registered every time the object was accessed from a new thread.

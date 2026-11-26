@@ -1,0 +1,505 @@
+<title>CPython Issue Triage: Open feature requests — pdb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — pdb</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="pdb">pdb (20)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="docs">docs (1)</option><option value="feature">feature (19)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">20</span></h2><details class="t" id="gh-142468" data-s="#142468 feature: support `filename:function` syntax for pdb break and clear command type-feature stdlib  pdb feature rfe-open (still `*** bad lineno: foo` / `invalid line number (foo)` on main and 3.15; small, similar to gdb&#x27;s `break file:func`)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142468</span><span class="yr">2025</span><span class="ti">Feature: Support `filename:function` syntax for pdb break and clear command</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still <code>*** Bad lineno: foo</code> / <code>Invalid line number (foo)</code> on main and 3.15; small, similar to gdb's <code>break file:func</code>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142468">Open issue #142468</a> · opened 2025-12-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still <code>*** Bad lineno: foo</code> / <code>Invalid line number (foo)</code> on main and 3.15; small, similar to gdb's <code>break file:func</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py Pdb.do_break / do_clear
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (<code>b m:foo</code>, <code>clear m.py:foo</code>)
+</li>
+<li><span class="k">Cause</span> Lib/pdb.py <code>do_break()</code> only accepts a line number after <code>filename:</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142470">#142470</a> open: still needed
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported on main. <a class="h" href="https://github.com/python/cpython/issues/142470">gh-142470</a> implements it and is waiting for review by the pdb maintainer.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142470">PR #142470</a> open: gh-142468: `pdb`: Support `break/clear filename:function` syntax</li></ul></div></details><details class="t" id="gh-141295" data-s="#141295 save `pdb` line history between runs type-feature stdlib  pdb feature rfe-open (since 3.15 pdb uses pyrepl for input (234c12c0fc6, gh-145378) but nothing loads or saves a history file; small once the file location is agreed)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141295</span><span class="yr">2025</span><span class="ti">Save `pdb` Line History Between Runs</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (since 3.15 pdb uses PyREPL for input (<a class="h" href="https://github.com/python/cpython/commit/234c12c0fc6">234c12c0fc</a>, <a href="https://github.com/python/cpython/pull/145378">GH-145378</a>) but nothing loads or saves a history file; small once the file location is agreed)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141295">Open issue #141295</a> · opened 2025-11-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (since 3.15 pdb uses PyREPL for input (<a class="h" href="https://github.com/python/cpython/commit/234c12c0fc6">234c12c0fc</a>, <a href="https://github.com/python/cpython/pull/145378">GH-145378</a>) but nothing loads or saves a history file; small once the file location is agreed)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py PdbPyReplInput
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/159969">#159969</a> open: still needed; builds on the PyREPL front-end that is now merged
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The PyREPL migration the maintainer was waiting for landed in 3.15, so <a class="h" href="https://github.com/python/cpython/issues/159969">gh-159969</a> (persistent history) can now be reviewed for 3.16. It should use a history file separate from the REPL's (see <a class="h" href="bugs-pdb.html#gh-124994">gh-124994</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/159969">PR #159969</a> open: gh-141295: Persist pdb command history with PyREPL</li></ul></div></details><details class="t" id="gh-139721" data-s="#139721 add ignore_module/unignore_module commands to pdb type-feature stdlib  pdb feature rfe-open (not implemented; the maintainer asked for a discourse discussion first and prefers a single `skip` command that matches the `skip=` argument)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139721</span><span class="yr">2025</span><span class="ti">Add ignore_module/unignore_module commands to pdb</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (not implemented; the maintainer asked for a Discourse discussion first and prefers a single <code>skip</code> command that matches the <code>skip=</code> argument)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139721">Open issue #139721</a> · opened 2025-10-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; the maintainer asked for a Discourse discussion first and prefers a single <code>skip</code> command that matches the <code>skip=</code> argument)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py (skip)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139724">#139724</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Needs community support on Discourse first, as the maintainer asked. If nobody follows up, close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139724">PR #139724</a> closed: gh-139721: Add ignore_module/unignore_module commands to pdb</li></ul></div></details><details class="t" id="gh-133953" data-s="#133953 add `attach` command to pdb type-feature stdlib  pdb feature rfe-open (no `attach` command in main; the maintainer&#x27;s own proposal, so it&#x27;s likely to be accepted)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133953</span><span class="yr">2025</span><span class="ti">Add `attach` command to pdb</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (no <code>attach</code> command in main; the maintainer's own proposal, so it's likely to be accepted)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133953">Open issue #133953</a> · opened 2025-05-12 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>attach</code> command in main; the maintainer's own proposal, so it's likely to be accepted)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py (remote attach)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no <code>do_attach</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133954">#133954</a> open: still needed, missed 3.15, now targets 3.16
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still pending. <a class="h" href="https://github.com/python/cpython/issues/133954">gh-133954</a> missed 3.15 and needs a rebase and review for 3.16.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133954">PR #133954</a> open: gh-133953: Add `attach` command to pdb</li></ul></div></details><details class="t" id="gh-133307" data-s="#133307 respect $xdg_config_home/pdb/.pdbrc path for pdb config discovery type-feature stdlib  pdb feature rfe-open (main still reads only `~/.pdbrc` and `./.pdbrc`; the location is debated on discourse (&quot;why not use $xdg_config_home/pdb/.pdbrc?&quot;))" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133307</span><span class="yr">2025</span><span class="ti">Respect $XDG_CONFIG_HOME/pdb/.pdbrc path for PDB config discovery</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (main still reads only <code>~/.pdbrc</code> and <code>./.pdbrc</code>; the location is debated on Discourse ("Why not use $XDG_CONFIG_HOME/pdb/.pdbrc?"))</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133307">Open issue #133307</a> · opened 2025-05-02 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (main still reads only <code>~/.pdbrc</code> and <code>./.pdbrc</code>; the location is debated on Discourse ("Why not use $XDG_CONFIG_HOME/pdb/.pdbrc?"))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py Pdb.__init__ (rc file discovery)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133733">#133733</a> open: still needed if the feature is accepted; the location is undecided (<code>pdb/.pdbrc</code> vs <code>pdb/pdbrc</code>, Windows equivalent)
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet. The open questions (file name, <code>XDG_CONFIG_DIRS</code>, the non-Linux equivalent) should be settled in the Discourse thread before <a class="h" href="https://github.com/python/cpython/issues/133733">gh-133733</a> is reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133733">PR #133733</a> open: gh-133307: Add new Pdb config location $XDG_CONFIG_HOME/pdb/.pdbrc</li></ul></div></details><details class="t" id="gh-121468" data-s="#121468 make pdb asyncio aware type-feature topic-asyncio stdlib asyncio (todo) pdb feature rfe-open (step 1 done in 3.14 — `$_asynctask` and `await breakpoint()`/async breakpoint support; task listing and task switching (steps 2–3) still planned by the author)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121468</span><span class="yr">2024</span><span class="ti">Make pdb asyncio aware</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (step 1 done in 3.14 — <code>$_asynctask</code> and <code>await breakpoint()</code>/async breakpoint support; task listing and task switching (steps 2–3) still planned by t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121468">Open issue #121468</a> · opened 2024-07-07 · <span class="lbl">type-feature</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (step 1 done in 3.14 — <code>$_asynctask</code> and <code>await breakpoint()</code>/async breakpoint support; task listing and task switching (steps 2–3) still planned by the author)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/124367">#124367</a> merged (<a class="h" href="https://github.com/python/cpython/commit/27fc62cf4f6">27fc62cf4f</a>, <code>$_asynctask</code>, 3.14); <a class="h" href="https://github.com/python/cpython/issues/131258">#131258</a> and <a class="h" href="https://github.com/python/cpython/issues/131388">#131388</a> merged (test/cleanup follow-ups); <a class="h" href="https://github.com/python/cpython/issues/132576">#132576</a> merged (<a class="h" href="https://github.com/python/cpython/commit/caee16f0522">caee16f052</a>, async breakpoint, 3.14) — all partial, as intended
+</li>
+<li><span class="k">Prototype</span> none (feature, ongoing work by the author)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Steps 1 (current task variable) and async breakpoints landed in 3.14; the author said in August 2026 he still plans to work on task listing/switching. Keep open as a tracking issue, or close it and open a fresh issue for the remaining steps.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124367">PR #124367</a> merged: gh-121468: Show asyncio information in pdb</li><li><a href="https://github.com/python/cpython/pull/131258">PR #131258</a> merged: gh-121468: Fix the doctest failure for asyncio test on pdb</li><li><a href="https://github.com/python/cpython/pull/131388">PR #131388</a> merged: gh-121468: Ensure PDB cleans up event loop policies after using asyncio.</li><li><a href="https://github.com/python/cpython/pull/132576">PR #132576</a> merged: gh-121468: Support async breakpoint in pdb</li></ul></div></details><details class="t" id="gh-111013" data-s="#111013 add `config` command to `pdb` to enable customizable behaviors type-feature stdlib  pdb feature rfe-open (no `config` command in main; needs discussion)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#111013</span><span class="yr">2023</span><span class="ti">Add `config` command to `pdb` to enable customizable behaviors</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (no <code>config</code> command in main; needs discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/111013">Open issue #111013</a> · opened 2023-10-18 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>config</code> command in main; needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/111014">#111014</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented and the PR was closed. The pdb maintainer (who opened it) should decide whether to keep it as a tracking issue or close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/111014">PR #111014</a> closed: gh-111013: Add config command to pdb and source line count config</li></ul></div></details><details class="t" id="gh-110953" data-s="#110953 display frame numbers in `pdb` stack trace and allow user to select needed frame by its number type-feature stdlib  pdb feature rfe-open (not implemented: there is still no `frame n` command and `where` does not show numbers. the pdb maintainer objected to changing the default output for backward compatibility. needs an opt-in design, e.g. a `where` option, plus a `frame` command)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110953</span><span class="yr">2023</span><span class="ti">Display frame numbers in `pdb` stack trace and allow user to select needed frame by its number</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (not implemented: there is still no <code>frame N</code> command and <code>where</code> does not show numbers. The pdb maintainer objected to changing the default output fo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110953">Open issue #110953</a> · opened 2023-10-16 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: there is still no <code>frame N</code> command and <code>where</code> does not show numbers. The pdb maintainer objected to changing the default output for backward compatibility. Needs an opt-in design, e.g. a <code>where</code> option, plus a <code>frame</code> command)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py:do_where / print_stack_entry
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/pdb.py: only <code>up</code>/<code>down [count]</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, design not agreed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented on main. A <code>frame N</code> command plus an opt-in numbered <code>where</code> (so the default output and tools that parse it stay unchanged) seems acceptable per the earlier discussion. Needs a decision from the pdb maintainer.
+</li></ul></div></details><details class="t" id="gh-103049" data-s="#103049 support instruction-level debugging in pdb type-feature stdlib  pdb feature rfe-open (no `li`/`lli`/`si`/`ni` commands in main; bdb has internal opcode stepping support only; needs maintainer decision)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103049</span><span class="yr">2023</span><span class="ti">Support instruction-level debugging in pdb</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (no <code>li</code>/<code>lli</code>/<code>si</code>/<code>ni</code> commands in main; bdb has internal opcode stepping support only; needs maintainer decision)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103049">Open issue #103049</a> · opened 2023-03-27 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>li</code>/<code>lli</code>/<code>si</code>/<code>ni</code> commands in main; bdb has internal opcode stepping support only; needs maintainer decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py, Lib/bdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103050">#103050</a> open (2023): stale, written before the PEP 669 (<code>sys.monitoring</code>) backend became the default; needs a substantial rework
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Instruction-level commands are still missing. <a class="h" href="https://github.com/python/cpython/issues/103050">gh-103050</a> predates the <code>sys.monitoring</code> backend and would need rewriting for both backends; the author (pdb maintainer) should decide whether to pursue it or close.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/103050">PR #103050</a> open: gh-103049: Support instruction level debugging in pdb</li></ul></div></details><details class="t" id="gh-90291" data-s="#90291 feature request: allow mechanism for creator of exec-generated code to provide source to pdb type-feature stdlib 3.11  pdb feature rfe-open (no public api to register source for `exec`-generated code; `linecache._register_code` exists since 3.13 but is private; needs discussion)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90291</span><span class="yr">2021</span><span class="ti">Feature request: allow mechanism for creator of exec-generated code to provide source to pdb</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (no public API to register source for <code>exec</code>-generated code; <code>linecache._register_code</code> exists since 3.13 but is private; needs discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90291">Open issue #90291</a> · opened 2021-12-19 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no public API to register source for <code>exec</code>-generated code; <code>linecache._register_code</code> exists since 3.13 but is private; needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · linecache / inspect.findsource
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (reporter's scenario: <code>l</code> prints <code>[EOF]</code>, <code>inspect.findsource</code> raises OSError)
+</li>
+<li><span class="k">Cause</span> Lib/linecache.py: sources for <code>&lt;...&gt;</code> filenames are only available through the private <code>_register_code</code> (used by the REPL) or by poking <code>linecache.cache</code>; <code>lazycache</code> refuses <code>&lt;...&gt;</code> names.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not possible through a public API. Since 3.13 <code>linecache</code> has a private <code>_register_code()</code> used for REPL input; making a public variant (e.g. <code>linecache.register_source(code, source)</code>) would cover pdb, inspect and traceback at once. Needs a design discussion.
+</li></ul></div></details><details class="t" id="gh-85743" data-s="#85743 implement thread-related commands in pdb type-feature stdlib threading issues 🧵 pdb feature rfe-open (still no `threads`/`thread n` commands in pdb on main; design questions (virtual vs real thread switching, free-threading, remote pdb) remain — sizeable project, maintainer has a prototype)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85743</span><span class="yr">2020</span><span class="ti">Implement thread-related commands in pdb</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still no <code>threads</code>/<code>thread N</code> commands in pdb on main; design questions (virtual vs real thread switching, free-threading, remote pdb) remain — sizea…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85743">Open issue #85743</a> · opened 2020-08-17 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still no <code>threads</code>/<code>thread N</code> commands in pdb on main; design questions (virtual vs real thread switching, free-threading, remote pdb) remain — sizeable project, maintainer has a prototype)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no thread commands in main's Lib/pdb.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none listed by the cache
+</li>
+<li><span class="k">Prototype</span> none (large feature)
+</li>
+<li><span class="k">Labels</span> +3.16; project Threading issues ok
+</li>
+<li><span class="k">Suggested action</span> Still relevant and not implemented. With free-threading and the 3.14 remote attach (<code>pdb -p</code>), listing threads and "virtually" switching frames to another thread's stack seem the least controversial first step; worth a Discourse thread or a draft PR from the existing prototype.
+</li></ul></div></details><details class="t" id="gh-80516" data-s="#80516 factor out / add bdb.bdb.is_skipped_frame type-feature stdlib 3.8 (eol)  pdb feature rfe-open (small/easy, but the use case (skipping by code name) can already be had by overriding `stop_here`/`is_skipped_module`; low value)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80516</span><span class="yr">2019</span><span class="ti">Factor out / add bdb.Bdb.is_skipped_frame</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (small/easy, but the use case (skipping by code name) can already be had by overriding <code>stop_here</code>/<code>is_skipped_module</code>; low value)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80516">Open issue #80516</a> · opened 2019-03-18 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (small/easy, but the use case (skipping by code name) can already be had by overriding <code>stop_here</code>/<code>is_skipped_module</code>; low value)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/bdb.py:Bdb.stop_here
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main's <code>stop_here</code> still calls <code>is_skipped_module(frame.f_globals.get('__name__'))</code> directly)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/12392">#12392</a> closed (would still apply conceptually)
+</li>
+<li><span class="k">Prototype</span> none (API addition, needs maintainer agreement)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>Bdb.stop_here()</code> still checks only the module name; a <code>is_skipped_frame(frame)</code> hook would be a small addition. Subclasses can already override <code>stop_here()</code>, so consider closing as not planned unless the pdb maintainers want the hook.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/12392">PR #12392</a> closed: gh-80516: add bdb.Bdb.is_skipped_frame</li></ul></div></details><details class="t" id="gh-79860" data-s="#79860 pdb restart hooks type-feature stdlib  pdb feature rfe-open (still relevant: `atexit` handlers registered by the debugged program are not run on restart and pile up, and they run untraced at interpreter exit; needs a design, e.g. run/clear `atexit` handlers between runs)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79860</span><span class="yr">2019</span><span class="ti">pdb restart hooks</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still relevant: <code>atexit</code> handlers registered by the debugged program are not run on restart and pile up, and they run untraced at interpreter exit; n…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79860">Open issue #79860</a> · opened 2019-01-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>atexit</code> handlers registered by the debugged program are not run on restart and pile up, and they run untraced at interpreter exit; needs a design, e.g. run/clear <code>atexit</code> handlers between runs)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py:main/_run
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (<code>Pdb._run</code> only clears <code>__main__</code> and the mtime table)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported: pdb does nothing with <code>atexit</code> handlers between restarts, and they cannot be stepped into at exit. A possible design is for <code>python -m pdb</code> to call <code>atexit._run_exitfuncs()</code> (under tracing) before restarting and when the program finishes. This needs agreement from the pdb maintainer.
+</li></ul></div></details><details class="t" id="gh-79534" data-s="#79534 add frame command to pdb stdlib  pdb feature rfe-open (no `frame n` command yet; `up n`/`down n` with counts exist, plus `where` to list the indices; small, but there was never a discussion)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79534</span><span class="yr">2018</span><span class="ti">Add frame command to pdb</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (no <code>frame N</code> command yet; <code>up N</code>/<code>down N</code> with counts exist, plus <code>where</code> to list the indices; small, but there was never a discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79534">Open issue #79534</a> · opened 2018-11-29 · <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>frame N</code> command yet; <code>up N</code>/<code>down N</code> with counts exist, plus <code>where</code> to list the indices; small, but there was never a discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no <code>do_frame</code> in main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (bpo <a href="https://github.com/python/cpython/pull/10799">PR <a class="h" href="https://github.com/python/cpython/issues/10799">#10799</a></a> was never merged)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> pdb still has no gdb-style <code>frame N</code>; <code>up N</code>/<code>down N</code> do the same job relative to the current frame. A small PR could add <code>frame N</code>, using the numbering <code>where</code> would need to show. Otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-78051" data-s="#78051 pdb continue + breakpoint type-feature stdlib 3.8 (eol)  pdb feature rfe-open (`continue` still takes no argument; `until lineno` (3.2+) and `tbreak` + `continue` cover most of the need; small to implement as &quot;tbreak arg; continue&quot;)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78051</span><span class="yr">2018</span><span class="ti">pdb continue + breakpoint</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (<code>continue</code> still takes no argument; <code>until LINENO</code> (3.2+) and <code>tbreak</code> + <code>continue</code> cover most of the need; small to implement as "tbreak ARG; contin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78051">Open issue #78051</a> · opened 2018-06-15 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (<code>continue</code> still takes no argument; <code>until LINENO</code> (3.2+) and <code>tbreak</code> + <code>continue</code> cover most of the need; small to implement as "tbreak ARG; continue")</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py:Pdb.do_continue
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>do_continue</code> rejects any argument)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented. <code>until LINENO</code> already runs to a line in the current frame, and <code>tbreak LOCATION</code> followed by <code>continue</code> covers other files and functions. A <code>continue LOCATION</code> shortcut would be small; the pdb maintainer should decide whether it is worth adding.
+</li></ul></div></details><details class="t" id="gh-77081" data-s="#77081 teach pdb to step through asyncio et al. type-feature stdlib asyncio (todo) pdb feature rfe-open (partly addressed: `pdb(skip=...)` exists, `next` over generator yields was improved in bdb, and 3.14 added `pdb.set_trace_async`; still no command to edit the skip list at runtime and no &quot;step over coroutine-runner yields&quot; mode; needs design)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77081</span><span class="yr">2018</span><span class="ti">Teach pdb to step through asyncio et al.</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (partly addressed: <code>Pdb(skip=...)</code> exists, <code>next</code> over generator yields was improved in bdb, and 3.14 added <code>pdb.set_trace_async</code>; still no command to…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77081">Open issue #77081</a> · opened 2018-02-21 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (partly addressed: <code>Pdb(skip=...)</code> exists, <code>next</code> over generator yields was improved in bdb, and 3.14 added <code>pdb.set_trace_async</code>; still no command to edit the skip list at runtime and no "step over coroutine-runner yields" mode; needs design)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py, Lib/bdb.py (skip patterns, step/next over yields)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/pdb.py, Lib/bdb.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The original ask largely reduces to a pdb command to view/modify <code>skip</code> patterns at runtime plus better stepping across <code>await</code> suspensions; neither exists on main. Keep open as a pdb enhancement (related: <a class="h" href="#gh-121468">#121468</a> for async stepping).
+</li></ul></div></details><details class="t" id="gh-74946" data-s="#74946 pdb: add step / next count arguments type-feature stdlib 3.7 (eol)  pdb feature rfe-open (still not implemented, `step`/`next` reject any argument; small, but the core-dev reactions were lukewarm, and handling `continue n` inside breakpoint command lists would need bdb support)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74946</span><span class="yr">2017</span><span class="ti">pdb: Add step / next count arguments</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still not implemented, <code>step</code>/<code>next</code> reject any argument; small, but the core-dev reactions were lukewarm, and handling <code>continue N</code> inside breakpoin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74946">Open issue #74946</a> · opened 2017-06-26 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented, <code>step</code>/<code>next</code> reject any argument; small, but the core-dev reactions were lukewarm, and handling <code>continue N</code> inside breakpoint command lists would need bdb support)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py:Pdb.do_step/do_next
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>do_step</code>/<code>do_next</code> call <code>_print_invalid_arg</code> for any argument)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/2399">#2399</a> closed (unmerged; would need rework on current pdb)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented in 3.16. The pdb maintainer should decide whether it is worth adding (gdb has <code>next N</code>/<code>step N</code>); if so, a fresh PR implementing the count in bdb (so that it works with breakpoint <code>commands</code>) would be needed, otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/2399">PR #2399</a> closed: gh-74946: pdb: Add step/next count argument</li></ul></div></details><details class="t" id="gh-74614" data-s="#74614 bdb and pdb: add watchpoint function type-feature stdlib 3.7 (eol)  pdb feature rfe-open (still not implemented; `display` only shows changed expressions at stops. now feasible with low overhead via sys.monitoring (3.14 pdb backend) but needs design discussion with the pdb maintainer)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74614</span><span class="yr">2017</span><span class="ti">bdb and pdb: Add watchpoint function</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still not implemented; <code>display</code> only shows changed expressions at stops. Now feasible with low overhead via sys.monitoring (3.14 pdb backend) but ne…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74614">Open issue #74614</a> · opened 2017-05-22 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; <code>display</code> only shows changed expressions at stops. Now feasible with low overhead via sys.monitoring (3.14 pdb backend) but needs design discussion with the pdb maintainer)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/bdb.py, Lib/pdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no watch/rwatch/awatch in main's bdb/pdb)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/1756">#1756</a> closed (2017, settrace-based; obsolete, would need rewriting for the sys.monitoring backend)
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Watchpoints are still not available in pdb; <code>display</code> covers part of the use case. A new design would likely build on the sys.monitoring backend added in 3.14; keep open for discussion with the pdb maintainers, or close as not planned if there is no interest.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/1756">PR #1756</a> closed: gh-74614: bdb and pdb: Add watchpoint function</li></ul></div></details><details class="t" id="gh-65480" data-s="#65480 debugging: simultaneous stopping of all threads on breakpoint and switching between threads type-feature interpreter-core threading issues 🧵 pdb feature rfe-open (still relevant: pdb still stops only the thread that hits the breakpoint and has no thread-switch command; this is a large feature. stop-the-world plus `sys.monitoring` make it feasible now, but it needs a design discussion on discourse)" data-a="pdb" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65480</span><span class="yr">2014</span><span class="ti">DEBUGGING: Simultaneous stopping of all threads on breakpoint and switching between threads</span><span class="bd"></span><span class="vd"><span class="ty">feature · pdb</span> RFE-OPEN (still relevant: pdb still stops only the thread that hits the breakpoint and has no thread-switch command; this is a large feature. Stop-the-world pl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65480">Open issue #65480</a> · opened 2014-04-17 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: pdb still stops only the thread that hits the breakpoint and has no thread-switch command; this is a large feature. Stop-the-world plus <code>sys.monitoring</code> make it feasible now, but it needs a design discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> pdb · Lib/pdb.py, Lib/bdb.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no thread-related commands in Lib/pdb.py or Doc/library/pdb.rst)
+</li>
+<li><span class="k">Cause</span> bdb/pdb trace only the current thread (<code>sys.settrace</code>/monitoring per thread); there is no mechanism to suspend other Python threads.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (large feature)
+</li>
+<li><span class="k">Labels</span> -interpreter-core +stdlib (pdb) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported: pdb only stops the thread that hits the breakpoint. Doing this today would mean using stop-the-world and <code>sys.monitoring</code> to pause the other threads, plus new pdb commands to list and switch threads. It needs a design proposal; see also <a class="h" href="docs-other-areas.html#gh-67352">#67352</a> for the docs side.
+</li></ul></div></details><details class="t" id="gh-59184" data-s="#59184 pdb doc: explain how to extend debugger instead of sending readers to the source type-feature docs stdlib docs issues (todo) pdb docs rfe-open (still says &quot;this is currently undocumented but easily understood by reading the source&quot;. the original request (a source link) is satisfied by the &quot;source code: lib/pdb.py&quot; header; a tutorial on subclassing pdb/bdb is a sizeable docs addition with little demand.)" data-a="pdb" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59184</span><span class="yr">2012</span><span class="ti">pdb doc: Explain how to extend debugger instead of sending readers to the source</span><span class="bd"></span><span class="vd"><span class="ty">docs · pdb</span> RFE-OPEN (still says "This is currently undocumented but easily understood by reading the source". The original request (a source link) is satisfied by the "So…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59184">Open issue #59184</a> · opened 2012-06-01 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (still says "This is currently undocumented but easily understood by reading the source". The original request (a source link) is satisfied by the "Source code: Lib/pdb.py" header; a tutorial on subclassing Pdb/Bdb is a sizeable docs addition with little demand.)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> pdb · Doc/library/pdb.rst (intro), Doc/library/bdb.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of Doc/library/pdb.rst on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a docs author/design, not a small fix)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The source link exists now, and bdb documents the base debugger framework. An extension guide (subclassing Pdb, <code>do_*</code> commands, <code>sys.settrace</code>/<code>frame.f_trace</code>) would be welcome but needs a volunteer. Otherwise this could be closed as not planned, after rewording the "undocumented … reading the source" sentence to point to :mod:<code>bdb</code> and :mod:<code>cmd</code>.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

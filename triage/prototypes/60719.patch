@@ -1,0 +1,78 @@
+diff --git a/Lib/test/test_builtin.py b/Lib/test/test_builtin.py
+index d21de4adc2a..0d0ae4e2b34 100644
+--- a/Lib/test/test_builtin.py
++++ b/Lib/test/test_builtin.py
+@@ -1597,9 +1597,19 @@ def test_max(self):
+ 
+         with self.assertRaisesRegex(
+             TypeError,
+-            'max expected at least 1 argument, got 0'
++            'max expected at least 1 positional argument, got 0'
+         ):
+             max()
++        with self.assertRaisesRegex(
++            TypeError,
++            'max expected at least 1 positional argument, got 0'
++        ):
++            max(key=int)
++        with self.assertRaisesRegex(
++            TypeError,
++            r"max\(\) got an unexpected keyword argument 'foo'"
++        ):
++            max(foo=1)
+ 
+         self.assertRaises(TypeError, max, 42)
+         with self.assertRaisesRegex(
+@@ -1660,9 +1670,19 @@ def test_min(self):
+ 
+         with self.assertRaisesRegex(
+             TypeError,
+-            'min expected at least 1 argument, got 0'
++            'min expected at least 1 positional argument, got 0'
+         ):
+             min()
++        with self.assertRaisesRegex(
++            TypeError,
++            'min expected at least 1 positional argument, got 0'
++        ):
++            min(key=int)
++        with self.assertRaisesRegex(
++            TypeError,
++            r"min\(\) got an unexpected keyword argument 'foo'"
++        ):
++            min(foo=1)
+ 
+         self.assertRaises(TypeError, min, 42)
+         with self.assertRaisesRegex(
+diff --git a/Python/bltinmodule.c b/Python/bltinmodule.c
+index 72f2e356c34..3f0150682b8 100644
+--- a/Python/bltinmodule.c
++++ b/Python/bltinmodule.c
+@@ -1975,13 +1975,14 @@ min_max(PyObject *const *args, Py_ssize_t nargs, PyObject *kwnames, int op)
+     const char *name = (op == Py_LT) ? "min" : "max";
+     _PyArg_Parser *_parser = (op == Py_LT) ? &_parser_min : &_parser_max;
+ 
+-    if (nargs == 0) {
+-        PyErr_Format(PyExc_TypeError, "%s expected at least 1 argument, got 0", name);
++    if (kwnames != NULL && !_PyArg_ParseStackAndKeywords(args + nargs, 0, kwnames, _parser,
++                                                         &keyfunc, &defaultval)) {
+         return NULL;
+     }
+ 
+-    if (kwnames != NULL && !_PyArg_ParseStackAndKeywords(args + nargs, 0, kwnames, _parser,
+-                                                         &keyfunc, &defaultval)) {
++    if (nargs == 0) {
++        PyErr_Format(PyExc_TypeError,
++                     "%s expected at least 1 positional argument, got 0", name);
+         return NULL;
+     }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-60719.mAxKw1.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-60719.mAxKw1.rst
+new file mode 100644
+index 00000000000..c2a9cc231c2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-60719.mAxKw1.rst
+@@ -0,0 +1,3 @@
++:func:`max` and :func:`min` called without positional arguments now report
++an unknown keyword argument, and otherwise say that a *positional* argument
++is expected.

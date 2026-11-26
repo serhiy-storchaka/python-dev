@@ -1,0 +1,50 @@
+diff --git a/Lib/configparser.py b/Lib/configparser.py
+index b7a0b0b5689..b58f71fbf79 100644
+--- a/Lib/configparser.py
++++ b/Lib/configparser.py
+@@ -599,7 +599,8 @@ def _interpolate_some(
+                         accum,
+                         v,
+                         sect,
+-                        dict(parser.items(sect, raw=True)),
++                        (map if sect == section
++                         else dict(parser.items(sect, raw=True))),
+                         depth + 1,
+                     )
+                 else:
+diff --git a/Lib/test/test_configparser.py b/Lib/test/test_configparser.py
+index 61b8d1c527d..125a3ed94e9 100644
+--- a/Lib/test/test_configparser.py
++++ b/Lib/test/test_configparser.py
+@@ -1494,6 +1494,24 @@ def test_other_errors(self):
+         with self.assertRaises(ValueError):
+             cf['interpolation fail']['case6'] = "BLACK $ABBATH"
+ 
++    def test_nested_interpolation_with_vars(self):
++        # gh-70999: vars must be used at every interpolation depth.
++        cf = self.fromstring("""
++            [section]
++            first = ${userdef}
++            second = ${first}
++            third = ${other:x}
++            [other]
++            x = ${userdef}
++            userdef = other value
++        """)
++        vars = {'userdef': 'userval'}
++        self.assertEqual(cf.get('section', 'second', vars=vars), 'userval')
++        self.assertEqual(cf['section'].get('second', vars=vars), 'userval')
++        self.assertEqual(cf.get('section', 'third', vars=vars), 'other value')
++        with self.assertRaises(configparser.InterpolationMissingOptionError):
++            cf.get('section', 'second')
++
+ 
+ class ConfigParserTestCaseNoValue(ConfigParserTestCase):
+     allow_no_value = True
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70999.Xq3vPa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70999.Xq3vPa.rst
+new file mode 100644
+index 00000000000..e2b99579ab6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70999.Xq3vPa.rst
+@@ -0,0 +1 @@
++:class:`configparser.ExtendedInterpolation` now uses the *vars* passed to :meth:`configparser.ConfigParser.get` at every level of nested interpolation within the same section.

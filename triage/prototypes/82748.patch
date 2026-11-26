@@ -1,0 +1,61 @@
+diff --git a/Doc/library/urllib.parse.rst b/Doc/library/urllib.parse.rst
+index 9a8f8cf9bab..c703493cdea 100644
+--- a/Doc/library/urllib.parse.rst
++++ b/Doc/library/urllib.parse.rst
+@@ -763,10 +763,13 @@ task isn't already covered by the URL parsing functions above.
+    Like :func:`unquote`, but also replace plus signs with spaces, as required
+    for unquoting HTML form values.
+ 
+-   *string* must be a :class:`str`.
++   *string* may be either a :class:`str` or a :class:`bytes` object.
+ 
+    Example: ``unquote_plus('/El+Ni%C3%B1o/')`` yields ``'/El Niño/'``.
+ 
++   .. versionchanged:: next
++      *string* parameter supports bytes and str objects (previously only str).
++
+ 
+ .. function:: unquote_to_bytes(string)
+ 
+diff --git a/Lib/test/test_urllib.py b/Lib/test/test_urllib.py
+index 3858b035460..de96957a1c7 100644
+--- a/Lib/test/test_urllib.py
++++ b/Lib/test/test_urllib.py
+@@ -1175,6 +1175,14 @@ def test_unquoting_plus(self):
+         self.assertEqual(expect, result,
+                          "using unquote_plus(): %r != %r" % (expect, result))
+ 
++    def test_unquote_plus_bytes(self):
++        self.assertEqual(urllib.parse.unquote_plus(b'are+there%20spaces'),
++                         'are there spaces')
++        self.assertEqual(urllib.parse.unquote_plus(b'El+Ni%C3%B1o'),
++                         'El Ni\xf1o')
++        self.assertEqual(urllib.parse.unquote_plus(b'%E9+x', 'latin-1'),
++                         '\xe9 x')
++
+     def test_unquote_to_bytes(self):
+         given = 'br%C3%BCckner_sapporo_20050930.doc'
+         expect = b'br\xc3\xbcckner_sapporo_20050930.doc'
+diff --git a/Lib/urllib/parse.py b/Lib/urllib/parse.py
+index f6c94060054..52d29b202a7 100644
+--- a/Lib/urllib/parse.py
++++ b/Lib/urllib/parse.py
+@@ -1008,7 +1008,10 @@ def unquote_plus(string, encoding='utf-8', errors='replace'):
+ 
+     unquote_plus('%7e/abc+def') -> '~/abc def'
+     """
+-    string = string.replace('+', ' ')
++    if isinstance(string, bytes):
++        string = string.replace(b'+', b' ')
++    else:
++        string = string.replace('+', ' ')
+     return unquote(string, encoding, errors)
+ 
+ _ALWAYS_SAFE = frozenset(b'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82748.uQpB7x.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82748.uQpB7x.rst
+new file mode 100644
+index 00000000000..c8626276fea
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82748.uQpB7x.rst
+@@ -0,0 +1 @@
++:func:`urllib.parse.unquote_plus` now accepts :class:`bytes`, like :func:`urllib.parse.unquote`.

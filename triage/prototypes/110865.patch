@@ -1,0 +1,106 @@
+diff --git a/Doc/c-api/long.rst b/Doc/c-api/long.rst
+index a200ff66719..2fc3aa37c0a 100644
+--- a/Doc/c-api/long.rst
++++ b/Doc/c-api/long.rst
+@@ -108,7 +108,10 @@ distinguished from a number.  Use :c:func:`PyErr_Occurred` to disambiguate.
+    Return a new :c:type:`PyLongObject` based on the string value in *str*, which
+    is interpreted according to the radix in *base*, or ``NULL`` on failure.  If
+    *pend* is non-``NULL``, *\*pend* will point to the end of *str* on success or
+-   to the first character that could not be processed on error.  If *base* is ``0``,
++   to the first character that could not be processed on error.
++   If the error is not caused by the content of the string (for example,
++   an invalid *base*, too many digits or a memory error), *\*pend* is set
++   to *str*.  If *base* is ``0``,
+    *str* is interpreted using the :ref:`integers` definition; in this case, leading
+    zeros in a non-zero decimal number raises a :exc:`ValueError`.  If *base* is not
+    ``0``, it must be between ``2`` and ``36``, inclusive.  Leading and trailing
+diff --git a/Lib/test/test_capi/test_long.py b/Lib/test/test_capi/test_long.py
+index d1467caf688..ec1e12063a7 100644
+--- a/Lib/test/test_capi/test_long.py
++++ b/Lib/test/test_capi/test_long.py
+@@ -121,6 +121,8 @@ def test_long_fromstring(self):
+         self.assertRaises(ValueError, fromstring, b'123', 1)
+         self.assertRaises(ValueError, fromstring, b'123', -1)
+         self.assertRaises(ValueError, fromstring, b'123', 37)
++        with support.adjust_int_max_str_digits(1000):
++            self.assertRaises(ValueError, fromstring, b'1'*1001, 10)
+ 
+         self.assertRaises(ValueError, fromstring, '١٢٣٤٥٦٧٨٩٠'.encode(), 0)
+         self.assertRaises(ValueError, fromstring, '١٢٣٤٥٦٧٨٩٠'.encode(), 16)
+diff --git a/Modules/_testlimitedcapi/long.c b/Modules/_testlimitedcapi/long.c
+index 1654f9210e1..df6672e970e 100644
+--- a/Modules/_testlimitedcapi/long.c
++++ b/Modules/_testlimitedcapi/long.c
+@@ -577,7 +577,9 @@ pylong_fromstring(PyObject *module, PyObject *args)
+ 
+     PyObject *result = PyLong_FromString(str, &end, base);
+     if (result == NULL) {
+-        // XXX 'end' is not always set.
++        if (end < str || end > str + len) {
++            PyErr_SetString(PyExc_AssertionError, "'end' is not set");
++        }
+         return NULL;
+     }
+     return Py_BuildValue("Nn", result, (Py_ssize_t)(end - str));
+diff --git a/Objects/longobject.c b/Objects/longobject.c
+index b48328efa2f..fbbd84d881f 100644
+--- a/Objects/longobject.c
++++ b/Objects/longobject.c
+@@ -3046,10 +3046,11 @@ long_from_string_base(const char **str, int base, PyLongObject **res)
+  * If successful, a PyLong object will be returned and 'pend' will be pointing
+  * to the first unused byte unless it's NULL.
+  *
+- * If unsuccessful, NULL will be returned.
++ * If unsuccessful, NULL will be returned.  'pend' is only set if the string
++ * could not be parsed.
+  */
+-PyObject *
+-PyLong_FromString(const char *str, char **pend, int base)
++static PyObject *
++long_from_string(const char *str, char **pend, int base)
+ {
+     int sign = 1, error_if_nonzero = 0;
+     const char *orig_str = str;
+@@ -3154,6 +3155,17 @@ PyLong_FromString(const char *str, char **pend, int base)
+     return NULL;
+ }
+ 
++PyObject *
++PyLong_FromString(const char *str, char **pend, int base)
++{
++    char *end = NULL;
++    PyObject *result = long_from_string(str, &end, base);
++    if (pend != NULL) {
++        *pend = end != NULL ? end : (char *)str;
++    }
++    return result;
++}
++
+ /* Since PyLong_FromString doesn't have a length parameter,
+  * check here for possible NULs in the string.
+  *
+@@ -3165,7 +3177,7 @@ _PyLong_FromBytes(const char *s, Py_ssize_t len, int base)
+     PyObject *result, *strobj;
+     char *end = NULL;
+ 
+-    result = PyLong_FromString(s, &end, base);
++    result = long_from_string(s, &end, base);
+     if (end == NULL || (result != NULL && end == s + len))
+         return result;
+     Py_XDECREF(result);
+@@ -3195,7 +3207,7 @@ PyLong_FromUnicodeObject(PyObject *u, int base)
+     buffer = PyUnicode_AsUTF8AndSize(asciidig, &buflen);
+     assert(buffer != NULL);
+ 
+-    result = PyLong_FromString(buffer, &end, base);
++    result = long_from_string(buffer, &end, base);
+     if (end == NULL || (result != NULL && end == buffer + buflen)) {
+         Py_DECREF(asciidig);
+         return result;
+diff --git a/Misc/NEWS.d/next/C_API/2026-11-26-00-00-00.gh-issue-110865.pLfS3e.rst b/Misc/NEWS.d/next/C_API/2026-11-26-00-00-00.gh-issue-110865.pLfS3e.rst
+new file mode 100644
+index 00000000000..d63b7596254
+--- /dev/null
++++ b/Misc/NEWS.d/next/C_API/2026-11-26-00-00-00.gh-issue-110865.pLfS3e.rst
+@@ -0,0 +1 @@
++:c:func:`PyLong_FromString` now always sets *\*pend* on error. It points to the start of the string if the error is not caused by the content of the string.

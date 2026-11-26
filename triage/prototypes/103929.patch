@@ -1,0 +1,84 @@
+diff --git a/Lib/test/test_builtin.py b/Lib/test/test_builtin.py
+index d21de4adc2a..fd575237119 100644
+--- a/Lib/test/test_builtin.py
++++ b/Lib/test/test_builtin.py
+@@ -2947,6 +2947,36 @@ def test_input_tty_non_ascii_unicode_errors(self):
+         # Check stdin/stdout error handler is used when invoking PyOS_Readline()
+         self.check_input_tty("prompté", b"quux\xe9", "ascii")
+ 
++    def test_input_tty_long_line_with_input_hook(self):
++        # gh-103929: PyOS_InputHook must not be called again when the rest
++        # of a long line is already buffered.
++        ctypes = import_module("ctypes")
++        terminal_input = b"x" * 250
++        def child(wpipe):
++            import select
++            timeouts = 0
++            @ctypes.CFUNCTYPE(ctypes.c_int)
++            def hook():
++                nonlocal timeouts
++                # Like tkinter: wait until the terminal becomes readable.
++                if not select.select([0], [], [], support.SHORT_TIMEOUT)[0]:
++                    timeouts += 1
++                return 0
++            hook_ptr = ctypes.c_void_p.in_dll(ctypes.pythonapi,
++                                              "PyOS_InputHook")
++            hook_ptr.value = ctypes.cast(hook, ctypes.c_void_p).value
++            try:
++                result = input()
++            finally:
++                hook_ptr.value = None
++            print(timeouts, file=wpipe)
++            print(ascii(result), file=wpipe)
++        with self.detach_readline():
++            # A single line terminator: nothing else becomes readable.
++            lines = self.run_child(child, terminal_input + b"\n")
++        self.assertEqual(lines[0], '0')
++        self.assertEqual(eval(lines[1]), terminal_input.decode())
++
+     def test_input_tty_null_in_prompt(self):
+         self.check_input_tty("prompt\0", b"",
+                 expected='ValueError: input: prompt string cannot contain '
+diff --git a/Parser/myreadline.c b/Parser/myreadline.c
+index 339f55afa0d..2b154035102 100644
+--- a/Parser/myreadline.c
++++ b/Parser/myreadline.c
+@@ -38,7 +38,7 @@ int (*PyOS_InputHook)(void) = NULL;
+    except if _PyOS_InterruptOccurred() returns true. */
+ 
+ static int
+-my_fgets(PyThreadState* tstate, char *buf, int len, FILE *fp)
++my_fgets(PyThreadState* tstate, char *buf, int len, FILE *fp, int call_hook)
+ {
+ #ifdef MS_WINDOWS
+     HANDLE handle;
+@@ -53,7 +53,7 @@ my_fgets(PyThreadState* tstate, char *buf, int len, FILE *fp)
+ #endif
+ 
+     while (1) {
+-        if (PyOS_InputHook != NULL &&
++        if (call_hook && PyOS_InputHook != NULL &&
+             // GH-104668: See PyOS_ReadlineFunctionPointer's comment below...
+             _Py_IsMainInterpreter(tstate->interp))
+         {
+@@ -142,7 +142,7 @@ _PyOS_WindowsConsoleReadline(PyThreadState *tstate, HANDLE hStdIn)
+     wbuf = wbuf_local;
+     wbuflen = sizeof(wbuf_local) / sizeof(wbuf_local[0]) - 1;
+     while (1) {
+-        if (PyOS_InputHook != NULL &&
++        if (call_hook && PyOS_InputHook != NULL &&
+             // GH-104668: See PyOS_ReadlineFunctionPointer's comment below...
+             _Py_IsMainInterpreter(tstate->interp))
+         {
+@@ -339,7 +339,10 @@ PyOS_StdioReadline(FILE *sys_stdin, FILE *sys_stdout, const char *prompt)
+             return NULL;
+         }
+         p = pr;
+-        int err = my_fgets(tstate, p + n, (int)incr, sys_stdin);
++        /* gh-103929: Only call the input hook before reading the start of
++           the line; the rest of a long line may already be buffered in
++           sys_stdin, so the hook could wait for input that never comes. */
++        int err = my_fgets(tstate, p + n, (int)incr, sys_stdin, n == 0);
+         if (err == 1) {
+             // Interrupt
+             PyMem_RawFree(p);

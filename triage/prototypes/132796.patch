@@ -1,0 +1,41 @@
+diff --git a/Lib/smtplib.py b/Lib/smtplib.py
+index 4cfc2338d99..5c7e9334b72 100644
+--- a/Lib/smtplib.py
++++ b/Lib/smtplib.py
+@@ -900,7 +900,14 @@ def sendmail(self, from_addr, to_addrs, msg, mail_options=(),
+             # the server refused all our recipients
+             self._rset()
+             raise SMTPRecipientsRefused(senderrs)
+-        (code, resp) = self.data(msg)
++        try:
++            (code, resp) = self.data(msg)
++        except SMTPDataError as exc:
++            if exc.smtp_code == 421:
++                self.close()
++            else:
++                self._rset()
++            raise
+         if code != 250:
+             if code == 421:
+                 self.close()
+diff --git a/Lib/test/test_smtplib.py b/Lib/test/test_smtplib.py
+index b8aac8c2020..c95bd52de09 100644
+--- a/Lib/test/test_smtplib.py
++++ b/Lib/test/test_smtplib.py
+@@ -1334,6 +1334,16 @@ def found_terminator(self):
+         self.assertIsNone(smtp.sock)
+         self.assertEqual(self.serv._SMTPchannel.rcpt_count, 0)
+ 
++    def test_421_response_to_data_cmd(self):
++        smtp = smtplib.SMTP(HOST, self.port, local_hostname='localhost',
++                            timeout=support.LOOPBACK_TIMEOUT)
++        smtp.noop()
++        self.serv._SMTPchannel.data_response = '421 closing'
++        with self.assertRaises(smtplib.SMTPDataError):
++            smtp.sendmail('John@foo.org', ['Sally@foo.org'], 'test message')
++        self.assertIsNone(smtp.sock)
++        self.assertEqual(self.serv._SMTPchannel.rset_count, 0)
++
+     def test_smtputf8_NotSupportedError_if_no_server_support(self):
+         smtp = smtplib.SMTP(
+             HOST, self.port, local_hostname='localhost',

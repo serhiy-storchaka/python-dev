@@ -1,0 +1,64 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..4002945e436 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -535,6 +535,9 @@ def connect(self):
+         conn = Client(self._address, authkey=self._authkey)
+         dispatch(conn, None, 'dummy')
+         self._state.value = State.STARTED
++        # Do not reuse connections cached for a previous server which
++        # could have listened at the same address.
++        BaseProxy._address_to_local.pop(self._address, None)
+ 
+     def start(self, initializer=None, initargs=()):
+         '''
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..f4b156c4d4c 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3877,6 +3877,38 @@ def test_remote(self):
+         # Make queue finalizer run before the server is stopped
+         del queue
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @support.skip_if_sanitizer('TSan: leaks threads', thread=True)
++    def test_reconnect_to_restarted_server(self):
++        # gh-78947: connections cached for a dead server must not be reused.
++        authkey = os.urandom(32)
++        manager = QueueManager(
++            address=(socket_helper.HOST, 0), authkey=authkey,
++            serializer=SERIALIZER, shutdown_timeout=SHUTDOWN_TIMEOUT)
++        manager.start()
++        address = manager.address
++        client = QueueManager2(address=address, authkey=authkey,
++                               serializer=SERIALIZER)
++        client.connect()
++        queue = client.get_queue()
++        queue.put(1)
++        # Kill the server without the cleanup done by shutdown().
++        manager._process.kill()
++        manager._process.join()
++
++        manager2 = QueueManager(
++            address=address, authkey=authkey,
++            serializer=SERIALIZER, shutdown_timeout=SHUTDOWN_TIMEOUT)
++        manager2.start()
++        self.addCleanup(manager2.shutdown)
++        client2 = QueueManager2(address=address, authkey=authkey,
++                                serializer=SERIALIZER)
++        client2.connect()
++        queue2 = client2.get_queue()
++        queue2.put(2)
++        self.assertEqual(queue2.get(), 2)
++        del queue, queue2
++
+ 
+ @hashlib_helper.requires_hashdigest('sha256')
+ class _TestManagerRestart(BaseTestCase):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-78947.Qm4vTr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-78947.Qm4vTr.rst
+new file mode 100644
+index 00000000000..76ae93afc94
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-78947.Qm4vTr.rst
+@@ -0,0 +1 @@
++:meth:`multiprocessing.managers.BaseManager.connect` no longer reuses connections cached for a previous server at the same address.

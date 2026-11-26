@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_warnings/__init__.py b/Lib/test/test_warnings/__init__.py
+index c069b81eb91..7e54072faf1 100644
+--- a/Lib/test/test_warnings/__init__.py
++++ b/Lib/test/test_warnings/__init__.py
+@@ -1149,6 +1149,29 @@ def test_show_warning_output(self):
+         finally:
+             self.module.showwarning = orig
+ 
++    def test_show_warning_output_source_line(self):
++        # gh-143201: the source line from the loader is dedented and indented
++        # by two spaces, like the line read by linecache.
++        class Loader:
++            def get_source(self, fullname):
++                return 'a\nb\n\t    indented_line()  \n'
++        module_globals = {'__name__': 'fakemod', '__loader__': Loader()}
++        orig = self.module.showwarning
++        try:
++            with self.module.catch_warnings():
++                self.module.filterwarnings("always", category=UserWarning)
++                self.module.filterwarnings("ignore", category=DeprecationWarning)
++                del self.module.showwarning
++                with support.captured_output('stderr') as stream:
++                    self.module.warn_explicit('text', UserWarning,
++                                              'fakemod.py', 3,
++                                              module_globals=module_globals)
++                    result = stream.getvalue()
++        finally:
++            self.module.showwarning = orig
++        self.assertEqual(result, 'fakemod.py:3: UserWarning: text\n'
++                                 '  indented_line()\n')
++
+     def test_filename_none(self):
+         # issue #12467: race condition if a warning is emitted at shutdown
+         globals_dict = globals()
+diff --git a/Python/_warnings.c b/Python/_warnings.c
+index c6a2441ec93..c7231b80756 100644
+--- a/Python/_warnings.c
++++ b/Python/_warnings.c
+@@ -814,7 +814,8 @@ show_warning(PyThreadState *tstate, PyObject *filename, int lineno,
+         if (truncated == NULL)
+             goto error;
+ 
+-        PyFile_WriteObject(sourceline, f_stderr, Py_PRINT_RAW);
++        PyFile_WriteString("  ", f_stderr);
++        PyFile_WriteObject(truncated, f_stderr, Py_PRINT_RAW);
+         Py_DECREF(truncated);
+         PyFile_WriteString("\n", f_stderr);
+     }

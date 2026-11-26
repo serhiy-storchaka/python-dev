@@ -1,0 +1,37 @@
+diff --git a/Lib/test/test_urllib.py b/Lib/test/test_urllib.py
+index 3858b035460..2b20187e857 100644
+--- a/Lib/test/test_urllib.py
++++ b/Lib/test/test_urllib.py
+@@ -1604,6 +1604,12 @@ def test_pathname2url_nonascii(self):
+         url = urllib.parse.quote(os_helper.FS_NONASCII, encoding=encoding, errors=errors)
+         self.assertEqual(urllib.request.pathname2url(os_helper.FS_NONASCII), url)
+ 
++    def test_pathname2url_bytes(self):
++        fn = urllib.request.pathname2url
++        self.assertEqual(fn(b'a b/c'), 'a%20b/c')
++        self.assertEqual(fn(b'/a/b.c', add_scheme=True), 'file:///a/b.c')
++        self.assertEqual(fn(b'\xff'), fn(os.fsdecode(b'\xff')))
++
+     def test_url2pathname(self):
+         # Test cases common to Windows and POSIX.
+         fn = urllib.request.url2pathname
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..48a173fbdf5 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -1846,6 +1846,8 @@ def pathname2url(pathname, *, add_scheme=False):
+     The 'file:' scheme prefix is omitted unless *add_scheme*
+     is set to true.
+     """
++    if isinstance(pathname, bytes):
++        pathname = os.fsdecode(pathname)
+     if os.name == 'nt':
+         pathname = pathname.replace('\\', '/')
+     encoding = sys.getfilesystemencoding()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-129683.Bt8sQx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-129683.Bt8sQx.rst
+new file mode 100644
+index 00000000000..3e3234df226
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-129683.Bt8sQx.rst
+@@ -0,0 +1 @@
++:func:`urllib.request.pathname2url` again accepts a :class:`bytes` path.

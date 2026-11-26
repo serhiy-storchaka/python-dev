@@ -1,0 +1,438 @@
+<title>CPython Issue Triage: Confirmed bugs — inspect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — inspect</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="inspect">inspect (16)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (14)</option><option value="performance">performance (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">15</span></h2><details class="t" id="gh-142418" data-s="#142418 `inspect.iscoroutinefunction()` does not detect marked partial objects type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142418</span><span class="yr">2025</span><span class="ti">`inspect.iscoroutinefunction()` does not detect marked partial objects</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142418.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142418">Open issue #142418</a> · opened 2025-12-08 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect._has_coroutine_mark
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>iscoroutinefunction(markcoroutinefunction(partial(f, ...)))</code> is False
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:_has_coroutine_mark unwraps all <code>functools.partial</code> layers first and only checks the marker on the innermost callable, so a mark set on the partial itself is missed.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142503">#142503</a> open: still needed (fixes partial and partialmethod in iscoroutinefunction); <a class="h" href="https://github.com/python/cpython/issues/142505">#142505</a> closed (it marked the wrapped function instead, which the reporter pointed out is wrong)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142418.patch">142418.patch</a> (18 changed lines, test in test_iscoroutine): check the marker at every partial layer
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all branches: the marker is only looked up after fully unwrapping partials. Checking it at each layer fixes it (<a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142418.patch">142418.patch</a>); <a class="h" href="https://github.com/python/cpython/issues/142503">#142503</a> takes a similar approach and can be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142503">PR #142503</a> open: gh-142418: Fix inspect.iscoroutinefunction for marked functools.partial and partialmethod objects</li><li><a href="https://github.com/python/cpython/pull/142505">PR #142505</a> closed: gh-142418 Enhance markcoroutinefunction to support functools.partial</li></ul></div></details><details class="t" id="gh-139669" data-s="#139669 inspect.getframeinfo forces all lazy modules to be loaded type-bug stdlib topic-importlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139669</span><span class="yr">2025</span><span class="ti">inspect.getframeinfo forces all lazy modules to be loaded</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/139669.patch">patch</a></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139669">Open issue #139669</a> · opened 2025-10-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.getmodule (sys.modules scan), importlib.util._LazyModule
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's two files: the lazily imported module is executed by <code>getframeinfo()</code>
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getmodule builds its file→module cache by reading <code>__file__</code>/<code>__name__</code> of every module in <code>sys.modules</code>; any attribute access on an <code>importlib.util._LazyModule</code> triggers the load. PEP 810 <code>lazy import</code> does not place proxies in <code>sys.modules</code>, so it does not replace this.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/151006">#151006</a> closed (made <code>__name__</code>/<code>__file__</code> proxies on <code>_LazyModule</code>; a core dev noted setting <code>__file__</code> could break existing code and preferred fixing <code>inspect</code>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/139669.patch">139669.patch</a> (53 changed lines, test test_getmodule_lazy_module): <code>getmodule()</code> reads <code>__spec__.origin</code>/<code>__spec__.name</code> of not-yet-loaded lazy modules via <code>object.__getattribute__</code>, without triggering the load
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all branches: <code>inspect.getmodule()</code> scans <code>sys.modules</code> and touches <code>__file__</code> of every module, loading all <code>LazyLoader</code> modules. Following the preferred option (teach <code>inspect</code> about not-yet-loaded lazy modules and use their spec), see <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/139669.patch">139669.patch</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/151006">PR #151006</a> closed: gh-139669: Make `__name__` and `__file__` as a proxy for `_LazyModule.__spec__`</li></ul></div></details><details class="t" id="gh-138542" data-s="#138542 wrong error message when inspect getfile a custom module type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138542</span><span class="yr">2025</span><span class="ti">wrong error message when inspect getfile a custom module</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/138542.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138542">Open issue #138542</a> · opened 2025-09-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.getfile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on all branches (code unchanged), run on main: <code>TypeError: &lt;module 'my_custom_module'&gt; is a built-in module</code>
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getfile reports every module without <code>__file__</code> (dynamic <code>ModuleType</code>, REPL <code>__main__</code>) as "built-in".
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138543">#138543</a> closed; <a class="h" href="https://github.com/python/cpython/issues/143769">#143769</a> open: still needed (checks <code>__spec__</code>); a simpler check against <code>sys.builtin_module_names</code> is enough
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/138542.patch">138542.patch</a> (13 changed lines, test test_getfile_module_without_file)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getfile()</code> says "is a built-in module" for any module without <code>__file__</code>. Suggest keeping "built-in module" only for names in <code>sys.builtin_module_names</code> and otherwise saying "has no source file" (still TypeError); see <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/138542.patch">138542.patch</a> or <a class="h" href="https://github.com/python/cpython/issues/143769">#143769</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138543">PR #138543</a> closed: gh-138542: error message is wrong when inspect a custom module</li><li><a href="https://github.com/python/cpython/pull/143769">PR #143769</a> open: gh-138542: error message is wrong when inspect a custom module</li></ul></div></details><details class="t" id="gh-116804" data-s="#116804 inspect module caches can grow without bound type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116804</span><span class="yr">2024</span><span class="ti">inspect module caches can grow without bound</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/116804.patch">patch</a></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116804">Open issue #116804</a> · opened 2024-03-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.getmodule (modulesbyfile, _filesbymodname)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (1000 throwaway modules added to and removed from sys.modules, plus getmodule() of a code object whose file is not found: both caches grow to ~1040 entries)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getmodule adds every module seen in sys.modules to <code>modulesbyfile</code>/<code>_filesbymodname</code> whenever a lookup misses, and never removes entries for modules that are gone.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116805">#116805</a> merged: only clears the caches in libregrtest (refleak noise), not a fix
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/116804.patch">116804.patch</a> (25 changed lines incl. test and NEWS, test test_getmodule_cache_bounded) — on the slow (rescan) path, first drop cache entries whose module name is no longer in sys.modules; the cost stays O(len(sys.modules)) per rescan, as before
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: entries for modules removed from <code>sys.modules</code> are never evicted. A simple fix is to prune both caches against <code>sys.modules</code> before the rescan in <code>getmodule()</code>, which only runs when a lookup misses. PR welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-92041">#92041</a> (inspect.getmodule caches)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116805">PR #116805</a> merged: gh-116731: libregrtest: Clear inspect &amp; importlib.metadata caches in clear_caches</li></ul></div></details><details class="t" id="gh-107831" data-s="#107831 `inspect.getcallargs` does not raise `typeerror` for pos-only passed as keywords type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107831</span><span class="yr">2023</span><span class="ti">`inspect.getcallargs` does not raise `TypeError` for pos-only passed as keywords</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107831">Open issue #107831</a> · opened 2023-08-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.getcallargs
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>getcallargs(a, p=1, …)</code> returns a dict; no DeprecationWarning either)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getcallargs works from getfullargspec(), which merges positional-only and positional-or-keyword parameters; for Python functions <code>func.__code__.co_posonlyargcount</code> could be used to detect the error.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/151900">#151900</a> open: still needed (fixes the keyword check; nothing equivalent on main)
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/151900">PR <a class="h" href="https://github.com/python/cpython/issues/151900">#151900</a></a>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches. <a class="h" href="https://github.com/python/cpython/issues/151900">#151900</a> fixes it (checking <code>co_posonlyargcount</code> is enough for Python functions); the runtime deprecation of getcallargs() proposed in the Discourse thread is a separate decision (<a class="h" href="features-inspect.html#gh-108901">#108901</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/151900">PR #151900</a> open: gh-107831: Fix inspect.getcallargs accepting positional-only args by keyword</li></ul></div></details><details class="t" id="gh-103319" data-s="#103319 `inspect.{getsourcelines, findsource}` return 0 as the starting line number for modules type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103319</span><span class="yr">2023</span><span class="ti">`inspect.{getsourcelines, findsource}` return 0 as the starting line number for modules</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103319">Open issue #103319</a> · opened 2023-04-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.getsourcelines
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script prints <code>0 0</code>)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getsourcelines special-cases modules and module-level frames with <code>return lines, 0</code>; every other object gets the 1-based <code>lnum + 1</code>. findsource() returning 0 is by design (it is an index into the returned list of lines), so only getsourcelines is wrong.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103226">#103226</a> open: still needed (changes the module case to 1; pdb's <code>_getsourcelines</code> max(1, …) workaround from <a class="h" href="https://github.com/python/cpython/issues/103265">#103265</a> could then be dropped); <a class="h" href="https://github.com/python/cpython/issues/103265">#103265</a> merged: pdb-side workaround only, did not fix inspect
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/103226">PR <a class="h" href="https://github.com/python/cpython/issues/103226">#103226</a></a> covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still returns 0 for modules on all branches, although the docs say the number is the line where the source starts; findsource()'s 0 is an index and is correct. <a class="h" href="https://github.com/python/cpython/issues/103226">#103226</a> still applies; since callers may rely on 0, consider fixing it on main only with a versionchanged note, then drop pdb's <code>max(1, lineno)</code> workaround.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/103226">PR #103226</a> open: GH-103319: Fix `inspect.getsourcelines()` to return 1-based line numbers</li><li><a href="https://github.com/python/cpython/pull/103265">PR #103265</a> merged: gh-103225: Fixed zero lineno issue for pdb</li></ul></div></details><details class="t" id="gh-99673" data-s="#99673 `inspect.getmembers_static` triggers `__getattribute__` type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99673</span><span class="yr">2022</span><span class="ti">`inspect.getmembers_static` triggers `__getattribute__`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99673.patch">patch</a></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99673">Open issue #99673</a> · opened 2022-11-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect._getmembers / getmembers_static
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (simplified repro from the comments: <code>RuntimeError: ('Nope', '__dict__')</code>)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:_getmembers calls <code>dir(object)</code> (and <code>isclass()</code>, <code>object.__bases__</code>, <code>base.__dict__</code>), which go through <code>__dir__</code>/<code>__getattribute__</code>; only the per-name lookup uses getattr_static. Note: getattr_static itself (<code>_check_class</code>) still reads <code>entry.__dict__</code>, so a *metaclass* <code>__getattribute__</code> is still triggered — a separate limitation.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99673.patch">99673.patch</a> (72 changed lines incl. test and NEWS, test test_getmembers_static_no_dynamic_lookup) — adds a static <code>_dir_static()</code> (instance <code>__dict__</code> via <code>object.__getattribute__</code> + class dicts along the static MRO) and static <code>__bases__</code>/<code>__dict__</code> access in <code>_getmembers</code>
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: <code>_getmembers()</code> gets the names with <code>dir()</code>, which calls <code>__dir__</code> and <code>__getattribute__('__dict__')</code>. Fix: collect names statically from the instance <code>__dict__</code> and the class dicts along the MRO (a dir_static, as suggested in <a class="h" href="features-inspect.html#gh-55979">gh-55979</a>); PR welcome.
+</li></ul></div></details><details class="t" id="gh-92525" data-s="#92525 `inspect.getfile` doesn&#x27;t properly handle pep 420 type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#92525</span><span class="yr">2022</span><span class="ti">`inspect.getfile` doesn&#x27;t properly handle PEP 420</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/92525.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92525">Open issue #92525</a> · opened 2022-05-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getfile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>TypeError: &lt;module 'nspkg' (namespace) from [...]&gt; is a built-in module</code>)
+</li>
+<li><span class="k">Cause</span> <code>getfile()</code> treats every module whose <code>__file__</code> is falsy as built-in. A namespace package has no file, so raising is right, but the message is wrong.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/92635">#92635</a> open: questionable (makes <code>getfile()</code> return a path for namespace packages, which is not a source file; <code>getsource()</code> would still fail); a message-only fix seems enough
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/92525.patch">92525.patch</a> (14 changed lines, test test_getfile_namespace_package): raise <code>TypeError('... is a namespace package')</code> when the module has a <code>__path__</code>
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> A namespace package has no file, so <code>getfile()</code> should keep raising <code>TypeError</code>, but the "is a built-in module" message is misleading. Suggest just fixing the message ("is a namespace package") rather than returning a directory as in <a class="h" href="https://github.com/python/cpython/issues/92635">#92635</a>; the package location is already available from <code>__path__</code> and the module repr.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/92635">PR #92635</a> open: gh-92525: make inspect.getfile PEP 420 compliant</li></ul></div></details><details class="t" id="gh-92041" data-s="#92041 slow inspect.getmodule type-bug performance stdlib inspect issues 🔍 inspect performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#92041</span><span class="yr">2022</span><span class="ti">Slow inspect.getmodule</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">performance · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92041">Open issue #92041</a> · opened 2022-04-29 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getmodule (via getsourcefile/getframeinfo/stack)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main's <code>getmodule()</code> is unchanged: for a filename not in <code>modulesbyfile</code> — e.g. <code>&lt;stdin&gt;</code>/<code>&lt;string&gt;</code> frames or files with no module — it rescans <code>sys.modules</code> on every call, and <code>getsourcefile()</code> calls it for every non-existing file, so <code>inspect.stack()</code> is O(frames × modules))
+</li>
+<li><span class="k">Cause</span> negative results are never cached, so every lookup of a module-less file iterates <code>sys.modules.copy()</code> again.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/92042">#92042</a> closed, <a class="h" href="https://github.com/python/cpython/issues/154403">#154403</a> closed; <a class="h" href="https://github.com/python/cpython/issues/156685">#156685</a> open: still relevant (avoid the second <code>sys.modules</code> scan); <a class="h" href="https://github.com/python/cpython/issues/160254">#160254</a> open: still relevant but larger design (resolve frames from their globals). Review should pick one.
+</li>
+<li><span class="k">Prototype</span> none (two open PRs already)
+</li>
+<li><span class="k">Labels</span> -type-bug +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main: <code>getmodule()</code> rescans <code>sys.modules</code> for every file that maps to no module, which makes <code>inspect.stack()</code> slow with many modules (noted as a big regression from 3.10 to 3.11 by Sentry). <a href="https://github.com/python/cpython/pull/156685">PR <a class="h" href="https://github.com/python/cpython/issues/156685">#156685</a></a> is the smaller fix and could be reviewed first; <a class="h" href="https://github.com/python/cpython/issues/160254">#160254</a> is a broader approach.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-116804">#116804</a> (inspect.getmodule caches)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/92042">PR #92042</a> closed: gh-92041: Avoid repeated sys.modules scans in inspect.getmodule</li><li><a href="https://github.com/python/cpython/pull/154403">PR #154403</a> closed: gh-92041: Optimize inspect.getmodule lookup path</li><li><a href="https://github.com/python/cpython/pull/156685">PR #156685</a> open: gh-92041: Avoid a second sys.modules scan in inspect.getmodule</li><li><a href="https://github.com/python/cpython/pull/160254">PR #160254</a> open: gh-92041: Resolve registered frames from verified globals ownership</li></ul></div></details><details class="t" id="gh-90917" data-s="#90917 functools.update_wrapper breaks the signature of functools.partial objects type-bug stdlib  inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90917</span><span class="yr">2022</span><span class="ti">functools.update_wrapper breaks the signature of functools.partial objects</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90917.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90917">Open issue #90917</a> · opened 2022-02-15 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · _signature_from_callable (unwrap before the partial special case)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>inspect.signature(update_wrapper(partial(foo, 3), foo))</code> gives <code>(a: int, b: str, c: float)</code> instead of <code>(b: str, c: float)</code>
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py _signature_from_callable follows <code>__wrapped__</code> (set by update_wrapper) before it reaches the <code>functools.partial</code> case, so the partial is skipped and the wrapped function's signature is returned.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/31529">#31529</a> open: still needed (same idea: handle partial before following wrapper chains); probably needs a rebase. The prototype does it by stopping <code>unwrap()</code> at partial objects.
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90917.patch">90917.patch</a> (20 changed lines, test test_inspect.test_signature_on_wrapped_partial)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. A minimal fix is to stop <code>unwrap()</code> at <code>functools.partial</code> objects in <code>inspect._signature_from_callable</code> (one condition), so a partial's own signature wins over its <code>__wrapped__</code>. This changes the result for code such as Django's <code>wraps(method)(partial(bound_method))</code>, which then reports the partial's (more accurate) signature. <a class="h" href="https://github.com/python/cpython/issues/31529">#31529</a> implements the same idea and could be revived.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/31529">PR #31529</a> open: gh-90917: handle `functools.partial` before `follow_wrapper_chains` in inspect.signature()</li></ul></div></details><details class="t" id="gh-89726" data-s="#89726 inspect.getframeinfo() doesn&#x27;t handle frames without lineno type-bug interpreter-core stdlib triaged inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89726</span><span class="yr">2021</span><span class="ti">inspect.getframeinfo() doesn&#x27;t handle frames without lineno</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89726.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89726">Open issue #89726</a> · opened 2021-10-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">triaged</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getframeinfo, _get_code_position
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (the <code>except*</code> reraise reproducer from the 2025 comment gives <code>f_lineno</code> None and <code>getframeinfo(frame)</code> raises <code>TypeError: unsupported operand type(s) for -: 'NoneType' and 'int'</code>; a code object with an empty <code>co_linetable</code> makes <code>_get_code_position()</code> raise <code>StopIteration</code>)
+</li>
+<li><span class="k">Cause</span> <code>getframeinfo()</code> computes <code>lineno - 1 - context//2</code> without checking for <code>None</code>; <code>_get_code_position()</code> calls <code>next()</code> without a default when <code>co_positions()</code> is shorter than the bytecode.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/32044">#32044</a> open: still needed (same idea; does not cover the <code>StopIteration</code> case, needs rebase/test)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89726.patch">89726.patch</a> (19 changed lines, test TestInterpreterStack.test_getframeinfo_no_lineno)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all branches, e.g. with the <code>except*</code> reraise example (the frame's <code>f_lineno</code> is None there). <code>getframeinfo()</code> should skip the context lines when the line number is <code>None</code>, and <code>_get_code_position()</code> should return <code>(None,)*4</code> instead of raising <code>StopIteration</code>. <a href="https://github.com/python/cpython/pull/32044">PR <a class="h" href="https://github.com/python/cpython/issues/32044">#32044</a></a> implements the first part and could be updated.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/32044">PR #32044</a> open: gh-89726 handle frame.f_lineno is None in inspect.getframeinfo</li></ul></div></details><details class="t" id="gh-88640" data-s="#88640 inspect.getsourceslines() consider lambda of one line only type-bug os-windows stdlib extension-modules 3.10 (eol) 3.9 (eol) inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88640</span><span class="yr">2021</span><span class="ti">inspect.getsourceslines() consider lambda of one line only</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/88640.patch">patch</a></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88640">Open issue #88640</a> · opened 2021-06-21 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getsourcelines / BlockFinder
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script returns only <code>'    lambda_ref=lambda:\n'</code>)
+</li>
+<li><span class="k">Cause</span> <code>getblock()</code> tokenizes from the lambda's first line; when that line is a continuation line inside brackets (the opening bracket is on an earlier line), the tokenizer sees a NEWLINE at its end and <code>BlockFinder</code> stops ("lambdas always end at the first NEWLINE"). Not Windows-specific.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/88640.patch">88640.patch</a> (27 changed lines, test TestOneliners.test_multiline_lambda_in_call): extend the block to the last line in the code object's <code>co_positions()</code> when that goes beyond what <code>getblock()</code> found.
+</li>
+<li><span class="k">Labels</span> -OS-windows -extension-modules -3.9 (EOL) -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: the tokenizer-based <code>getblock()</code> ends a lambda at the end of its first physical line when the enclosing bracket was opened on an earlier line. Using the code object's <code>co_positions()</code> end line as a lower bound for the block end fixes it; PR welcome.
+</li></ul></div></details><details class="t" id="gh-85837" data-s="#85837 inspect.getdoc/.cleandoc doesn&#x27;t always remove trailing blank lines type-bug stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85837</span><span class="yr">2020</span><span class="ti">inspect.getdoc/.cleandoc doesn&#x27;t always remove trailing blank lines</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85837.patch">patch</a></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85837">Open issue #85837</a> · opened 2020-08-30 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:cleandoc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's examples; <code>getdoc(func1)</code> still returns <code>'This is func1.\n    '</code>)
+</li>
+<li><span class="k">Cause</span> <code>cleandoc()</code> removes only *empty* leading/trailing lines; lines consisting of spaces survive when there is no margin (all later lines blank) or when they are indented deeper than the margin. The compiler-side dedent (<a class="h" href="https://github.com/python/cpython/issues/81283">gh-81283</a>, 3.13) does not change this, and <code>test_cleandoc</code> currently encodes the old behaviour for the <code>'   \n \n  \n   '</code> case.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85837.patch">85837.patch</a> (29 changed lines, tests test_cleandoc_blank_lines, test_getdoc_blank_lines; adjusted test_cleandoc expectation)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>inspect.cleandoc()</code> only strips empty edge lines, so whitespace-only trailing/leading lines (e.g. the line before a closing <code>"""</code> with no other indented lines) are kept. Treat lines containing only spaces as blank when stripping the edges (per-line trailing whitespace is still preserved, which is intentional). PR welcome; minor behaviour change, maybe main only.
+</li></ul></div></details><details class="t" id="gh-83824" data-s="#83824 python calls newfstatat for &quot;&lt;frozen importlib._bootstrap&gt;&quot; in inspect performance stdlib topic-importlib 3.12 inspect issues 🔍 inspect performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83824</span><span class="yr">2020</span><span class="ti">Python calls newfstatat for &quot;&lt;frozen importlib._bootstrap&gt;&quot; in inspect</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83824.patch">patch</a></span><span class="vd"><span class="ty">performance · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83824">Open issue #83824</a> · opened 2020-02-16 · <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span> <span class="lbl">3.12</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getsourcefile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 under strace: 20 <code>inspect.stack()</code> calls during an import make 200 failed <code>newfstatat("&lt;frozen importlib._bootstrap…&gt;")</code> calls (2 per frozen frame, from getframeinfo and findsource)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:getsourcefile calls <code>os.path.exists(filename)</code> even for pseudo file names <code>&lt;...&gt;</code>, which linecache already treats as not on disk. Side effect: a stray file literally named <code>&lt;string&gt;</code> in the cwd is wrongly reported as the source file.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83824.patch">83824.patch</a> (16 changed lines, test test_getsourcefile_pseudo_filename)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getsourcefile()</code> stats pseudo file names such as <code>&lt;frozen importlib._bootstrap&gt;</code> on every call; skipping <code>os.path.exists()</code> for <code>&lt;...&gt;</code> names removes these syscalls (frozen modules are still found via their loader). The cost is minor; the large slowdown reported came mostly from <code>inspect.stack()</code> reading source context, which callers can avoid with <code>inspect.stack(0)</code>.
+</li></ul></div></details><details class="t" id="gh-78486" data-s="#78486 inspect.getsourcefile and inspect.getcomments do not work with decorated functions stdlib inspect issues 🔍 inspect bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78486</span><span class="yr">2018</span><span class="ti">inspect.getsourcefile and inspect.getcomments do not work with decorated functions</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78486.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · inspect</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78486">Open issue #78486</a> · opened 2018-08-01 · <span class="lbl">stdlib</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · Lib/inspect.py:getsourcefile, findsource, getcomments
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 — for a function decorated with a <code>functools.wraps</code> decorator from another module, <code>getsourcelines()</code> finds the right lines, but <code>getsourcefile()</code> returns the decorator's module and <code>getcomments()</code> returns None
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py: only getsourcelines() calls <code>unwrap()</code> (since bpo-1764286); getsourcefile(), findsource() and getcomments() look at the wrapper's code object
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/8602">#8602</a> open: still needed in substance; it unwraps in getfile() instead, which also changes getfile() (and is 7 years old, needs a rebase)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78486.patch">78486.patch</a> (13 changed lines, tests test_getcomments_wrapped, test_getsourcefile_wrapped; NEWS)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getsourcelines()</code> follows <code>__wrapped__</code> but <code>getsourcefile()</code>, <code>findsource()</code> and <code>getcomments()</code> do not, so they report the decorator's file and lose the comments. Unwrapping at the start of these three functions makes them consistent; either revive <a class="h" href="https://github.com/python/cpython/issues/8602">#8602</a> or open a new PR with the minimal change.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/8602">PR #8602</a> open: gh-78486: Unwrap decorators in getfile, rather than downstream</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">1</span></h2><details class="t" id="gh-61448" data-s="#61448 inspect.getargvalues fails if arg name is not bound to a value type-bug stdlib easy triaged 3.13 3.14 3.15 inspect issues 🔍 inspect bug partly (fixed on main by c72b435023, gh-pr 101318, 2026-10-22; not backported, 3.15/3.14/3.13 still raise keyerror)" data-a="inspect" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61448</span><span class="yr">2013</span><span class="ti">inspect.getargvalues fails if arg name is not bound to a value</span><span class="bd"></span><span class="vd"><span class="ty">bug · inspect</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/c72b435023">c72b435023</a>, <a href="https://github.com/python/cpython/pull/101318">PR <a class="h" href="https://github.com/python/cpython/issues/101318">#101318</a></a>, 2026-10-22; not backported, 3.15/3.14/3.13 still raise KeyError)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61448">Open issue #61448</a> · opened 2013-02-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">easy</span> <span class="lbl">triaged</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> · projects: Inspect issues 🔍</p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/c72b435023">c72b435023</a>, <a href="https://github.com/python/cpython/pull/101318">PR <a class="h" href="https://github.com/python/cpython/issues/101318">#101318</a></a>, 2026-10-22; not backported, 3.15/3.14/3.13 still raise KeyError)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> inspect · inspect.formatargvalues
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (prints <code>(x=&lt;deleted&gt;, *a=&lt;deleted&gt;, **k=&lt;deleted&gt;)</code>), 3.15, 3.14, 3.13 (KeyError)
+</li>
+<li><span class="k">Cause</span> Lib/inspect.py:formatargvalues indexed <code>locals[name]</code> for every argument name.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/101318">#101318</a> merged: fixed it on main; <a class="h" href="https://github.com/python/cpython/issues/144854">#144854</a> closed: superseded by <a class="h" href="https://github.com/python/cpython/issues/101318">#101318</a>
+</li>
+<li><span class="k">Prototype</span> none (fix already merged)
+</li>
+<li><span class="k">Labels</span> +needs backport to 3.14, +needs backport to 3.15 (or drop 3.13–3.15 if treated as main-only); project Inspect issues -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a href="https://github.com/python/cpython/pull/101318">GH-101318</a>. It is a plain bug fix (KeyError → <code>&lt;deleted&gt;</code> placeholder), so it could be backported to 3.15 and 3.14 with <code>miss-islington</code>; otherwise close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/101318">PR #101318</a> merged: gh-61448: Fix inspect.getargvalues fails if arg name is not bound to a value</li><li><a href="https://github.com/python/cpython/pull/144854">PR #144854</a> closed: gh-61448: Fix inspect.formatargvalues for deleted arguments</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

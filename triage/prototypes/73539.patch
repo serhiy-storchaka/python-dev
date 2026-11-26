@@ -1,0 +1,46 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..06cc9a51e41 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -269,7 +269,7 @@ def _parse_header_lines(header_lines, _class=HTTPMessage):
+ 
+     """
+     hstring = b''.join(header_lines).decode('iso-8859-1')
+-    return email.parser.Parser(_class=_class).parsestr(hstring)
++    return email.parser.Parser(_class=_class).parsestr(hstring, headersonly=True)
+ 
+ def parse_headers(fp, _class=HTTPMessage, *, _max_headers=None):
+     """Parses only RFC 5322 headers from a file pointer."""
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..5088e5e16d9 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -330,6 +330,21 @@ def test_malformed_headers_coped_with(self):
+         self.assertEqual(resp.getheader('First'), 'val')
+         self.assertEqual(resp.getheader('Second'), 'val')
+ 
++    def test_message_content_type_headers_only(self):
++        # gh-73539: the header block must not be parsed as a message body.
++        for ctype in ('message/rfc822', 'multipart/mixed; boundary=x'):
++            with self.subTest(ctype=ctype):
++                body = ('HTTP/1.1 200 OK\r\n'
++                        f'Content-Type: {ctype}\r\n'
++                        'Content-Length: 0\r\n'
++                        '\r\n')
++                resp = client.HTTPResponse(FakeSocket(body))
++                resp.begin()
++                self.assertEqual(resp.getheader('Content-Length'), '0')
++                self.assertFalse(resp.msg.is_multipart())
++                self.assertEqual(resp.msg.get_payload(), '')
++                self.assertEqual(resp.msg.defects, [])
++
+     def test_parse_all_octets(self):
+         # Ensure no valid header field octet breaks the parser
+         body = (
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-73539.Hn4pT1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-73539.Hn4pT1.rst
+new file mode 100644
+index 00000000000..b77b5d74e67
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-73539.Hn4pT1.rst
+@@ -0,0 +1 @@
++HTTP headers with a ``message/*`` or ``multipart/*`` :mailheader:`Content-Type` are no longer parsed as an empty message body by :func:`http.client.parse_headers`, which produced spurious defects.

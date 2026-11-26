@@ -1,0 +1,40 @@
+diff --git a/Lib/email/contentmanager.py b/Lib/email/contentmanager.py
+index c0090af7165..69c7af419e4 100644
+--- a/Lib/email/contentmanager.py
++++ b/Lib/email/contentmanager.py
+@@ -222,7 +222,9 @@ def set_bytes_content(msg, data, maintype, subtype, cte='base64',
+                      params=None, headers=None):
+     _prepare_set(msg, maintype, subtype, headers)
+     if cte == 'base64':
+-        data = binascii.b2a_base64(data, wrapcol=msg.policy.max_line_length)
++        # If max_line_length is 0 or None, there is no limit.
++        wrapcol = msg.policy.max_line_length or 0
++        data = binascii.b2a_base64(data, wrapcol=wrapcol)
+         data = data.decode('ascii')
+     elif cte == 'quoted-printable':
+         # XXX: quoprimime.body_encode won't encode newline characters in data,
+diff --git a/Lib/test/test_email/test_contentmanager.py b/Lib/test/test_email/test_contentmanager.py
+index 3115941f870..9a0f8d99408 100644
+--- a/Lib/test/test_email/test_contentmanager.py
++++ b/Lib/test/test_email/test_contentmanager.py
+@@ -708,6 +708,20 @@ def test_set_video_mpeg_with_binary_cte(self):
+         self.assertEqual(m.get_payload(decode=True), content)
+         self.assertEqual(m.get_content(), content)
+ 
++    def test_set_application_octet_stream_no_line_length_limit(self):
++        content = b'b\xFFgus\tcon\nt\rent ' + b'z'*100
++        for max_line_length in (0, None):
++            with self.subTest(max_line_length=max_line_length):
++                pol = self.policy.clone(max_line_length=max_line_length)
++                m = self.message(policy=pol)
++                m.set_content(content, 'application', 'octet-stream')
++                self.assertEqual(m['Content-Transfer-Encoding'], 'base64')
++                payload = m.get_payload()
++                self.assertEqual(payload.count('\n'), 1)
++                self.assertGreater(len(payload), 76)
++                self.assertEqual(m.get_payload(decode=True), content)
++                self.assertEqual(m.get_content(), content)
++
+     def test_set_application_octet_stream_with_8bit_cte(self):
+         # In 8bit mode, universal line end logic applies.  It is up to the
+         # application to make sure the lines are short enough; we don't check.

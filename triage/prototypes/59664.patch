@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_ctypes/test_bitfields.py b/Lib/test/test_ctypes/test_bitfields.py
+index f5f78bd4a25..b7846f08014 100644
+--- a/Lib/test/test_ctypes/test_bitfields.py
++++ b/Lib/test/test_ctypes/test_bitfields.py
+@@ -201,6 +201,26 @@ class X(Structure):
+                 x.a, x.b = 0, -1
+                 self.assertEqual((c_typ, x.a, x.b, x.c), (c_typ, 0, 7, 0))
+ 
++    def test_subclassed_types(self):
++        # gh-59664: bit fields of subclasses of simple types.
++        class SubInt(c_int):
++            pass
++        class SubUByte(c_ubyte):
++            pass
++        class X(Structure):
++            _fields_ = [("a", SubInt, 3),
++                        ("b", SubInt, 5),
++                        ("c", SubUByte, 4),
++                        ("d", SubUByte, 4)]
++        x = X()
++        x.a, x.b, x.c, x.d = 1, -2, 5, 15
++        self.assertIs(type(x.a), SubInt)
++        self.assertIs(type(x.c), SubUByte)
++        self.assertEqual((x.a.value, x.b.value, x.c.value, x.d.value),
++                         (1, -2, 5, 15))
++        self.assertEqual(sizeof(x.a), sizeof(c_int))
++        self.assertEqual(sizeof(x.c), sizeof(c_ubyte))
++
+     def fail_fields(self, *fields):
+         for layout in "ms", "gcc-sysv":
+             with self.subTest(layout=layout):
+diff --git a/Modules/_ctypes/cfield.c b/Modules/_ctypes/cfield.c
+index 193c60a1afe..ed5ef5d2d3c 100644
+--- a/Modules/_ctypes/cfield.c
++++ b/Modules/_ctypes/cfield.c
+@@ -292,6 +292,29 @@ PyCField_get(PyObject *op, PyObject *inst, PyObject *type)
+     }
+     src = _CDataObject_CAST(inst);
+     PyObject *res;
++    if (self->bitfield_size && self->getfunc == NULL
++        && _ctypes_simple_instance(st, self->proto))
++    {
++        /* A bit field of a subclass of a simple type cannot be returned
++           as a view into the buffer: return a new instance holding
++           the value of the bit field. */
++        StgInfo *info;
++        if (PyStgInfo_FromType(st, self->proto, &info) < 0) {
++            return NULL;
++        }
++        assert(info && info->getfunc);
++        PyObject *value;
++        Py_BEGIN_CRITICAL_SECTION(inst);
++        value = info->getfunc(src->b_ptr + self->byte_offset,
++                              _pack_legacy_size(self));
++        Py_END_CRITICAL_SECTION();
++        if (value == NULL) {
++            return NULL;
++        }
++        res = PyObject_CallOneArg(self->proto, value);
++        Py_DECREF(value);
++        return res;
++    }
+     Py_BEGIN_CRITICAL_SECTION(inst);
+     res = PyCData_get(st, self->proto, self->getfunc, inst,
+                        self->index, _pack_legacy_size(self),

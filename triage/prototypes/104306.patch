@@ -1,0 +1,95 @@
+diff --git a/Lib/netrc.py b/Lib/netrc.py
+index 67a287237cb..6c32452fd9b 100644
+--- a/Lib/netrc.py
++++ b/Lib/netrc.py
+@@ -35,6 +35,7 @@ def __str__(self):
+ class _netrclex:
+     def __init__(self, fp):
+         self.lineno = 1
++        self.token_lineno = 1
+         self.instream = fp
+         self.whitespace = "\n\t\r "
+         self.pushback = []
+@@ -53,6 +54,7 @@ def get_token(self):
+         for ch in fiter:
+             if ch in self.whitespace:
+                 continue
++            self.token_lineno = self.lineno
+             token = ""
+             if ch == '"':
+                 for ch in fiter:
+@@ -95,12 +97,13 @@ def _parse(self, file, fp, default_netrc):
+         lexer = _netrclex(fp)
+         while 1:
+             # Look for a machine, default, or macdef top-level keyword
+-            saved_lineno = lexer.lineno
+             tt = lexer.get_token()
+             if tt is None:
+                 break
+             elif tt.startswith('#'):
+-                if lexer.lineno == saved_lineno and len(tt) == 1:
++                # Skip the rest of the line unless the comment token
++                # was terminated by a newline.
++                if lexer.lineno == lexer.token_lineno:
+                     lexer.instream.readline()
+                 continue
+             elif tt == 'machine':
+@@ -134,10 +137,9 @@ def _parse(self, file, fp, default_netrc):
+             login = account = password = ''
+             self.hosts[entryname] = {}
+             while 1:
+-                prev_lineno = lexer.lineno
+                 tt = lexer.get_token()
+                 if tt is not None and tt.startswith('#'):
+-                    if lexer.lineno == prev_lineno:
++                    if lexer.lineno == lexer.token_lineno:
+                         lexer.instream.readline()
+                     continue
+                 if tt in {None, 'machine', 'default', 'macdef'}:
+diff --git a/Lib/test/test_netrc.py b/Lib/test/test_netrc.py
+index bbb49bf15ce..0f3691bfdf8 100644
+--- a/Lib/test/test_netrc.py
++++ b/Lib/test/test_netrc.py
+@@ -265,6 +265,33 @@ def test_comment_after_machine_line_hash_only(self):
+             #
+             """)
+ 
++    def test_comment_after_blank_line(self):
++        self._test_comment("""\
++
++            # comment
++            machine foo.domain.com login bar password pass
++
++            # comment
++            machine bar.domain.com login foo password pass
++
++            #comment
++            """)
++
++    def test_comment_with_several_words_before_machine_line(self):
++        self._test_comment("""\
++            #comment with words
++            machine foo.domain.com login bar password pass
++            machine bar.domain.com login foo password pass
++            """)
++
++    def test_commented_out_machine_line(self):
++        nrc = self.make_nrc("""\
++            machine foo.domain.com login bar password pass
++
++            # machine bar.domain.com login foo password pass
++            """)
++        self.assertEqual(nrc.hosts, {'foo.domain.com': ('bar', '', 'pass')})
++
+     def test_comment_at_end_of_machine_line(self):
+         self._test_comment("""\
+             machine foo.domain.com login bar password pass # comment
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-104306.nEtRc1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-104306.nEtRc1.rst
+new file mode 100644
+index 00000000000..c71e3f9a1c8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-104306.nEtRc1.rst
+@@ -0,0 +1,3 @@
++Fix :mod:`netrc` comment handling: comments that follow a blank line or
++contain several words are now ignored instead of raising
++:exc:`~netrc.NetrcParseError` or being parsed as entries.

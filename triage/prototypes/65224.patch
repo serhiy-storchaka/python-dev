@@ -1,0 +1,41 @@
+diff --git a/Lib/ssl.py b/Lib/ssl.py
+index 49eec9cde0b..76204f75138 100644
+--- a/Lib/ssl.py
++++ b/Lib/ssl.py
+@@ -398,7 +398,7 @@ def _check_sslobject_params(server_side, context=None, server_hostname=None,
+                              "client mode")
+     if ech_config is not None and not HAS_ECH:
+         raise NotImplementedError("ECH is not supported by the OpenSSL library")
+-    if context.check_hostname and not server_hostname:
++    if not server_side and context.check_hostname and not server_hostname:
+         raise ValueError("check_hostname requires server_hostname")
+ 
+ 
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..96e5e0167fb 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -2692,6 +2692,16 @@ def test_private_init(self):
+         with self.assertRaisesRegex(TypeError, "public constructor"):
+             ssl.SSLObject(bio, bio)
+ 
++    def test_check_hostname_server_side(self):
++        # check_hostname only applies to client connections, so a context
++        # with it enabled can still be used for server-side connections.
++        client_context, server_context, hostname = testing_context()
++        server_context.check_hostname = True
++        server_context.wrap_bio(ssl.MemoryBIO(), ssl.MemoryBIO(),
++                                server_side=True)
++        with socket.socket() as sock:
++            server_context.wrap_socket(sock, server_side=True).close()
++
+     def test_check_hostname_requires_server_hostname(self):
+         # wrap_bio() used to accept a context asking for hostname checking
+         # without a name to check against, and then verify the certificate
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65224.SrvChk.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65224.SrvChk.rst
+new file mode 100644
+index 00000000000..fb3f6f2a94d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65224.SrvChk.rst
+@@ -0,0 +1 @@
++:class:`ssl.SSLContext` with :attr:`~ssl.SSLContext.check_hostname` enabled can now be used to wrap server-side sockets and BIOs.

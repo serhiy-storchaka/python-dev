@@ -1,0 +1,74 @@
+diff --git a/Doc/library/socketserver.rst b/Doc/library/socketserver.rst
+index 4c98bb8e3b9..6b3cac9af24 100644
+--- a/Doc/library/socketserver.rst
++++ b/Doc/library/socketserver.rst
+@@ -303,6 +303,11 @@ Server Objects
+ 
+       Whether the server will allow the reuse of an address.  This defaults to
+       :const:`False`, and can be set in subclasses to change the policy.
++      It has no effect on Windows, where :const:`~socket.SO_REUSEADDR` would
++      allow binding to an address already in use by another socket.
++
++      .. versionchanged:: next
++         Ignored on Windows.
+ 
+ 
+    .. attribute:: request_queue_size
+diff --git a/Lib/socketserver.py b/Lib/socketserver.py
+index ec389457ef5..2dc54055b1a 100644
+--- a/Lib/socketserver.py
++++ b/Lib/socketserver.py
+@@ -463,7 +463,10 @@ def server_bind(self):
+         May be overridden.
+ 
+         """
+-        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
++        # On Windows, SO_REUSEADDR allows binding to a port that is already
++        # in use by another listening socket, so it is not set there.
++        if (self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR")
++                and sys.platform != "win32"):
+             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+         # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+         # on other address families than AF_INEAF_INET6.
+diff --git a/Lib/test/test_socketserver.py b/Lib/test/test_socketserver.py
+index 4f2ed7140a7..9fd77aa19b9 100644
+--- a/Lib/test/test_socketserver.py
++++ b/Lib/test/test_socketserver.py
+@@ -8,6 +8,7 @@
+ import select
+ import signal
+ import socket
++import sys
+ import threading
+ import unittest
+ import socketserver
+@@ -289,6 +290,19 @@ def test_tcpserver_bind_leak(self):
+                 socketserver.TCPServer((HOST, -1),
+                                        socketserver.StreamRequestHandler)
+ 
++    @unittest.skipUnless(sys.platform == 'win32', 'Windows specific')
++    def test_reuse_address_windows(self):
++        # gh-85307: on Windows, SO_REUSEADDR would allow a second server
++        # to bind to a port already in use.
++        class MyServer(socketserver.TCPServer):
++            allow_reuse_address = True
++        with MyServer((HOST, 0), socketserver.StreamRequestHandler) as server:
++            self.assertEqual(server.socket.getsockopt(socket.SOL_SOCKET,
++                                                      socket.SO_REUSEADDR), 0)
++            with self.assertRaises(OSError):
++                MyServer(server.server_address,
++                         socketserver.StreamRequestHandler)
++
+     def test_context_manager(self):
+         with socketserver.TCPServer((HOST, 0),
+                                     socketserver.StreamRequestHandler) as server:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85307.Wq3reA.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85307.Wq3reA.rst
+new file mode 100644
+index 00000000000..1ed1f2b2c4f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85307.Wq3reA.rst
+@@ -0,0 +1,4 @@
++On Windows, :class:`socketserver.TCPServer` no longer sets
++:const:`~socket.SO_REUSEADDR` when :attr:`~socketserver.BaseServer.allow_reuse_address`
++is true (as :class:`http.server.HTTPServer` does), since it allowed binding
++to a port already in use.

@@ -1,0 +1,64 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..0fb8678b79d 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -1809,9 +1809,16 @@ def writedoc(thing, forceload=0):
+ def writedocs(dir, pkgpath='', done=None):
+     """Write out HTML documentation for all modules in a directory tree."""
+     if done is None: done = {}
+-    for importer, modname, ispkg in pkgutil.walk_packages([dir], pkgpath):
+-        writedoc(modname)
+-    return
++    # The modules are imported by name, so the directory must be on sys.path.
++    sys.path.insert(0, dir)
++    try:
++        for importer, modname, ispkg in pkgutil.walk_packages([dir], pkgpath):
++            writedoc(modname)
++    finally:
++        try:
++            sys.path.remove(dir)
++        except ValueError:
++            pass
+ 
+ 
+ def _introdoc():
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..377e7b9bcf7 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -1079,6 +1079,28 @@ def test_html_doc_undecodable_path(self):
+             with open('undecodable_mod.html', encoding='utf-8') as f:
+                 self.assertIn('undecodable_mod', f.read())
+ 
++    def test_writedocs_other_directory(self):
++        # gh-56040: writedocs() works for a directory not on sys.path.
++        with os_helper.temp_cwd() as test_dir:
++            srcdir = os.path.join(test_dir, 'src')
++            pkgdir = os.path.join(srcdir, 'writedocs_pkg')
++            os.makedirs(pkgdir)
++            with open(os.path.join(pkgdir, '__init__.py'), 'w') as f:
++                f.write('"""Package docstring."""\n')
++            with open(os.path.join(pkgdir, 'sub.py'), 'w') as f:
++                f.write('"""Submodule docstring."""\n')
++            with open(os.path.join(srcdir, 'writedocs_mod.py'), 'w') as f:
++                f.write('"""Module docstring."""\n')
++            self.addCleanup(import_helper.unload, 'writedocs_pkg.sub')
++            self.addCleanup(import_helper.unload, 'writedocs_pkg')
++            self.addCleanup(import_helper.unload, 'writedocs_mod')
++            old_path = sys.path[:]
++            with captured_stdout():
++                pydoc.writedocs(srcdir)
++            self.assertEqual(sys.path, old_path)
++            for name in 'writedocs_pkg', 'writedocs_pkg.sub', 'writedocs_mod':
++                self.assertTrue(os.path.exists(name + '.html'), name)
++
+     def test_splitdoc_with_description(self):
+         example_string = "I Am A Doc\n\n\nHere is my description"
+         self.assertEqual(pydoc.splitdoc(example_string),
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56040.pYdOcW.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56040.pYdOcW.rst
+new file mode 100644
+index 00000000000..231e437fa52
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-56040.pYdOcW.rst
+@@ -0,0 +1 @@
++:program:`pydoc` :option:`!-w` now works for a directory which is not the current directory.

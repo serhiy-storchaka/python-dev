@@ -1,0 +1,56 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..833104dd899 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -4005,6 +4005,18 @@ def extractall(self, ar):
+ 
+ 
+ class OtherTests(unittest.TestCase):
++    def test_writestr_invalid_data(self):
++        # gh-134383: no entry is added if the data is not bytes-like.
++        with zipfile.ZipFile(io.BytesIO(), "w") as zipfp:
++            with self.assertRaises(TypeError):
++                zipfp.writestr("x", ())
++            with self.assertRaises(TypeError):
++                zipfp.writestr("y", 42)
++            self.assertEqual(zipfp.namelist(), [])
++            zipfp.writestr("z", array.array('i', [1, 2]))
++            self.assertEqual(zipfp.getinfo("z").file_size,
++                             2 * array.array('i').itemsize)
++
+     def test_open_via_zip_info(self):
+         # Create the ZIP archive
+         with zipfile.ZipFile(TESTFN2, "w", zipfile.ZIP_STORED) as zipfp:
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..f100a167503 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -2597,6 +2597,9 @@ def writestr(self, zinfo_or_arcname, data,
+         the name of the file in the archive."""
+         if isinstance(data, str):
+             data = data.encode("utf-8")
++        elif not isinstance(data, (bytes, bytearray)):
++            # Fail before adding an entry to the archive.
++            data = memoryview(data)
+         if isinstance(zinfo_or_arcname, ZipInfo):
+             zinfo = zinfo_or_arcname
+         else:
+@@ -2616,7 +2619,10 @@ def writestr(self, zinfo_or_arcname, data,
+         if compresslevel is not None:
+             zinfo.compress_level = compresslevel
+ 
+-        zinfo.file_size = len(data)            # Uncompressed size
++        if isinstance(data, memoryview):
++            zinfo.file_size = data.nbytes      # Uncompressed size
++        else:
++            zinfo.file_size = len(data)        # Uncompressed size
+         with self._lock:
+             with self.open(zinfo, mode='w') as dest:
+                 dest.write(data)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-134383.wRtStr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-134383.wRtStr.rst
+new file mode 100644
+index 00000000000..c0d6a83206b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-134383.wRtStr.rst
+@@ -0,0 +1 @@
++Fix :meth:`zipfile.ZipFile.writestr` adding an empty entry to the archive when *data* is not a :term:`bytes-like object`.

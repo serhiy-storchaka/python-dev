@@ -1,0 +1,54 @@
+diff --git a/Lib/socket.py b/Lib/socket.py
+index df99cc04ca8..b04189ac0d0 100644
+--- a/Lib/socket.py
++++ b/Lib/socket.py
+@@ -843,11 +843,15 @@ def getfqdn(name=''):
+         pass
+     else:
+         aliases.insert(0, hostname)
+-        for name in aliases:
+-            if '.' in name:
++        for alias in aliases:
++            if '.' in alias:
++                name = alias
+                 break
+         else:
+-            name = hostname
++            # Keep the original name if it is already qualified (e.g. if
++            # the resolver trims the local domain).
++            if '.' not in name or name in ipaddrs:
++                name = hostname
+     return name
+ 
+ 
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..49e6cd869a0 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -2042,6 +2042,19 @@ def test_getaddrinfo_ipv6_basic(self):
+         )
+         self.assertEqual(sockaddr, ('ff02::1de:c0:face:8d', 1234, 0, 0))
+ 
++    def test_getfqdn_trimmed_hostname(self):
++        # gh-100298: the resolver can return an unqualified hostname.
++        def gethostbyaddr(name):
++            return ('myhost', [], ['192.0.2.1'])
++        with mock.patch('socket.gethostbyaddr', gethostbyaddr):
++            self.assertEqual(socket.getfqdn('myhost.example.org'),
++                             'myhost.example.org')
++            self.assertEqual(socket.getfqdn('myhost'), 'myhost')
++            self.assertEqual(socket.getfqdn('192.0.2.1'), 'myhost')
++        with mock.patch('socket.gethostname', lambda: 'myhost.example.org'), \
++             mock.patch('socket.gethostbyaddr', gethostbyaddr):
++            self.assertEqual(socket.getfqdn(), 'myhost.example.org')
++
+     def test_getfqdn_filter_localhost(self):
+         self.assertEqual(socket.getfqdn(), socket.getfqdn("0.0.0.0"))
+         self.assertEqual(socket.getfqdn(), socket.getfqdn("::"))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100298.Fq3dNm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100298.Fq3dNm.rst
+new file mode 100644
+index 00000000000..03bc123439c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100298.Fq3dNm.rst
+@@ -0,0 +1 @@
++:func:`socket.getfqdn` no longer replaces an already fully qualified host name with an unqualified name returned by the resolver.

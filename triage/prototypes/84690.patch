@@ -1,0 +1,57 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..206b32c8243 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -520,6 +520,22 @@ def test_writestr_permissions(self):
+         for f in get_files(self):
+             self.zip_test_writestr_permissions(f, zipfile.ZIP_STORED)
+ 
++    def test_writestr_keeps_zero_external_attr(self):
++        # gh-84690: zero MS-DOS attributes of a given ZipInfo are preserved.
++        zinfo = zipfile.ZipInfo('a.xml', (2020, 1, 1, 0, 0, 0))
++        zinfo.create_system = 0
++        zinfo.external_attr = 0
++        with zipfile.ZipFile(TESTFN2, "w") as zipfp:
++            zipfp.writestr(zinfo, b'data')
++            with zipfp.open(zipfile.ZipInfo('b.xml'), 'w') as f:
++                f.write(b'data')
++        self.assertEqual(zinfo.external_attr, 0)
++        with zipfile.ZipFile(TESTFN2, "r") as zipfp:
++            self.assertEqual(zipfp.getinfo('a.xml').external_attr, 0)
++            zinfo2 = zipfp.getinfo('b.xml')
++            if zinfo2.create_system == 3:
++                self.assertEqual(zinfo2.external_attr, 0o600 << 16)
++
+     def test_absolute_arcnames(self):
+         with zipfile.ZipFile(TESTFN2, "w", zipfile.ZIP_STORED) as zipfp:
+             zipfp.write(TESTFN, "/absolute")
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..307df093a49 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -2229,6 +2229,7 @@ def open(self, name, mode="r", pwd=None, *, force_zip64=False):
+             zinfo = name
+         elif mode == 'w':
+             zinfo = ZipInfo(name)
++            zinfo.external_attr = 0o600 << 16  # permissions: ?rw-------
+             zinfo.compress_type = self.compression
+             zinfo.compress_level = self.compresslevel
+         else:
+@@ -2335,7 +2336,9 @@ def _open_to_write(self, zinfo, force_zip64=False):
+         if not self._seekable:
+             zinfo.flag_bits |= _MASK_USE_DATA_DESCRIPTOR
+ 
+-        if not zinfo.external_attr:
++        if not zinfo.external_attr and zinfo.create_system == 3:
++            # Unix permissions 0 would make the extracted file inaccessible.
++            # Keep zero attributes for other systems (e.g. MS-DOS).
+             zinfo.external_attr = 0o600 << 16  # permissions: ?rw-------
+ 
+         # Compressed size can be larger than uncompressed size
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-84690.Zr0Atr.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-84690.Zr0Atr.rst
+new file mode 100644
+index 00000000000..9541a8c9e9c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-84690.Zr0Atr.rst
+@@ -0,0 +1 @@
++:meth:`zipfile.ZipFile.writestr` and :meth:`zipfile.ZipFile.open` no longer replace zero external attributes of a :class:`~zipfile.ZipInfo` created on a non-Unix system with Unix permissions.

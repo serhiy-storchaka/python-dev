@@ -1,0 +1,101 @@
+diff --git a/Lib/test/test_webbrowser.py b/Lib/test/test_webbrowser.py
+index 52e06832e6a..b0ce456cef8 100644
+--- a/Lib/test/test_webbrowser.py
++++ b/Lib/test/test_webbrowser.py
+@@ -86,6 +86,24 @@ def test_open(self):
+                    options=[],
+                    arguments=[URL])
+ 
++    def test_open_reaps_process(self):
++        # gh-50243: the browser process should not be left as a zombie.
++        browser = self.browser_class(
++            [sys.executable, '-c', 'import time; time.sleep(0.5)', '%s'])
++        popens = []
++        orig_popen = subprocess.Popen
++        def popen(*args, **kwargs):
++            p = orig_popen(*args, **kwargs)
++            popens.append(p)
++            return p
++        with mock.patch('subprocess.Popen', popen):
++            self.assertTrue(browser.open(URL))
++        p, = popens
++        for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++            if p.returncode is not None:
++                break
++        self.assertEqual(p.returncode, 0)
++
+ 
+ class ChromeCommandTest(CommandTestMixin, unittest.TestCase):
+ 
+diff --git a/Lib/webbrowser.py b/Lib/webbrowser.py
+index 26020844023..8ec05fcfe73 100644
+--- a/Lib/webbrowser.py
++++ b/Lib/webbrowser.py
+@@ -112,6 +112,15 @@ def open_new_tab(url):
+     return open(url, 2)
+ 
+ 
++def _reap_in_background(p):
++    """Wait for a still running browser process in a daemon thread.
++
++    This avoids leaving a zombie process and a ResourceWarning when
++    the process exits later.
++    """
++    threading.Thread(target=p.wait, daemon=True).start()
++
++
+ def _synthesize(browser, *, preferred=False):
+     """Attempt to synthesize a controller based on existing controllers.
+ 
+@@ -215,7 +224,10 @@ def open(self, url, new=0, autoraise=True):
+             else:
+                 p = subprocess.Popen(cmdline, close_fds=True,
+                                      start_new_session=True)
+-            return p.poll() is None
++            if p.poll() is None:
++                _reap_in_background(p)
++                return True
++            return False
+         except OSError:
+             return False
+ 
+@@ -264,9 +276,11 @@ def _invoke(self, args, remote, autoraise, url=None):
+                 # if remote call failed, open() will try direct invocation
+                 return not rc
+             except subprocess.TimeoutExpired:
++                _reap_in_background(p)
+                 return True
+         elif self.background:
+             if p.poll() is None:
++                _reap_in_background(p)
+                 return True
+             else:
+                 return False
+@@ -400,6 +414,7 @@ def open(self, url, new=0, autoraise=True):
+         else:
+             if p.poll() is None:
+                 # Should be running now.
++                _reap_in_background(p)
+                 return True
+ 
+         try:
+@@ -410,7 +425,10 @@ def open(self, url, new=0, autoraise=True):
+         except OSError:
+             return False
+         else:
+-            return p.poll() is None
++            if p.poll() is None:
++                _reap_in_background(p)
++                return True
++            return False
+ 
+ 
+ class Edge(UnixBrowser):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50243.zMb1eR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50243.zMb1eR.rst
+new file mode 100644
+index 00000000000..92b92250eaf
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50243.zMb1eR.rst
+@@ -0,0 +1,2 @@
++The :mod:`webbrowser` module no longer leaves zombie processes and no longer
++emits :exc:`ResourceWarning` for browsers started in the background.

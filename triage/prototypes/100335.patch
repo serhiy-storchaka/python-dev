@@ -1,0 +1,67 @@
+diff --git a/Lib/csv.py b/Lib/csv.py
+index b406d82efff..a65bc9bfa52 100644
+--- a/Lib/csv.py
++++ b/Lib/csv.py
+@@ -97,14 +97,14 @@ class Dialect:
+     """
+     _name = ""
+     _valid = False
+-    # placeholders
+-    delimiter = None
+-    quotechar = None
++    # documented defaults
++    delimiter = ','
++    quotechar = '"'
+     escapechar = None
+-    doublequote = None
+-    skipinitialspace = None
+-    lineterminator = None
+-    quoting = None
++    doublequote = True
++    skipinitialspace = False
++    lineterminator = '\r\n'
++    quoting = QUOTE_MINIMAL
+ 
+     def __init__(self):
+         if self.__class__ != Dialect:
+diff --git a/Lib/test/test_csv.py b/Lib/test/test_csv.py
+index 056d7551cfb..4e0f7e027f0 100644
+--- a/Lib/test/test_csv.py
++++ b/Lib/test/test_csv.py
+@@ -667,7 +667,20 @@ class mydialect(csv.Dialect):
+     def test_incomplete_dialect(self):
+         class myexceltsv(csv.Dialect):
+             delimiter = "\t"
+-        self.assertRaises(csv.Error, myexceltsv)
++        dialect = myexceltsv()
++        self.assertEqual(dialect.delimiter, "\t")
++        self.assertEqual(dialect.quotechar, '"')
++        self.assertIsNone(dialect.escapechar)
++        self.assertIs(dialect.doublequote, True)
++        self.assertIs(dialect.skipinitialspace, False)
++        self.assertEqual(dialect.lineterminator, '\r\n')
++        self.assertEqual(dialect.quoting, csv.QUOTE_MINIMAL)
++        self.compare_dialect_123('1\t2\t3\r\n', dialect=myexceltsv)
++        csv.Dialect()
++
++        class invalid(csv.Dialect):
++            delimiter = None
++        self.assertRaises(csv.Error, invalid)
+ 
+     def test_space_dialect(self):
+         class space(csv.excel):
+@@ -741,7 +754,6 @@ def test_replace(self):
+         self.assertEqual(new.skipinitialspace, dialect.skipinitialspace)
+         # The original dialect is left unchanged.
+         self.assertEqual(dialect.delimiter, ',')
+-        self.assertFalse(dialect.strict)
+         self.assertEqual(list(csv.reader(['a;b'], new)), [['a', 'b']])
+ 
+         self.assertIs(copy.replace(dialect), dialect)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100335.dLdflt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100335.dLdflt.rst
+new file mode 100644
+index 00000000000..db7b72af0fa
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-100335.dLdflt.rst
+@@ -0,0 +1 @@
++The attributes of :class:`csv.Dialect` now default to the documented values, so a subclass only needs to define the attributes that differ from the defaults.

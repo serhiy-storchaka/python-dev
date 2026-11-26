@@ -1,0 +1,54 @@
+diff --git a/Lib/ssl.py b/Lib/ssl.py
+index 49eec9cde0b..7c3dfafa7ef 100644
+--- a/Lib/ssl.py
++++ b/Lib/ssl.py
+@@ -1240,10 +1240,15 @@ def write(self, data):
+     def getpeercert(self, binary_form=False):
+         self._checkClosed()
+         self._check_connected()
++        if self._sslobj is None:
++            raise ValueError("getpeercert on closed or unwrapped SSL socket.")
+         return self._sslobj.getpeercert(binary_form)
+ 
+     @_sslcopydoc
+     def get_verified_chain(self):
++        if self._sslobj is None:
++            raise ValueError("get_verified_chain on closed or unwrapped "
++                             "SSL socket.")
+         chain = self._sslobj.get_verified_chain()
+ 
+         if chain is None:
+@@ -1253,6 +1258,9 @@ def get_verified_chain(self):
+ 
+     @_sslcopydoc
+     def get_unverified_chain(self):
++        if self._sslobj is None:
++            raise ValueError("get_unverified_chain on closed or unwrapped "
++                             "SSL socket.")
+         chain = self._sslobj.get_unverified_chain()
+ 
+         if chain is None:
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..116e42591ae 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -2934,6 +2934,10 @@ def test_connect_fail(self):
+         )""", re.X)
+         self.assertRaisesRegex(ssl.SSLError, regex,
+                                s.connect, self.server_addr)
++        # gh-122962: no AttributeError after a failed handshake.
++        self.assertRaises((ValueError, OSError), s.getpeercert)
++        self.assertRaises(ValueError, s.get_verified_chain)
++        self.assertRaises(ValueError, s.get_unverified_chain)
+ 
+     def test_connect_ex(self):
+         # Issue #11326: check connect_ex() implementation
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-122962.Gp4cWd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-122962.Gp4cWd.rst
+new file mode 100644
+index 00000000000..b3358a4fdfd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-122962.Gp4cWd.rst
+@@ -0,0 +1,3 @@
++:meth:`ssl.SSLSocket.getpeercert`, :meth:`~ssl.SSLSocket.get_verified_chain`
++and :meth:`~ssl.SSLSocket.get_unverified_chain` now raise :exc:`ValueError`
++instead of :exc:`AttributeError` after a failed handshake or unwrap.

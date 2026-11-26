@@ -1,0 +1,64 @@
+diff --git a/Lib/test/test_array.py b/Lib/test/test_array.py
+index 580966589fd..312ef315ad4 100755
+--- a/Lib/test/test_array.py
++++ b/Lib/test/test_array.py
+@@ -574,6 +574,17 @@ def test_fromfile_ioerror(self):
+             f.close()
+             os_helper.unlink(os_helper.TESTFN)
+ 
++    def test_tofile_reentrant_resize(self):
++        # gh-142884: write() must not be able to resize the array.
++        a = array.array(self.typecode, self.example)
++        a *= (2 * 64 * 1024) // (len(a) * a.itemsize) + 1
++        class Writer:
++            def write(self, data):
++                a.clear()
++        self.assertRaises(BufferError, a.tofile, Writer())
++        a.clear()
++        self.assertEqual(len(a), 0)
++
+     def test_filewrite(self):
+         a = array.array(self.typecode, 2*self.example)
+         f = open(os_helper.TESTFN, 'wb')
+diff --git a/Modules/arraymodule.c b/Modules/arraymodule.c
+index 64dacd1b8f1..dcb8aaf5fcc 100644
+--- a/Modules/arraymodule.c
++++ b/Modules/arraymodule.c
+@@ -1783,6 +1783,8 @@ array_array_tofile_impl(arrayobject *self, PyTypeObject *cls, PyObject *f)
+     array_state *state = get_array_state_by_class(cls);
+     assert(state != NULL);
+ 
++    /* Prevent resizing the array by the write() method. */
++    self->ob_exports++;
+     for (i = 0; i < nblocks; i++) {
+         char* ptr = self->ob_item + i*BLOCKSIZE;
+         Py_ssize_t size = BLOCKSIZE;
+@@ -1791,14 +1793,19 @@ array_array_tofile_impl(arrayobject *self, PyTypeObject *cls, PyObject *f)
+         if (i*BLOCKSIZE + size > nbytes)
+             size = nbytes - i*BLOCKSIZE;
+         bytes = PyBytes_FromStringAndSize(ptr, size);
+-        if (bytes == NULL)
++        if (bytes == NULL) {
++            self->ob_exports--;
+             return NULL;
++        }
+         res = PyObject_CallMethodOneArg(f, state->str_write, bytes);
+         Py_DECREF(bytes);
+-        if (res == NULL)
++        if (res == NULL) {
++            self->ob_exports--;
+             return NULL;
++        }
+         Py_DECREF(res); /* drop write result */
+     }
++    self->ob_exports--;
+ 
+   done:
+     Py_RETURN_NONE;
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142884.ToFile.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142884.ToFile.rst
+new file mode 100644
+index 00000000000..4e278e5799d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142884.ToFile.rst
+@@ -0,0 +1 @@
++Fix a crash in :meth:`array.array.tofile` when the ``write()`` method of the file resizes the array. Now :exc:`BufferError` is raised.

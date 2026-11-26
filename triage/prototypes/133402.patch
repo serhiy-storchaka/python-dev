@@ -1,0 +1,51 @@
+diff --git a/Lib/_pyrepl/unix_console.py b/Lib/_pyrepl/unix_console.py
+index 3e15a340135..3aa328554b6 100644
+--- a/Lib/_pyrepl/unix_console.py
++++ b/Lib/_pyrepl/unix_console.py
+@@ -503,10 +503,14 @@ def prepare(self) -> None:
+ 
+         self.__maybe_write_code(self._smkx)
+ 
+-        try:
+-            self.old_sigwinch = signal.signal(signal.SIGWINCH, self.__sigwinch)
+-        except ValueError:
+-            pass
++        # None means that the handler was not installed from Python
++        # and could not be restored: leave it alone.
++        if signal.getsignal(signal.SIGWINCH) is not None:
++            try:
++                self.old_sigwinch = signal.signal(signal.SIGWINCH,
++                                                  self.__sigwinch)
++            except ValueError:
++                pass
+ 
+         self.__enable_bracketed_paste()
+ 
+diff --git a/Lib/test/test_pyrepl/test_unix_console.py b/Lib/test/test_pyrepl/test_unix_console.py
+index dbf7f91696b..9e223ee2f19 100644
+--- a/Lib/test/test_pyrepl/test_unix_console.py
++++ b/Lib/test/test_pyrepl/test_unix_console.py
+@@ -390,6 +390,16 @@ def test_restore_with_invalid_environ_on_macos(self, _os_write):
+             console.prepare()  # needed to call restore()
+             console.restore()  # this should succeed
+ 
++    def test_foreign_sigwinch_handler(self, _os_write):
++        # gh-133402: a SIGWINCH handler which was not installed from Python
++        # (signal.getsignal() returns None) cannot be restored.
++        with (patch("signal.getsignal", return_value=None),
++              patch("signal.signal") as mock_signal):
++            console = unix_console([])
++            console.restore()
++        for call in mock_signal.call_args_list:
++            self.assertNotEqual(call.args[0], signal.SIGWINCH)
++
+     @threading_helper.reap_threads
+     @threading_helper.requires_working_threading()
+     def test_restore_in_thread(self, _os_write):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-06-40-00.gh-issue-133402.Kq7xWm.rst b/Misc/NEWS.d/next/Library/2026-11-26-06-40-00.gh-issue-133402.Kq7xWm.rst
+new file mode 100644
+index 00000000000..7b54bdd910c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-06-40-00.gh-issue-133402.Kq7xWm.rst
+@@ -0,0 +1 @@
++The new :term:`REPL` no longer fails with :exc:`TypeError` if the ``SIGWINCH`` handler was not installed from Python, for example by an embedding application.

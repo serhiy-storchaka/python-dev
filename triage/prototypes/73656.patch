@@ -1,0 +1,28 @@
+diff --git a/Doc/library/ssl.rst b/Doc/library/ssl.rst
+index a1ed46e2b6e..684a629d37e 100644
+--- a/Doc/library/ssl.rst
++++ b/Doc/library/ssl.rst
+@@ -2142,6 +2142,23 @@ to speed up repeated connections from the same clients.
+    :attr:`SSLSocket.context` attribute to a new object of type
+    :class:`SSLContext` representing a certificate chain that matches the server
+    name.
++   The callback should not reconfigure the original :class:`SSLContext`
++   (for example by calling :meth:`~SSLContext.load_cert_chain`), since
++   the context may be shared by other connections, possibly in other
++   threads.  Instead, create one :class:`SSLContext` per certificate chain
++   in advance and assign the matching one to :attr:`SSLSocket.context`::
++
++      contexts = {}
++      for name, certfile, keyfile in certificates:
++          ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
++          ctx.load_cert_chain(certfile, keyfile)
++          contexts[name] = ctx
++
++      def sni_callback(sslsocket, server_name, context):
++          if server_name in contexts:
++              sslsocket.context = contexts[server_name]
++
++      default_context.sni_callback = sni_callback
+ 
+    If the callback assigns a new context to :attr:`SSLSocket.context`, any
+    further ClientHello message on the same connection (for example after a

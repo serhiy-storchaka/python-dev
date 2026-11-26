@@ -1,0 +1,673 @@
+<title>CPython Issue Triage: Open feature requests — ssl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — ssl</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="ssl">ssl (29)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (27)</option><option value="performance">performance (1)</option><option value="security">security (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">29</span></h2><details class="t" id="gh-129216" data-s="#129216 allow to load ssl certfile and keyfile from a file-like object type-feature extension-modules topic-ssl  ssl feature rfe-open (not implemented; gpshead supports accepting cert/key data as str/bytes, e.g. `certdata`/`keydata` like `load_verify_locations(cadata=)`, but not file-like objects or password callbacks; medium-size c change, earlier attempt #2449 for #60691 was abandoned)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129216</span><span class="yr">2025</span><span class="ti">Allow to load SSL certfile and keyfile from a file-like object</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (not implemented; gpshead supports accepting cert/key data as str/bytes, e.g. <code>certdata</code>/<code>keydata</code> like <code>load_verify_locations(cadata=)</code>, but not file…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129216">Open issue #129216</a> · opened 2025-01-23 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; gpshead supports accepting cert/key data as str/bytes, e.g. <code>certdata</code>/<code>keydata</code> like <code>load_verify_locations(cadata=)</code>, but not file-like objects or password callbacks; medium-size C change, earlier attempt <a class="h" href="https://github.com/python/cpython/issues/2449">#2449</a> for <a class="h" href="https://github.com/python/cpython/issues/60691">#60691</a> was abandoned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLContext_load_cert_chain_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>load_cert_chain(certfile, keyfile=None, password=None)</code> only)
+</li>
+<li><span class="k">Cause</span> n/a (feature)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Per the maintainer's comment, the acceptable scope is str/bytes in-memory cert/key data (mirroring <code>cadata</code>), not file-like objects; retitle accordingly and keep open for a PR (prior art: <a class="h" href="https://github.com/python/cpython/issues/2449">#2449</a> for <a class="h" href="https://github.com/python/cpython/issues/60691">#60691</a>).
+</li></ul></div></details><details class="t" id="gh-123954" data-s="#123954 inefficient ssl.sslwantreaderror exception slows down very common use-case type-bug performance extension-modules topic-ssl  ssl performance rfe-open (still relevant: every sslwantreaderror/sslwantwriteerror still builds a full formatted message and sets library/reason attributes; a fast path for the want-read/want-write case is small-to-medium work, see gpshead&#x27;s suggestion)" data-a="ssl" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#123954</span><span class="yr">2024</span><span class="ti">Inefficient ssl.SSLWantReadError exception slows down very common use-case</span><span class="bd"></span><span class="vd"><span class="ty">performance · ssl</span> RFE-OPEN (still relevant: every SSLWantReadError/SSLWantWriteError still builds a full formatted message and sets library/reason attributes; a fast path for th…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/123954">Open issue #123954</a> · opened 2024-09-11 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: every SSLWantReadError/SSLWantWriteError still builds a full formatted message and sets library/reason attributes; a fast path for the want-read/want-write case is small-to-medium work, see gpshead's suggestion)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:fill_and_set_sslerror
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c:fill_and_set_sslerror formats "[lib: reason] errstr (_ssl.c:N)" with PyUnicodeWriter and does several PyObject_SetAttr calls for every error, including the routine non-blocking want-read case. Since <a class="h" href="https://github.com/python/cpython/issues/127257">gh-127257</a> (<a class="h" href="https://github.com/python/cpython/commit/802556abfa0">802556abfa</a>) it uses PyUnicodeWriter, but the work per exception is unchanged in substance.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128391">#128391</a> closed (proposal, not merged)
+</li>
+<li><span class="k">Prototype</span> none (design choice: singleton/pre-set class attributes vs. lazy message needs agreement)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (performance) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main. A fast path for <code>SSL_ERROR_WANT_READ</code>/<code>WANT_WRITE</code> (pre-set <code>library</code>/<code>reason</code> = None on the class, constant message, no <code>(_ssl.c:N)</code> formatting) as suggested by gpshead seems the most viable approach; alternatively callers can check <code>incoming.pending</code>/<code>SSLObject.pending()</code> first.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128391">PR #128391</a> closed: gh-123954: proposal for improving logic for setting SSL exceptions</li></ul></div></details><details class="t" id="gh-118557" data-s="#118557 support loading keys and certificates as variables (bytes) in particular in the load_cert_chain function type-feature  ssl feature rfe-open (still relevant: `load_cert_chain()` only accepts paths on main; gpshead suggested in #129216 accepting str/bytes data like `load_verify_locations(cadata=)`; moderate c work)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118557</span><span class="yr">2024</span><span class="ti">Support loading keys and certificates as variables (bytes) in particular in the load_cert_chain function</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still relevant: <code>load_cert_chain()</code> only accepts paths on main; gpshead suggested in <a class="h" href="#gh-129216">#129216</a> accepting str/bytes data like `load_verify_locations(cad…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118557">Open issue #118557</a> · opened 2024-05-03 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>load_cert_chain()</code> only accepts paths on main; gpshead suggested in <a class="h" href="#gh-129216">#129216</a> accepting str/bytes data like <code>load_verify_locations(cadata=)</code>; moderate C work)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLContext_load_cert_chain_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no certdata/keydata parameter)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> 1 counted, none listed in the cache
+</li>
+<li><span class="k">Prototype</span> none (feature, needs API design)
+</li>
+<li><span class="k">Labels</span> +topic-SSL +extension-modules +3.16
+</li>
+<li><span class="k">Suggested action</span> Same request as <a class="h" href="#gh-129216">#129216</a> (and the old <a class="h" href="https://github.com/python/cpython/issues/60691">gh-60691</a> / <a href="https://github.com/python/cpython/pull/2449">PR <a class="h" href="https://github.com/python/cpython/issues/2449">#2449</a></a>, which was rejected over the in-memory-key concern). The discussion in <a class="h" href="#gh-129216">#129216</a> favours plain str/bytes <code>certdata</code>/<code>keydata</code> arguments; consider closing one of the two as a duplicate of the other to keep the discussion in one place.
+</li></ul></div></details><details class="t" id="gh-116971" data-s="#116971 allow load_cert_chain to load cert from token type-feature  ssl feature rfe-open (still not implemented: `load_cert_chain` only accepts file paths, no engine/ossl_store/provider uri support on main; non-trivial api design — engine is deprecated in openssl 3, so it would need an ossl_store/provider-based api — needs discussion on discourse and ssl maintainers&#x27; buy-in)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116971</span><span class="yr">2024</span><span class="ti">Allow load_cert_chain to load cert from token</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still not implemented: <code>load_cert_chain</code> only accepts file paths, no ENGINE/OSSL_STORE/provider URI support on main; non-trivial API design — ENGINE …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116971">Open issue #116971</a> · opened 2024-03-18 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: <code>load_cert_chain</code> only accepts file paths, no ENGINE/OSSL_STORE/provider URI support on main; non-trivial API design — ENGINE is deprecated in OpenSSL 3, so it would need an OSSL_STORE/provider-based API — needs discussion on Discourse and ssl maintainers' buy-in)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLContext_load_cert_chain_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> +topic-SSL +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>SSLContext.load_cert_chain()</code> still only loads PEM files. Supporting PKCS#11 tokens would mean exposing OpenSSL 3 <code>OSSL_STORE</code>/provider URIs (not the deprecated ENGINE API), which needs a design discussion on Discourse first; third-party wrappers (e.g. pyOpenSSL) are the workaround meanwhile.
+</li></ul></div></details><details class="t" id="gh-94598" data-s="#94598 [ssl] remove deprecated protocols, op_no_tls/ssl, and support for tls &lt; 1.2 type-feature stdlib topic-ssl 3.13  ssl feature rfe-open (nothing removed yet: main still has protocol_tls/sslv23/tlsv1/tlsv1_1/tlsv1_2, all op_no_ssl*/op_no_tls*, and sslcontext() without protocol only warns; needs a removal decision/schedule, e.g. via pep 387 deprecation period which has long passed)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94598</span><span class="yr">2022</span><span class="ti">[ssl] Remove deprecated protocols, OP_NO_TLS/SSL, and support for TLS &lt; 1.2</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (nothing removed yet: main still has PROTOCOL_TLS/SSLv23/TLSv1/TLSv1_1/TLSv1_2, all OP_NO_SSL*/OP_NO_TLS*, and SSLContext() without protocol only warn…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94598">Open issue #94598</a> · opened 2022-07-06 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (nothing removed yet: main still has PROTOCOL_TLS/SSLv23/TLSv1/TLSv1_1/TLSv1_2, all OP_NO_SSL*/OP_NO_TLS*, and SSLContext() without protocol only warns; needs a removal decision/schedule, e.g. via PEP 387 deprecation period which has long passed)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py, Modules/_ssl.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (3.16.0a2+, OpenSSL 3.5.5)
+</li>
+<li><span class="k">Cause</span> deprecated since 3.6/3.10, never removed (<a href="https://github.com/python/cpython/pull/94599">PR <a class="h" href="https://github.com/python/cpython/issues/94599">#94599</a></a> closed unmerged)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/94599">#94599</a> closed: unmerged; would need rebasing/redoing
+</li>
+<li><span class="k">Prototype</span> none (large removal, API change)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> The deprecated <code>PROTOCOL_*</code> constants, <code>OP_NO_SSL*</code>/<code>OP_NO_TLS*</code> options and <code>SSLContext()</code> without a protocol argument are all still present on main (3.16), only emitting <code>DeprecationWarning</code>. The deprecation period has long expired; this needs a new PR (the previous <a class="h" href="https://github.com/python/cpython/issues/94599">#94599</a> was closed) if removal is still wanted.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/94599">PR #94599</a> closed: gh-94598: Remove deprecated ssl modules features</li></ul></div></details><details class="t" id="gh-91826" data-s="#91826 enable tls certificate validation by default for smtp/imap/ftp/pop/nntp protocols type-feature type-security stdlib topic-email topic-ssl  ssl security rfe-open (still relevant: `_create_stdlib_context = _create_unverified_context` on main; a core dev asked for a pep, and changing the default with opt-outs needs a pep/discourse decision)" data-a="ssl" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91826</span><span class="yr">2022</span><span class="ti">Enable TLS certificate validation by default for SMTP/IMAP/FTP/POP/NNTP protocols</span><span class="bd"></span><span class="vd"><span class="ty">security · ssl</span> RFE-OPEN (still relevant: <code>_create_stdlib_context = _create_unverified_context</code> on main; a core dev asked for a PEP, and changing the default with opt-outs nee…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91826">Open issue #91826</a> · opened 2022-04-22 · <span class="lbl">type-feature</span> <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">topic-email</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>_create_stdlib_context = _create_unverified_context</code> on main; a core dev asked for a PEP, and changing the default with opt-outs needs a PEP/Discourse decision)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:_create_stdlib_context (used by smtplib, imaplib, poplib, ftplib)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/ssl.py line 815; smtplib/imaplib/poplib/ftplib still call <code>ssl._create_stdlib_context()</code> when no context is given)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py: the stdlib clients other than http use an unverified context by default (PEP 476 covered only HTTP).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/91875">#91875</a> closed (unmerged implementation); <a class="h" href="https://github.com/python/cpython/issues/92024">#92024</a> closed (unrelated mailcap docs); <a class="h" href="https://github.com/python/cpython/issues/152778">#152778</a> merged (documents that imaplib does not verify certificates, docs only); <a class="h" href="https://github.com/python/cpython/issues/154712">#154712</a> closed (the same docs for smtplib/poplib/ftplib, not merged)
+</li>
+<li><span class="k">Prototype</span> none (needs a PEP-level decision)
+</li>
+<li><span class="k">Labels</span> ok (nntplib was removed in 3.13 by PEP 594, so it is out of scope now)
+</li>
+<li><span class="k">Suggested action</span> Still unverified by default on main. The next step is the PEP suggested in the thread, plus the follow-up raised in 2026: a verifying default should match <code>create_default_context()</code> flags (<code>VERIFY_X509_STRICT</code>/<code>PARTIAL_CHAIN</code>). Meanwhile, the docs PR for smtplib/poplib/ftplib (like the merged imaplib one) could be revived.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/91875">PR #91875</a> closed: gh-91826: Enable cert and hostname verification for stdlib</li><li><a href="https://github.com/python/cpython/pull/92024">PR #92024</a> closed: gh-68966: Document mailcap shell injection vulnerability</li><li><a href="https://github.com/python/cpython/pull/152778">PR #152778</a> merged: gh-72507: Document that imaplib does not verify TLS certificates by default</li><li><a href="https://github.com/python/cpython/pull/154712">PR #154712</a> closed: gh-91826: Document that smtplib/poplib/ftplib TLS defaults do not verify certs</li></ul></div></details><details class="t" id="gh-91763" data-s="#91763 alpn values are not limited to ascii type-bug topic-ssl  ssl feature rfe-open (still ascii-only on main: `set_alpn_protocols([b&#x27;h2&#x27;])` raises typeerror and non-ascii str raises unicodeencodeerror; accepting bytes is small and easy, but returning bytes from `selected_alpn_protocol()` needs an api decision, e.g. a separate method)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91763</span><span class="yr">2022</span><span class="ti">ALPN values are not limited to ASCII</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still ASCII-only on main: <code>set_alpn_protocols([b'h2'])</code> raises TypeError and non-ASCII str raises UnicodeEncodeError; accepting bytes is small and ea…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91763">Open issue #91763</a> · opened 2022-04-20 · <span class="lbl">type-bug</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still ASCII-only on main: <code>set_alpn_protocols([b'h2'])</code> raises TypeError and non-ASCII str raises UnicodeEncodeError; accepting bytes is small and easy, but returning bytes from <code>selected_alpn_protocol()</code> needs an API decision, e.g. a separate method)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py _encode_alpn_protocol_list, Modules/_ssl.c selected_alpn_protocol
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> <code>_encode_alpn_protocol_list()</code> does <code>bytes(protocol, 'ascii')</code>; <code>_ssl._SSLSocket.selected_alpn_protocol()</code> returns <code>PyUnicode_FromStringAndSize()</code> (UTF-8). Docs say "list of ASCII strings".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API design for the return side)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case on main. Accepting <code>bytes</code> items in <code>set_alpn_protocols()</code> is easy; for the selected protocol we would need a bytes-returning variant (or latin-1 decoding, as OpenJDK did). An ssl maintainer should pick one.
+</li></ul></div></details><details class="t" id="gh-90935" data-s="#90935 add ssl.cert_required_no_verify as possible value for ssl.sslcontext.verify_mode type-feature 3.11 topic-ssl  ssl feature rfe-open (still only cert_none/optional/required on main; small to implement via a verify callback that accepts any cert with ssl_verify_fail_if_no_peer_cert, but security-sensitive api: needs maintainer agreement / discourse; related bpo-31242 custom verify callback)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90935</span><span class="yr">2022</span><span class="ti">Add ssl.CERT_REQUIRED_NO_VERIFY as possible value for ssl.SSLContext.verify_mode</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still only CERT_NONE/OPTIONAL/REQUIRED on main; small to implement via a verify callback that accepts any cert with SSL_VERIFY_FAIL_IF_NO_PEER_CERT, …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90935">Open issue #90935</a> · opened 2022-02-17 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still only CERT_NONE/OPTIONAL/REQUIRED on main; small to implement via a verify callback that accepts any cert with SSL_VERIFY_FAIL_IF_NO_PEER_CERT, but security-sensitive API: needs maintainer agreement / Discourse; related <a href="https://bugs.python.org/issue31242">bpo-31242</a> custom verify callback)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c _set_verify_mode / _ssl_verify_callback
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported. A <code>CERT_REQUIRED_NO_VERIFY</code> (and <code>CERT_OPTIONAL_NO_VERIFY</code>) mode is small in C, but it needs agreement from the ssl maintainers on the API (vs. a general verify callback, <a href="https://bugs.python.org/issue31242">bpo-31242</a>).
+</li></ul></div></details><details class="t" id="gh-88946" data-s="#88946 ssl needs client ocsp stapling type-feature topic-ssl  ssl feature rfe-open (still no ocsp/status_request api in ssl on main; non-trivial, needs api design; note that server-side validation of a client-stapled ocsp response is rarely supported by tls stacks — needs discussion)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88946</span><span class="yr">2021</span><span class="ti">SSL needs client OCSP stapling</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still no OCSP/status_request API in ssl on main; non-trivial, needs API design; note that server-side validation of a client-stapled OCSP response is…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88946">Open issue #88946</a> · opened 2021-07-30 · <span class="lbl">type-feature</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still no OCSP/status_request API in ssl on main; non-trivial, needs API design; note that server-side validation of a client-stapled OCSP response is rarely supported by TLS stacks — needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (no <code>ocsp</code>/<code>stapl</code> attributes on SSLContext/SSLSocket)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> No OCSP stapling support exists yet in <code>ssl</code>. A concrete API proposal (and use cases) should be discussed on Discourse first.
+</li></ul></div></details><details class="t" id="gh-88068" data-s="#88068 ssl module: add getter for ssl_ctx* and ssl* type-feature 3.11 3.10 (eol) topic-ssl openssl 3 (todo) ssl feature rfe-open (not implemented, no capsule or address getter in main; design disputed (security, finding the right libssl), needs discussion)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88068</span><span class="yr">2021</span><span class="ti">ssl module: add getter for SSL_CTX* and SSL*</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (not implemented, no capsule or address getter in main; design disputed (security, finding the right libssl), needs discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88068">Open issue #88068</a> · opened 2021-04-21 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-SSL</span> · projects: OpenSSL 3 (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented, no capsule or address getter in main; design disputed (security, finding the right libssl), needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no PyCapsule/address getter in main's _ssl.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, design unresolved)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. The discussion raised unresolved concerns: exposing raw pointers, and loading the right libssl portably for ctypes/cffi. A capsule-based C-level API might work. Needs a concrete design (Discourse) before work starts. Otherwise it could be closed as not planned, since the assignee is inactive.
+</li></ul></div></details><details class="t" id="gh-84486" data-s="#84486 enhancement request for sslcontext - flag to handle trailing dot in hostname type-feature topic-ssl 3.13  ssl feature rfe-open (still the case: `server_hostname=&#x27;localhost.&#x27;` fails with &quot;hostname mismatch&quot;; the ssl maintainer wants to expose an openssl verify flag rather than do custom matching, and openssl has no such flag (openssl/openssl#11560); low priority, the application can strip the dot)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84486</span><span class="yr">2020</span><span class="ti">Enhancement request for SSLContext - flag to handle trailing dot in hostname</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still the case: <code>server_hostname='localhost.'</code> fails with "Hostname mismatch"; the ssl maintainer wants to expose an OpenSSL verify flag rather than …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84486">Open issue #84486</a> · opened 2020-04-16 · <span class="lbl">type-feature</span> <span class="lbl">topic-SSL</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still the case: <code>server_hostname='localhost.'</code> fails with "Hostname mismatch"; the ssl maintainer wants to expose an OpenSSL verify flag rather than do custom matching, and OpenSSL has no such flag (openssl/openssl#11560); low priority, the application can strip the dot)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl_configure_hostname
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (OpenSSL 3.5.5): "localhost" OK, "localhost." CERTIFICATE_VERIFY_FAILED
+</li>
+<li><span class="k">Cause</span> OpenSSL's X509_VERIFY_PARAM_set1_host/X509_check_host does not ignore a trailing dot; CPython passes server_hostname unchanged.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, blocked on OpenSSL)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still blocked on OpenSSL: there is no host-check flag that ignores a trailing dot (openssl/openssl#11560). Until there is, applications should strip the trailing dot before passing <code>server_hostname</code>. Consider closing as not planned unless OpenSSL adds the flag.
+</li></ul></div></details><details class="t" id="gh-84292" data-s="#84292 introspect ssl context: read alpn and npn protocols extension-modules 3.9 (eol)  ssl feature rfe-open (no getter for the configured alpn list on main; npn is deprecated so only alpn is relevant; small/easy: store the list in sslcontext or add get_alpn_protocols())" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84292</span><span class="yr">2020</span><span class="ti">Introspect ssl context: read ALPN and NPN protocols</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (no getter for the configured ALPN list on main; NPN is deprecated so only ALPN is relevant; small/easy: store the list in SSLContext or add get_alpn_…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84292">Open issue #84292</a> · opened 2020-03-30 · <span class="lbl">extension-modules</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no getter for the configured ALPN list on main; NPN is deprecated so only ALPN is relevant; small/easy: store the list in SSLContext or add get_alpn_protocols())</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_SSLContext._set_alpn_protocols
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/ssl.py, Modules/_ssl.c)
+</li>
+<li><span class="k">Cause</span> SSLContext.set_alpn_protocols() encodes the list and passes it to C; the context keeps the wire-format bytes (self-&gt;alpn_protocols) but exposes no accessor.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16 +type-feature +stdlib
+</li>
+<li><span class="k">Suggested action</span> Still not possible on main. A small <code>SSLContext.get_alpn_protocols()</code> (decoding the stored list) seems reasonable; NPN is deprecated and should not get new API. PR welcome.
+</li></ul></div></details><details class="t" id="gh-82133" data-s="#82133 add support for export_keying_material to ssl library type-feature 3.10 (eol) topic-ssl  ssl feature rfe-open (still missing in main; small, well-defined binding of `ssl_export_keying_material` (rfc 5705/8446), needed by rfc 8915 nts and other protocols; needs a core dev willing to review)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82133</span><span class="yr">2019</span><span class="ti">Add support for export_keying_material to SSL library</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still missing in main; small, well-defined binding of <code>SSL_export_keying_material</code> (RFC 5705/8446), needed by RFC 8915 NTS and other protocols; needs…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82133">Open issue #82133</a> · opened 2019-08-26 · <span class="lbl">type-feature</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still missing in main; small, well-defined binding of <code>SSL_export_keying_material</code> (RFC 5705/8446), needed by RFC 8915 NTS and other protocols; needs a core dev willing to review)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (SSLSocket/SSLObject)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no export_keying_material in Modules/_ssl.c or Lib/ssl.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/25255">#25255</a> open: still relevant, needs a rebase and a reviewer
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. 3.15 accepted several new thin OpenSSL bindings (<code>set_ciphersuites</code>, <code>set_groups</code>, sigalgs), so this narrowly scoped one (RFC 5705, used by NTS) seems to fit too; <a href="https://github.com/python/cpython/pull/25255">PR <a class="h" href="https://github.com/python/cpython/issues/25255">#25255</a></a> needs a rebase and a reviewer.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/25255">PR #25255</a> open: gh-82133: SSL: add support for export_keying_material</li></ul></div></details><details class="t" id="gh-81229" data-s="#81229 ssl module: quic support for http/3 type-feature extension-modules topic-ssl openssl 3 (todo) ssl feature rfe-open (still relevant: openssl 3.2 has client and 3.5 server quic apis, but no quic code in _ssl.c; large new api, needs design discussion on discourse, maybe a pep)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81229</span><span class="yr">2019</span><span class="ti">ssl module: QUIC support for HTTP/3</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still relevant: OpenSSL 3.2 has client and 3.5 server QUIC APIs, but no QUIC code in _ssl.c; large new API, needs design discussion on Discourse, may…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81229">Open issue #81229</a> · opened 2019-05-25 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span> · projects: OpenSSL 3 (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: OpenSSL 3.2 has client and 3.5 server QUIC APIs, but no QUIC code in _ssl.c; large new API, needs design discussion on Discourse, maybe a PEP)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no QUIC references in main's Modules/_ssl.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> OpenSSL now ships a QUIC API (client in 3.2, server in 3.5), so the original blocker is gone, but exposing it is a large new API (a QUIC-specific object rather than SSLSocket, plus asyncio integration). A design proposal on Discourse is needed; third-party stacks such as aioquic cover the need meanwhile.
+</li></ul></div></details><details class="t" id="gh-76540" data-s="#76540 add getters for all sslcontext internal configuration type-feature 3.8 (eol) topic-ssl  ssl feature rfe-open (partly covered: `sni_callback`, `get_ciphers()`, `minimum_version`/`maximum_version`, `options`, `verify_*`, `get_ca_certs()`, `security_level`, `get_groups()` (available groups, 3.15) are readable; still no getters for alpn protocols, the configured groups/curve, sigalgs, or the loaded cert chain/key. open-ended; needs a concrete list)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76540</span><span class="yr">2017</span><span class="ti">Add getters for all SSLContext internal configuration</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (partly covered: <code>sni_callback</code>, <code>get_ciphers()</code>, <code>minimum_version</code>/<code>maximum_version</code>, <code>options</code>, <code>verify_*</code>, <code>get_ca_certs()</code>, <code>security_level</code>, `get…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76540">Open issue #76540</a> · opened 2017-12-18 · <span class="lbl">type-feature</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (partly covered: <code>sni_callback</code>, <code>get_ciphers()</code>, <code>minimum_version</code>/<code>maximum_version</code>, <code>options</code>, <code>verify_*</code>, <code>get_ca_certs()</code>, <code>security_level</code>, <code>get_groups()</code> (available groups, 3.15) are readable; still no getters for ALPN protocols, the configured groups/curve, sigalgs, or the loaded cert chain/key. Open-ended; needs a concrete list)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py, Modules/_ssl.c (SSLContext)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Several getters exist now, but the original goal (fully round-tripping an <code>SSLContext</code> into another TLS library) is still not possible, e.g. ALPN protocols and the certificate/key. Suggest narrowing this to concrete getters (ALPN first: the list could be kept on the Python side) or closing as not planned.
+</li></ul></div></details><details class="t" id="gh-76073" data-s="#76073 ssl.get_server_certificate should allow specifying certificate / key type type-feature 3.8 (eol) topic-ssl  ssl feature rfe-open (key-type selection became possible in 3.15 via `sslcontext.set_server_sigalgs()` (6401823db3f, gh-pr 138269), tls 1.3 included; only the `get_server_certificate()` convenience parameter (`context=`/`sigalgs=`) is missing; small/easy)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76073</span><span class="yr">2017</span><span class="ti">ssl.get_server_certificate should allow specifying certificate / key type</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (key-type selection became possible in 3.15 via <code>SSLContext.set_server_sigalgs()</code> (<a class="h" href="https://github.com/python/cpython/commit/6401823db3f">6401823db3</a>, <a href="https://github.com/python/cpython/pull/138269">PR <a class="h" href="https://github.com/python/cpython/issues/138269">#138269</a></a>), TLS 1.3 included; only the `get_server_…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76073">Open issue #76073</a> · opened 2017-10-29 · <span class="lbl">type-feature</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (key-type selection became possible in 3.15 via <code>SSLContext.set_server_sigalgs()</code> (<a class="h" href="https://github.com/python/cpython/commit/6401823db3f">6401823db3</a>, <a href="https://github.com/python/cpython/pull/138269">PR <a class="h" href="https://github.com/python/cpython/issues/138269">#138269</a></a>), TLS 1.3 included; only the <code>get_server_certificate()</code> convenience parameter (<code>context=</code>/<code>sigalgs=</code>) is missing; small/easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:get_server_certificate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15: a local server with both RSA and ECDSA certificates; a client context with <code>set_server_sigalgs('ECDSA+SHA384')</code> or <code>('rsa_pss_rsae_sha256')</code> gets the matching certificate through <code>getpeercert(True)</code> with TLS 1.2 and 1.3. 3.14 has no <code>set_server_sigalgs</code>.
+</li>
+<li><span class="k">Cause</span> <code>get_server_certificate()</code> builds its own context and accepts no context/sigalgs argument.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API choice)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Since 3.15 you can choose the certificate type with <code>ctx.set_server_sigalgs("ECDSA+SHA256")</code> (or an RSA sigalg) and read it with <code>getpeercert(binary_form=True)</code>. This works with TLS 1.3 too, which was the blocker in 2017. What is left is a small API addition to <code>get_server_certificate()</code> (e.g. a <code>context</code> parameter); otherwise close as completed with this recipe.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-62816">#62816</a> (ssl.get_server_certificate options)
+</li></ul></div></details><details class="t" id="gh-75425" data-s="#75425 add sslcontext.set_verify_callback() type-feature 3.11 topic-ssl  ssl feature rfe-open (still relevant and often requested; needs x509_store_ctx/x509 wrappers and api design, not small)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75425</span><span class="yr">2017</span><span class="ti">Add SSLContext.set_verify_callback()</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still relevant and often requested; needs X509_STORE_CTX/X509 wrappers and API design, not small)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75425">Open issue #75425</a> · opened 2017-08-20 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant and often requested; needs X509_STORE_CTX/X509 wrappers and API design, not small)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (<code>SSL_CTX_set_verify</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): <code>_ssl</code> now installs its own internal <code>_ssl_verify_callback</code> (distrusted SPKI check) but exposes no Python-level callback.
+</li>
+<li><span class="k">Cause</span> n/a (missing feature)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/31391">#31391</a> (bpo-era proof of concept, not merged; would conflict with the new internal verify callback)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Note that <code>_ssl</code> now uses its own verify callback (<code>_ssl_verify_callback</code>, the distrusted-SPKI check), so a user callback would have to chain with it. Needs an API design (probably on Discourse) before a PR.
+</li></ul></div></details><details class="t" id="gh-74710" data-s="#74710 expose scts on tls connections type-feature 3.8 (eol) topic-ssl  ssl feature rfe-open (still not implemented: no `ssl_ctx_enable_ct`/`ssl_ctx_set_ctlog_list_file`/sct accessors; needs design and a ct log-list source, medium/large)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74710</span><span class="yr">2017</span><span class="ti">Expose SCTs on TLS connections</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still not implemented: no <code>SSL_CTX_enable_ct</code>/<code>SSL_CTX_set_ctlog_list_file</code>/SCT accessors; needs design and a CT log-list source, medium/large)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74710">Open issue #74710</a> · opened 2017-05-31 · <span class="lbl">type-feature</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: no <code>SSL_CTX_enable_ct</code>/<code>SSL_CTX_set_ctlog_list_file</code>/SCT accessors; needs design and a CT log-list source, medium/large)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a (missing feature)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Certificate Transparency support is still absent from <code>ssl</code>. As noted in 2018, it needs wrappers for SCCT policy objects and a CT log list that distros do not ship. Keep open as a feature for whoever wants to own it, or close as not planned if there is no interest.
+</li></ul></div></details><details class="t" id="gh-73996" data-s="#73996 rename ssl.purpose.{client,server}_auth stdlib  ssl feature rfe-open (purpose still exists unchanged and is the main argument of create_default_context(); the planned deprecation in favour of protocol_tls_clienserver never happened; needs discussion, low value)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73996</span><span class="yr">2017</span><span class="ti">Rename ssl.Purpose.{CLIENT,SERVER}_AUTH</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (Purpose still exists unchanged and is the main argument of create_default_context(); the planned deprecation in favour of PROTOCOL_TLS_CLIENSERVER ne…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73996">Open issue #73996</a> · opened 2017-03-14 · <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (Purpose still exists unchanged and is the main argument of create_default_context(); the planned deprecation in favour of PROTOCOL_TLS_CLIENSERVER never happened; needs discussion, low value)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:Purpose
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py: Purpose enum (SERVER_AUTH/CLIENT_AUTH OIDs) still used by create_default_context() and load_default_certs().
+</li>
+<li><span class="k">Linked PRs</span> none listed in the cache
+</li>
+<li><span class="k">Prototype</span> none (feature, API naming)
+</li>
+<li><span class="k">Labels</span> +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> PROTOCOL_TLS_CLIENPROTOCOL_TLS_SERVER (3.6) cover the "which side" part, but <code>create_default_context(purpose=...)</code> still uses <code>Purpose.SERVER_AUTH</code>/<code>CLIENT_AUTH</code>. Adding aliases would mean two names for every user to learn; suggest closing as not planned unless someone wants to pursue documentation-only clarification.
+</li></ul></div></details><details class="t" id="gh-73599" data-s="#73599 ssl.sslsocket.unwrap() is not flexible enough type-bug 3.8 (eol) topic-ssl  ssl feature rfe-open (still relevant: no `wait_for_peer` option and no public shutdown-state getter; small c+python api addition, needs an owner/agreement on the api)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73599</span><span class="yr">2017</span><span class="ti">ssl.SSLSocket.unwrap() is not flexible enough</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still relevant: no <code>wait_for_peer</code> option and no public shutdown-state getter; small C+Python API addition, needs an owner/agreement on the API)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73599">Open issue #73599</a> · opened 2017-02-01 · <span class="lbl">type-bug</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: no <code>wait_for_peer</code> option and no public shutdown-state getter; small C+Python API addition, needs an owner/agreement on the API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLSocket_shutdown_impl, SSLSocket.unwrap()/SSLObject.unwrap()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>shutdown()</code> always does a bidirectional shutdown: after the first <code>SSL_shutdown()</code> returns 0 it calls it again and, on a blocking socket, waits for the peer's close_notify. Workarounds today: non-blocking socket / <code>SSLObject</code> (ignore the <code>SSLWantReadError</code> after close_notify is sent). <code>SSL_get_shutdown()</code> is not exposed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. A <code>unwrap(wait_for_peer=True)</code> keyword (or exposing <code>SSL_get_shutdown()</code> flags) would be a small addition; relabel as a feature for 3.16 and wait for a contributor.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-ssl.html#gh-76400">#76400</a>, <a class="h" href="bugs-ssl.html#gh-76456">#76456</a>, <a class="h" href="bugs-ssl.html#gh-74622">#74622</a>, <a class="h" href="features-asyncio.html#gh-86366">#86366</a> (ssl unwrap/shutdown)
+</li></ul></div></details><details class="t" id="gh-72881" data-s="#72881 add ssl_ctx_set_client_cert_engine type-feature extension-modules topic-ssl  ssl feature rfe-open (no engine/provider support for client keys; the requested engine api is deprecated since openssl 3.0, so a modern design should use providers/ossl_store, e.g. key uris like `pkcs11:` in `load_cert_chain()`; needs design and an ssl maintainer)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72881</span><span class="yr">2016</span><span class="ti">Add SSL_CTX_set_client_cert_engine</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (no engine/provider support for client keys; the requested ENGINE API is deprecated since OpenSSL 3.0, so a modern design should use providers/OSSL_ST…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72881">Open issue #72881</a> · opened 2016-11-15 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no engine/provider support for client keys; the requested ENGINE API is deprecated since OpenSSL 3.0, so a modern design should use providers/OSSL_STORE, e.g. key URIs like <code>pkcs11:</code> in <code>load_cert_chain()</code>; needs design and an ssl maintainer)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (SSLContext.load_cert_chain)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no ENGINE_, OSSL_PROVIDER or OSSL_STORE use in Modules/_ssl.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>SSL_CTX_set_client_cert_engine()</code> relies on the deprecated ENGINE API (OpenSSL 3), so it should not be added as requested. Retitle to "support OpenSSL provider/OSSL_STORE keys (HSM, smartcard, TPM) in load_cert_chain()" and discuss the API; otherwise point users to third-party bindings.
+</li></ul></div></details><details class="t" id="gh-72857" data-s="#72857 ssl server requesting client certificates should send ca list type-bug 3.7 (eol) topic-ssl  ssl feature rfe-open (still no `ssl_ctx_set_client_ca_list`/`ssl_ctx_set0_ca_list` wrapper; a python server with `verify_mode=cert_optional` and `load_verify_locations()` sends an empty ca list; small, well-defined feature (e.g. `sslcontext.load_client_ca_list(cafile)`), sending the whole verify store automatically would be wrong for large stores)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72857</span><span class="yr">2016</span><span class="ti">SSL server requesting client certificates should send CA list</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (still no <code>SSL_CTX_set_client_CA_list</code>/<code>SSL_CTX_set0_CA_list</code> wrapper; a Python server with <code>verify_mode=CERT_OPTIONAL</code> and <code>load_verify_locations()</code> …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72857">Open issue #72857</a> · opened 2016-11-11 · <span class="lbl">type-bug</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still no <code>SSL_CTX_set_client_CA_list</code>/<code>SSL_CTX_set0_CA_list</code> wrapper; a Python server with <code>verify_mode=CERT_OPTIONAL</code> and <code>load_verify_locations()</code> sends an empty CA list; small, well-defined feature (e.g. <code>SSLContext.load_client_ca_list(cafile)</code>), sending the whole verify store automatically would be wrong for large stores)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (SSLContext)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (openssl s_client -tls1_2 against a Python server: "No client certificate CA names sent")
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c never calls <code>SSL_CTX_set_client_CA_list()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (new API)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: Python servers send no certificate_authorities/CA names when requesting client certs. Adding an explicit <code>SSLContext</code> method that wraps <code>SSL_load_client_CA_file()</code> + <code>SSL_CTX_set_client_CA_list()</code> is small and would be welcome as a feature PR.
+</li></ul></div></details><details class="t" id="gh-72002" data-s="#72002 make ssl suppress_ragged_eofs default more secure type-security stdlib 3.7 (eol) topic-ssl  ssl feature rfe-open (default is still `suppress_ragged_eofs=true` in `wrap_socket()`/`sslsocket`; changing it is a compatibility-sensitive default change (many servers close without close_notify) and the 2018 discussion ended without a decision; needs discussion, possibly on discourse)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72002</span><span class="yr">2016</span><span class="ti">Make SSL suppress_ragged_eofs default more secure</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (default is still <code>suppress_ragged_eofs=True</code> in <code>wrap_socket()</code>/<code>SSLSocket</code>; changing it is a compatibility-sensitive default change (many servers cl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72002">Open issue #72002</a> · opened 2016-08-20 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (default is still <code>suppress_ragged_eofs=True</code> in <code>wrap_socket()</code>/<code>SSLSocket</code>; changing it is a compatibility-sensitive default change (many servers close without close_notify) and the 2018 discussion ended without a decision; needs discussion, possibly on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLContext.wrap_socket / SSLSocket.recv
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/ssl.py lines with <code>suppress_ragged_eofs=True</code>)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py: <code>suppress_ragged_eofs=True</code> default turns SSLEOFError into a normal EOF in <code>recv()</code>/<code>read()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/5266">#5266</a> closed (not merged): flipped the default; superseded discussion
+</li>
+<li><span class="k">Prototype</span> none (default-behaviour change, needs a decision)
+</li>
+<li><span class="k">Labels</span> -type-security +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The default is unchanged since 2.6. Flipping it would break interoperability with the many servers that skip close_notify; an alternative is a deprecation path or documenting that protocols without their own length framing should pass <code>suppress_ragged_eofs=False</code>. Needs an ssl maintainer decision; otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/5266">PR #5266</a> closed: gh-72002: Make SSL suppress_ragged_eofs default more secure</li></ul></div></details><details class="t" id="gh-66561" data-s="#66561 sslcontext.load_verify_locations(cadata) does not accept crls type-bug 3.8 (eol) topic-ssl  ssl feature rfe-open (cadata still loads only certificates; the ssl expert preferred a separate `crldata` argument (2017) — small feature. the docs are still misleading: they say &quot;at least one of cafile or capath must be specified&quot; and do not say that crls cannot be passed via cadata)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66561</span><span class="yr">2014</span><span class="ti">SSLContext.load_verify_locations(cadata) does not accept CRLs</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/66561.patch">patch</a></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (cadata still loads only certificates; the ssl expert preferred a separate <code>crldata</code> argument (2017) — small feature. The docs are still misleading: t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66561">Open issue #66561</a> · opened 2014-09-08 · <span class="lbl">type-bug</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (cadata still loads only certificates; the ssl expert preferred a separate <code>crldata</code> argument (2017) — small feature. The docs are still misleading: they say "At least one of cafile or capath must be specified" and do not say that CRLs cannot be passed via cadata)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_add_ca_certs
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (code), 3.14, 3.13 (PEM CRL from Lib/test/certdata/revocation.crl: cafile loads it (<code>crl: 1</code>), cadata raises <code>SSLError: no start line: cadata does not contain a certificate</code>)
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c:_add_ca_certs reads only X509 objects (PEM_read_bio_X509/d2i_X509_bio).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/66561.patch">66561.patch</a> (6 changed lines, docs only: mention cadata in the "at least one of" sentence, state that CRLs load only from cafile/capath)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +docs -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Loading CRLs from memory still is not supported; a new <code>crldata</code> argument (or a separate <code>load_crl()</code>-style method) would be the clean way. Meanwhile the docs should say that CRLs can only be loaded from *cafile*/*capath*, and the outdated "at least one of cafile or capath" sentence should mention *cadata*.
+</li></ul></div></details><details class="t" id="gh-65115" data-s="#65115 ssl.enum_certificates() will not return all certificates trusted by windows type-bug os-windows extension-modules 3.7 (eol) topic-ssl  ssl feature rfe-open (design unchanged: `load_default_certs()` still copies the roots enumerated by `enum_certificates()` into openssl, so windows&#x27; on-demand root download (update root certificates) is never triggered; fixing it needs verification through cryptoapi (`certgetcertificatechain`), a large change; third-party `truststore` already does this)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65115</span><span class="yr">2014</span><span class="ti">ssl.enum_certificates() will not return all certificates trusted by Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (design unchanged: <code>load_default_certs()</code> still copies the roots enumerated by <code>enum_certificates()</code> into OpenSSL, so Windows' on-demand root download…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65115">Open issue #65115</a> · opened 2014-03-13 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (design unchanged: <code>load_default_certs()</code> still copies the roots enumerated by <code>enum_certificates()</code> into OpenSSL, so Windows' on-demand root download (Update Root Certificates) is never triggered; fixing it needs verification through CryptoAPI (<code>CertGetCertificateChain</code>), a large change; third-party <code>truststore</code> already does this)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLContext._load_windows_store_certs
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/ssl.py); a meaningful test needs a clean Windows image without cached roots
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py:_load_windows_store_certs enumerates the local ROOCA stores only.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (architectural change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>enum_certificates()</code> correctly returns only locally cached roots; the real request is to use the platform verifier on Windows, which the stdlib does not do. Point to the third-party <code>truststore</code> package; keep open as a feature only if someone wants to pursue platform-native verification, otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-64199" data-s="#64199 sslcontext.get_ca_certs() and self-signed certs type-bug extension-modules 3.7 (eol)  ssl feature rfe-open (behaviour unchanged: certificates in the trust store that fail x509_check_ca() — e.g. a self-signed end-entity cert loaded via load_verify_locations() and used as trust anchor — are counted in cert_store_stats()[&#x27;x509&#x27;] but omitted from get_ca_certs(); consistent with the documented &quot;ca certificates&quot;, so a new option/method (or a docs note) is needed; small)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64199</span><span class="yr">2013</span><span class="ti">SSLContext.get_ca_certs() and self-signed certs</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (behaviour unchanged: certificates in the trust store that fail X509_check_ca() — e.g. a self-signed end-entity cert loaded via load_verify_locations(…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64199">Open issue #64199</a> · opened 2013-12-16 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (behaviour unchanged: certificates in the trust store that fail X509_check_ca() — e.g. a self-signed end-entity cert loaded via load_verify_locations() and used as trust anchor — are counted in cert_store_stats()['x509'] but omitted from get_ca_certs(); consistent with the documented "CA certificates", so a new option/method (or a docs note) is needed; small)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLContext_get_ca_certs_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (Lib/test/certdata/ssl_cert.pem: stats x509=1, x509_ca=0, get_ca_certs() == [])
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c: get_ca_certs() skips certs with <code>!X509_check_ca(cert)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs API decision: new flag vs. docs note)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL) +3.16 +topic-SSL
+</li>
+<li><span class="k">Suggested action</span> <code>get_ca_certs()</code> still lists only certificates that pass <code>X509_check_ca()</code>, so trusted non-CA (self-signed leaf) certificates are not returned although they are used for verification. Either document this in <code>get_ca_certs()</code> or add a way to list all trusted certificates.
+</li></ul></div></details><details class="t" id="gh-62817" data-s="#62817 aia chasing for missing intermediate certificates on tls connections type-feature stdlib topic-ssl  ssl feature rfe-open (no aia chasing and no api to supply untrusted intermediates to an `sslcontext`; a core dev (2025) suggests won&#x27;t-fix for aia chasing in favour of a small &quot;add untrusted intermediates&quot; api, which needs research/design; the docs still do not mention that the server must send the full chain)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62817</span><span class="yr">2013</span><span class="ti">AIA chasing for missing intermediate certificates on TLS connections</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (no AIA chasing and no API to supply untrusted intermediates to an <code>SSLContext</code>; a core dev (2025) suggests won't-fix for AIA chasing in favour of a s…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62817">Open issue #62817</a> · opened 2013-08-01 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no AIA chasing and no API to supply untrusted intermediates to an <code>SSLContext</code>; a core dev (2025) suggests won't-fix for AIA chasing in favour of a small "add untrusted intermediates" API, which needs research/design; the docs still do not mention that the server must send the full chain)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (verification)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/_ssl.c, Doc/library/ssl.rst)
+</li>
+<li><span class="k">Cause</span> OpenSSL does not fetch missing intermediates; ssl adds no verify hook for it.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> AIA chasing is unlikely to be added (unpredictable network fetches during verification; preloading intermediates is preferred). Suggest closing this as not planned and opening a narrower issue for an API that adds untrusted intermediate certificates to <code>SSLContext</code>, plus a docs note that servers must send the complete chain.
+</li></ul></div></details><details class="t" id="gh-62816" data-s="#62816 enable more ssl socket options with get_server_certificate type-feature extension-modules 3.7 (eol)  ssl feature rfe-open (sni part done in 3.10 (49fdf118aed, bpo-36076); remaining request = a `context` parameter as suggested by the ssl maintainer; small/easy)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62816</span><span class="yr">2013</span><span class="ti">enable more ssl socket options with get_server_certificate</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (SNI part done in 3.10 (<a class="h" href="https://github.com/python/cpython/commit/49fdf118aed">49fdf118ae</a>, <a href="https://bugs.python.org/issue36076">bpo-36076</a>); remaining request = a <code>context</code> parameter as suggested by the ssl maintainer; small/easy)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62816">Open issue #62816</a> · opened 2013-08-01 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (SNI part done in 3.10 (<a class="h" href="https://github.com/python/cpython/commit/49fdf118aed">49fdf118ae</a>, <a href="https://bugs.python.org/issue36076">bpo-36076</a>); remaining request = a <code>context</code> parameter as suggested by the ssl maintainer; small/easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:get_server_certificate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> get_server_certificate() builds its own context via _create_stdlib_context(); only ssl_version, ca_certs and timeout are configurable. Since 3.10 it passes server_hostname=host, so SNI works.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16 +stdlib -extension-modules
+</li>
+<li><span class="k">Suggested action</span> SNI is sent since 3.10 (<a href="https://bugs.python.org/issue36076">bpo-36076</a>, <a href="https://github.com/python/cpython/pull/16820">GH-16820</a>). The remaining part (custom ciphers etc.) would be best served by an optional keyword-only <code>context</code> argument to <code>ssl.get_server_certificate()</code>, as suggested earlier; a PR for that would be welcome, otherwise close as not planned since building the connection by hand is easy.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-76073">#76073</a> (ssl.get_server_certificate options)
+</li></ul></div></details><details class="t" id="gh-61325" data-s="#61325 add ocsp support to ssl module type-feature type-security extension-modules topic-ssl 3.13  ssl feature rfe-open (no ocsp checking or stapling callbacks in ssl; only `getpeercert()[&#x27;ocsp&#x27;]` aia uris are exposed; large feature needing design; ocsp is being phased out by major cas — let&#x27;s encrypt ended ocsp in 2025 — so a not-planned close is reasonable)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61325</span><span class="yr">2013</span><span class="ti">Add OCSP support to ssl module</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> RFE-OPEN (no OCSP checking or stapling callbacks in ssl; only <code>getpeercert()['OCSP']</code> AIA URIs are exposed; large feature needing design; OCSP is being phased …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61325">Open issue #61325</a> · opened 2013-02-04 · <span class="lbl">type-feature</span> <span class="lbl">type-security</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no OCSP checking or stapling callbacks in ssl; only <code>getpeercert()['OCSP']</code> AIA URIs are exposed; large feature needing design; OCSP is being phased out by major CAs — Let's Encrypt ended OCSP in 2025 — so a not-planned close is reasonable)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (SSLContext)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/_ssl.c: only <code>NID_ad_OCSP</code> in <code>_decode_certificate</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> The ssl module still lacks OCSP stapling support. Given that the CA/Browser ecosystem is moving away from OCSP (Let's Encrypt shut down its OCSP responders in 2025) and the assignee is no longer active on this, consider closing as not planned unless someone proposes minimal stapling callbacks like pyOpenSSL's.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

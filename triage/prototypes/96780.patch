@@ -1,0 +1,105 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..466fa3e6882 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -833,6 +833,14 @@ def detach(self):
+     def seekable(self):
+         return self.raw.seekable()
+ 
++    def readable(self):
++        self._checkClosed()
++        return False
++
++    def writable(self):
++        self._checkClosed()
++        return False
++
+     @property
+     def raw(self):
+         return self._raw
+diff --git a/Lib/test/test_io/test_bufferedio.py b/Lib/test/test_io/test_bufferedio.py
+index 38316894fb9..629d2541398 100644
+--- a/Lib/test/test_io/test_bufferedio.py
++++ b/Lib/test/test_io/test_bufferedio.py
+@@ -35,6 +35,18 @@ def test_fileno(self):
+ 
+         self.assertEqual(42, bufio.fileno())
+ 
++    def test_inquiries_on_closed_file(self):
++        # gh-96780: readable() and writable() consistently raise ValueError
++        # on a closed file.
++        rawio = self.io.BytesIO()
++        bufio = self.tp(rawio)
++        self.assertIsInstance(bufio.readable(), bool)
++        self.assertIsInstance(bufio.writable(), bool)
++        bufio.close()
++        self.assertRaises(ValueError, bufio.readable)
++        self.assertRaises(ValueError, bufio.writable)
++        self.assertRaises(ValueError, bufio.seekable)
++
+     def test_invalid_args(self):
+         rawio = self.MockRawIO()
+         bufio = self.tp(rawio)
+diff --git a/Modules/_io/bufferedio.c b/Modules/_io/bufferedio.c
+index 9e5a7216ee0..56696136d82 100644
+--- a/Modules/_io/bufferedio.c
++++ b/Modules/_io/bufferedio.c
+@@ -656,6 +656,17 @@ _io__Buffered_readable_impl(buffered *self)
+ /*[clinic end generated code: output=92afa07661ecb698 input=abe54107d59bca9a]*/
+ {
+     CHECK_INITIALIZED(self)
++    if (!self->readable) {
++        int closed = IS_CLOSED(self);
++        if (closed < 0) {
++            return NULL;
++        }
++        if (closed) {
++            PyErr_SetString(PyExc_ValueError, "I/O operation on closed file.");
++            return NULL;
++        }
++        Py_RETURN_FALSE;
++    }
+     return PyObject_CallMethodNoArgs(self->raw, &_Py_ID(readable));
+ }
+ 
+@@ -669,6 +680,17 @@ _io__Buffered_writable_impl(buffered *self)
+ /*[clinic end generated code: output=4e3eee8d6f9d8552 input=45eb76bf6a10e6f7]*/
+ {
+     CHECK_INITIALIZED(self)
++    if (!self->writable) {
++        int closed = IS_CLOSED(self);
++        if (closed < 0) {
++            return NULL;
++        }
++        if (closed) {
++            PyErr_SetString(PyExc_ValueError, "I/O operation on closed file.");
++            return NULL;
++        }
++        Py_RETURN_FALSE;
++    }
+     return PyObject_CallMethodNoArgs(self->raw, &_Py_ID(writable));
+ }
+ 
+@@ -2640,6 +2662,7 @@ static PyMethodDef bufferedreader_methods[] = {
+     _IO__BUFFERED_CLOSE_METHODDEF
+     _IO__BUFFERED_SEEKABLE_METHODDEF
+     _IO__BUFFERED_READABLE_METHODDEF
++    _IO__BUFFERED_WRITABLE_METHODDEF
+     _IO__BUFFERED_FILENO_METHODDEF
+     _IO__BUFFERED_ISATTY_METHODDEF
+     _IO__BUFFERED__DEALLOC_WARN_METHODDEF
+@@ -2700,6 +2723,7 @@ static PyMethodDef bufferedwriter_methods[] = {
+     _IO__BUFFERED_CLOSE_METHODDEF
+     _IO__BUFFERED_DETACH_METHODDEF
+     _IO__BUFFERED_SEEKABLE_METHODDEF
++    _IO__BUFFERED_READABLE_METHODDEF
+     _IO__BUFFERED_WRITABLE_METHODDEF
+     _IO__BUFFERED_FILENO_METHODDEF
+     _IO__BUFFERED_ISATTY_METHODDEF
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96780.Rw1Bq9.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96780.Rw1Bq9.rst
+new file mode 100644
+index 00000000000..478a724dfe9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96780.Rw1Bq9.rst
+@@ -0,0 +1 @@
++:meth:`~io.IOBase.readable` and :meth:`~io.IOBase.writable` of :class:`io.BufferedReader`, :class:`io.BufferedWriter` and text files now consistently raise :exc:`ValueError` if the file is closed.

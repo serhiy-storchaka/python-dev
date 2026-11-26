@@ -1,0 +1,73 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..a1a3b9d872a 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -829,7 +829,13 @@ def _callmethod(self, methodname, args=(), kwds={}):
+             conn = self._tls.connection
+ 
+         conn.send((self._id, methodname, args, kwds))
+-        kind, result = conn.recv()
++        # Proxies for the same manager received in the result are
++        # rebuilt with our authkey (see RebuildProxy).
++        _rebuild_state.owner = (self._token.address, self._authkey)
++        try:
++            kind, result = conn.recv()
++        finally:
++            _rebuild_state.owner = None
+ 
+         if kind == '#RETURN':
+             return result
+@@ -941,14 +947,20 @@ def __str__(self):
+ # Function used for unpickling
+ #
+ 
++_rebuild_state = threading.local()
++
+ def RebuildProxy(func, token, serializer, kwds):
+     '''
+     Function used for unpickling proxy objects.
+     '''
++    owner = getattr(_rebuild_state, 'owner', None)
++    if owner is not None and owner[0] == token.address:
++        kwds.setdefault('authkey', owner[1])
+     server = getattr(process.current_process(), '_manager_server', None)
+     if server and server.address == token.address:
+         util.debug('Rebuild a proxy owned by manager, token=%r', token)
+         kwds['manager_owned'] = True
++        kwds.setdefault('authkey', server.authkey)
+         if token.id not in server.id_to_local_proxy_obj:
+             server.id_to_local_proxy_obj[token.id] = \
+                 server.id_to_obj[token.id]
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..e1fdf6f029c 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3974,6 +3974,21 @@ def test_dispatch(self):
+             wr = weakref.ref(e)
+         self.assertEqual(wr(), None)
+ 
++
++class TestManagerNonDefaultAuthkey(unittest.TestCase):
++    # gh-78740: nested proxies of a manager with a non-default authkey.
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_nested_proxy(self):
++        manager = multiprocessing.managers.SyncManager(authkey=b'abc')
++        manager.start()
++        self.addCleanup(manager.shutdown)
++        outer = manager.list()
++        outer.append(manager.list())
++        inner = outer[0]
++        inner.append(42)
++        self.assertEqual(outer[0][:], [42])
++        del inner
++
+ #
+ #
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78740.aK3pZq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78740.aK3pZq.rst
+new file mode 100644
+index 00000000000..0a227cafa34
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78740.aK3pZq.rst
+@@ -0,0 +1 @@
++:mod:`multiprocessing.managers`: Fix :exc:`~multiprocessing.AuthenticationError` when accessing a nested proxy of a manager that uses a non-default *authkey*.

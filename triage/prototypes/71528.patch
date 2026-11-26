@@ -1,0 +1,116 @@
+diff --git a/Lib/test/test_unittest/testmock/testpatch.py b/Lib/test/test_unittest/testmock/testpatch.py
+index bd2a7fb6d67..360510527ac 100644
+--- a/Lib/test/test_unittest/testmock/testpatch.py
++++ b/Lib/test/test_unittest/testmock/testpatch.py
+@@ -2,6 +2,7 @@
+ # E-mail: fuzzyman AT voidspace DOT org DOT uk
+ # http://www.voidspace.org.uk/python/mock/
+ 
++import inspect
+ import os
+ import sys
+ from collections import OrderedDict
+@@ -543,6 +544,36 @@ def test():
+         self.assertEqual(foo, original)
+ 
+ 
++    def test_patch_generator_function(self):
++        # gh-71528: the patch is active while the generator runs.
++        @patch('%s.something' % __name__, sentinel.Patched)
++        def gen():
++            yield something
++            yield something
++
++        self.assertTrue(inspect.isgeneratorfunction(gen))
++        it = gen()
++        self.assertIs(something, sentinel.Something)
++        self.assertEqual(next(it), sentinel.Patched)
++        self.assertIs(something, sentinel.Patched)
++        self.assertEqual(list(it), [sentinel.Patched])
++        self.assertIs(something, sentinel.Something)
++
++        it = gen()
++        next(it)
++        it.close()
++        self.assertIs(something, sentinel.Something)
++
++    def test_patch_dict_generator_function(self):
++        d = {}
++        @patch.dict(d, {'a': 1})
++        def gen():
++            yield dict(d)
++
++        self.assertTrue(inspect.isgeneratorfunction(gen))
++        self.assertEqual(list(gen()), [{'a': 1}])
++        self.assertEqual(d, {})
++
+     def test_patch_dict_with_container_object(self):
+         foo = Container()
+         foo['initial'] = object()
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..6f85d28e3a7 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -1391,6 +1391,8 @@ def __call__(self, func):
+             return self.decorate_class(func)
+         if inspect.iscoroutinefunction(func):
+             return self.decorate_async_callable(func)
++        if inspect.isgeneratorfunction(func):
++            return self.decorate_generator_callable(func)
+         return self.decorate_callable(func)
+ 
+ 
+@@ -1440,6 +1442,24 @@ def patched(*args, **keywargs):
+         return patched
+ 
+ 
++    def decorate_generator_callable(self, func):
++        # NB. Keep the method in sync with decorate_callable()
++        if hasattr(func, 'patchings'):
++            func.patchings.append(self)
++            return func
++
++        @wraps(func)
++        def patched(*args, **keywargs):
++            with self.decoration_helper(patched,
++                                        args,
++                                        keywargs) as (newargs, newkeywargs):
++                with contextlib.closing(func(*newargs, **newkeywargs)) as gen:
++                    return (yield from gen)
++
++        patched.patchings = [self]
++        return patched
++
++
+     def decorate_async_callable(self, func):
+         # NB. Keep the method in sync with decorate_callable()
+         if hasattr(func, 'patchings'):
+@@ -1896,6 +1916,8 @@ def __call__(self, f):
+             return self.decorate_class(f)
+         if inspect.iscoroutinefunction(f):
+             return self.decorate_async_callable(f)
++        if inspect.isgeneratorfunction(f):
++            return self.decorate_generator_callable(f)
+         return self.decorate_callable(f)
+ 
+ 
+@@ -1911,6 +1933,19 @@ def _inner(*args, **kw):
+         return _inner
+ 
+ 
++    def decorate_generator_callable(self, f):
++        @wraps(f)
++        def _inner(*args, **kw):
++            self._patch_dict()
++            try:
++                with contextlib.closing(f(*args, **kw)) as gen:
++                    return (yield from gen)
++            finally:
++                self._unpatch_dict()
++
++        return _inner
++
++
+     def decorate_async_callable(self, f):
+         @wraps(f)
+         async def _inner(*args, **kw):

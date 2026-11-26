@@ -1,0 +1,91 @@
+diff --git a/Lib/test/test_pulldom.py b/Lib/test/test_pulldom.py
+index 3c8ed251aca..0037ae45a11 100644
+--- a/Lib/test/test_pulldom.py
++++ b/Lib/test/test_pulldom.py
+@@ -57,9 +57,9 @@ def test_parse_semantics(self):
+         evt, node = next(items)
+         self.assertEqual(pulldom.CHARACTERS, evt) # Line break
+         evt, node = next(items)
+-        # XXX - A comment should be reported here!
+-        # self.assertEqual(pulldom.COMMENT, evt)
+-        # Line break after swallowed comment:
++        self.assertEqual(pulldom.COMMENT, evt)
++        self.assertEqual(" A comment ", node.data)
++        evt, node = next(items)
+         self.assertEqual(pulldom.CHARACTERS, evt)
+         evt, node = next(items)
+         self.assertEqual("title", node.tagName)
+@@ -98,9 +98,10 @@ def test_parse_semantics(self):
+         self.assertEqual(pulldom.CHARACTERS, evt)
+         evt, node = next(items)
+         self.assertEqual(pulldom.END_ELEMENT, evt)
+-        # XXX No END_DOCUMENT item is ever obtained:
+-        #evt, node = next(items)
+-        #self.assertEqual(pulldom.END_DOCUMENT, evt)
++        evt, node = next(items)
++        self.assertEqual(pulldom.END_DOCUMENT, evt)
++        with self.assertRaises(StopIteration):
++            next(items)
+ 
+     def test_expandItem(self):
+         """Ensure expandItem works as expected."""
+@@ -128,13 +129,14 @@ def test_expandItem(self):
+         next(items) # Skip character data
+         evt, node = next(items)
+         self.assertEqual(node.tagName, "html")
++        evt, node = next(items)
++        self.assertEqual(pulldom.END_DOCUMENT, evt)
+         with self.assertRaises(StopIteration):
+             next(items)
+         items.clear()
+         self.assertIsNone(items.parser)
+         self.assertIsNone(items.stream)
+ 
+-    @unittest.expectedFailure
+     def test_comment(self):
+         """PullDOM does not receive "comment" events."""
+         items = pulldom.parseString(SMALL_SAMPLE)
+@@ -144,7 +146,6 @@ def test_comment(self):
+         else:
+             self.fail("No comment was encountered")
+ 
+-    @unittest.expectedFailure
+     def test_end_document(self):
+         """PullDOM does not receive "end-document" events."""
+         items = pulldom.parseString(SMALL_SAMPLE)
+diff --git a/Lib/xml/dom/pulldom.py b/Lib/xml/dom/pulldom.py
+index 9d33d83458e..8e38fce8cb9 100644
+--- a/Lib/xml/dom/pulldom.py
++++ b/Lib/xml/dom/pulldom.py
+@@ -12,7 +12,7 @@
+ IGNORABLE_WHITESPACE = "IGNORABLE_WHITESPACE"
+ CHARACTERS = "CHARACTERS"
+ 
+-class PullDOM(xml.sax.ContentHandler):
++class PullDOM(xml.sax.ContentHandler, xml.sax.handler.LexicalHandler):
+     """Content handler which turns SAX events into pull parser events.
+ 
+     The nodes are created, but they are not added to the tree."""
+@@ -224,6 +224,11 @@ def reset(self):
+         # This content handler relies on namespace support
+         self.parser.setFeature(xml.sax.handler.feature_namespaces, 1)
+         self.parser.setContentHandler(self.pulldom)
++        try:
++            self.parser.setProperty(xml.sax.handler.property_lexical_handler,
++                                    self.pulldom)
++        except xml.sax.SAXNotRecognizedException:
++            pass
+ 
+     def __next__(self):
+         rc = self.getEvent()
+@@ -260,7 +265,9 @@ def getEvent(self):
+             buf = self.stream.read(self.bufsize)
+             if not buf:
+                 self.parser.close()
+-                return None
++                if not self.pulldom.firstEvent[1]:
++                    return None
++                break
+             self.parser.feed(buf)
+         rc = self.pulldom.firstEvent[1][0]
+         self.pulldom.firstEvent[1] = self.pulldom.firstEvent[1][1]

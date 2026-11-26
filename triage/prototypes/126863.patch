@@ -1,0 +1,20 @@
+diff --git a/Lib/test/test_os/test_posix.py b/Lib/test/test_os/test_posix.py
+index 6df1ae8c09e..2815776d399 100644
+--- a/Lib/test/test_os/test_posix.py
++++ b/Lib/test/test_os/test_posix.py
+@@ -902,7 +902,14 @@ def check_stat(uid, gid):
+             # Only scary people run their tests as root.
+ 
+             big_value = (2**31 if sys.platform != "vxworks" else 2**15)
+-            chown_func(first_param, big_value, big_value)
++            try:
++                chown_func(first_param, big_value, big_value)
++            except OSError as e:
++                # In a user namespace (e.g. a rootless container) only
++                # mapped uids/gids can be used.
++                if e.errno != errno.EINVAL:
++                    raise
++                self.skipTest(f'cannot chown to uid/gid {big_value}: {e}')
+             check_stat(big_value, big_value)
+             chown_func(first_param, -1, -1)
+             check_stat(big_value, big_value)

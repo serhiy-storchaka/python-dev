@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_turtle.py b/Lib/test/test_turtle.py
+index 88e18e7daa5..f297695dd53 100644
+--- a/Lib/test/test_turtle.py
++++ b/Lib/test/test_turtle.py
+@@ -722,6 +722,29 @@ def test_stamp_without_undobuffer(self):
+         self.turtle.clearstamp(stamp)
+         self.assertEqual(self.turtle.stampItems, [])
+ 
++    def test_clone_does_not_share_drawings(self):
++        # gh-91167, gh-126399: clear() on a clone must not delete
++        # the drawings of the original turtle and vice versa.
++        screen = self.turtle.screen
++        ids = iter(range(100, 200))
++        screen._createline.side_effect = lambda: next(ids)
++        screen._createpoly.side_effect = lambda: next(ids)
++        shape = turtle.Shape("polygon", ((0, 0), (5, 9), (-5, 9)))
++        screen._shapes = {self.turtle.shape(): shape}
++        self.turtle.forward(10)
++        stamp = self.turtle.stamp()
++        orig_items = self.turtle.items[:]
++        clone = self.turtle.clone()
++        self.assertEqual(clone.items, [clone.currentLineItem])
++        self.assertNotIn(clone.currentLineItem, orig_items)
++        self.assertEqual(clone.stampItems, [])
++        self.assertEqual(clone.undobufferentries(), 0)
++        screen._delete.reset_mock()
++        clone.clear()
++        deleted = [c.args[0] for c in screen._delete.call_args_list]
++        self.assertFalse(set(deleted) & set(orig_items + [stamp]))
++        self.assertEqual(self.turtle.stampItems, [stamp])
++
+ class TestModuleLevel(unittest.TestCase):
+     def test_all_signatures(self):
+         import inspect
+diff --git a/Lib/turtle.py b/Lib/turtle.py
+index a060d3aa651..25ab5d55545 100644
+--- a/Lib/turtle.py
++++ b/Lib/turtle.py
+@@ -2848,6 +2848,10 @@ def clone(self):
+             q.turtle._item = [screen._createpoly() for item in
+                               screen._shapes[self.turtle.shapeIndex]._data]
+         q.currentLineItem = screen._createline()
++        # The drawings, stamps and undo history belong to the original turtle.
++        q.items = [q.currentLineItem]
++        q.stampItems = []
++        q.setundobuffer(self._undobuffersize)
+         q._update()
+         return q
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91167.Cl0neQ.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91167.Cl0neQ.rst
+new file mode 100644
+index 00000000000..23db1717c8b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91167.Cl0neQ.rst
+@@ -0,0 +1,3 @@
++:meth:`turtle.RawTurtle.clone` no longer shares the drawings, stamps and
++undo history of the original turtle, so :meth:`~turtle.RawTurtle.clear` on
++a clone no longer deletes lines drawn by the original turtle.

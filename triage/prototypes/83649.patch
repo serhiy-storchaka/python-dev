@@ -1,0 +1,59 @@
+diff --git a/Lib/site.py b/Lib/site.py
+index d763168afbd..3279484b165 100644
+--- a/Lib/site.py
++++ b/Lib/site.py
+@@ -944,10 +944,11 @@ def write_history():
+                 # home directory does not exist or is not writable
+                 # https://bugs.python.org/issue19891
+                 pass
+-            except OSError:
+-                if errno.EROFS:
+-                    pass  # gh-128066: read-only file system
+-                else:
++            except OSError as exc:
++                # gh-128066: read-only file system
++                # gh-83649: GNU History can return -1 instead of an errno
++                # value, for example if the file is immutable
++                if exc.errno not in (errno.EROFS, -1):
+                     raise
+ 
+         atexit.register(write_history)
+diff --git a/Lib/test/test_site.py b/Lib/test/test_site.py
+index 9bc7bc8b710..e98382f802c 100644
+--- a/Lib/test/test_site.py
++++ b/Lib/test/test_site.py
+@@ -420,6 +420,34 @@ def test_gethistoryfile(self):
+             PYTHON_HISTORY=filename)
+         self.assertEqual(rc, 0)
+ 
++    def test_write_history_errors(self):
++        # gh-83649: only some errors are ignored when writing the history
++        import errno
++        def get_write_history(exc):
++            fake_readline = mock.Mock(backend='readline')
++            fake_readline.get_current_history_length.return_value = 0
++            fake_readline.write_history_file.side_effect = exc
++            with mock.patch.dict(sys.modules, readline=fake_readline), \
++                 EnvironmentVarGuard() as env, \
++                 mock.patch('atexit.register') as register:
++                env['PYTHON_BASIC_REPL'] = '1'
++                site.register_readline()
++            write_history = register.call_args.args[0]
++            self.assertEqual(write_history.__name__, 'write_history')
++            return write_history
++
++        for exc in (FileNotFoundError(errno.ENOENT, 'msg'),
++                    PermissionError(errno.EACCES, 'msg'),
++                    OSError(errno.EROFS, 'msg'),
++                    OSError(-1, 'Unknown error -1')):
++            with self.subTest(exc=exc):
++                get_write_history(exc)()  # no exception
++        exc = OSError(errno.ENOSPC, 'msg')
++        write_history = get_write_history(exc)
++        with self.assertRaises(OSError) as cm:
++            write_history()
++        self.assertIs(cm.exception, exc)
++
+     def test_trace(self):
+         message = "bla-bla-bla"
+         for verbose, out in (True, message + "\n"), (False, ""):

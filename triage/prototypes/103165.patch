@@ -1,0 +1,68 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..110395fa76b 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -985,7 +985,26 @@ def _destinsrc(src, dst):
+         src += os.path.sep
+     if not dst.endswith(os.path.sep):
+         dst += os.path.sep
+-    return dst.startswith(src)
++    if dst.startswith(src):
++        return True
++    # The paths can differ lexically but refer to the same directory,
++    # e.g. on case-insensitive filesystems.  Compare src with the existing
++    # ancestors of dst.
++    try:
++        src_st = os.stat(src)
++    except (OSError, ValueError):
++        return False
++    dst = os.path.dirname(dst)
++    while True:
++        try:
++            if os.path.samestat(src_st, os.stat(dst)):
++                return True
++        except (OSError, ValueError):
++            pass
++        parent = os.path.dirname(dst)
++        if parent == dst:
++            return False
++        dst = parent
+ 
+ def _is_immutable(src):
+     st = _stat(src)
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..6e7f0339475 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -3176,6 +3176,22 @@ def test_destinsrc_symlink_bypass(self):
+                 '(dst=%s, src=%s)' % (dst, src),
+         )
+ 
++    @os_helper.skip_unless_symlink
++    def test_destinsrc_same_directory_different_spelling(self):
++        # gh-103165: on a case-insensitive filesystem 'Dir/sub' is inside
++        # 'dir' although realpath() keeps the spelling.  Emulate this with
++        # a symlink that realpath() does not resolve.
++        tmp = self.mkdtemp()
++        src = os.path.join(tmp, 'src')
++        os.mkdir(src)
++        alias = os.path.join(tmp, 'alias')
++        os.symlink(src, alias)
++        dst = os.path.join(alias, 'sub', 'sub2')
++        with unittest.mock.patch('os.path.realpath', os.path.abspath):
++            self.assertTrue(shutil._destinsrc(src, dst))
++            self.assertFalse(shutil._destinsrc(src, tmp))
++            self.assertFalse(shutil._destinsrc(src, os.path.join(tmp, 'x')))
++
+     @os_helper.skip_unless_symlink
+     @mock_rename
+     def test_move_file_symlink(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-103165.Rm8tYw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-103165.Rm8tYw.rst
+new file mode 100644
+index 00000000000..094855dbcee
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-103165.Rm8tYw.rst
+@@ -0,0 +1,3 @@
++:func:`shutil.move` now refuses to move a directory into its own
++subdirectory on case-insensitive filesystems when the paths differ only in
++case, instead of copying the tree into itself and removing the source.

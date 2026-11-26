@@ -1,0 +1,62 @@
+diff --git a/Lib/_pyrepl/readline.py b/Lib/_pyrepl/readline.py
+index fbc0f5926ea..59daa8b2015 100644
+--- a/Lib/_pyrepl/readline.py
++++ b/Lib/_pyrepl/readline.py
+@@ -119,6 +119,8 @@ def __post_init__(self) -> None:
+         self.commands["maybe-accept"] = maybe_accept
+         self.commands["backspace_dedent"] = backspace_dedent
+         self.commands["backspace-dedent"] = backspace_dedent
++        self.commands["paste_mode"] = paste_mode
++        self.commands["paste-mode"] = paste_mode
+ 
+     def get_stem(self) -> str:
+         b = self.buffer
+@@ -322,6 +324,15 @@ def _newline_before_pos():
+             r.insert("\n")
+ 
+ 
++class paste_mode(commands.paste_mode):
++    def do(self) -> None:
++        # Paste mode is only meaningful for multi-line input,
++        # not for input() (e.g. in interactive help).
++        if self.reader.more_lines is None and not self.reader.paste_mode:
++            return
++        super().do()
++
++
+ class backspace_dedent(commands.Command):
+     def do(self) -> None:
+         r = self.reader
+diff --git a/Lib/test/test_pyrepl/test_pyrepl.py b/Lib/test/test_pyrepl/test_pyrepl.py
+index c11c759f559..f3f020e72c6 100644
+--- a/Lib/test/test_pyrepl/test_pyrepl.py
++++ b/Lib/test/test_pyrepl/test_pyrepl.py
+@@ -1946,6 +1946,20 @@ def test_paste(self):
+         output = multiline_input(reader)
+         self.assertEqual(output, code)
+ 
++    def test_paste_mode_not_in_single_line_input(self):
++        # gh-125685: F3 must not enable paste mode for input(),
++        # e.g. in interactive help.
++        events = itertools.chain(
++            [
++                Event(evt="key", data="f3", raw=bytearray(b"\x1bOR")),
++            ],
++            code_to_events("str\nint\n"),
++        )
++        reader = self.prepare_reader(events)
++        output = reader.readline()
++        self.assertEqual(output, "str")
++        self.assertFalse(reader.paste_mode)
++
+     def test_paste_mid_newlines(self):
+         # fmt: off
+         code = (
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-125685.Hp3aZt.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-125685.Hp3aZt.rst
+new file mode 100644
+index 00000000000..1a69bb4aeff
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-125685.Hp3aZt.rst
+@@ -0,0 +1,2 @@
++The F3 key no longer enables paste mode in the new :term:`REPL` for
++single-line input, such as :func:`input` and the interactive help.

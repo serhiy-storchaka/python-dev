@@ -1,0 +1,62 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..c779d77abfd 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -2339,14 +2339,13 @@ def listmodules(self, key=''):
+ 
+ ''')
+             modules = {}
+-            def callback(path, modname, desc, modules=modules):
+-                if modname and modname[-9:] == '.__init__':
+-                    modname = modname[:-9] + ' (package)'
+-                if modname.find('.') < 0:
++            for modname in sys.builtin_module_names:
++                if modname != '__main__':
+                     modules[modname] = 1
+-            def onerror(modname):
+-                callback(None, modname, None)
+-            ModuleScanner().run(callback, onerror=onerror)
++            # Only top-level names are listed, so there is no need to
++            # import packages to walk their submodules.
++            for importer, modname, ispkg in pkgutil.iter_modules():
++                modules[modname] = 1
+             self.list(modules.keys())
+             self.output.write('''
+ Enter any module name to get more help.  Or, type "modules spam" to search
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..5fa9f2e1cfc 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -1458,6 +1458,25 @@ def test_apropos_empty_doc(self):
+             pydoc.apropos('')
+         self.assertIn('walkpkg', stdout.getvalue())
+ 
++    def test_listmodules_does_not_import_packages(self):
++        # gh-57111: help('modules') should not execute package code.
++        pkgdir = os.path.join(TESTFN, 'listmodpkg')
++        os.mkdir(pkgdir)
++        marker = os.path.abspath(os.path.join(TESTFN, 'imported'))
++        with open(os.path.join(pkgdir, '__init__.py'), 'w') as f:
++            f.write(f"open({marker!r}, 'w').close()\n")
++        with open(os.path.join(TESTFN, 'listmodmod.py'), 'w') as f:
++            f.write("raise RuntimeError('module was imported')\n")
++        output = StringIO()
++        helper = pydoc.Helper(output=output)
++        with (import_helper.DirsOnSysPath(TESTFN),
++              import_helper.isolated_modules()):
++            helper.listmodules()
++        self.assertFalse(os.path.exists(marker))
++        result = output.getvalue()
++        self.assertIn('listmodpkg', result)
++        self.assertIn('listmodmod', result)
++
+     def test_url_search_package_error(self):
+         # URL handler search should cope with packages that raise exceptions
+         pkgdir = os.path.join(TESTFN, "test_error_package")
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-57111.Hq3mZp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-57111.Hq3mZp.rst
+new file mode 100644
+index 00000000000..a50c2923b43
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-57111.Hq3mZp.rst
+@@ -0,0 +1 @@
++:func:`help("modules") <help>` no longer imports packages to list the available modules.

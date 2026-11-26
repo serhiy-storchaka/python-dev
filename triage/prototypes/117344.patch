@@ -1,0 +1,81 @@
+diff --git a/Lib/test/test_concurrent_futures/test_interpreter_pool.py b/Lib/test/test_concurrent_futures/test_interpreter_pool.py
+index e319849adf3..e1b2aaa2be2 100644
+--- a/Lib/test/test_concurrent_futures/test_interpreter_pool.py
++++ b/Lib/test/test_concurrent_futures/test_interpreter_pool.py
+@@ -432,11 +432,20 @@ def run(taskid, ready, blocker):
+                 for _ in range(done):
+                     blocker.put_nowait(None)
+ 
+-    @support.requires_gil_enabled("gh-117344: test is flaky without the GIL")
+     def test_idle_thread_reuse(self):
+         executor = self.executor_type()
++
++        def wait_idle():
++            # gh-117344: the future can be done before the worker is
++            # marked as idle.
++            for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++                if executor._idle_semaphore._value:
++                    break
++
+         executor.submit(mul, 21, 2).result()
++        wait_idle()
+         executor.submit(mul, 6, 7).result()
++        wait_idle()
+         executor.submit(mul, 3, 14).result()
+         self.assertEqual(len(executor._threads), 1)
+         executor.shutdown(wait=True)
+diff --git a/Lib/test/test_concurrent_futures/test_process_pool.py b/Lib/test/test_concurrent_futures/test_process_pool.py
+index dafbda862c5..7ee2de808fc 100644
+--- a/Lib/test/test_concurrent_futures/test_process_pool.py
++++ b/Lib/test/test_concurrent_futures/test_process_pool.py
+@@ -190,14 +190,23 @@ def test_saturation(self):
+         for _ in range(job_count):
+             sem.release()
+ 
+-    @support.requires_gil_enabled("gh-117344: test is flaky without the GIL")
+     def test_idle_process_reuse_one(self):
+         executor = self.executor
+         assert executor._max_workers >= 4
+         if self.get_context().get_start_method(allow_none=False) == "fork":
+             raise unittest.SkipTest("Incompatible with the fork start method.")
++
++        def wait_idle():
++            # gh-117344: the future can be done before the worker is
++            # marked as idle.
++            for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++                if executor._idle_worker_semaphore._value:
++                    break
++
+         executor.submit(mul, 21, 2).result()
++        wait_idle()
+         executor.submit(mul, 6, 7).result()
++        wait_idle()
+         executor.submit(mul, 3, 14).result()
+         self.assertEqual(len(executor._processes), 1)
+ 
+diff --git a/Lib/test/test_concurrent_futures/test_thread_pool.py b/Lib/test/test_concurrent_futures/test_thread_pool.py
+index 226b7acb64f..94a8b7e016d 100644
+--- a/Lib/test/test_concurrent_futures/test_thread_pool.py
++++ b/Lib/test/test_concurrent_futures/test_thread_pool.py
+@@ -42,11 +42,20 @@ def acquire_lock(lock):
+             sem.release()
+         executor.shutdown(wait=True)
+ 
+-    @support.requires_gil_enabled("gh-117344: test is flaky without the GIL")
+     def test_idle_thread_reuse(self):
+         executor = self.executor_type()
++
++        def wait_idle():
++            # gh-117344: the future can be done before the worker is
++            # marked as idle.
++            for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++                if executor._idle_semaphore._value:
++                    break
++
+         executor.submit(mul, 21, 2).result()
++        wait_idle()
+         executor.submit(mul, 6, 7).result()
++        wait_idle()
+         executor.submit(mul, 3, 14).result()
+         self.assertEqual(len(executor._threads), 1)
+         executor.shutdown(wait=True)

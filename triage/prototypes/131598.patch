@@ -1,0 +1,54 @@
+diff --git a/Lib/concurrent/futures/process.py b/Lib/concurrent/futures/process.py
+index 5d267481041..89a3b0412b9 100644
+--- a/Lib/concurrent/futures/process.py
++++ b/Lib/concurrent/futures/process.py
+@@ -982,6 +982,11 @@ def shutdown(self, wait=True, *, cancel_futures=False):
+                 # Wake up queue management thread
+                 self._executor_manager_thread_wakeup.wakeup()
+ 
++        if (wait and self._executor_manager_thread is not None
++                and self._executor_manager_thread is threading.current_thread()):
++            # Called from a done callback run by the executor manager
++            # thread: it cannot wait for itself (gh-131598).
++            wait = False
+         if self._executor_manager_thread is not None and wait:
+             self._executor_manager_thread.join()
+         # To reduce the risk of opening too many files, remove references to
+diff --git a/Lib/test/test_concurrent_futures/test_shutdown.py b/Lib/test/test_concurrent_futures/test_shutdown.py
+index 129b5cb5057..9e7eb4fcf44 100644
+--- a/Lib/test/test_concurrent_futures/test_shutdown.py
++++ b/Lib/test/test_concurrent_futures/test_shutdown.py
+@@ -319,6 +319,26 @@ def test_del_shutdown(self):
+         # executor got shutdown.
+         assert all([r == abs(v) for r, v in zip(res, range(-5, 5))])
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_shutdown_from_done_callback(self):
++        # gh-131598: done callbacks run in the executor manager thread,
++        # calling shutdown(wait=True) there must not fail.
++        executor = futures.ProcessPoolExecutor(
++                max_workers=1, mp_context=self.get_context())
++        errors = []
++        def done(fut):
++            try:
++                executor.shutdown(wait=True)
++            except BaseException as exc:
++                errors.append(exc)
++        fut = executor.submit(abs, -1)
++        executor_manager_thread = executor._executor_manager_thread
++        fut.add_done_callback(done)
++        self.assertEqual(fut.result(), 1)
++        executor_manager_thread.join(support.SHORT_TIMEOUT)
++        self.assertFalse(executor_manager_thread.is_alive())
++        self.assertEqual(errors, [])
++
+     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
+     def test_shutdown_no_wait(self):
+         # Ensure that the executor cleans up the processes when calling
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-131598.sHdCb3.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-131598.sHdCb3.rst
+new file mode 100644
+index 00000000000..51ba0f476bc
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-131598.sHdCb3.rst
+@@ -0,0 +1 @@
++Calling :meth:`concurrent.futures.ProcessPoolExecutor.shutdown` with *wait* set to true from a future done callback no longer raises :exc:`RuntimeError`.

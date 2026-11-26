@@ -1,0 +1,34 @@
+--- a/Lib/multiprocessing/queues.py
++++ b/Lib/multiprocessing/queues.py
+@@ -361,7 +361,11 @@
+         self._rlock = ctx.Lock()
+         self._poll = self._reader.poll
+         if sys.platform == 'win32':
++            # Writes to a message oriented win32 pipe are atomic, so only
++            # threads of the same process need to be serialized:
++            # PipeConnection does not support concurrent send_bytes() calls.
+             self._wlock = None
++            self._tlock = threading.Lock()
+         else:
+             self._wlock = ctx.Lock()
+ 
+@@ -379,6 +383,8 @@
+     def __setstate__(self, state):
+         (self._reader, self._writer, self._rlock, self._wlock) = state
+         self._poll = self._reader.poll
++        if self._wlock is None:
++            self._tlock = threading.Lock()
+ 
+     def get(self):
+         with self._rlock:
+@@ -390,8 +396,8 @@
+         # serialize the data before acquiring the lock
+         obj = _ForkingPickler.dumps(obj)
+         if self._wlock is None:
+-            # writes to a message oriented win32 pipe are atomic
+-            self._writer.send_bytes(obj)
++            with self._tlock:
++                self._writer.send_bytes(obj)
+         else:
+             with self._wlock:
+                 self._writer.send_bytes(obj)

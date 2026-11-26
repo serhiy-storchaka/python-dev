@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_sys.py b/Lib/test/test_sys.py
+index 3b65bf5128c..89df34ffb56 100644
+--- a/Lib/test/test_sys.py
++++ b/Lib/test/test_sys.py
+@@ -1373,6 +1373,20 @@ def check(tracebacklimit, expected):
+         check(-1<<1000, [traceback[-1]])
+         check(None, traceback)
+ 
++    @force_not_colorized
++    @support.requires_subprocess()
++    def test_sys_tracebacklimit_default(self):
++        # gh-123596: the default limit is 1000 when the attribute is unset.
++        code = textwrap.dedent('''
++            import sys
++            def f():
++                f()
++            sys.setrecursionlimit(2000)
++            f()
++        ''')
++        rc, out, err = assert_python_failure('-c', code)
++        self.assertIn(b'[Previous line repeated 997 more times]', err)
++
+     def test_no_duplicates_in_meta_path(self):
+         self.assertEqual(len(sys.meta_path), len(set(sys.meta_path)))
+ 
+diff --git a/Lib/traceback.py b/Lib/traceback.py
+index 3ecb1dd318f..fb5b8743db4 100644
+--- a/Lib/traceback.py
++++ b/Lib/traceback.py
+@@ -512,7 +512,10 @@ def _extract_from_extended_frame_gen(klass, frame_gen, *, limit=None,
+         # information is not available.
+         builtin_limit = limit is BUILTIN_EXCEPTION_LIMIT
+         if limit is None or builtin_limit:
+-            limit = getattr(sys, 'tracebacklimit', None)
++            # The default of sys.tracebacklimit for the builtin excepthook
++            # is 1000, as in the C implementation (PyTraceBack_LIMIT).
++            limit = getattr(sys, 'tracebacklimit',
++                            1000 if builtin_limit else None)
+             if limit is not None and limit < 0:
+                 limit = 0
+         if limit is not None:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-123596.TbLim1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-123596.TbLim1.rst
+new file mode 100644
+index 00000000000..0b408ceca10
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-123596.TbLim1.rst
+@@ -0,0 +1 @@
++The default :data:`sys.tracebacklimit` of 1000 is now respected again when printing uncaught exceptions with the default :func:`sys.excepthook`.

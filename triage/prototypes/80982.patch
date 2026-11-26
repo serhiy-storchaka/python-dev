@@ -1,0 +1,102 @@
+diff --git a/Lib/asyncio/streams.py b/Lib/asyncio/streams.py
+index d57460e4ca3..6ca7f84e646 100644
+--- a/Lib/asyncio/streams.py
++++ b/Lib/asyncio/streams.py
+@@ -382,16 +382,20 @@ async def drain(self):
+             if exc is not None:
+                 raise exc
+         if self._transport.is_closing():
+-            # Wait for protocol.connection_lost() call
++            # Wait for protocol.connection_lost() call.
+             # Raise connection closing error if any,
+-            # ConnectionResetError otherwise
+-            # Yield to the event loop so connection_lost() may be
+-            # called.  Without this, _drain_helper() would return
+-            # immediately, and code that calls
+-            #     write(...); await drain()
+-            # in a loop would never call connection_lost(), so it
+-            # would not see an error when the socket is closed.
+-            await sleep(0)
++            # ConnectionResetError otherwise.
++            # Waiting only for one loop iteration is not enough for
++            # transports which need several iterations to close
++            # (e.g. SSL shutdown).
++            waiter = self._protocol._get_close_waiter(self)
++            if waiter is not None:
++                try:
++                    await waiter
++                except Exception as exc:
++                    raise ConnectionResetError('Connection lost') from exc
++            else:
++                await sleep(0)
+         await self._protocol._drain_helper()
+ 
+     async def start_tls(self, sslcontext, *,
+diff --git a/Lib/test/test_asyncio/test_sslproto.py b/Lib/test/test_asyncio/test_sslproto.py
+index d6ec0df0f27..5c0e2372e95 100644
+--- a/Lib/test/test_asyncio/test_sslproto.py
++++ b/Lib/test/test_asyncio/test_sslproto.py
+@@ -216,12 +216,11 @@ async def write():
+                 writer.write(data)
+                 await writer.drain()
+ 
+-            # try to write for the first time
+-            await write()
+-            # try to write for the second time, this raises as the connection_lost
+-            # callback should be done with error
++            # the failed write closes the transport, and drain() raises
++            # as soon as the connection_lost callback is done with error
+             with self.assertRaises(ConnectionResetError):
+                 await write()
++                await write()
+ 
+         self.loop.run_until_complete(main())
+ 
+diff --git a/Lib/test/test_asyncio/test_streams.py b/Lib/test/test_asyncio/test_streams.py
+index 0b5de55fbca..8d080d114ea 100644
+--- a/Lib/test/test_asyncio/test_streams.py
++++ b/Lib/test/test_asyncio/test_streams.py
+@@ -1057,6 +1057,36 @@ async def client(host, port):
+         thread.join()
+         self.assertEqual([], messages)
+ 
++    def _basetest_drain_closing_transport(self, server_ssl, client_ssl):
++        async def handle_client(reader, writer):
++            await reader.read()
++            writer.close()
++
++        async def main():
++            server = await asyncio.start_server(
++                handle_client, socket_helper.HOSTv4, 0, ssl=server_ssl)
++            async with server:
++                port = server.sockets[0].getsockname()[1]
++                reader, writer = await asyncio.open_connection(
++                    socket_helper.HOSTv4, port, ssl=client_ssl)
++                writer.write(b'data')
++                writer.transport.close()
++                with self.assertRaises(ConnectionResetError):
++                    await writer.drain()
++                self.assertTrue(writer._protocol._connection_lost)
++
++        self.loop.run_until_complete(main())
++
++    def test_drain_closing_transport(self):
++        self._basetest_drain_closing_transport(None, None)
++
++    @unittest.skipIf(ssl is None, 'No ssl module')
++    def test_drain_closing_ssl_transport(self):
++        # gh-80982: drain() must wait until the SSL transport is closed.
++        self._basetest_drain_closing_transport(
++            test_utils.simple_server_sslcontext(),
++            test_utils.simple_client_sslcontext())
++
+     def test___repr__(self):
+         stream = asyncio.StreamReader(loop=self.loop)
+         self.assertEqual("<StreamReader>", repr(stream))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80982.dRaInS.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80982.dRaInS.rst
+new file mode 100644
+index 00000000000..7b6752880a9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80982.dRaInS.rst
+@@ -0,0 +1 @@
++Fix :meth:`asyncio.StreamWriter.drain` for a closing SSL transport: it now waits until the connection is lost and raises :exc:`ConnectionResetError`, instead of returning too early.

@@ -1,0 +1,75 @@
+diff --git a/Lib/test/test_clinic.py b/Lib/test/test_clinic.py
+index cb4ed55fabb..daa66287682 100644
+--- a/Lib/test/test_clinic.py
++++ b/Lib/test/test_clinic.py
+@@ -496,6 +496,43 @@ def test_dest_buffer_not_empty_at_eof(self):
+         self.assertIn(expected_warning, stdout.getvalue())
+         self.assertEqual(generated, expected_generated)
+ 
++    def test_directive_output_buffer_index(self):
++        block = dedent("""
++            /*[clinic input]
++            output everything buffer
++            output methoddef_ifndef buffer 1
++            [clinic start generated code]*/
++            #ifdef A
++            /*[clinic input]
++            f1
++                a: object
++                /
++            [clinic start generated code]*/
++            #endif
++            /*[clinic input]
++            f2
++                a: object
++                /
++            [clinic start generated code]*/
++            /*[clinic input]
++            dump buffer
++            [clinic start generated code]*/
++        """)
++        generated = self.clinic.parse(block)
++        # The methoddef_ifndef output goes to the second buffer of the
++        # series, so it is dumped after the code for f2.
++        self.assertGreater(generated.index("#ifndef F1_METHODDEF"),
++                           generated.index("#define F2_METHODDEF"))
++
++    def test_directive_output_invalid_buffer_index(self):
++        err = "Invalid buffer index 'x'; must be an integer"
++        block = """
++            /*[clinic input]
++            output methoddef_ifndef buffer x
++            [clinic start generated code]*/
++        """
++        self.expect_failure(block, err, lineno=2)
++
+     def test_dest_clear(self):
+         err = "Can't clear destination 'file': it's not of type 'buffer'"
+         block = """
+diff --git a/Tools/clinic/libclinic/dsl_parser.py b/Tools/clinic/libclinic/dsl_parser.py
+index c514844bb88..d99c49e372a 100644
+--- a/Tools/clinic/libclinic/dsl_parser.py
++++ b/Tools/clinic/libclinic/dsl_parser.py
+@@ -369,7 +369,8 @@ def directive_destination(
+     def directive_output(
+         self,
+         command_or_name: str,
+-        destination: str = ''
++        destination: str = '',
++        item: str = '0'
+     ) -> None:
+         fd = self.clinic.destination_buffers
+ 
+@@ -397,7 +398,11 @@ def directive_output(
+             self.block.output.append('\n')
+             return
+ 
+-        d = self.clinic.get_destination_buffer(destination)
++        try:
++            index = int(item)
++        except ValueError:
++            fail(f"Invalid buffer index {item!r}; must be an integer")
++        d = self.clinic.get_destination_buffer(destination, index)
+ 
+         if command_or_name == "everything":
+             for name in list(fd):

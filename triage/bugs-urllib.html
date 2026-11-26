@@ -1,0 +1,624 @@
+<title>CPython Issue Triage: Confirmed bugs — urllib</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — urllib</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="urllib">urllib (25)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (24)</option><option value="security">security (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">21</span></h2><details class="t" id="gh-132671" data-s="#132671 urllib doesn&#x27;t respect macos bypass proxy rules if url contains port type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132671</span><span class="yr">2025</span><span class="ti">urllib doesn&#x27;t respect macOS bypass proxy rules if URL contains port</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/132671.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132671">Open issue #132671</a> · opened 2025-04-18 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:_proxy_bypass_macosx_sysconf
+</li>
+<li><span class="k">Platform</span> OS-mac (logic testable on all platforms)
+</li>
+<li><span class="k">Tested</span> main (pure-Python helper, platform independent): <code>_proxy_bypass_macosx_sysconf('www.example.com:443', {'exceptions': ['*.example.com'], ...})</code> → False, without port → True; same code on 3.13–3.15
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:_proxy_bypass_macosx_sysconf computes <code>hostonly</code> via <code>_splitport()</code> and uses it for the IP check, but matches glob exceptions with <code>fnmatch(host, value)</code> (host still includes the port); ProxyHandler passes <code>req.host</code>, which includes an explicit port.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132672">#132672</a> open: still needed (same idea: match host only), roughly sound
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/132671.patch">132671.patch</a> (17 changed lines, test test_urllib2.HandlerTests.test_osx_proxy_bypass_with_port; the new test is not darwin-only)
+</li>
+<li><span class="k">Labels</span> +OS-mac +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_proxy_bypass_macosx_sysconf()</code> matches exception patterns against <code>host:port</code> instead of the host name. Using <code>hostonly</code> for the <code>fnmatch()</code> (and simple-host) checks fixes it; <a class="h" href="https://github.com/python/cpython/issues/132672">gh-132672</a> does this and can be reviewed (its test should not be skipped on non-macOS, the helper is pure Python).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132672">PR #132672</a> open: gh-132671: Do not match host+port with proxy bypass macOS rules, match host only.</li></ul></div></details><details class="t" id="gh-129683" data-s="#129683 urllib : systematic exception in &quot;quote&quot; if called by &quot;pathname2url&quot; and &quot;pathname&quot; is a bytes object type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129683</span><span class="yr">2025</span><span class="ti">urllib : systematic exception in &quot;quote&quot; if called by &quot;pathname2url&quot; and &quot;pathname&quot; is a bytes object</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129683.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129683">Open issue #129683</a> · opened 2025-02-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:pathname2url
+</li>
+<li><span class="k">Platform</span> generic (POSIX regression; Windows never supported bytes)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13, 3.12 → <code>TypeError: quote() doesn't support 'encoding' for bytes</code>; 3.11 → <code>'test/a%20b'</code>
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:pathname2url passes <code>encoding=</code>/<code>errors=</code> (filesystem encoding) to quote() since <a href="https://github.com/python/cpython/pull/85168">GH-85168</a> (<a class="h" href="https://github.com/python/cpython/commit/c9b399fbdb0">c9b399fbdb</a>, <a class="h" href="https://github.com/python/cpython/issues/126852">gh-126852</a>; backported to 3.13.1 and 3.12.8), and quote() rejects them for bytes. Bytes were never documented, but worked on POSIX before; livecd-creator relies on it.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129910">#129910</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129683.patch">129683.patch</a> (8 changed lines, test test_urllib.Pathname_Tests.test_pathname2url_bytes; <code>os.fsdecode()</code> for bytes input)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Regression from <a href="https://github.com/python/cpython/pull/126852">GH-126852</a> (3.13.1/3.12.8): <code>pathname2url()</code> now always passes the filesystem encoding to <code>quote()</code>, which raises for bytes. Decoding bytes paths with <code>os.fsdecode()</code> first restores the old POSIX behaviour (and makes Windows accept bytes too); alternatively document that only str is accepted.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:pathname2url
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>pathname2url(b'test/a b')</code> raises <code>TypeError: a bytes-like object is required, not 'str'</code> (the Windows branch fails earlier, in <code>pathname.replace('\\', '/')</code>). With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129683.patch">129683.patch</a>: <code>b'a b/c'</code> → <code>'a%20b/c'</code>, <code>b'/a/b.c'</code> → <code>'///a/b.c'</code>, but the new test fails on Windows: <code>os.fsdecode(b'\xff')</code> raises <code>UnicodeDecodeError</code> there (UTF-8 with surrogatepass).
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:pathname2url passes <code>encoding=</code>/<code>errors=</code> to <code>quote()</code> since <a href="https://github.com/python/cpython/pull/126852">GH-126852</a> (POSIX), and on Windows it calls str methods on the argument; bytes were never supported on Windows.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129910">#129910</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129683.patch">129683.patch</a> (8 changed lines) — the fix works on Windows, but the <code>b'\xff'</code> assertion in <code>test_pathname2url_bytes</code> must be limited to POSIX (or use <code>os_helper.TESTFN_UNDECODABLE</code>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Regression from <a href="https://github.com/python/cpython/pull/126852">GH-126852</a> on POSIX; on Windows bytes never worked. Decoding bytes with <code>os.fsdecode()</code> first fixes both, but a test with undecodable bytes must be POSIX-only, because they cannot be decoded on Windows.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129910">PR #129910</a> closed: gh-129683 : in &#x27;urllib.request.pathname2url&#x27; adding test of the object type before calling &#x27;quote&#x27;</li></ul></div></details><details class="t" id="gh-98218" data-s="#98218 inconsistent url parsing between urllib.parse and urllib.request with &quot;:@&quot; in netloc type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98218</span><span class="yr">2022</span><span class="ti">Inconsistent url parsing between urllib.parse and urllib.request with &quot;:@&quot; in netloc</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98218">Open issue #98218</a> · opened 2022-10-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py Request.full_url / AbstractHTTPHandler.do_open
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: <code>urlsplit()</code> gives username 'host', hostname '1'; <code>Request(...).host</code> is <code>'host:@1'</code>, and http.client raises <code>InvalidURL: nonnumeric port: '@1'</code>
+</li>
+<li><span class="k">Cause</span> <code>Request._parse()</code> takes the whole authority (including userinfo) as <code>host</code>; urllib.request never strips the userinfo of http(s) URLs (credentials in the URL are not supported, only via HTTPBasicAuthHandler/ProxyHandler), so any URL with <code>user[:pass]@</code> fails in http.client
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: strip/ignore userinfo, use it for Basic auth, or raise a clear URLError)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>urllib.request</code> does not handle userinfo in http(s) URLs: <code>Request.host</code> keeps it, so <code>http.client</code> sees <code>host:@1</code> and parses <code>@1</code> as the port. A clear <code>URLError</code>/<code>ValueError</code> (or stripping the userinfo before connecting) would be better than the misleading port error; documenting that credentials in the URL are unsupported would also help.
+</li></ul></div></details><details class="t" id="gh-96287" data-s="#96287 urllib: urlretrieve() seems to ignore provided host header type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96287</span><span class="yr">2022</span><span class="ti">urllib: urlretrieve() seems to ignore provided host header</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/96287.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96287">Open issue #96287</a> · opened 2022-08-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py AbstractHTTPHandler.do_request_
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a local HTTP server: <code>Host</code> from <code>opener.addheaders</code> is ignored for both <code>urlretrieve()</code> and <code>urlopen()</code>; <code>Request(headers={'Host': ...})</code> works
+</li>
+<li><span class="k">Cause</span> <code>do_request_()</code> adds the default <code>Host</code> (from the URL) as an unredirected header *before* applying <code>self.parent.addheaders</code>, so the <code>Host</code> in <code>addheaders</code> is then skipped as "already present". Not specific to <code>urlretrieve()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/96287.patch">96287.patch</a> (14 changed lines, test test_urllib2.HandlerTests.test_http)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>AbstractHTTPHandler.do_request_()</code> sets the URL-derived <code>Host</code> header before applying the opener's <code>addheaders</code>, so a <code>Host</code> in <code>addheaders</code> is always discarded (affects <code>urlopen()</code> too). Applying <code>addheaders</code> first fixes it; a per-request <code>Request(headers={'Host': ...})</code> is the current workaround.
+</li></ul></div></details><details class="t" id="gh-94767" data-s="#94767 when url and filename are the same, urlretrieve() will wipe out data in the file stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94767</span><span class="yr">2022</span><span class="ti">When url and filename are the same, urlretrieve() will wipe out data in the file</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94767.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94767">Open issue #94767</a> · opened 2022-07-12 · <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:urlretrieve
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>urlretrieve(file_url_of_X, X)</code> truncates X (the new regression test fails without the change)
+</li>
+<li><span class="k">Cause</span> urlretrieve() opens *filename* with <code>'wb'</code> while the source file of the <code>file:</code> URL is already open for reading, so the source is truncated before it is copied, and ContentTooShortError follows.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94767.patch">94767.patch</a> (16 changed lines, test test_urllib.urlretrieve_FileTests.test_copy_to_same_file) — for <code>file:</code> URLs, if <code>os.path.samestat(fstat(source), stat(filename))</code>, return <code>(filename, headers)</code> without copying; this handles symlinks, hard links and case differences, unlike comparing names
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16; project Urllib issues
+</li>
+<li><span class="k">Suggested action</span> The source and destination can be compared reliably with <code>os.fstat()</code> of the opened source and <code>os.stat()</code> of the destination (as <code>shutil.copyfile</code> does), which answers the concern about path aliases. Proposed fix: skip the copy (the file already has the content) for <code>file:</code> URLs pointing to the destination.
+</li></ul></div></details><details class="t" id="gh-91306" data-s="#91306 httpredirecthandler fails on post for 307 and 308 type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91306</span><span class="yr">2022</span><span class="ti">HTTPRedirectHandler fails on POST for 307 and 308</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91306.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91306">Open issue #91306</a> · opened 2022-03-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:HTTPRedirectHandler.redirect_request
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main (unchanged condition); existing test_urllib2.test_redirect asserts the HTTPError ("307 and 308 in response to POST require user OK")
+</li>
+<li><span class="k">Cause</span> redirect_request() follows 307/308 only for GEHEAD and raises HTTPError otherwise, following the RFC 2616 "requires user confirmation" rule; RFC 7231/7538/9110 allow automatic redirection with the same method and body, and curl/requests/browsers do it.
+</li>
+<li><span class="k">Linked PRs</span> none visible in the cache (the 2 linked PRs are not listed)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91306.patch">91306.patch</a> (49 changed lines incl. docs and NEWS, test test_urllib2.HandlerTests.test_redirect) — for 307/308 with other methods, builds a new Request with the same method, body and headers; raises HTTPError as before if the body is not bytes/bytearray (a file or iterator cannot be re-sent)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.10 -3.9 -3.8 (EOL); a behaviour change, so maybe type-feature for 3.16 only
+</li>
+<li><span class="k">Suggested action</span> Current RFCs (RFC 9110 15.4.8/15.4.9) let a client redirect 307/308 automatically, keeping the method and body. Proposed change: follow such redirects when the body can be sent again (bytes), and keep raising <code>HTTPError</code> for file or iterator bodies. Because it changes behaviour (POST data may now go to another host), it should land in 3.16 only.
+</li></ul></div></details><details class="t" id="gh-86999" data-s="#86999 lib/urllib/request.py: digest algorithm should be case insensitive type-bug stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86999</span><span class="yr">2021</span><span class="ti">Lib/urllib/request.py: digest algorithm should be case insensitive</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86999.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86999">Open issue #86999</a> · opened 2021-01-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:AbstractDigestAuthHandler.get_algorithm_impls
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>AbstractDigestAuthHandler().get_algorithm_impls('md5')</code> → <code>ValueError: Unsupported digest authentication algorithm 'md5'</code>
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:get_algorithm_impls compares the challenge's <code>algorithm</code> value case-sensitively with 'MD5', 'SHA', 'SHA-256'.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86999.patch">86999.patch</a> (17 changed lines, test test_urllib2.TestDigestAuthAlgorithms.test_algorithm_case_insensitive; NEWS)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>get_algorithm_impls()</code> still matches algorithm names case-sensitively, so servers sending <code>algorithm=md5</code> (e.g. Twisted) are rejected. Comparing <code>algorithm.upper()</code> fixes it while echoing the server's original spelling in the response.
+</li></ul></div></details><details class="t" id="gh-84774" data-s="#84774 urljoin since 3.5 incorrectly filters out double slashes type-bug stdlib 3.14 urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84774</span><span class="yr">2020</span><span class="ti">urljoin since 3.5 incorrectly filters out double slashes</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84774">Open issue #84774</a> · opened 2020-05-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.14</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py:urljoin
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: <code>urljoin('<a href="http://www.example.com/',">http://www.example.com/',</a> 'this//double/path')</code> → <code>'<a href="http://www.example.com/this/double/path'">http://www.example.com/this/double/path'</a></code>; <code>urljoin('<a href="http://a/b//c/d',">http://a/b//c/d',</a> 'e')</code> → <code>'<a href="http://a/b/c/e'">http://a/b/c/e'</a></code>
+</li>
+<li><span class="k">Cause</span> Lib/urllib/parse.py:urljoin collapses empty path segments (<code>segments[1:-1] = filter(None, ...)</code>) instead of doing RFC 3986 remove_dot_segments.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/126679">#126679</a> open (<a class="h" href="#gh-69589">gh-69589</a>, <a class="h" href="#gh-84774">gh-84774</a>: fix path normalization in urljoin()), still needed — nothing equivalent on main
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/126679">PR <a class="h" href="https://github.com/python/cpython/issues/126679">#126679</a></a> covers it)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 (or keep only 3.16 if the fix is treated as main-only behaviour change)
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches. <a href="https://github.com/python/cpython/pull/126679">GH-126679</a> implements RFC 3986 path normalization (keeping empty segments and handling <code>..</code> after them); it needs review/merge.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-81416">#81416</a>, <a class="h" href="#gh-69589">#69589</a>, <a class="h" href="features-urllib.html#gh-96015">#96015</a>, <a class="h" href="#gh-83980">#83980</a> (urljoin RFC 3986 conformance)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126679">PR #126679</a> open: gh-69589, gh-84774: Fix path normalization in urllib.parse.urljoin()</li></ul></div></details><details class="t" id="gh-83980" data-s="#83980 never return base&#x27;s fragment from urljoin (urllib.parse) type-bug stdlib 3.9 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83980</span><span class="yr">2020</span><span class="ti">Never return base&#x27;s fragment from urljoin (urllib.parse)</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83980.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83980">Open issue #83980</a> · opened 2020-02-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py:urljoin
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>urljoin('<a href="http://a/b#f',">http://a/b#f',</a> '')</code> → <code>'<a href="http://a/b#f'">http://a/b#f'</a></code> (RFC 3986 5.2.2 and WHATWG give <code>'<a href="http://a/b'">http://a/b'</a></code>); same for references <code>'//'</code>, <code>'http:'</code>, <code>'<a href="http://'">http://'</a></code>
+</li>
+<li><span class="k">Cause</span> Lib/urllib/parse.py:urljoin returns *base* unchanged for an empty reference and, in the empty-path branch, copies <code>bfragment</code> when the reference has no fragment (RFC 1808 rule); RFC 3986 always takes the fragment from the reference. Current tests (test_urlparse test_RFC1808/test_urljoins, partly added in <a class="h" href="https://github.com/python/cpython/issues/76960">gh-76960</a>) explicitly assert the RFC 1808 behaviour.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83980.patch">83980.patch</a> (16 changed lines, updated test_urlparse RFC1808/urljoins expectations + new cases; NEWS)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>urljoin()</code> still inherits the base fragment for an empty reference (also for <code>'//'</code>, <code>'http:'</code>), following RFC 1808 instead of RFC 3986 5.2.2. The fix is to drop the fragment inheritance; since it changes long-standing behaviour asserted by tests, it is probably main-only with a NEWS entry.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-81416">#81416</a>, <a class="h" href="#gh-69589">#69589</a>, <a class="h" href="features-urllib.html#gh-96015">#96015</a>, <a class="h" href="#gh-84774">#84774</a> (urljoin RFC 3986 conformance)
+</li></ul></div></details><details class="t" id="gh-81416" data-s="#81416 urljoin behavior unclear/not following rfc 3986 type-bug stdlib 3.7 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81416</span><span class="yr">2019</span><span class="ti">urljoin behavior unclear/not following RFC 3986</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81416.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81416">Open issue #81416</a> · opened 2019-06-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py (urljoin)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>urljoin("ftp://netloc", "http://a/b/../c/d")</code> and <code>urljoin("http://x/", "//a/b/../c/d")</code> both keep <code>/b/../</code>; RFC 3986 5.2.2 gives <code>http://a/c/d</code>)
+</li>
+<li><span class="k">Cause</span> Lib/urllib/parse.py urljoin returns *url* unchanged when its scheme differs from the base, and when it has a netloc, so remove_dot_segments is skipped for absolute URIs and network-path references.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81416.patch">81416.patch</a> (28 changed lines incl. NEWS, tests in test_urlparse.test_RFC3986; moves the dot-segment loop into a helper and applies it to absolute/network-path references whose path starts with <code>/</code>, leaving opaque URIs like <code>mailto:</code> untouched)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>urljoin()</code> skips RFC 3986 <code>remove_dot_segments</code> when the reference has its own scheme or authority, so <code>urljoin(base, "http://a/b/../c/d")</code> keeps <code>/b/../</code>. The proposed fix normalizes the path in those cases too. It changes existing output, so it may be better as main-only.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-69589">#69589</a>, <a class="h" href="features-urllib.html#gh-96015">#96015</a>, <a class="h" href="#gh-83980">#83980</a>, <a class="h" href="#gh-84774">#84774</a> (urljoin RFC 3986 conformance)
+</li></ul></div></details><details class="t" id="gh-78809" data-s="#78809 urllib.request.urlopen fails when userinfo is present in url type-bug stdlib  urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78809</span><span class="yr">2018</span><span class="ti">urllib.request.urlopen fails when userinfo is present in URL</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78809">Open issue #78809</a> · opened 2018-09-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · urllib.request.Request._parse / AbstractHTTPHandler.do_open
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a local HTTP server: <code>urlopen("http://user:1234@127.0.0.1:POR")</code> and <code>http://user@127.0.0.1:POR</code> raise <code>URLError: [Errno -2] Name or service not known</code> (the whole <code>user:1234@127.0.0.1</code> is passed to getaddrinfo); without a port, <code>http.client.InvalidURL: nonnumeric port</code>.
+</li>
+<li><span class="k">Cause</span> Request._parse keeps the userinfo in <code>Request.host</code> (<code>_splithost</code> only); http handlers pass it to <code>HTTPConnection</code> and the Host header. Only the FTP handler calls <code>_splituser</code>. The removed <code>URLopener</code>/<code>FancyURLopener</code> (<a href="https://github.com/python/cpython/pull/125739">GH-125739</a>) used to turn it into Basic auth.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140919">#140919</a> closed (unmerged) — the issue still needs a fix; <a class="h" href="https://github.com/python/cpython/issues/125739">#125739</a> merged, unrelated removal (cross-reference only).
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: ignore the userinfo like urllib3, send it as Basic auth like the removed FancyURLopener — but then it must not leak on cross-host redirects — or raise a clear ValueError)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>Request</code> keeps <code>user:pass@</code> in <code>host</code>, so the connection tries to resolve it or fails on a "nonnumeric port". At least raise a clear error (or strip the userinfo) in <code>Request._parse</code>; supporting it as Basic auth needs a decision about redirects.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/125739">PR #125739</a> merged: GH-84850: Remove `urllib.request.URLopener` and `FancyURLopener`</li><li><a href="https://github.com/python/cpython/pull/140919">PR #140919</a> closed: gh-78809: Fix urlopen crash using credentials in URL</li></ul></div></details><details class="t" id="gh-77842" data-s="#77842 urllib may leak sensitive http headers to a third-party web site type-security stdlib 3.11 3.10 (eol) 3.12 3.13 3.14 3.15 3.16 urllib issues (todo) urllib security reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77842</span><span class="yr">2018</span><span class="ti">urllib may leak sensitive HTTP headers to a third-party web site</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">security · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77842">Open issue #77842</a> · opened 2018-05-27 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> <span class="lbl">3.16</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:HTTPRedirectHandler.redirect_request
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main, 3.15, 3.14, 3.13: <code>redirect_request()</code> copies every request header except Content-Length/Content-Type to the new Request, whatever the target origin
+</li>
+<li><span class="k">Cause</span> <code>HTTPRedirectHandler.redirect_request</code> does not drop <code>Authorization</code>/<code>Cookie</code> (or <code>Proxy-Authorization</code>) on a cross-origin redirect, unlike curl, urllib3, Go and the WHATWG fetch spec. The only workaround is <code>add_unredirected_header()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/11292">#11292</a> open, updated in 2026-08 to compare by origin (scheme, host, port) and to drop Authorization and Cookie: still needed, ready for review
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/11292">PR <a class="h" href="https://github.com/python/cpython/issues/11292">#11292</a></a> covers it)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL); keep 3.12 (security branch) if the fix is treated as a security fix
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>redirect_request()</code> forwards user-set <code>Authorization</code> and <code>Cookie</code> headers to any redirect target. <a class="h" href="https://github.com/python/cpython/issues/11292">#11292</a> implements the WHATWG rule (drop the credentials when the origin changes, including a downgrade from HTTPS to HTTP) and needs a review. A backport to the security branches should be considered.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/11292">PR #11292</a> open: gh-77842: Clear Authorization header when redirect to cross-site</li></ul></div></details><details class="t" id="gh-77523" data-s="#77523 urllib ipv6 parsing fails with special characters in passwords type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77523</span><span class="yr">2018</span><span class="ti">urllib IPv6 parsing fails with special characters in passwords</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77523.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77523">Open issue #77523</a> · opened 2018-04-23 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py:urlsplit
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>urlsplit('<a href="http://user:p[w@host/'">http://user:p[w@host/'</a>)</code> → <code>ValueError: Invalid IPv6 URL</code>; <code>'<a href="http://u:[x]@host/'">http://u:[x]@host/'</a></code> → <code>'host' does not appear to be an IPv4 or IPv6 address</code>; but <code>'<a href="http://u:[@[::1]/'">http://u:[@[::1]/'</a></code> is accepted (password <code>[</code>)
+</li>
+<li><span class="k">Cause</span> <code>urlsplit()</code> runs its bracket-balance check on the whole netloc, including the userinfo, while <code>_check_bracketed_netloc()</code> and <code>_hostinfo</code> only look at the part after the last <code>@</code>. The result is inconsistent: unbalanced brackets in a password are rejected, but only when the host is not bracketed. Raw <code>[</code>/<code>]</code> in userinfo are not valid per RFC 3986 (they should be <code>%5B</code>/<code>%5D</code>), but the parser is otherwise lenient about userinfo.
+</li>
+<li><span class="k">Linked PRs</span> <a href="https://github.com/python/cpython/pull/16780">PR <a class="h" href="https://github.com/python/cpython/issues/16780">#16780</a></a> mentioned in the comments (written for <a href="https://bugs.python.org/issue36338">bpo-36338</a>, never merged; nothing on main for <a href="https://bugs.python.org/issue36338">bpo-36338</a>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77523.patch">77523.patch</a> (27 changed lines, test test_urlparse.UrlParseTestCase.test_brackets_in_userinfo; applies the bracket checks only to the host part after the last <code>@</code>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>urlsplit()</code> checks bracket balance on the whole netloc, while the IPv6 validation and <code>.hostname</code> only look at the part after the last <code>@</code>, so <code>[</code> or <code>]</code> in a password is rejected (or validated as an IP) only when the host is not bracketed. Checking only the host part would make this consistent; the proposed change is small. Since this parsing is security-sensitive, it needs a careful review.
+</li></ul></div></details><details class="t" id="gh-74077" data-s="#74077 urllib.request.request accepts but doesn&#x27;t check bytes headers type-bug stdlib 3.7 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74077</span><span class="yr">2017</span><span class="ti">urllib.request.Request accepts but doesn&#x27;t check bytes headers</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74077">Open issue #74077</a> · opened 2017-03-23 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py Request.add_header / AbstractHTTPHandler.do_request_
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>Request(url, data=b'{}', headers={b'Content-Type': b'application/json'})</code> after do_request_() has both <code>b'Content-type'</code> and the default <code>'Content-type': 'application/x-www-form-urlencoded'</code>; no BytesWarning even with <code>-b</code> (dict lookup, not comparison)
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py: header names are stored as given (<code>key.capitalize()</code> works on bytes), and <code>has_header()</code> looks up str names only.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: reject non-str names with TypeError, or decode/normalize bytes; rejecting may break code relying on http.client's bytes support)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: bytes header names bypass the <code>Content-type</code>/<code>Host</code>/<code>User-agent</code> checks, so duplicates are sent. Either document that header names must be <code>str</code> (minimal), or normalize bytes names in <code>add_header()</code>/<code>add_unredirected_header()</code> (decode as latin-1), or raise <code>TypeError</code> (with a deprecation period).
+</li></ul></div></details><details class="t" id="gh-69589" data-s="#69589 urllib.parse.urljoin is broken in python 3.5 type-bug stdlib 3.14 urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13 — relative-base cases)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69589</span><span class="yr">2015</span><span class="ti">urllib.parse.urljoin is broken in python 3.5</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — relative-base cases)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69589">Open issue #69589</a> · opened 2015-10-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.14</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — relative-base cases)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py urljoin()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>urljoin('a/', '..')</code> and <code>urljoin('a/', '../..')</code> → <code>'/'</code>; <code>urljoin('<a href="http://a.com',">http://a.com',</a> '..')</code> → <code>'<a href="http://a.com/'">http://a.com/'</a></code>; the <code>file:///base</code> + <code>/dummy/..//host/oops</code> path-becomes-host case is fixed (<code>'file:////host/oops'</code>).
+</li>
+<li><span class="k">Cause</span> Lib/urllib/parse.py:urljoin() remove-dot-segments step always emits a leading <code>/</code> when <code>..</code> pops the last segment, even for a relative base path, turning a relative result into an absolute one.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/126679">#126679</a> open (<a class="h" href="#gh-69589">gh-69589</a>, <a class="h" href="#gh-84774">gh-84774</a>, path normalization in urljoin): still needed, nothing equivalent on main.
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on all maintained branches: joining <code>..</code> onto a relative base yields <code>'/'</code>. <a class="h" href="https://github.com/python/cpython/issues/126679">#126679</a> addresses it and is still applicable; it needs review. (Note: for an absolute base <code>http://a.com</code> + <code>..</code>, RFC 3986 5.2.3/5.2.4 give <code>http://a.com/</code>, which is what all branches return.)
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-81416">#81416</a>, <a class="h" href="features-urllib.html#gh-96015">#96015</a>, <a class="h" href="#gh-83980">#83980</a>, <a class="h" href="#gh-84774">#84774</a> (urljoin RFC 3986 conformance)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126679">PR #126679</a> open: gh-69589, gh-84774: Fix path normalization in urllib.parse.urljoin()</li></ul></div></details><details class="t" id="gh-65612" data-s="#65612 urllib.request.urlopen dies on non-basic/digest auth schemes stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65612</span><span class="yr">2014</span><span class="ti">urllib.request.urlopen dies on non-basic/digest auth schemes</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65612">Open issue #65612</a> · opened 2014-05-01 · <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:AbstractDigestAuthHandler.http_error_auth_reqed
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: build_opener(mock HTTP handler, custom NTLM 401 handler, HTTPDigestAuthHandler, HTTPBasicAuthHandler) with a <code>WWW-Authenticate: NTLM</code> 401 reply raises <code>ValueError: AbstractDigestAuthHandler does not support the following scheme: 'NTLM'</code>. The NTLM handler is never called.
+</li>
+<li><span class="k">Cause</span> HTTPDigestAuthHandler has <code>handler_order = 490</code>, so it runs before any third-party handler with the default order of 500. When it sees a scheme that is neither Digest nor Basic, it raises ValueError instead of returning None, and that aborts the handler chain. AbstractBasicAuthHandler behaves the same way. Both ValueErrors are asserted in test_urllib2 (<code>test_unsupported_auth_digest_handler</code>/<code>_basic_handler</code>), so a fix changes tested behaviour. The multi-challenge rewrite (<a class="h" href="https://github.com/python/cpython/issues/59515">gh-59515</a>, <a class="h" href="https://github.com/python/cpython/commit/529d66cf2fa">529d66cf2f</a>, also in 3.14/3.15) kept the raise.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: return None so other handlers run and the 401 surfaces as HTTPError, which changes the tested ValueError)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The digest handler (<code>handler_order = 490</code>) raises <code>ValueError</code> for an unknown scheme such as NTLM before a user-supplied handler (order 500) gets a chance. Proposal: return <code>None</code> from <code>http_error_auth_reqed()</code> for unsupported schemes in both the digest and basic handlers, so that other handlers can run and an unhandled challenge ends as <code>HTTPError 401</code>. Workaround: give the custom handler <code>handler_order &lt; 490</code>.
+</li></ul></div></details><details class="t" id="gh-63746" data-s="#63746 https proxy support missing without warning type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.14) — an `https://` proxy url is silently used as a plain-tcp proxy: the connect request including `proxy-authorization: basic …` is sent unencrypted; for an http:// target the request even connects to the proxy&#x27;s own address" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63746</span><span class="yr">2013</span><span class="ti">HTTPS proxy support missing without warning</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.14) — an <code>https://</code> proxy URL is silently used as a plain-TCP proxy: the CONNECT request including <code>Proxy-Authorization: Basic …</code> is sent u…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63746">Open issue #63746</a> · opened 2013-11-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14) — an <code>https://</code> proxy URL is silently used as a plain-TCP proxy: the CONNECT request including <code>Proxy-Authorization: Basic …</code> is sent unencrypted; for an http:// target the request even CONNECTs to the proxy's own address</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:ProxyHandler / Lib/http/client.py (tunnel)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (local plain TCP listener as "https proxy" received cleartext <code>CONNECT example.com:443 … Proxy-Authorization: Basic dTpw</code>)
+</li>
+<li><span class="k">Cause</span> ProxyHandler.proxy_open() only takes host:port from the proxy URL and ignores its scheme for https targets; http.client has no TLS-to-proxy (TLS-in-TLS) support.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (real support needs TLS-in-TLS in http.client; raising an error or warning for <code>https://</code> proxy URLs would be small but is a behaviour change)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project +HTTP issues
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main: with <code>ProxyHandler({'https': '<a href="https://user:pw@proxy:3128'}">https://user:pw@proxy:3128'}</a>)</code> the connection to the proxy is plain TCP and the Proxy-Authorization credentials are sent in cleartext. At minimum urllib should raise (or warn) for <code>https://</code> proxy URLs until http.client supports TLS to the proxy; the latter is a larger feature.
+</li></ul></div></details><details class="t" id="gh-63028" data-s="#63028 urljoin behaves differently with custom and standard schemas type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13) — `urljoin(&#x27;redis://localhost:6379/0&#x27;, &#x27;/1&#x27;)` returns `&#x27;/1&#x27;`; unknown schemes are not joined; not documented" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63028</span><span class="yr">2013</span><span class="ti">urljoin behaves differently with custom and standard schemas</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — <code>urljoin('redis://localhost:6379/0', '/1')</code> returns <code>'/1'</code>; unknown schemes are not joined; not documented</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63028">Open issue #63028</a> · opened 2013-08-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — <code>urljoin('redis://localhost:6379/0', '/1')</code> returns <code>'/1'</code>; unknown schemes are not joined; not documented</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/parse.py:urljoin
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13
+</li>
+<li><span class="k">Cause</span> Lib/urllib/parse.py:urljoin(): <code>if scheme != bscheme or (scheme and scheme not in uses_relative): return url</code>.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patches urljoin-non-hier.patch etc., attachments unavailable)
+</li>
+<li><span class="k">Prototype</span> none (behaviour change: switching from the uses_relative whitelist to a non_hierarchical blacklist needs agreement; the docs could at least mention uses_relative)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider type-feature for the behaviour change
+</li>
+<li><span class="k">Suggested action</span> Still present: urljoin() returns *url* unchanged when the base scheme is not in <code>urllib.parse.uses_relative</code>. RFC 3986 joining is scheme-independent, so the proposed fix (join any scheme except those in <code>non_hierarchical</code>) seems right for 3.16, with a docs note about the current whitelist for older versions. <a class="h" href="duplicates.html#gh-60338">#60338</a> (rtmp) is a special case of this.
+</li></ul></div></details><details class="t" id="gh-62743" data-s="#62743 urllib.parse.urlopen shouldn&#x27;t ignore installed opener when called with any ssl argument type-bug stdlib 3.7 (eol) urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13) — with *context* (the only remaining ssl argument; cafile/capath/cadefault removed in 3.13) urlopen() still builds a fresh opener and ignores install_opener(); undocumented" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62743</span><span class="yr">2013</span><span class="ti">urllib.parse.urlopen shouldn&#x27;t ignore installed opener when called with any SSL argument</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/62743.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — with *context* (the only remaining SSL argument; cafile/capath/cadefault removed in 3.13) urlopen() still builds a fresh …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62743">Open issue #62743</a> · opened 2013-07-24 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — with *context* (the only remaining SSL argument; cafile/capath/cadefault removed in 3.13) urlopen() still builds a fresh opener and ignores install_opener(); undocumented</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:urlopen
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13: <code>if context: opener = build_opener(HTTPSHandler(context=context))</code>)
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:urlopen() creates a new default opener whenever *context* is given.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patches, attachments unavailable)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/62743.patch">62743.patch</a> (6 changed lines, docs only: note in urlopen() docs that the installed opener is not used with *context*, and how to combine them via build_opener(HTTPSHandler(context=...)))
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16 +docs
+</li>
+<li><span class="k">Suggested action</span> Still true: passing <code>context=</code> makes urlopen() build a new opener and silently bypass the one installed with install_opener(). Fixing the code is awkward (OpenerDirector cannot replace a handler), so as Martin suggested, document it and point to <code>build_opener(HTTPSHandler(context=ctx))</code>; a docs patch is ready.
+</li></ul></div></details><details class="t" id="gh-53907" data-s="#53907 when reusing an handler, urllib(2)&#x27;s digest authentication fails after multiple regative replies type-bug stdlib urllib issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53907</span><span class="yr">2010</span><span class="ti">When reusing an handler, urllib(2)&#x27;s digest authentication fails after multiple regative replies</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53907">Open issue #53907</a> · opened 2010-08-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:HTTPDigestAuthHandler.http_error_401, ProxyDigestAuthHandler.http_error_407
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a local server: after one URL fails with "digest auth failed", every later request through the same opener to a good URL also fails with 401 "digest auth failed"
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:HTTPDigestAuthHandler.http_error_401 calls <code>reset_retry_count()</code> only after <code>http_error_auth_reqed()</code> returns; when it raises (retry limit), <code>self.retried</code> stays &gt; 5 for the handler's lifetime. Same in ProxyDigestAuthHandler. (Retry state on the handler is also not thread-safe.)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/153646">#153646</a> open: still needed (resets the retry count when authentication fails)
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/153646">PR <a class="h" href="https://github.com/python/cpython/issues/153646">#153646</a></a> covers it; a <code>try/finally</code> around the call in both handlers would fix it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: once one URL exhausts the digest retries, the handler stays in the failed state and rejects all later requests. <a class="h" href="https://github.com/python/cpython/issues/153646">#153646</a> resets the counter on failure; review it, and make sure <code>ProxyDigestAuthHandler</code> gets the same fix.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/153646">PR #153646</a> open: gh-53907: Reset the digest auth retry count when authentication fails</li></ul></div></details><details class="t" id="gh-49288" data-s="#49288 urrlib2/httplib doesn&#x27;t reset file position between requests type-bug docs stdlib easy urllib issues (in progress) docs issues (todo) urllib bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#49288</span><span class="yr">2009</span><span class="ti">urrlib2/httplib doesn&#x27;t reset file position between requests</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/49288">Open issue #49288</a> · opened 2009-01-23 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> <span class="lbl">easy</span> · projects: Urllib issues (In Progress), docs issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:AbstractBasicAuthHandler.retry_http_basic_auth, AbstractDigestAuthHandler (also redirects)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a local 401-then-200 server: a file-like POST body is sent empty on the auth retry (chunked), or with an explicit Content-Length the retry sends no body and hangs until timeout
+</li>
+<li><span class="k">Cause</span> the auth handlers resend the same Request via <code>parent.open()</code>; the file-like <code>data</code> is already at EOF after the first attempt. The docs do not say that file-like/iterable bodies cannot be resent.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/153726">#153726</a> open: still needed (resets file position on auth retry); note Martin Panter's 2019 objection that the library should not seek user files, and the alternative of documenting the limitation or raising an error for non-seekable/iterable bodies
+</li>
+<li><span class="k">Prototype</span> none (open PR exists; the design choice (seek vs error vs docs) needs a maintainer decision)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: on a 401 retry <code>HTTPBasicAuthHandler</code> resends a file body that is already at EOF (empty chunked body, or a hang when Content-Length is set). Decide between <a class="h" href="https://github.com/python/cpython/issues/153726">#153726</a> (seek back if <code>seekable()</code>) and documenting/raising for non-rewindable bodies; the docs part should be done either way.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/153726">PR #153726</a> open: gh-49288: Reset file-like POST body on HTTP auth retry</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">4</span></h2><details class="t" id="gh-67636" data-s="#67636 urllib2 needs to remove scope from ipv6 address when creating host header type-bug stdlib urllib issues (todo) urllib bug partly (http.client strips the zone since 3.13 (ce1096f974d, gh-73561), but urllib.request sets its own host header and still sends `host: [fe80::1%eth0]` on 3.16, 3.15, 3.14, 3.13)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67636</span><span class="yr">2015</span><span class="ti">urllib2 needs to remove scope from IPv6 address when creating Host header</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/67636.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> PARTLY (http.client strips the zone since 3.13 (<a class="h" href="https://github.com/python/cpython/commit/ce1096f974d">ce1096f974</a>, <a class="h" href="https://github.com/python/cpython/issues/73561">gh-73561</a>), but urllib.request sets its own Host header and still sends <code>Host: [fe80::1%eth0]</code> on 3…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67636">Open issue #67636</a> · opened 2015-02-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>PARTLY (http.client strips the zone since 3.13 (<a class="h" href="https://github.com/python/cpython/commit/ce1096f974d">ce1096f974</a>, <a class="h" href="https://github.com/python/cpython/issues/73561">gh-73561</a>), but urllib.request sets its own Host header and still sends <code>Host: [fe80::1%eth0]</code> on 3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:AbstractHTTPHandler.do_request_ (also Lib/http/client.py:_strip_ipv6_iface)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13, with a capturing HTTPConnection subclass: <code>urlopen('<a href="http://[fe80::1%25eth0]:8080/'">http://[fe80::1%25eth0]:8080/'</a>)</code> sends <code>Host: [fe80::1%eth0]:8080</code>. Separately, http.client's <code>_strip_ipv6_iface()</code> drops the port for an absolute request URL: <code>putrequest('GET', '<a href="http://[fe80::1%eth0]:8080/'">http://[fe80::1%eth0]:8080/'</a>)</code> sends <code>Host: [fe80::1]</code>.
+</li>
+<li><span class="k">Cause</span> do_request_() adds <code>Host</code> from <code>request.host</code> unchanged, so http.client's zone stripping (<code>skip_host</code>) never applies. <code>_strip_ipv6_iface()</code> discards everything after <code>%</code>, including <code>]:port</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/67636.patch">67636.patch</a> (25 changed lines, tests test_urllib2.HandlerTests.test_http (Host subtests) and test_httplib.HeaderTests.test_ipv6host_header; NEWS). It strips the zone in do_request_ and keeps the port in <code>_strip_ipv6_iface</code>.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <a class="h" href="https://github.com/python/cpython/issues/73561">gh-73561</a> made <code>http.client</code> omit the IPv6 zone ID from <code>Host</code> (RFC 6874 §4), but <code>urllib.request</code> builds its own <code>Host</code> header from <code>req.host</code> and still includes <code>%eth0</code>. The fix strips the zone in <code>AbstractHTTPHandler.do_request_()</code> and also fixes <code>http.client._strip_ipv6_iface()</code>, which drops <code>:port</code> when the request URL is absolute.
+</li></ul></div></details><details class="t" id="gh-61720" data-s="#61720 urllib2 cannnot handle https and basicauth via proxy. type-bug stdlib urllib issues (in progress) urllib bug partly (fixed on main by 9f03afd3700, gh-pr 161596, 2026-11-11, unreleased; 3.15, 3.14 and 3.13 (security-only) still affected, needs backport of the set_proxy part to 3.15/3.14)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61720</span><span class="yr">2013</span><span class="ti">urllib2 cannnot handle https and BasicAuth via Proxy.</span><span class="bd"></span><span class="vd"><span class="ty">bug · urllib</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/9f03afd3700">9f03afd370</a>, <a href="https://github.com/python/cpython/pull/161596">PR <a class="h" href="https://github.com/python/cpython/issues/161596">#161596</a></a>, 2026-11-11, unreleased; 3.15, 3.14 and 3.13 (security-only) still affected, needs backport of the set_proxy…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61720">Open issue #61720</a> · opened 2013-03-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/9f03afd3700">9f03afd370</a>, <a href="https://github.com/python/cpython/pull/161596">PR <a class="h" href="https://github.com/python/cpython/issues/161596">#161596</a></a>, 2026-11-11, unreleased; 3.15, 3.14 and 3.13 (security-only) still affected, needs backport of the set_proxy part to 3.15/3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:Request.set_proxy
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (calling <code>set_proxy()</code> twice on an https Request: main keeps selector <code>/app/rpc</code>, older branches switch to the absolute URL and type 'http', which happens when an origin 401 triggers a retry through an https tunnel)
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py: Request.set_proxy() fell into the plain-proxy branch on the second call because <code>_tunnel_host</code> was already set; the issue applies to Python 3 too, not only 2.7.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/161596">#161596</a> merged (via commit referencing <a class="h" href="https://github.com/python/cpython/issues/51540">gh-51540</a>): fixed it on main (keeps the tunnel on retry); not backported
+</li>
+<li><span class="k">Prototype</span> none (fixed on main)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +needs backport to 3.14 +needs backport to 3.15
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a class="h" href="https://github.com/python/cpython/issues/161596">gh-161596</a> (Request.set_proxy() now keeps the tunnel when a request is re-opened, so the retried request after a 401 still sends the path). The set_proxy() hunk is a self-contained bug fix and could be backported to 3.14/3.15 separately from the new ProxyTunnelError feature; then close as completed.
+</li></ul></div></details><details class="t" id="gh-53888" data-s="#53888 unicode dns names in urllib, urlopen type-feature stdlib topic-unicode  urllib bug partly (connecting to a non-ascii host works (socket idna-encodes), but urllib sets the `host` header itself and sends it raw: `host: b\xfccher.example` (latin-1), and unicodeencodeerror for non-latin-1 hosts; non-ascii path/query (iri) still raise unicodeencodeerror)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53888</span><span class="yr">2010</span><span class="ti">unicode DNS names in urllib, urlopen</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/53888.patch">patch</a></span><span class="vd"><span class="ty">bug · urllib</span> PARTLY (connecting to a non-ASCII host works (socket IDNA-encodes), but urllib sets the <code>Host</code> header itself and sends it raw: <code>Host: b\xfccher.example</code> (Latin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53888">Open issue #53888</a> · opened 2010-08-25 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-unicode</span></p><div class="lab">Verdict</div><p>PARTLY (connecting to a non-ASCII host works (socket IDNA-encodes), but urllib sets the <code>Host</code> header itself and sends it raw: <code>Host: b\xfccher.example</code> (Latin-1), and UnicodeEncodeError for non-Latin-1 hosts; non-ASCII path/query (IRI) still raise UnicodeEncodeError)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py: AbstractHTTPHandler.do_request_
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a mocked socket.create_connection
+</li>
+<li><span class="k">Cause</span> do_request_ adds <code>Host</code> from request.host without the IDNA encoding http.client.putrequest applies when it generates the header itself.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/53888.patch">53888.patch</a> (15 changed lines, test test_urllib2.HandlerTests.test_http_idna_host)
+</li>
+<li><span class="k">Labels</span> +type-bug -type-feature +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>urlopen()</code> already connects to IDN hosts, but the <code>Host</code> header urllib.request builds is not IDNA-encoded (unlike http.client). Encoding <code>sel_host</code> with the <code>idna</code> codec when it is not ASCII fixes that; full IRI support for paths remains a separate feature.
+</li></ul></div></details><details class="t" id="gh-44672" data-s="#44672 use getaddrinfo() in urllib2.py for ipv6 support type-feature stdlib urllib issues (todo) urllib bug partly (http(s) path long uses `create_connection`/getaddrinfo; `ftphandler.ftp_open` still pre-resolves with ipv4-only `gethostbyname`, so `ftp://[::1]/` and ipv6-only ftp hosts fail)" data-a="urllib" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#44672</span><span class="yr">2007</span><span class="ti">Use getaddrinfo() in urllib2.py for IPv6 support</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · urllib</span> PARTLY (HTTP(S) path long uses <code>create_connection</code>/getaddrinfo; <code>FTPHandler.ftp_open</code> still pre-resolves with IPv4-only <code>gethostbyname</code>, so <code>ftp://[::1]/</code> and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/44672">Open issue #44672</a> · opened 2007-03-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>PARTLY (HTTP(S) path long uses <code>create_connection</code>/getaddrinfo; <code>FTPHandler.ftp_open</code> still pre-resolves with IPv4-only <code>gethostbyname</code>, so <code>ftp://[::1]/</code> and IPv6-only FTP hosts fail)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> urllib · Lib/urllib/request.py:FTPHandler.ftp_open
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>urlopen('ftp://[::1]:1/x')</code> raises <code>URLError [Errno -2] Name or service not known</code> instead of connection refused
+</li>
+<li><span class="k">Cause</span> Lib/urllib/request.py:FTPHandler.ftp_open calls <code>socket.gethostbyname(host)</code> before passing the host to ftplib, which already resolves IPv6-capably. The remaining <code>gethostbyname</code> uses (FileHandler local checks, <code>localhost()</code>/<code>thishost()</code>) are local-host checks only.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/154192">#154192</a> open: still needed and sound (removes the pre-resolution)
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/154192">PR <a class="h" href="https://github.com/python/cpython/issues/154192">#154192</a></a> does the same small fix)
+</li>
+<li><span class="k">Labels</span> +type-bug -type-feature +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: <code>FTPHandler.ftp_open()</code> resolves the host with IPv4-only <code>gethostbyname()</code>, so <code>ftp://[::1]/...</code> fails with "Name or service not known". <a class="h" href="https://github.com/python/cpython/issues/154192">#154192</a> drops the redundant resolution (ftplib resolves via <code>create_connection</code>); review and merge it, then close this issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/154192">PR #154192</a> open: gh-44672: Stop pre-resolving the FTP host in urllib.request</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

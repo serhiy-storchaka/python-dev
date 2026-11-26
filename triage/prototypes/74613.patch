@@ -1,0 +1,92 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..1ad7f317e47 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -841,13 +841,27 @@ def get_message(self, key):
+         """Return a Message representation or raise a KeyError."""
+         start, stop = self._lookup(key)
+         self._file.seek(start)
+-        from_line = self._file.readline().replace(linesep, b'').decode('ascii')
++        from_line = self._read_from_line()
+         string = self._file.read(stop - self._file.tell())
+         msg = self._message_factory(string.replace(linesep, b'\n'))
+-        msg.set_unixfrom(from_line)
+-        msg.set_from(from_line[5:])
++        if from_line is not None:
++            from_line = from_line.replace(linesep, b'').decode('ascii')
++            msg.set_unixfrom(from_line)
++            msg.set_from(from_line[5:])
+         return msg
+ 
++    def _read_from_line(self):
++        """Skip and return the From_ line, or return None if there is none.
++
++        MMDF records do not need to start with a From_ line.
++        """
++        pos = self._file.tell()
++        line = self._file.readline()
++        if line.startswith(b'From '):
++            return line
++        self._file.seek(pos)
++        return None
++
+     def get_string(self, key, from_=False):
+         """Return a string representation or raise a KeyError."""
+         return email.message_from_bytes(
+@@ -858,7 +872,7 @@ def get_bytes(self, key, from_=False):
+         start, stop = self._lookup(key)
+         self._file.seek(start)
+         if not from_:
+-            self._file.readline()
++            self._read_from_line()
+         string = self._file.read(stop - self._file.tell())
+         return string.replace(linesep, b'\n')
+ 
+@@ -867,7 +881,7 @@ def get_file(self, key, from_=False):
+         start, stop = self._lookup(key)
+         self._file.seek(start)
+         if not from_:
+-            self._file.readline()
++            self._read_from_line()
+         return _PartialFile(self._file, self._file.tell(), stop)
+ 
+     def _install_message(self, message):
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..727bc4a6066 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1330,6 +1330,27 @@ class TestMMDF(_TestMboxMMDF, unittest.TestCase):
+ 
+     _factory = lambda self, path, factory=None: mailbox.MMDF(path, factory)
+ 
++    def test_read_without_from_line(self):
++        # gh-74613: MMDF records do not need a From_ line.
++        self._box.close()
++        with open(self._path, 'wb') as f:
++            f.write(b'\x01\x01\x01\x01\n'
++                    b'Subject: no From_ line\n'
++                    b'From: bug@example.com\n'
++                    b'\n'
++                    b'Body.\n'
++                    b'\x01\x01\x01\x01\n')
++        self._box = self._factory(self._path)
++        msg = self._box[0]
++        self.assertEqual(msg['Subject'], 'no From_ line')
++        self.assertEqual(msg['From'], 'bug@example.com')
++        self.assertEqual(msg.get_payload(), 'Body.')
++        self.assertStartsWith(msg.get_from(), 'MAILER-DAEMON')
++        self.assertStartsWith(self._box.get_bytes(0), b'Subject:')
++        self.assertStartsWith(self._box.get_bytes(0, from_=True), b'Subject:')
++        with self._box.get_file(0) as f:
++            self.assertStartsWith(f.readline(), b'Subject:')
++
+ 
+ class TestMH(TestMailbox, unittest.TestCase):
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74613.Mp8sV4.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74613.Mp8sV4.rst
+new file mode 100644
+index 00000000000..e4ccaca180d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74613.Mp8sV4.rst
+@@ -0,0 +1 @@
++Messages in a :class:`mailbox.MMDF` mailbox that do not start with a "From " line are now read correctly; previously their first header was discarded.

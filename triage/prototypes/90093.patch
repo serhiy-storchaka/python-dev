@@ -1,0 +1,40 @@
+diff --git a/Lib/test/test_socketserver.py b/Lib/test/test_socketserver.py
+index 4f2ed7140a7..f22a25ed2b4 100644
+--- a/Lib/test/test_socketserver.py
++++ b/Lib/test/test_socketserver.py
+@@ -514,6 +514,35 @@ class MyServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+         self.assertLess(len(server._threads), 10)
+         server.server_close()
+ 
++    @requires_forking
++    def test_forking_reaps_all_children(self):
++        # gh-55318: ForkingMixIn must reap all exited children in one pass,
++        # both below and above max_children.
++        class MyServer(socketserver.ForkingMixIn, socketserver.TCPServer):
++            pass
++
++        for max_children in (40, 3):
++            with self.subTest(max_children=max_children):
++                server = MyServer((HOST, 0), socketserver.BaseRequestHandler)
++                server.max_children = max_children
++                server.active_children = set()
++                pids = []
++                for n in range(5):
++                    pid = os.fork()
++                    if pid == 0:
++                        os._exit(0)
++                    pids.append(pid)
++                    server.active_children.add(pid)
++                for pid in pids:
++                    # Wait until every child is a zombie, without reaping it.
++                    os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
++                server.collect_children()
++                self.assertEqual(server.active_children, set())
++                for pid in pids:
++                    self.assertRaises(ChildProcessError, os.waitpid, pid,
++                                      os.WNOHANG)
++                server.server_close()
++
+ 
+ class TestModule(unittest.TestCase):
+     def test_deprecated_module_attributes(self):

@@ -1,0 +1,49 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..53f0c4b2a4e 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -611,6 +611,8 @@ def _copytree(entries, src, dst, symlinks, ignore, copy_function,
+             else:
+                 # Will raise a SpecialFileError for unsupported file types
+                 copy_function(srcobj, dstname)
++        except SameFileError as why:
++            errors.append((srcname, dstname, str(why)))
+         # catch the Error from the recursive copytree so that we can
+         # continue with other files
+         except Error as err:
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..070dd4c2472 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -879,6 +879,22 @@ def test_copytree_dirs_exist_ok(self):
+         with self.assertRaises(FileExistsError):
+             shutil.copytree(src_dir, dst_dir, dirs_exist_ok=False)
+ 
++    @os_helper.skip_unless_symlink
++    def test_copytree_dirs_exist_ok_same_file(self):
++        # gh-102931: SameFileError is reported as a (src, dst, reason) tuple.
++        src_dir = self.mkdtemp()
++        dst_dir = self.mkdtemp()
++        src = os.path.join(src_dir, 'foo')
++        dst = os.path.join(dst_dir, 'foo')
++        create_file(src, 'abc')
++        os.symlink(src, dst)
++        with self.assertRaises(Error) as cm:
++            shutil.copytree(src_dir, dst_dir, dirs_exist_ok=True)
++        errors = cm.exception.args[0]
++        self.assertEqual(len(errors), 1)
++        self.assertEqual(errors[0][:2], (src, dst))
++        self.assertIn('are the same file', errors[0][2])
++
+     @os_helper.skip_unless_symlink
+     def test_copytree_symlinks(self):
+         tmp_dir = self.mkdtemp()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-102931.Hn5vRt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-102931.Hn5vRt.rst
+new file mode 100644
+index 00000000000..f111e152500
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-102931.Hn5vRt.rst
+@@ -0,0 +1,3 @@
++Fix the list of errors in the :exc:`shutil.Error` raised by
++:func:`shutil.copytree` when the source and destination of an entry are the
++same file: it contained the individual characters of the error message.

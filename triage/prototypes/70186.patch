@@ -1,0 +1,51 @@
+diff --git a/Lib/doctest.py b/Lib/doctest.py
+index a8f08868cf4..e81c197d421 100644
+--- a/Lib/doctest.py
++++ b/Lib/doctest.py
+@@ -1005,7 +1005,9 @@ def _is_routine(self, obj):
+         maybe_routine = obj
+         try:
+             maybe_routine = inspect.unwrap(maybe_routine)
+-        except ValueError:
++        except Exception:
++            # Ignore objects that cannot be unwrapped, e.g. proxies which
++            # raise an arbitrary exception on attribute access.
+             pass
+         return inspect.isroutine(maybe_routine)
+ 
+diff --git a/Lib/test/test_doctest/test_doctest.py b/Lib/test/test_doctest/test_doctest.py
+index 776ad83ee6d..e5124c5f085 100644
+--- a/Lib/test/test_doctest/test_doctest.py
++++ b/Lib/test/test_doctest/test_doctest.py
+@@ -2955,6 +2955,22 @@ def test_wrapped_c_func():
+     None b2a_hex
+     """
+ 
++def test_look_in_unwrapped_with_failing_getattr():
++    """
++    Objects whose attribute access raises an arbitrary exception do not
++    stop the search for tests (gh-70186).
++
++    >>> import types
++    >>> class Proxy:
++    ...     def __getattr__(self, name):
++    ...         raise RuntimeError('unbound proxy')
++    >>> mod = types.ModuleType('mod', '>>> 1 + 1\\n2\\n')
++    >>> mod.proxy = Proxy()
++    >>> tests = doctest.DocTestFinder().find(mod)
++    >>> [(t.name, len(t.examples)) for t in tests]
++    [('mod', 1)]
++    """
++
+ def test_unittest_reportflags():
+     """Default unittest reporting flags can be set to control reporting
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70186.uNwRap.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70186.uNwRap.rst
+new file mode 100644
+index 00000000000..461ed53e053
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70186.uNwRap.rst
+@@ -0,0 +1,3 @@
++:class:`doctest.DocTestFinder` no longer fails when a module contains an
++object whose attribute access raises an exception other than
++:exc:`AttributeError`.

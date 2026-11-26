@@ -1,0 +1,40 @@
+diff --git a/Lib/http/server.py b/Lib/http/server.py
+index 2fdfc78725e..4d25dc787f7 100644
+--- a/Lib/http/server.py
++++ b/Lib/http/server.py
+@@ -576,6 +576,8 @@ def send_header(self, keyword, value, *, _is_extra=False):
+     def end_headers(self):
+         """Send the blank line ending the MIME headers."""
+         if self.request_version != 'HTTP/0.9':
++            if not hasattr(self, '_headers_buffer'):
++                self._headers_buffer = []
+             self._headers_buffer.append(b"\r\n")
+             self.flush_headers()
+ 
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..a92ef72d0e3 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -1199,6 +1199,15 @@ def test_header_buffering_of_send_header(self):
+         self.assertEqual(output.getData(), b'Foo: foo\r\nbar: bar\r\n\r\n')
+         self.assertEqual(output.numWrites, 1)
+ 
++    def test_end_headers_without_headers(self):
++        # gh-131715: end_headers() works even if nothing was buffered.
++        output = AuditableBytesIO()
++        handler = SocketlessRequestHandler()
++        handler.wfile = output
++        handler.request_version = 'HTTP/1.1'
++        handler.end_headers()
++        self.assertEqual(output.getData(), b'\r\n')
++
+     def test_header_unbuffered_when_continue(self):
+ 
+         def _readAndReseek(f):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-131715.ZW5kSG.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-131715.ZW5kSG.rst
+new file mode 100644
+index 00000000000..29b93794c62
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-131715.ZW5kSG.rst
+@@ -0,0 +1 @@
++Fix :exc:`AttributeError` in :meth:`http.server.BaseHTTPRequestHandler.end_headers` when no header was sent before.

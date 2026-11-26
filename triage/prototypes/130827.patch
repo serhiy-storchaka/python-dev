@@ -1,0 +1,88 @@
+diff --git a/Lib/functools.py b/Lib/functools.py
+index a6cc155b65a..3664a0f2253 100644
+--- a/Lib/functools.py
++++ b/Lib/functools.py
+@@ -922,7 +922,7 @@ def _is_valid_dispatch_type(cls):
+         return (isinstance(cls, UnionType) and
+                 all(isinstance(arg, type) for arg in cls.__args__))
+ 
+-    def register(cls, func=None):
++    def register(cls, func=None, *, _skip_self=False):
+         """generic_func.register(cls, func) -> func
+ 
+         Registers a new implementation for the given *cls* on a *generic_func*.
+@@ -950,7 +950,19 @@ def register(cls, func=None):
+             # only import typing if annotation parsing is necessary
+             from typing import get_type_hints
+             from annotationlib import Format, ForwardRef
+-            argname, cls = next(iter(get_type_hints(func, format=Format.FORWARDREF).items()))
++            hints = get_type_hints(func, format=Format.FORWARDREF)
++            if _skip_self:
++                # Ignore the annotation of "self" or "cls" in methods.
++                code = getattr(getattr(func, '__func__', func), '__code__', None)
++                if code is not None and code.co_argcount:
++                    hints.pop(code.co_varnames[0], None)
++            if not hints:
++                raise TypeError(
++                    f"Invalid first argument to `register()`: {func!r}. "
++                    f"Use either `@register(some_class)` or plain `@register` "
++                    f"on an annotated function."
++                )
++            argname, cls = next(iter(hints.items()))
+             if not _is_valid_dispatch_type(cls):
+                 if isinstance(cls, UnionType):
+                     raise TypeError(
+@@ -1024,7 +1036,8 @@ def register(self, cls, method=None):
+ 
+         Registers a new implementation for the given *cls* on a *generic_method*.
+         """
+-        return self.dispatcher.register(cls, func=method)
++        return self.dispatcher.register(
++            cls, func=method, _skip_self=not isinstance(cls, staticmethod))
+ 
+     def __get__(self, obj, cls=None):
+         return _singledispatchmethod_get(self, obj, cls)
+diff --git a/Lib/test/test_functools.py b/Lib/test/test_functools.py
+index 7727cba4f55..af45a142857 100644
+--- a/Lib/test/test_functools.py
++++ b/Lib/test/test_functools.py
+@@ -2851,6 +2851,32 @@ def _(self, arg):
+         aa = A()
+         self.assertNotHasAttr(aa, 'arg')
+ 
++    def test_method_register_annotated_self(self):
++        class A:
++            @functools.singledispatchmethod
++            def t(self: typing.Self, arg):
++                return "base"
++            @t.register
++            def _(self: typing.Self, arg: int):
++                return "int"
++            @t.register
++            def _(self: 'A', arg: str):
++                return "str"
++            @t.register
++            @classmethod
++            def _(cls: type[typing.Self], arg: bytes):
++                return "bytes"
++            with self.assertRaises(TypeError):
++                @t.register
++                def _(self: typing.Self, arg):
++                    pass
++        a = A()
++        self.assertEqual(a.t(0), "int")
++        self.assertEqual(a.t(''), "str")
++        self.assertEqual(a.t(b''), "bytes")
++        self.assertEqual(a.t(0.0), "base")
++        self.assertEqual(a.t(a), "base")
++
+     def test_staticmethod_register(self):
+         class A:
+             @functools.singledispatchmethod
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130827.sDmSelf.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130827.sDmSelf.rst
+new file mode 100644
+index 00000000000..a565532beca
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130827.sDmSelf.rst
+@@ -0,0 +1 @@
++:meth:`functools.singledispatchmethod.register` now ignores the annotation of the first parameter (``self`` or ``cls``) when inferring the dispatch type from annotations, so annotating it with :data:`typing.Self` no longer fails.

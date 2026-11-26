@@ -1,0 +1,83 @@
+diff --git a/Doc/library/zipfile.rst b/Doc/library/zipfile.rst
+index b64699300bf..eadb72d91ef 100644
+--- a/Doc/library/zipfile.rst
++++ b/Doc/library/zipfile.rst
+@@ -814,7 +814,8 @@ The :class:`PyZipFile` constructor takes the same parameters as the
+ :class:`ZipFile` constructor, and one additional parameter, *optimize*.
+ 
+ .. class:: PyZipFile(file, mode='r', compression=ZIP_STORED, allowZip64=True, \
+-                     optimize=-1)
++                     optimize=-1, *, compresslevel=None, \
++                     strict_timestamps=True, metadata_encoding=None)
+ 
+    .. versionchanged:: 3.2
+       Added the *optimize* parameter.
+@@ -822,6 +823,10 @@ The :class:`PyZipFile` constructor takes the same parameters as the
+    .. versionchanged:: 3.4
+       ZIP64 extensions are enabled by default.
+ 
++   .. versionchanged:: next
++      Added the *compresslevel*, *strict_timestamps* and *metadata_encoding*
++      parameters.
++
+    Instances have one method in addition to those of :class:`ZipFile` objects:
+ 
+    .. method:: PyZipFile.writepy(pathname, basename='', filterfunc=None)
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..7ce186c0ae9 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -3608,6 +3608,27 @@ def requiresWriteAccess(self, path):
+             self.skipTest('requires write access to the installed location')
+         unlink(filename)
+ 
++    def test_zipfile_parameters(self):
++        # gh-89303: PyZipFile accepts the keyword-only ZipFile parameters.
++        with TemporaryFile() as t:
++            with zipfile.PyZipFile(t, "w", zipfile.ZIP_DEFLATED,
++                                   compresslevel=1,
++                                   strict_timestamps=False) as zipfp:
++                self.assertEqual(zipfp.compresslevel, 1)
++                fn = os.path.join(TESTFN2, 'old.txt')
++                os.mkdir(TESTFN2)
++                self.addCleanup(rmtree, TESTFN2)
++                with open(fn, 'wb') as f:
++                    f.write(b'data')
++                os.utime(fn, (0, 0))
++                zipfp.write(fn, 'old.txt')
++                zinfo = zipfp.getinfo('old.txt')
++                self.assertEqual(zinfo.date_time, (1980, 1, 1, 0, 0, 0))
++            t.seek(0)
++            with zipfile.PyZipFile(t, "r",
++                                   metadata_encoding='shift_jis') as zipfp:
++                self.assertEqual(zipfp.metadata_encoding, 'shift_jis')
++
+     def test_write_pyfile(self):
+         self.requiresWriteAccess(os.path.dirname(__file__))
+         with TemporaryFile() as t, zipfile.PyZipFile(t, "w") as zipfp:
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..c545e94a5b1 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -2807,9 +2807,12 @@ class PyZipFile(ZipFile):
+     """Class to create ZIP archives with Python library files and packages."""
+ 
+     def __init__(self, file, mode="r", compression=ZIP_STORED,
+-                 allowZip64=True, optimize=-1):
++                 allowZip64=True, optimize=-1, *, compresslevel=None,
++                 strict_timestamps=True, metadata_encoding=None):
+         ZipFile.__init__(self, file, mode=mode, compression=compression,
+-                         allowZip64=allowZip64)
++                         allowZip64=allowZip64, compresslevel=compresslevel,
++                         strict_timestamps=strict_timestamps,
++                         metadata_encoding=metadata_encoding)
+         self._optimize = optimize
+ 
+     def writepy(self, pathname, basename="", filterfunc=None):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89303.Pz7kTs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89303.Pz7kTs.rst
+new file mode 100644
+index 00000000000..a0c16e86b47
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89303.Pz7kTs.rst
+@@ -0,0 +1 @@
++Add the *compresslevel*, *strict_timestamps* and *metadata_encoding* parameters to :class:`zipfile.PyZipFile`.

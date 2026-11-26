@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_builtin.py b/Lib/test/test_builtin.py
+index d21de4adc2a..fc358368a9b 100644
+--- a/Lib/test/test_builtin.py
++++ b/Lib/test/test_builtin.py
+@@ -2979,6 +2979,28 @@ def child(wpipe):
+         )
+         self.assertSequenceEqual(lines, expected)
+ 
++    @unittest.skipUnless(hasattr(signal, 'setitimer'), 'requires setitimer()')
++    def test_input_interrupted_by_signal_handler_exception(self):
++        # gh-133687: the exception raised by a signal handler during input()
++        # must not be lost if the GC is scheduled at that time.
++        class Interrupted(Exception):
++            pass
++        def handler(signum, frame):
++            raise Interrupted
++        def child(wpipe):
++            print("stdin.isatty():", sys.stdin.isatty(), file=wpipe)
++            signal.signal(signal.SIGALRM, handler)
++            gc.set_threshold(1)
++            signal.setitimer(signal.ITIMER_REAL, 0.1)
++            try:
++                input()
++            except Interrupted:
++                print("interrupted", file=wpipe)
++            finally:
++                signal.setitimer(signal.ITIMER_REAL, 0)
++        lines = self.run_child(child, b"")
++        self.assertSequenceEqual(lines, ("stdin.isatty(): True", "interrupted"))
++
+ class TestSorted(unittest.TestCase):
+ 
+     def test_basic(self):
+diff --git a/Modules/signalmodule.c b/Modules/signalmodule.c
+index 85ed113a17e..17135d4a38e 100644
+--- a/Modules/signalmodule.c
++++ b/Modules/signalmodule.c
+@@ -1782,7 +1782,7 @@ PyErr_CheckSignals(void)
+        allows long running native code to clean cycles created using the C-API
+        even if it doesn't run the evaluation loop */
+     uintptr_t breaker = _Py_atomic_load_uintptr_relaxed(&tstate->eval_breaker);
+-    if (breaker & _PY_GC_SCHEDULED_BIT) {
++    if ((breaker & _PY_GC_SCHEDULED_BIT) && !_PyErr_Occurred(tstate)) {
+         _Py_unset_eval_breaker_bit(tstate, _PY_GC_SCHEDULED_BIT);
+         _Py_RunGC(tstate);
+     }
+diff --git a/Python/bltinmodule.c b/Python/bltinmodule.c
+index 72f2e356c34..53224fae8f7 100644
+--- a/Python/bltinmodule.c
++++ b/Python/bltinmodule.c
+@@ -2490,9 +2490,9 @@ builtin_input_impl(PyObject *module, PyObject *prompt)
+         }
+         s = PyOS_Readline(stdin, stdout, promptstr);
+         if (s == NULL) {
+-            PyErr_CheckSignals();
+-            if (!PyErr_Occurred())
++            if (!PyErr_Occurred() && PyErr_CheckSignals() == 0) {
+                 PyErr_SetNone(PyExc_KeyboardInterrupt);
++            }
+             goto _readline_errors;
+         }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-133687.Ab3dQx.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-133687.Ab3dQx.rst
+new file mode 100644
+index 00000000000..bc2ffa50747
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-133687.Ab3dQx.rst
+@@ -0,0 +1,2 @@
++Fix losing the exception raised by a signal handler during :func:`input` when
++the garbage collector runs at the same time.

@@ -1,0 +1,73 @@
+diff --git a/Lib/contextlib.py b/Lib/contextlib.py
+index f1b958b551a..06c53489bef 100644
+--- a/Lib/contextlib.py
++++ b/Lib/contextlib.py
+@@ -850,8 +850,32 @@ def __init__(self, path):
+         self._old_cwd = []
+ 
+     def __enter__(self):
+-        self._old_cwd.append(os.getcwd())
+-        os.chdir(self.path)
++        old_cwd = None
++        if os.chdir in os.supports_fd:
++            # A file descriptor still works if the absolute path of the
++            # old directory is longer than PATH_MAX.
++            try:
++                old_cwd = os.open(os.curdir,
++                                  os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
++            except OSError:
++                pass
++        if old_cwd is None:
++            old_cwd = os.getcwd()
++        self._old_cwd.append(old_cwd)
++        try:
++            os.chdir(self.path)
++        except:
++            self._old_cwd.pop()
++            if isinstance(old_cwd, int):
++                os.close(old_cwd)
++            raise
+ 
+     def __exit__(self, *excinfo):
+-        os.chdir(self._old_cwd.pop())
++        old_cwd = self._old_cwd.pop()
++        if isinstance(old_cwd, int):
++            try:
++                os.chdir(old_cwd)
++            finally:
++                os.close(old_cwd)
++        else:
++            os.chdir(old_cwd)
+diff --git a/Lib/test/test_contextlib.py b/Lib/test/test_contextlib.py
+index e291f814edb..ce424e95475 100644
+--- a/Lib/test/test_contextlib.py
++++ b/Lib/test/test_contextlib.py
+@@ -1578,6 +1578,28 @@ def test_exception(self):
+             self.assertEqual(str(re), "boom")
+         self.assertEqual(os.getcwd(), old_cwd)
+ 
++    def test_invalid_target(self):
++        old_cwd = os.getcwd()
++        with self.assertRaises(FileNotFoundError):
++            with chdir(os_helper.TESTFN + '_nonexistent'):
++                pass
++        self.assertEqual(os.getcwd(), old_cwd)
++
++    @unittest.skipUnless(os.chdir in os.supports_fd, 'requires fchdir()')
++    def test_long_path(self):
++        # gh-89708: restore a working directory whose absolute path
++        # is longer than PATH_MAX.
++        name = 'd' * 200
++        with os_helper.temp_cwd() as tmp:
++            for _ in range(25):
++                os.mkdir(name)
++                os.chdir(name)
++            os.mkdir('sub')
++            with chdir('sub'):
++                pass
++            self.assertEqual(os.listdir(), ['sub'])
++            os.chdir(tmp)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

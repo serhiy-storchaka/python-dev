@@ -1,0 +1,46 @@
+diff --git a/Lib/test/test_tokenize.py b/Lib/test/test_tokenize.py
+index 6d9f7f21f42..13a771e2dce 100644
+--- a/Lib/test/test_tokenize.py
++++ b/Lib/test/test_tokenize.py
+@@ -1388,6 +1388,14 @@ def test_no_bom_no_encoding_cookie(self):
+         self.assertEqual(encoding, 'utf-8')
+         self.assertEqual(consumed_lines, list(lines[:2]))
+ 
++    def test_readline_returns_str(self):
++        readline = self.get_readline(('print(something)\n',))
++        with self.assertRaisesRegex(TypeError, 'should return bytes, not str'):
++            tokenize.detect_encoding(readline)
++        readline = StringIO('print(something)\n').readline
++        with self.assertRaisesRegex(TypeError, 'generate_tokens'):
++            list(tokenize.tokenize(readline))
++
+     def test_no_bom_no_encoding_cookie_first_line_error(self):
+         lines = (
+             b'#!/home/\xa4/bin/python\n\n',
+diff --git a/Lib/tokenize.py b/Lib/tokenize.py
+index 3cde65d0a70..bdcbb229dc7 100644
+--- a/Lib/tokenize.py
++++ b/Lib/tokenize.py
+@@ -383,9 +383,13 @@ def detect_encoding(readline):
+     default = 'utf-8'
+     def read_or_stop():
+         try:
+-            return readline()
++            line = readline()
+         except StopIteration:
+             return b''
++        if isinstance(line, str):
++            raise TypeError("readline() should return bytes, not str; "
++                            "use generate_tokens() to tokenize text")
++        return line
+ 
+     def check(line, encoding):
+         # Check if the line matches the encoding.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67486.tKdEnc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67486.tKdEnc.rst
+new file mode 100644
+index 00000000000..9c0943be3bd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67486.tKdEnc.rst
+@@ -0,0 +1,2 @@
++:func:`tokenize.detect_encoding` and :func:`tokenize.tokenize` now raise a clear
++:exc:`TypeError` if *readline* returns :class:`str` instead of :class:`bytes`.

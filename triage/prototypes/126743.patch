@@ -1,0 +1,90 @@
+diff --git a/Lib/multiprocessing/pool.py b/Lib/multiprocessing/pool.py
+index ef9460ac0aa..873cc0704a1 100644
+--- a/Lib/multiprocessing/pool.py
++++ b/Lib/multiprocessing/pool.py
+@@ -756,6 +756,12 @@ def _terminate_pool(cls, taskqueue, inqueue, outqueue, pool, change_notifier,
+                     util.debug('cleaning up worker %d' % p.pid)
+                     p.join()
+ 
++        # Results which will never be set: fail them instead of letting
++        # get() or next() block forever.
++        for result in list(cache.values()):
++            result._abort(RuntimeError(
++                'the pool was terminated before the task completed'))
++
+     def __enter__(self):
+         self._check_running()
+         return self
+@@ -830,6 +836,13 @@ def _set(self, i, obj):
+             del self._cache[self._job]
+             self._pool = None
+ 
++    def _abort(self, exc):
++        self._success = False
++        self._value = exc
++        self._event.set()
++        self._cache.pop(self._job, None)
++        self._pool = None
++
+     __class_getitem__ = classmethod(types.GenericAlias)
+ 
+ AsyncResult = ApplyResult       # create alias -- see #17805
+@@ -969,6 +982,16 @@ def _set_length(self, length):
+                 del self._cache[self._job]
+                 self._pool = None
+ 
++    def _abort(self, exc):
++        with self._cond:
++            self._unsorted.clear()
++            self._items.append((False, exc))
++            self._index += 1
++            self._length = self._index
++            self._cond.notify()
++            self._cache.pop(self._job, None)
++            self._pool = None
++
+ #
+ # Class whose instances are returned by `Pool.imap_unordered()`
+ #
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..6dda2a43de6 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3340,6 +3340,30 @@ def test_terminate(self):
+         time.sleep(0.2)  # give some tasks a chance to start
+         p.terminate()
+         p.join()
++        # gh-126743: pending results must not block forever.
++        with self.assertRaises(RuntimeError):
++            result.get(support.SHORT_TIMEOUT)
++
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_terminate_pending_results(self):
++        sleep_time = 1 if self.TYPE == 'threads' else support.LONG_TIMEOUT
++        p = self.Pool(1)
++        args = [sleep_time] * 3
++        results = [p.apply_async(time.sleep, (sleep_time,)),
++                   p.map_async(time.sleep, args, chunksize=1)]
++        it = p.imap(time.sleep, args)
++        it2 = p.imap_unordered(time.sleep, args)
++        time.sleep(0.2)
++        p.terminate()
++        p.join()
++        for result in results:
++            with self.assertRaises(RuntimeError):
++                result.get(support.SHORT_TIMEOUT)
++        for it in it, it2:
++            with self.assertRaises(RuntimeError):
++                next(it)
++            with self.assertRaises(StopIteration):
++                next(it)
+ 
+     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
+     def test_empty_iterable(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126743.pLtRm1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126743.pLtRm1.rst
+new file mode 100644
+index 00000000000..12e7b6f133a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126743.pLtRm1.rst
+@@ -0,0 +1 @@
++Pending results of a :class:`multiprocessing.pool.Pool` now raise :exc:`RuntimeError` instead of blocking forever after the pool was terminated.

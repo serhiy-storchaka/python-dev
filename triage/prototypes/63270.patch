@@ -1,0 +1,149 @@
+diff --git a/Lib/test/test_weakref.py b/Lib/test/test_weakref.py
+index 5b4ace36c46..085743aeff0 100644
+--- a/Lib/test/test_weakref.py
++++ b/Lib/test/test_weakref.py
+@@ -397,6 +397,44 @@ def __imatmul__(self, other):
+         p @= 5
+         self.assertEqual(p, 561)
+ 
++    def test_proxy_inplace_returns_self(self):
++        # gh-63270: an in-place operator returning the referent
++        # keeps the proxy.
++        class C:
++            def __init__(self):
++                self.ops = []
++            def _iop(name):
++                def iop(self, *args):
++                    self.ops.append(name)
++                    return self
++                return iop
++            __iadd__ = _iop('iadd')
++            __isub__ = _iop('isub')
++            __imul__ = _iop('imul')
++            __imatmul__ = _iop('imatmul')
++            __itruediv__ = _iop('itruediv')
++            __ifloordiv__ = _iop('ifloordiv')
++            __imod__ = _iop('imod')
++            __ipow__ = _iop('ipow')
++            __ilshift__ = _iop('ilshift')
++            __irshift__ = _iop('irshift')
++            __iand__ = _iop('iand')
++            __ixor__ = _iop('ixor')
++            __ior__ = _iop('ior')
++        o = C()
++        p = q = weakref.proxy(o)
++        p += 1; p -= 1; p *= 1; p @= 1; p /= 1; p //= 1; p %= 1
++        p **= 1; p <<= 1; p >>= 1; p &= 1; p ^= 1; p |= 1
++        self.assertIs(p, q)
++        self.assertEqual(len(o.ops), 13)
++
++        # A new object is returned as is.
++        p = weakref.proxy(o)
++        o.__iadd__ = None
++        C.__iadd__ = lambda self, other: 42
++        p += 1
++        self.assertEqual(p, 42)
++
+     # The PyWeakref_* C API is documented as allowing either NULL or
+     # None as the value for the callback, where either means "no
+     # callback".  The "no callback" ref and proxy objects are supposed
+diff --git a/Objects/weakrefobject.c b/Objects/weakrefobject.c
+index 0156d0165b3..9cf0f86057f 100644
+--- a/Objects/weakrefobject.c
++++ b/Objects/weakrefobject.c
+@@ -631,6 +631,54 @@ proxy_unwrap(PyObject *obj)
+         return res; \
+     }
+ 
++/* In-place operators return the proxy itself if the operation
++ * returned the referent, so that "p += x" keeps "p" a proxy.
++ */
++#define WRAP_INPLACE(method, generic) \
++    static PyObject * \
++    method(PyObject *x, PyObject *y) { \
++        PyObject *proxy = x; \
++        UNWRAP(x); \
++        y = proxy_unwrap(y); \
++        if (y == NULL) { \
++            Py_DECREF(x); \
++            return NULL; \
++        } \
++        PyObject* res = generic(x, y); \
++        if (res == x && PyWeakref_CheckProxy(proxy)) { \
++            Py_SETREF(res, Py_NewRef(proxy)); \
++        } \
++        Py_DECREF(x); \
++        Py_DECREF(y); \
++        return res; \
++    }
++
++static PyObject *
++proxy_ipow(PyObject *proxy, PyObject *v, PyObject *w)
++{
++    PyObject *obj = proxy;
++    UNWRAP(obj);
++    v = proxy_unwrap(v);
++    if (v == NULL) {
++        Py_DECREF(obj);
++        return NULL;
++    }
++    w = proxy_unwrap(w);
++    if (w == NULL) {
++        Py_DECREF(obj);
++        Py_DECREF(v);
++        return NULL;
++    }
++    PyObject *res = PyNumber_InPlacePower(obj, v, w);
++    if (res == obj && PyWeakref_CheckProxy(proxy)) {
++        Py_SETREF(res, Py_NewRef(proxy));
++    }
++    Py_DECREF(obj);
++    Py_DECREF(v);
++    Py_DECREF(w);
++    return res;
++}
++
+ #define WRAP_METHOD(method, SPECIAL) \
+     static PyObject * \
+     method(PyObject *proxy, PyObject *Py_UNUSED(ignored)) { \
+@@ -714,21 +762,20 @@ WRAP_BINARY(proxy_xor, PyNumber_Xor)
+ WRAP_BINARY(proxy_or, PyNumber_Or)
+ WRAP_UNARY(proxy_int, PyNumber_Long)
+ WRAP_UNARY(proxy_float, PyNumber_Float)
+-WRAP_BINARY(proxy_iadd, PyNumber_InPlaceAdd)
+-WRAP_BINARY(proxy_isub, PyNumber_InPlaceSubtract)
+-WRAP_BINARY(proxy_imul, PyNumber_InPlaceMultiply)
+-WRAP_BINARY(proxy_ifloor_div, PyNumber_InPlaceFloorDivide)
+-WRAP_BINARY(proxy_itrue_div, PyNumber_InPlaceTrueDivide)
+-WRAP_BINARY(proxy_imod, PyNumber_InPlaceRemainder)
+-WRAP_TERNARY(proxy_ipow, PyNumber_InPlacePower)
+-WRAP_BINARY(proxy_ilshift, PyNumber_InPlaceLshift)
+-WRAP_BINARY(proxy_irshift, PyNumber_InPlaceRshift)
+-WRAP_BINARY(proxy_iand, PyNumber_InPlaceAnd)
+-WRAP_BINARY(proxy_ixor, PyNumber_InPlaceXor)
+-WRAP_BINARY(proxy_ior, PyNumber_InPlaceOr)
++WRAP_INPLACE(proxy_iadd, PyNumber_InPlaceAdd)
++WRAP_INPLACE(proxy_isub, PyNumber_InPlaceSubtract)
++WRAP_INPLACE(proxy_imul, PyNumber_InPlaceMultiply)
++WRAP_INPLACE(proxy_ifloor_div, PyNumber_InPlaceFloorDivide)
++WRAP_INPLACE(proxy_itrue_div, PyNumber_InPlaceTrueDivide)
++WRAP_INPLACE(proxy_imod, PyNumber_InPlaceRemainder)
++WRAP_INPLACE(proxy_ilshift, PyNumber_InPlaceLshift)
++WRAP_INPLACE(proxy_irshift, PyNumber_InPlaceRshift)
++WRAP_INPLACE(proxy_iand, PyNumber_InPlaceAnd)
++WRAP_INPLACE(proxy_ixor, PyNumber_InPlaceXor)
++WRAP_INPLACE(proxy_ior, PyNumber_InPlaceOr)
+ WRAP_UNARY(proxy_index, PyNumber_Index)
+ WRAP_BINARY(proxy_matmul, PyNumber_MatrixMultiply)
+-WRAP_BINARY(proxy_imatmul, PyNumber_InPlaceMatrixMultiply)
++WRAP_INPLACE(proxy_imatmul, PyNumber_InPlaceMatrixMultiply)
+ 
+ static int
+ proxy_bool(PyObject *proxy)
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-30-00.gh-issue-63270.Ip9xWq.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-30-00.gh-issue-63270.Ip9xWq.rst
+new file mode 100644
+index 00000000000..46e6b64e65b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-30-00.gh-issue-63270.Ip9xWq.rst
+@@ -0,0 +1 @@
++In-place operators on a :func:`weakref.proxy` now return the proxy instead of the referent if the operation returns the referent.

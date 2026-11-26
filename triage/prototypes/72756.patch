@@ -1,0 +1,106 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..c1dc0d002c8 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -361,17 +361,20 @@ def begin(self, *, support_continue=False, _max_headers=None):
+         # for _read_and_discard_trailer() to enforce.
+         self._max_headers = _max_headers
+ 
+-        # read until we get a non-100 response
++        # read until we get a final (non-1xx) response
+         for _ in range(_MAXINTERIMRESPONSES):
+             version, status, reason = self._read_status()
+ 
+-            if support_continue or status != CONTINUE:
+-                # This is the response to return to the caller: either a
+-                # final response (status != CONTINUE), or a 100 Continue
+-                # the caller asked to see.
++            if status == CONTINUE:
++                if support_continue:
++                    # The caller asked to see a 100 Continue.
++                    break
++            elif not 100 <= status < 200 or status == SWITCHING_PROTOCOLS:
++                # A final response, or 101 Switching Protocols after
++                # which the connection no longer speaks HTTP.
+                 break
+ 
+-            # skip the header from the 100 response
++            # skip the header from the interim (1xx) response
+             skipped_headers = _read_headers(self.fp, _max_headers)
+             if self.debuglevel > 0:
+                 print("headers:", skipped_headers)
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..926bd3ac9cb 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -1533,6 +1533,45 @@ def test_multiple_interim_responses(self):
+         self.assertEqual(resp.read(), b'hello')
+         resp.close()
+ 
++    def test_unknown_interim_responses(self):
++        # Informational responses other than 100 and 101 (e.g.
++        # 102 Processing, 103 Early Hints) are skipped.
++        body = (
++            'HTTP/1.1 103 Early Hints\r\n'
++            'Link: </style.css>; rel=preload; as=style\r\n'
++            '\r\n'
++            'HTTP/1.1 102 Processing\r\n\r\n'
++            'HTTP/1.1 100 Continue\r\n\r\n'
++            'HTTP/1.1 200 OK\r\n'
++            'Content-Length: 5\r\n'
++            '\r\n'
++            'hello'
++        )
++        resp = client.HTTPResponse(FakeSocket(body), method="GET")
++        resp.begin()
++        self.assertEqual(resp.status, 200)
++        self.assertNotIn('Link', resp.headers)
++        self.assertEqual(resp.read(), b'hello')
++        resp.close()
++
++        resp = client.HTTPResponse(FakeSocket(body), method="GET")
++        resp.begin(support_continue=True)
++        self.assertEqual(resp.status, 100)
++        resp.close()
++
++    def test_switching_protocols_response(self):
++        body = (
++            'HTTP/1.1 101 Switching Protocols\r\n'
++            'Upgrade: websocket\r\n'
++            '\r\n'
++            'data'
++        )
++        resp = client.HTTPResponse(FakeSocket(body), method="GET")
++        resp.begin()
++        self.assertEqual(resp.status, 101)
++        self.assertEqual(resp.getheader('Upgrade'), 'websocket')
++        resp.close()
++
+     def test_overflowing_chunked_line(self):
+         body = (
+             'HTTP/1.1 200 OK\r\n'
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..40cc74247d0 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -328,8 +328,10 @@ def test_error_content_length(self):
+     def test_send_error(self):
+         allow_transfer_encoding_codes = (HTTPStatus.NOT_MODIFIED,
+                                          HTTPStatus.RESET_CONTENT)
++        # http.client skips interim responses like 102 Processing,
++        # so it cannot be tested here.
+         for code in (HTTPStatus.NO_CONTENT, HTTPStatus.NOT_MODIFIED,
+-                     HTTPStatus.PROCESSING, HTTPStatus.RESET_CONTENT,
++                     HTTPStatus.RESET_CONTENT,
+                      HTTPStatus.SWITCHING_PROTOCOLS):
+             self.con.request('SEND_ERROR', '/{}'.format(code))
+             res = self.con.getresponse()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72756.Hc3pZq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72756.Hc3pZq.rst
+new file mode 100644
+index 00000000000..7fa0a249d75
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-72756.Hc3pZq.rst
+@@ -0,0 +1,3 @@
++:mod:`http.client` now skips all informational (1xx) responses other than
++101 Switching Protocols, such as 102 Processing and 103 Early Hints, instead
++of returning them as the final response.

@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_webbrowser.py b/Lib/test/test_webbrowser.py
+index 52e06832e6a..9b570a75e12 100644
+--- a/Lib/test/test_webbrowser.py
++++ b/Lib/test/test_webbrowser.py
+@@ -564,13 +564,27 @@ def test_get(self):
+             webbrowser.get('fakebrowser')
+         self.assertIsNotNone(webbrowser._tryorder)
+ 
+-    @unittest.skipIf(" " in sys.executable, "test assumes no space in path (GH-114452)")
+     def test_synthesize(self):
+         webbrowser = import_helper.import_fresh_module('webbrowser')
+         name = os.path.basename(sys.executable).lower()
+         webbrowser.register(name, None, webbrowser.GenericBrowser(name))
+         webbrowser.get(sys.executable)
+ 
++    @os_helper.skip_unless_symlink
++    def test_synthesize_path_with_space(self):
++        # gh-114452: the path to the browser can contain spaces.
++        webbrowser = import_helper.import_fresh_module('webbrowser')
++        name = os.path.basename(sys.executable).lower()
++        webbrowser.register(name, None, webbrowser.GenericBrowser(name))
++        with os_helper.temp_dir() as tmpdir:
++            dirname = os.path.join(tmpdir, 'dir with space')
++            os.mkdir(dirname)
++            path = os.path.join(dirname, os.path.basename(sys.executable))
++            os.symlink(sys.executable, path)
++            browser = webbrowser.get(path)
++            self.assertIsInstance(browser, webbrowser.GenericBrowser)
++            self.assertEqual(browser.name, path)
++
+     @unittest.skipIf(
+         is_apple_mobile,
+         "Apple mobile doesn't allow modifying browser with environment"
+diff --git a/Lib/webbrowser.py b/Lib/webbrowser.py
+index 26020844023..a4ab1e85216 100644
+--- a/Lib/webbrowser.py
++++ b/Lib/webbrowser.py
+@@ -124,9 +124,13 @@ def _synthesize(browser, *, preferred=False):
+     executable for the requested browser, return [None, None].
+ 
+     """
+-    cmd = browser.split()[0]
+-    if not shutil.which(cmd):
+-        return [None, None]
++    if shutil.which(browser):
++        # A path to the executable, which may contain spaces.
++        cmd = browser
++    else:
++        cmd = browser.split()[0]
++        if not shutil.which(cmd):
++            return [None, None]
+     name = os.path.basename(cmd)
+     try:
+         command = _browsers[name.lower()]
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-114452.Sp4ceP.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-114452.Sp4ceP.rst
+new file mode 100644
+index 00000000000..2543801aa5e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-114452.Sp4ceP.rst
+@@ -0,0 +1,2 @@
++Fix :func:`webbrowser.get` and the :envvar:`BROWSER` environment variable for
++browser paths containing spaces.

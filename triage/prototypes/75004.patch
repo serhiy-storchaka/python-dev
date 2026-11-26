@@ -1,0 +1,45 @@
+diff --git a/Lib/test/test_unittest/testmock/testmock.py b/Lib/test/test_unittest/testmock/testmock.py
+index ffc89dc5ce1..4567b7822e3 100644
+--- a/Lib/test/test_unittest/testmock/testmock.py
++++ b/Lib/test/test_unittest/testmock/testmock.py
+@@ -508,6 +508,20 @@ def f(a, b, c, d=None): pass
+         self.assertIsInstance(cm.exception.__cause__, TypeError)
+ 
+ 
++    def test_assert_called_with_function_spec_defaults(self):
++        def f(a, b=None, *, c=0): pass
++
++        mock = Mock(spec=f)
++        mock(1, None)
++        mock.assert_called_with(1)
++        mock.assert_called_with(1, b=None, c=0)
++        mock.assert_called_once_with(a=1)
++        mock.assert_any_call(1)
++        mock.assert_has_calls([call(1)])
++        self.assertRaises(AssertionError, mock.assert_called_with, 1, 2)
++        self.assertRaises(AssertionError, mock.assert_called_with, 1, c=1)
++
++
+     def test_assert_called_with_method_spec(self):
+         def _check(mock):
+             mock(1, b=2, c=3)
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..49d07a81cd1 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -928,6 +928,7 @@ def _call_matcher(self, _call):
+                 name, args, kwargs = _call
+             try:
+                 bound_call = sig.bind(*args, **kwargs)
++                bound_call.apply_defaults()
+                 return call(name, bound_call.args, bound_call.kwargs)
+             except TypeError as e:
+                 return e.with_traceback(None)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-75004.dEfArG.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-75004.dEfArG.rst
+new file mode 100644
+index 00000000000..ff7a29054e9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-75004.dEfArG.rst
+@@ -0,0 +1,2 @@
++Call assertions of :mod:`unittest.mock` mocks with a spec now treat omitted
++arguments as equal to their default values.

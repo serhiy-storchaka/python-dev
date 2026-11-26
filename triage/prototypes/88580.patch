@@ -1,0 +1,74 @@
+diff --git a/Lib/profile.py b/Lib/profile.py
+index 304284da421..ea6a5f05047 100644
+--- a/Lib/profile.py
++++ b/Lib/profile.py
+@@ -24,6 +24,7 @@
+ 
+ 
+ import importlib.machinery
++import importlib.util
+ import io
+ import sys
+ import time
+@@ -602,12 +603,20 @@ def main():
+                 code = compile(fp.read(), progname, 'exec')
+             spec = importlib.machinery.ModuleSpec(name='__main__', loader=None,
+                                                   origin=progname)
+-            globs = {
+-                '__spec__': spec,
++            module = importlib.util.module_from_spec(spec)
++            # Set __main__ so that importing __main__ in the profiled code will
++            # return the same namespace that the code is executing under.
++            sys.modules['__main__'] = module
++            # Ensure that we're using the same __dict__ instance as the module
++            # for the global variables so that updates to globals are reflected
++            # in the module's namespace.
++            globs = module.__dict__
++            globs.update({
++                '__spec__': None,
+                 '__file__': spec.origin,
+                 '__name__': spec.name,
+                 '__package__': None,
+-            }
++            })
+         try:
+             runctx(code, globs, None, options.outfile, options.sort)
+         except BrokenPipeError as exc:
+diff --git a/Lib/test/test_profile.py b/Lib/test/test_profile.py
+index c4b2d7ca05c..ed4ee28b758 100644
+--- a/Lib/test/test_profile.py
++++ b/Lib/test/test_profile.py
+@@ -134,6 +134,26 @@ def test_output_file_when_changing_directory(self):
+ 
+             self.assertTrue(os.path.exists('out.pstats'))
+ 
++    def test_script_sees_own_main_module(self):
++        # gh-88580: the profiled script must run in the __main__ module.
++        with temp_dir() as tmpdir, change_cwd(tmpdir):
++            with open('demo.py', 'w', encoding="utf-8") as f:
++                f.write('from __future__ import annotations\n'
++                        'import dataclasses, sys, __main__\n'
++                        'class Foo:\n'
++                        '    pass\n'
++                        'assert __main__.Foo is Foo\n'
++                        'assert sys.modules["__main__"].__dict__ is globals()\n'
++                        '@dataclasses.dataclass\n'
++                        'class C:\n'
++                        '    x: dataclasses.InitVar[int]\n'
++                        '    def __post_init__(self, x):\n'
++                        '        print("x =", x)\n'
++                        'C(42)\n')
++            res = assert_python_ok('-m', self.profilermodule.__name__,
++                                   'demo.py')
++            self.assertIn(b'x = 42', res.out)
++
+ 
+ def regenerate_expected_output(filename, cls):
+     filename = filename.rstrip('co')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88580.pRfMn1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88580.pRfMn1.rst
+new file mode 100644
+index 00000000000..e84d9b8a015
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88580.pRfMn1.rst
+@@ -0,0 +1 @@
++Fix running scripts with :mod:`profile` from the command line: the script now runs in the :mod:`__main__` module, so code that inspects ``sys.modules["__main__"]`` (such as :mod:`dataclasses` with string annotations) works.

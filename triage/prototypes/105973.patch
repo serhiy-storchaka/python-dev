@@ -1,0 +1,53 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..0f05452bcff 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -269,7 +269,12 @@ def _parse_header_lines(header_lines, _class=HTTPMessage):
+ 
+     """
+     hstring = b''.join(header_lines).decode('iso-8859-1')
+-    return email.parser.Parser(_class=_class).parsestr(hstring)
++    msg = email.parser.Parser(_class=_class).parsestr(hstring)
++    # RFC 9110, section 5.5: trailing whitespace (OWS) is not part of
++    # the field value.
++    msg._headers = [(name, value.rstrip(' \t'))
++                    for name, value in msg._headers]
++    return msg
+ 
+ def parse_headers(fp, _class=HTTPMessage, *, _max_headers=None):
+     """Parses only RFC 5322 headers from a file pointer."""
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..c63fb5c0796 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -360,6 +360,23 @@ def test_parse_all_octets(self):
+             self.assertIn(' folded with space', folded)
+             self.assertEndsWith(folded, 'folded with tab')
+ 
++    def test_trailing_whitespace_in_field_value(self):
++        # gh-105973: trailing OWS is not part of the field value.
++        body = (
++            b'HTTP/1.1 200 OK\r\n'
++            b'Content-Length:0 \r\n'
++            b'X-Tab: a b\t \r\n'
++            b'Set-Cookie: a=1 \r\n'
++            b'Set-Cookie: b=2\t\r\n'
++            b'\r\n'
++        )
++        sock = FakeSocket(body)
++        resp = client.HTTPResponse(sock)
++        resp.begin()
++        self.assertEqual(resp.getheader('Content-Length'), '0')
++        self.assertEqual(resp.msg['X-Tab'], 'a b')
++        self.assertEqual(resp.msg.get_all('Set-Cookie'), ['a=1', 'b=2'])
++
+     def test_invalid_headers(self):
+         conn = client.HTTPConnection('example.com')
+         conn.sock = FakeSocket('')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-105973.Qm7Rta.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-105973.Qm7Rta.rst
+new file mode 100644
+index 00000000000..7667aecf53d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-105973.Qm7Rta.rst
+@@ -0,0 +1 @@
++HTTP header field values parsed by :mod:`http.client` and :mod:`http.server` no longer include trailing whitespace.

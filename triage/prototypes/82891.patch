@@ -1,0 +1,75 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..13af0c9cbd8 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -2329,6 +2329,10 @@ def write(self, s):
+         if not isinstance(s, str):
+             raise TypeError("can't write %s to text stream" %
+                             s.__class__.__name__)
++        if self._snapshot is not None:
++            # Data was read ahead: move the underlying stream to the
++            # logical position before writing (gh-82891).
++            self.seek(self.tell())
+         length = len(s)
+         haslf = (self._writetranslate or self._line_buffering) and "\n" in s
+         if haslf and self._writetranslate and self._writenl != "\n":
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..06ae42db008 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -1398,6 +1398,18 @@ def test_issue25862(self):
+         t.write('x')
+         t.tell()
+ 
++    def test_write_after_read(self):
++        # gh-82891: write() after read() writes at the logical position.
++        with self.open(os_helper.TESTFN, 'w', encoding='utf-8') as f:
++            f.write('line one\nline two\nline three\n')
++        with self.open(os_helper.TESTFN, 'r+', encoding='utf-8') as f:
++            self.assertEqual(f.readline(), 'line one\n')
++            f.write('Hello\n')
++            self.assertEqual(f.tell(), 15)
++            self.assertEqual(f.readline(), 'wo\n')
++        with self.open(os_helper.TESTFN, encoding='utf-8') as f:
++            self.assertEqual(f.read(), 'line one\nHello\nwo\nline three\n')
++
+     def test_issue35928(self):
+         p = self.BufferedRWPair(self.BytesIO(b'foo\nbar\n'), self.BytesIO())
+         f = self.TextIOWrapper(p)
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..035326ff230 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -1943,6 +1943,25 @@ _io_TextIOWrapper_write_impl(textio *self, PyObject *text)
+     if (textiowrapper_check_write(self) == NULL) {
+         return NULL;
+     }
++    if (self->snapshot != NULL) {
++        /* Data was read ahead: move the underlying stream to the logical
++           position before writing (gh-82891). */
++        PyObject *pos = PyObject_CallMethodNoArgs((PyObject *)self,
++                                                  &_Py_ID(tell));
++        if (pos == NULL) {
++            return NULL;
++        }
++        PyObject *res = PyObject_CallMethodOneArg((PyObject *)self,
++                                                  &_Py_ID(seek), pos);
++        Py_DECREF(pos);
++        if (res == NULL) {
++            return NULL;
++        }
++        Py_DECREF(res);
++        if (textiowrapper_check_write(self) == NULL) {
++            return NULL;
++        }
++    }
+     return textiowrapper_write_text(self, text);
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-82891.WrAftR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-82891.WrAftR.rst
+new file mode 100644
+index 00000000000..609bb7a46e8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-82891.WrAftR.rst
+@@ -0,0 +1 @@
++Writing to an :class:`io.TextIOWrapper` after reading from it now writes at the current logical position (as returned by :meth:`~io.TextIOBase.tell`) instead of after the read-ahead data.

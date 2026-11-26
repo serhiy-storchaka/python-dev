@@ -1,0 +1,83 @@
+diff --git a/Lib/copyreg.py b/Lib/copyreg.py
+index a5e8add4a55..74262eae4cc 100644
+--- a/Lib/copyreg.py
++++ b/Lib/copyreg.py
+@@ -109,6 +109,8 @@ def __newobj_ex__(cls, args, kwargs):
+     """
+     return cls.__new__(cls, *args, **kwargs)
+ 
++_member_descriptor = type(type.__dict__['__weakrefoffset__'])
++
+ def _slotnames(cls):
+     """Return a list of slot names for a given class.
+ 
+@@ -138,6 +140,13 @@ class found there.  (This assumes classes don't modify their
+                 # if class has a single slot, it can be given as a string
+                 if isinstance(slots, str):
+                     slots = (slots,)
++                elif iter(slots) is slots:
++                    # An iterator was exhausted when the class was created.
++                    # Use the slot descriptors (with mangled names) instead.
++                    names.extend(name for name, value in c.__dict__.items()
++                                 if type(value) is _member_descriptor
++                                 and value.__objclass__ is c)
++                    continue
+                 for name in slots:
+                     # special descriptors
+                     if name in ("__dict__", "__weakref__"):
+diff --git a/Lib/test/test_copyreg.py b/Lib/test/test_copyreg.py
+index e158c19db2d..2aa8c303816 100644
+--- a/Lib/test/test_copyreg.py
++++ b/Lib/test/test_copyreg.py
+@@ -1,4 +1,5 @@
+ import copyreg
++import pickle
+ import unittest
+ 
+ from test.pickletester import ExtensionSaver
+@@ -31,6 +32,12 @@ class WithSingleString(object):
+ class WithInherited(WithSingleString):
+     __slots__ = ('eggs',)
+ 
++class WithSlotsIterator(object):
++    __slots__ = iter(('spam', '__eggs', '__weakref__'))
++
++class DerivedSlotsIterator(WithSlotsIterator):
++    __slots__ = iter(['ham'])
++
+ 
+ class CopyRegTestCase(unittest.TestCase):
+ 
+@@ -123,6 +130,24 @@ def test_slotnames(self):
+         result.sort()
+         self.assertEqual(result, expected)
+ 
++    def test_slotnames_iterator(self):
++        # gh-115747: __slots__ given as an iterator is exhausted after
++        # the class creation.
++        result = copyreg._slotnames(WithSlotsIterator)
++        self.assertEqual(sorted(result), ['_WithSlotsIterator__eggs', 'spam'])
++        result = copyreg._slotnames(DerivedSlotsIterator)
++        self.assertEqual(sorted(result),
++                         ['_WithSlotsIterator__eggs', 'ham', 'spam'])
++        obj = DerivedSlotsIterator()
++        obj.spam = 1
++        obj._WithSlotsIterator__eggs = 2
++        obj.ham = 3
++        for proto in range(2, pickle.HIGHEST_PROTOCOL + 1):
++            with self.subTest(proto=proto):
++                obj2 = pickle.loads(pickle.dumps(obj, proto))
++                self.assertEqual((obj2.spam, obj2._WithSlotsIterator__eggs,
++                                  obj2.ham), (1, 2, 3))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-115747.Sl0tIt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-115747.Sl0tIt.rst
+new file mode 100644
+index 00000000000..f022124af0c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-115747.Sl0tIt.rst
+@@ -0,0 +1,2 @@
++Fix pickling and copying of objects whose class defines :attr:`~object.__slots__`
++as an iterator.

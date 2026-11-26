@@ -1,0 +1,40 @@
+diff --git a/Lib/locale.py b/Lib/locale.py
+index 25efff5b856..1ac5517071d 100644
+--- a/Lib/locale.py
++++ b/Lib/locale.py
+@@ -528,6 +528,10 @@ def _parse_localename(localename):
+         # On macOS "LC_CTYPE=UTF-8" is a valid locale setting
+         # for getting UTF-8 handling for text.
+         return None, 'UTF-8'
++    elif code:
++        # The locale name is valid for the platform (for example "en-US"
++        # or "en_DE" on Windows), but the encoding cannot be determined.
++        return code, None
+     raise ValueError('unknown locale: %s' % localename)
+ 
+ def _build_localename(localetuple):
+diff --git a/Lib/test/test_locale.py b/Lib/test/test_locale.py
+index 8057c35f540..536ab0e850e 100644
+--- a/Lib/test/test_locale.py
++++ b/Lib/test/test_locale.py
+@@ -667,6 +667,13 @@ def test_defaults_UTF8(self):
+             if orig_getlocale is not None:
+                 _locale._getdefaultlocale = orig_getlocale
+ 
++    def test_parse_localename_unknown_encoding(self):
++        # gh-87281: locale names without a known encoding.
++        self.assertEqual(locale._parse_localename('en-US'), ('en-US', None))
++        self.assertEqual(locale._parse_localename('en_DE'), ('en_DE', None))
++        self.assertEqual(locale._parse_localename('fr_FR.UTF-8'),
++                         ('fr_FR', 'UTF-8'))
++
+     def test_getencoding(self):
+         # Invoke getencoding to make sure it does not cause exceptions.
+         enc = locale.getencoding()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87281.Lc8nQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87281.Lc8nQe.rst
+new file mode 100644
+index 00000000000..e4f5ff67ebd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87281.Lc8nQe.rst
+@@ -0,0 +1 @@
++:func:`locale.getlocale` no longer raises :exc:`ValueError` for valid locale names without a known encoding (for example ``en-US`` on Windows); it returns ``None`` as the encoding.

@@ -1,0 +1,46 @@
+diff --git a/Lib/test/test_call.py b/Lib/test/test_call.py
+index 8d8b7f9bbc3..37fbbebde86 100644
+--- a/Lib/test/test_call.py
++++ b/Lib/test/test_call.py
+@@ -1023,6 +1023,21 @@ def test_too_many_positional(self):
+         with self.assertRaisesRegex(TypeError, msg):
+             A.static_no_args("oops it's an arg")
+ 
++    def test_too_many_positional_excess_defaults(self):
++        # gh-112330: __defaults__ longer than the number of parameters.
++        def f(a):
++            pass
++        f.__defaults__ = (1, 2, 3)
++        msg = r"^.*f\(\) takes from 0 to 1 positional arguments but 2 were given$"
++        with self.assertRaisesRegex(TypeError, msg):
++            f(1, 2)
++        def g():
++            pass
++        g.__defaults__ = (1, 2)
++        msg = r"^.*g\(\) takes 0 positional arguments but 1 was given$"
++        with self.assertRaisesRegex(TypeError, msg):
++            g(1)
++
+     def test_positional_only_passed_as_keyword(self):
+         msg = r"\.static_positional_only_one_arg\(\) got some positional-only arguments passed as keyword arguments: 'arg1'"
+         with self.assertRaisesRegex(TypeError, msg):
+diff --git a/Python/ceval.c b/Python/ceval.c
+index ccc0edca2fc..0e6f92a48cd 100644
+--- a/Python/ceval.c
++++ b/Python/ceval.c
+@@ -1604,6 +1604,8 @@ too_many_positional(PyThreadState *tstate, PyCodeObject *co,
+         }
+     }
+     Py_ssize_t defcount = defaults == NULL ? 0 : PyTuple_GET_SIZE(defaults);
++    /* __defaults__ can be longer than the number of positional parameters. */
++    defcount = Py_MIN(defcount, co_argcount);
+     if (defcount) {
+         Py_ssize_t atleast = co_argcount - defcount;
+         plural = 1;
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-112330.nGdFlT.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-112330.nGdFlT.rst
+new file mode 100644
+index 00000000000..16225ad3767
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-112330.nGdFlT.rst
+@@ -0,0 +1 @@
++Fix the error message for too many positional arguments for a function whose :attr:`~function.__defaults__` is longer than the number of its positional parameters. It no longer reports a negative minimum number of arguments.

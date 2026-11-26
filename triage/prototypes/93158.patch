@@ -1,0 +1,83 @@
+diff --git a/Lib/email/_policybase.py b/Lib/email/_policybase.py
+index ab40be6b920..e65018d0923 100644
+--- a/Lib/email/_policybase.py
++++ b/Lib/email/_policybase.py
+@@ -309,13 +309,16 @@ def _sanitize_header(self, name, value):
+ 
+     def header_source_parse(self, sourcelines):
+         """+
+-        The name is parsed as everything up to the ':' and returned unmodified.
++        The name is parsed as everything up to the ':' (excluding trailing
++        whitespace) and returned otherwise unmodified.
+         The value is determined by stripping leading whitespace off the
+         remainder of the first line joined with all subsequent lines, and
+         stripping any trailing carriage return or linefeed characters.
+ 
+         """
+         name, value = sourcelines[0].split(':', 1)
++        # Whitespace before the colon is allowed by the obsolete syntax.
++        name = name.rstrip(' \t')
+         value = ''.join((value, *sourcelines[1:])).lstrip(' \t\r\n')
+         return (name, value.rstrip('\r\n'))
+ 
+diff --git a/Lib/email/feedparser.py b/Lib/email/feedparser.py
+index ae8ef32792b..e1a517100b8 100644
+--- a/Lib/email/feedparser.py
++++ b/Lib/email/feedparser.py
+@@ -34,7 +34,9 @@
+ NLCRE_crack = re.compile(r'(\r\n|\r|\n)')
+ # RFC 5322 section 3.6.8 Optional fields.  ftext is %d33-57 / %d59-126, Any character
+ # except controls, SP, and ":".
+-headerRE = re.compile(r'^(From |[\041-\071\073-\176]*:|[\t ])')
++# The obsolete syntax (RFC 5322 section 4.5) allows whitespace between the
++# field name and the colon.
++headerRE = re.compile(r'^(From |[\041-\071\073-\176]*[\t ]*:|[\t ])')
+ EMPTYSTRING = ''
+ NL = '\n'
+ boundaryendRE = re.compile(
+diff --git a/Lib/email/policy.py b/Lib/email/policy.py
+index 1f9cd8c378f..0350685ed14 100644
+--- a/Lib/email/policy.py
++++ b/Lib/email/policy.py
+@@ -123,7 +123,8 @@ def header_max_count(self, name):
+ 
+     def header_source_parse(self, sourcelines):
+         """+
+-        The name is parsed as everything up to the ':' and returned unmodified.
++        The name is parsed as everything up to the ':' (excluding trailing
++        whitespace) and returned otherwise unmodified.
+         The value is determined by stripping leading whitespace off the
+         remainder of the first line joined with all subsequent lines, and
+         stripping any trailing carriage return or linefeed characters.  (This
+@@ -131,6 +132,8 @@ def header_source_parse(self, sourcelines):
+ 
+         """
+         name, value = sourcelines[0].split(':', 1)
++        # Whitespace before the colon is allowed by the obsolete syntax.
++        name = name.rstrip(' \t')
+         value = ''.join((value, *sourcelines[1:])).lstrip(' \t\r\n')
+         return (name, value.rstrip('\r\n'))
+ 
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..3421a63b095 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -3894,6 +3894,18 @@ def test_empty_header_name_handled(self):
+         self.assertEqual(msg['First'], 'val')
+         self.assertEqual(msg['Second'], 'val')
+ 
++    def test_whitespace_before_colon(self):
++        # gh-93158: obsolete syntax allows whitespace before the colon.
++        for policy in (email.policy.compat32, email.policy.default):
++            with self.subTest(policy=policy):
++                msg = email.message_from_string(
++                    "To: a@example.com\nX-Fred \t:dead\n"
++                    "From: b@example.com\n\nbody\n", policy=policy)
++                self.assertEqual(msg.keys(), ['To', 'X-Fred', 'From'])
++                self.assertEqual(msg['X-Fred'], 'dead')
++                self.assertEqual(msg['From'], 'b@example.com')
++                self.assertEqual(msg.get_payload(), 'body\n')
++
+     def test_newlines(self):
+         m = self.parse(['a:\nb:\rc:\r\nd:\n'])
+         self.assertEqual(m.keys(), ['a', 'b', 'c', 'd'])

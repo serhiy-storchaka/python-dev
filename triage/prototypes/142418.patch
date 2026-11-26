@@ -1,0 +1,47 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..63f39808155 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -316,8 +316,12 @@ def isgeneratorfunction(obj):
+ def _has_coroutine_mark(f):
+     while ismethod(f):
+         f = f.__func__
+-    f = functools._unwrap_partial(f)
+-    return getattr(f, "_is_coroutine_marker", None) is _is_coroutine_mark
++    while True:
++        if getattr(f, "_is_coroutine_marker", None) is _is_coroutine_mark:
++            return True
++        if not isinstance(f, functools.partial):
++            return False
++        f = f.func
+ 
+ def markcoroutinefunction(func):
+     """
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..9124f692536 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -305,6 +305,16 @@ def fn3():
+             )
+         )
+ 
++        def call(func):
++            return func()
++        # marked partial objects are recognised.
++        self.assertFalse(inspect.iscoroutinefunction(
++            functools.partial(call, _fn3)))
++        self.assertTrue(inspect.iscoroutinefunction(
++            inspect.markcoroutinefunction(functools.partial(call, _fn3))))
++        self.assertTrue(inspect.iscoroutinefunction(functools.partial(
++            inspect.markcoroutinefunction(functools.partial(call, _fn3)))))
++
+         class Cl:
+             async def __call__(self):
+                 pass
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142418.PmCf2b.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142418.PmCf2b.rst
+new file mode 100644
+index 00000000000..185dae4faf5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-142418.PmCf2b.rst
+@@ -0,0 +1 @@
++:func:`inspect.iscoroutinefunction` now recognizes :class:`functools.partial` objects marked with :func:`inspect.markcoroutinefunction`.

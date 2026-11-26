@@ -1,0 +1,63 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..e9b678d2eb8 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -79,6 +79,7 @@ def _warn_unhandled_exception():
+ # -----------------------------------------------------------------------------
+ 
+ EPOCH_YEAR = 1970
++_EPOCH = datetime.datetime(EPOCH_YEAR, 1, 1, tzinfo=datetime.UTC)
+ def _timegm(tt):
+     year, month, mday, hour, min, sec = tt[:6]
+     if ((year >= EPOCH_YEAR) and (1 <= month <= 12) and (1 <= mday <= 31) and
+@@ -107,7 +108,8 @@ def time2isoz(t=None):
+     if t is None:
+         dt = datetime.datetime.now(tz=datetime.UTC)
+     else:
+-        dt = datetime.datetime.fromtimestamp(t, tz=datetime.UTC)
++        # Avoid fromtimestamp(), which is limited by the platform time_t.
++        dt = _EPOCH + datetime.timedelta(seconds=t)
+     return "%04d-%02d-%02d %02d:%02d:%02dZ" % (
+         dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second)
+ 
+@@ -125,7 +127,8 @@ def time2netscape(t=None):
+     if t is None:
+         dt = datetime.datetime.now(tz=datetime.UTC)
+     else:
+-        dt = datetime.datetime.fromtimestamp(t, tz=datetime.UTC)
++        # Avoid fromtimestamp(), which is limited by the platform time_t.
++        dt = _EPOCH + datetime.timedelta(seconds=t)
+     return "%s, %02d-%s-%04d %02d:%02d:%02d GMT" % (
+         DAYS[dt.weekday()], dt.day, MONTHS[dt.month-1],
+         dt.year, dt.hour, dt.minute, dt.second)
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..8c3c99fc0da 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -29,6 +29,9 @@ def test_time2isoz(self):
+         self.assertEqual(time2isoz(base+day), "2002-04-20 14:36:40Z")
+         self.assertEqual(time2isoz(base+2*day), "2002-04-21 14:36:40Z")
+         self.assertEqual(time2isoz(base+3*day), "2002-04-22 14:36:40Z")
++        # gh-49787: not limited by a 32-bit time_t
++        self.assertEqual(time2isoz(2**32), "2106-02-07 06:28:16Z")
++        self.assertEqual(time2isoz(-2**32), "1833-11-24 17:31:44Z")
+ 
+         az = time2isoz()
+         bz = time2isoz(500000)
+@@ -48,6 +51,9 @@ def test_time2netscape(self):
+ 
+         self.assertEqual(time2netscape(base+3*day),
+                          "Mon, 22-Apr-2002 14:36:40 GMT")
++        # gh-49787: not limited by a 32-bit time_t
++        self.assertEqual(time2netscape(2**32),
++                         "Sun, 07-Feb-2106 06:28:16 GMT")
+ 
+         az = time2netscape()
+         bz = time2netscape(500000)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-49787.Tm32bX.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-49787.Tm32bX.rst
+new file mode 100644
+index 00000000000..1f6cfd6d848
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-49787.Tm32bX.rst
+@@ -0,0 +1 @@
++Fix :func:`!http.cookiejar.time2isoz` and :func:`!time2netscape` (used when saving :class:`~http.cookiejar.LWPCookieJar` and sending cookies) for dates after 2038 on platforms with a 32-bit ``time_t``.

@@ -1,0 +1,51 @@
+diff --git a/Lib/test/test_builtin.py b/Lib/test/test_builtin.py
+index d21de4adc2a..09ecd08002b 100644
+--- a/Lib/test/test_builtin.py
++++ b/Lib/test/test_builtin.py
+@@ -1245,6 +1245,17 @@ def test_filter_dealloc(self):
+         del i
+         gc.collect()
+ 
++    @support.skip_wasi_stack_overflow()
++    @support.skip_emscripten_stack_overflow()
++    def test_map_deeply_nested(self):
++        # gh-103503: deeply nested map objects must not crash.
++        m = iter(())
++        for _ in range(support.exceeds_recursion_limit()):
++            m = map(int, m)
++        with self.assertRaises(RecursionError):
++            next(m)
++        del m
++
+     def test_getattr(self):
+         self.assertTrue(getattr(sys, 'stdout') is sys.stdout)
+         self.assertRaises(TypeError, getattr)
+diff --git a/Python/bltinmodule.c b/Python/bltinmodule.c
+index 72f2e356c34..d11f9cf119e 100644
+--- a/Python/bltinmodule.c
++++ b/Python/bltinmodule.c
+@@ -1572,7 +1572,15 @@ map_next(PyObject *self)
+     Py_ssize_t nargs = 0;
+     for (i = 0; i < niters; i++) {
+         PyObject *it = PyTuple_GET_ITEM(lz->iters, i);
+-        PyObject *val = Py_TYPE(it)->tp_iternext(it);
++        PyObject *val;
++        // Nested map objects call map_next() recursively.
++        if (_Py_EnterRecursiveCallTstate(tstate, " while iterating map")) {
++            val = NULL;
++        }
++        else {
++            val = Py_TYPE(it)->tp_iternext(it);
++            _Py_LeaveRecursiveCallTstate(tstate);
++        }
+         if (val == NULL) {
+             if (lz->strict) {
+                 goto check;
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103503.mApRec.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103503.mApRec.rst
+new file mode 100644
+index 00000000000..6a5614b3519
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103503.mApRec.rst
+@@ -0,0 +1,2 @@
++Iterating deeply nested :func:`map` objects now raises :exc:`RecursionError`
++instead of crashing with a stack overflow.

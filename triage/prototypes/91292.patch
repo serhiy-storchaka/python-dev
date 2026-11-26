@@ -1,0 +1,49 @@
+diff --git a/Lib/test/test_metaclass.py b/Lib/test/test_metaclass.py
+index 627c29fdb18..a243752350c 100644
+--- a/Lib/test/test_metaclass.py
++++ b/Lib/test/test_metaclass.py
+@@ -171,6 +171,22 @@
+     d['__static_attributes__'] = ()
+     >>>
+ 
++__module__ is set from the global __name__, even if the namespace returned
++by __prepare__ contains '__name__'.
++
++    >>> class Meta(type):
++    ...    @staticmethod
++    ...    def __prepare__(name, bases):
++    ...        return {'__name__': 'spam'}
++    ...
++    >>> class C(metaclass=Meta):
++    ...     print(__module__, __name__)
++    ...
++    test.test_metaclass spam
++    >>> C.__module__
++    'test.test_metaclass'
++    >>>
++
+ Use a metaclass that doesn't derive from type.
+ 
+     >>> def meta(name, bases, namespace, **kwds):
+diff --git a/Python/codegen.c b/Python/codegen.c
+index ae60caf195f..4a5696ff5b0 100644
+--- a/Python/codegen.c
++++ b/Python/codegen.c
+@@ -1625,7 +1625,9 @@ codegen_class_body(compiler *c, stmt_ty s, int firstlineno)
+ 
+     location loc = LOCATION(firstlineno, firstlineno, 0, 0);
+     /* load (global) __name__ ... */
+-    RETURN_IF_ERROR_IN_SCOPE(c, codegen_nameop(c, loc, &_Py_ID(__name__), Load));
++    RETURN_IF_ERROR_IN_SCOPE(c,
++        codegen_addop_name_custom(c, loc, LOAD_GLOBAL, METADATA(c)->u_names,
++                                  &_Py_ID(__name__), 1, 0));
+     /* ... and store it as __module__ */
+     RETURN_IF_ERROR_IN_SCOPE(c, codegen_nameop(c, loc, &_Py_ID(__module__), Store));
+     ADDOP_LOAD_CONST_IN_SCOPE(c, loc, QUALNAME(c));
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-91292.Xq7pLm.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-91292.Xq7pLm.rst
+new file mode 100644
+index 00000000000..a4eba84e443
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-91292.Xq7pLm.rst
+@@ -0,0 +1 @@
++The :attr:`~type.__module__` attribute of a class is now always set from the global ``__name__``, even if the namespace returned by the metaclass :meth:`~object.__prepare__` method contains ``__name__``.

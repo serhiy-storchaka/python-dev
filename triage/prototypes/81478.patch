@@ -1,0 +1,102 @@
+diff --git a/Lib/test/picklecommon.py b/Lib/test/picklecommon.py
+index 5dd56c4fbf9..154f8adf98c 100644
+--- a/Lib/test/picklecommon.py
++++ b/Lib/test/picklecommon.py
+@@ -402,6 +402,21 @@ def pie(self):
+             assert isinstance(self, PyMethodsTest.Nested)
+             return "pie"
+ 
++# For test_overridden_py_methods
++class OverriddenMethodsBase:
++    def biscuits(self):
++        return "base biscuits"
++    @classmethod
++    def wine(cls):
++        return "base wine"
++
++class OverriddenMethods(OverriddenMethodsBase):
++    def biscuits(self):
++        return "biscuits"
++    @classmethod
++    def wine(cls):
++        return "wine"
++
+ # For test_c_methods
+ class Subclass(tuple):
+     class Nested(str):
+diff --git a/Lib/test/pickletester.py b/Lib/test/pickletester.py
+index e9d367f9ea9..20389ae9c12 100644
+--- a/Lib/test/pickletester.py
++++ b/Lib/test/pickletester.py
+@@ -4304,6 +4304,23 @@ class Recursive:
+                 self.assertIs(unpickled, Recursive)
+         del Recursive.ref # break reference loop
+ 
++    def test_overridden_py_methods(self):
++        # gh-81478: a method of a base class bound to an instance of
++        # a subclass which overrides it.
++        if self.py_version < (3, 4):
++            self.skipTest('not supported in Python < 3.4')
++        methods = (
++            OverriddenMethodsBase.biscuits.__get__(OverriddenMethods()),
++            OverriddenMethods().biscuits,
++            OverriddenMethods.wine,
++        )
++        for proto in range(pickle.HIGHEST_PROTOCOL + 1):
++            for method in methods:
++                with self.subTest(proto=proto, method=method):
++                    unpickled = self.loads(self.dumps(method, proto))
++                    self.assertEqual(method(), unpickled())
++                    self.assertIs(unpickled.__func__, method.__func__)
++
+     def test_py_methods(self):
+         if self.py_version < (3, 4):
+             self.skipTest('not supported in Python < 3.4')
+diff --git a/Objects/classobject.c b/Objects/classobject.c
+index dbfdc9262cf..af6d2e94a73 100644
+--- a/Objects/classobject.c
++++ b/Objects/classobject.c
+@@ -111,8 +111,34 @@ method___reduce___impl(PyMethodObject *self)
+             return NULL;
+         }
+     }
+-    return Py_BuildValue(
+-            "N(ON)", _PyEval_GetBuiltin(&_Py_ID(getattr)), funcself, funcname);
++
++    /* Reduce as getattr(funcself, funcname) only if it gives back
++       an equal method.  Otherwise (e.g. the method of a base class
++       overridden in a subclass) reduce as func.__get__(funcself). */
++    PyObject *meth;
++    if (PyObject_GetOptionalAttr(funcself, funcname, &meth) < 0) {
++        Py_DECREF(funcname);
++        return NULL;
++    }
++    if (meth != NULL) {
++        int eq = PyObject_RichCompareBool(meth, (PyObject *)self, Py_EQ);
++        Py_DECREF(meth);
++        if (eq < 0) {
++            Py_DECREF(funcname);
++            return NULL;
++        }
++        if (eq) {
++            return Py_BuildValue("N(ON)",
++                                 _PyEval_GetBuiltin(&_Py_ID(getattr)),
++                                 funcself, funcname);
++        }
++    }
++    Py_DECREF(funcname);
++    PyObject *get = PyObject_GetAttr(func, &_Py_ID(__get__));
++    if (get == NULL) {
++        return NULL;
++    }
++    return Py_BuildValue("N(O)", get, funcself);
+ }
+ 
+ static PyMethodDef method_methods[] = {
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-81478.BmPk1e.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-81478.BmPk1e.rst
+new file mode 100644
+index 00000000000..3fb4e7a28a1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-81478.BmPk1e.rst
+@@ -0,0 +1 @@
++Pickling a bound method whose function differs from the attribute of the same name of its ``__self__`` (for example, a base class method bound to an instance of a subclass which overrides it) now preserves the function.

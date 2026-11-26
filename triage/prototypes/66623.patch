@@ -1,0 +1,56 @@
+diff --git a/Lib/argparse.py b/Lib/argparse.py
+index 2eececc54ae..8e4e9d1be38 100644
+--- a/Lib/argparse.py
++++ b/Lib/argparse.py
+@@ -2617,8 +2617,9 @@ def _parse_optional(self, arg_string):
+             if not self._has_negative_number_optionals:
+                 return None
+ 
+-        # if it contains a space, it was meant to be a positional
+-        if ' ' in arg_string:
++        # if the option name contains a space, it was meant to be
++        # a positional
++        if ' ' in option_string:
+             return None
+ 
+         # it was meant to be an optional but there is no such option
+diff --git a/Lib/test/test_argparse.py b/Lib/test/test_argparse.py
+index bb6e5117a36..aea95fae014 100644
+--- a/Lib/test/test_argparse.py
++++ b/Lib/test/test_argparse.py
+@@ -1775,10 +1775,11 @@ class TestEmptyAndSpaceContainingArguments(ParserTestCase):
+         Sig('x', nargs='?'),
+         Sig('-y', '--yyy', dest='y'),
+     ]
+-    failures = ['-y']
++    failures = ['-y', '--zzz=a badger', '-z=a badger']
+     successes = [
+         ([''], NS(x='', y=None)),
+         (['a badger'], NS(x='a badger', y=None)),
++        (['--a badger=x'], NS(x='--a badger=x', y=None)),
+         (['-a badger'], NS(x='-a badger', y=None)),
+         (['-y', ''], NS(x=None, y='')),
+         (['-y', 'a badger'], NS(x=None, y='a badger')),
+@@ -6698,6 +6699,15 @@ def test_issue_15906(self):
+ 
+ class TestParseKnownArgs(TestCase):
+ 
++    def test_unknown_optional_with_space_in_value(self):
++        parser = argparse.ArgumentParser()
++        parser.add_argument('-k', action='store_true')
++        parser.add_argument('pos')
++        args, extras = parser.parse_known_args(
++            ['-k', '--unknown=with spaces', 'known pos'])
++        self.assertEqual(NS(k=True, pos='known pos'), args)
++        self.assertEqual(['--unknown=with spaces'], extras)
++
+     def test_arguments_tuple(self):
+         parser = argparse.ArgumentParser()
+         parser.parse_args(())
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66623.SpcOpt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66623.SpcOpt.rst
+new file mode 100644
+index 00000000000..f446e8ee30c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66623.SpcOpt.rst
+@@ -0,0 +1 @@
++An unknown option with a space in its value (e.g. ``--foo=a b``) is no longer treated as a positional argument by :mod:`argparse`.

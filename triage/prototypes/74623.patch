@@ -1,0 +1,60 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..d48808579d4 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -2779,7 +2779,15 @@ def makefile(self, tarinfo, targetpath):
+         source = self.fileobj
+         source.seek(tarinfo.offset_data)
+         bufsize = self.copybufsize
+-        with bltn_open(targetpath, "wb") as target:
++        try:
++            target = bltn_open(targetpath, "wb")
++        except PermissionError:
++            # Replace an existing read-only file, like GNU tar does.
++            if os.path.islink(targetpath) or not os.path.isfile(targetpath):
++                raise
++            os.unlink(targetpath)
++            target = bltn_open(targetpath, "wb")
++        with target:
+             if tarinfo.sparse is not None:
+                 for offset, size in tarinfo.sparse:
+                     target.seek(offset)
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..51fac808574 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -769,6 +769,26 @@ def test_extract_hardlink(self):
+                 data = f.read()
+             self.assertEqual(sha256sum(data), sha256_regtype)
+ 
++    @os_helper.skip_unless_working_chmod
++    def test_extract_over_readonly_file(self):
++        # gh-74623: An existing read-only file is replaced, e.g. when
++        # a read-only file was added to the archive twice.
++        data = io.BytesIO()
++        with tarfile.open(fileobj=data, mode="w") as tar:
++            for content in b"abc", b"xyz":
++                t = tarfile.TarInfo("ro")
++                t.size = len(content)
++                t.mode = 0o444
++                tar.addfile(t, io.BytesIO(content))
++        data.seek(0)
++        with os_helper.temp_dir() as dest:
++            with tarfile.open(fileobj=data) as tar:
++                tar.extractall(dest, filter="fully_trusted")
++            path = os.path.join(dest, "ro")
++            with open(path, "rb") as f:
++                self.assertEqual(f.read(), b"xyz")
++            os.chmod(path, 0o644)
++
+     @os_helper.skip_unless_working_chmod
+     def test_extractall(self):
+         # Test if extractall() correctly restores directory permissions
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74623.rOfIle.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74623.rOfIle.rst
+new file mode 100644
+index 00000000000..75983895b9d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-74623.rOfIle.rst
+@@ -0,0 +1,2 @@
++:mod:`tarfile` extraction now replaces an existing read-only regular file
++instead of failing with :exc:`PermissionError`, like GNU tar.

@@ -1,0 +1,106 @@
+diff --git a/Lib/concurrent/futures/process.py b/Lib/concurrent/futures/process.py
+index 5d267481041..f7bd4cd4808 100644
+--- a/Lib/concurrent/futures/process.py
++++ b/Lib/concurrent/futures/process.py
+@@ -65,6 +65,9 @@
+ _threads_wakeups = weakref.WeakKeyDictionary()
+ _global_shutdown = False
+ 
++# How often (in seconds) an idle worker checks that its parent is alive.
++_PARENT_CHECK_INTERVAL = 1.0
++
+ 
+ class _ThreadWakeup:
+     def __init__(self):
+@@ -247,8 +250,16 @@ def _process_worker(call_queue, result_queue, initializer, initargs, max_tasks=N
+             return
+     num_tasks = 0
+     exit_pid = None
++    parent = mp.parent_process()
+     while True:
+-        call_item = call_queue.get(block=True)
++        try:
++            call_item = call_queue.get(block=True,
++                                       timeout=_PARENT_CHECK_INTERVAL)
++        except queue.Empty:
++            # Exit if the parent died without shutting the pool down.
++            if parent is not None and not parent.is_alive():
++                return
++            continue
+         if call_item is None:
+             # Wake up queue management thread
+             result_queue.put(os.getpid())
+diff --git a/Lib/test/test_concurrent_futures/test_process_pool.py b/Lib/test/test_concurrent_futures/test_process_pool.py
+index dafbda862c5..57c8395dac3 100644
+--- a/Lib/test/test_concurrent_futures/test_process_pool.py
++++ b/Lib/test/test_concurrent_futures/test_process_pool.py
+@@ -1,6 +1,9 @@
+ import os
+ import queue
++import signal
++import subprocess
+ import sys
++import textwrap
+ import threading
+ import time
+ import traceback
+@@ -11,7 +14,8 @@
+ from concurrent.futures.process import BrokenProcessPool
+ 
+ from test import support
+-from test.support import hashlib_helper, threading_helper, warnings_helper
++from test.support import (
++    hashlib_helper, os_helper, threading_helper, warnings_helper)
+ from test.test_importlib.metadata.fixtures import parameterize
+ 
+ from .executor import ExecutorTest, mul
+@@ -542,6 +546,42 @@ def test_force_shutdown_workers_stops_pool(self, function_name):
+                 if not worker_process.is_alive():
+                     break
+ 
++    @unittest.skipUnless(hasattr(signal, 'SIGKILL'), 'requires SIGKILL')
++    @support.requires_subprocess()
++    def test_workers_exit_when_parent_killed(self):
++        # gh-111873: idle workers exit when the parent dies abruptly.
++        code = textwrap.dedent("""
++            import os, signal, sys
++            from concurrent import futures
++            import multiprocessing as mp
++            if __name__ == '__main__':
++                ex = futures.ProcessPoolExecutor(
++                    2, mp_context=mp.get_context(sys.argv[1]))
++                ex.submit(int).result()
++                print(*[p.pid for p in ex._processes.values()], flush=True)
++                os.kill(os.getpid(), signal.SIGKILL)
++            """)
++        # The killed parent cannot clean up its temporary files.
++        tmpdir = self.enterContext(os_helper.temp_dir())
++        env = dict(os.environ, TMPDIR=tmpdir)
++        proc = subprocess.run([sys.executable, '-c', code, self.ctx],
++                              capture_output=True, text=True, env=env)
++        self.assertEqual(proc.returncode, -signal.SIGKILL, proc.stderr)
++        pids = [int(pid) for pid in proc.stdout.split()]
++        self.assertTrue(pids)
++        for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++            alive = []
++            for pid in pids:
++                try:
++                    os.kill(pid, 0)
++                except ProcessLookupError:
++                    pass
++                else:
++                    alive.append(pid)
++            if not alive:
++                break
++            pids = alive
++
+ 
+ create_executor_tests(globals(), ProcessPoolExecutorTest,
+                       executor_mixins=(ProcessPoolForkMixin,
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-111873.Wk3rPp.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-111873.Wk3rPp.rst
+new file mode 100644
+index 00000000000..1254a5d8afd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-111873.Wk3rPp.rst
+@@ -0,0 +1 @@
++Idle :class:`concurrent.futures.ProcessPoolExecutor` workers now exit when their parent process dies without shutting the pool down.

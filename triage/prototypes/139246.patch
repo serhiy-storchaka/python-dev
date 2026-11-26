@@ -1,0 +1,44 @@
+diff --git a/Lib/_pyrepl/utils.py b/Lib/_pyrepl/utils.py
+index 180e111873d..cf62f2afcb3 100644
+--- a/Lib/_pyrepl/utils.py
++++ b/Lib/_pyrepl/utils.py
+@@ -103,6 +103,10 @@ def str_width(c: str) -> int:
+     category = unicodedata.category(c)
+     if category == "Cf" and c != "\u00ad":
+         return 0
++    # gh-139246: Hangul Jamo medial vowels and final consonants
++    # combine with the preceding initial consonant
++    if "\u1160" <= c <= "\u11ff" or "\ud7b0" <= c <= "\ud7ff":
++        return 0
+     w = unicodedata.east_asian_width(c)
+     if w in ("N", "Na", "H", "A"):
+         return 1
+diff --git a/Lib/test/test_pyrepl/test_utils.py b/Lib/test/test_pyrepl/test_utils.py
+index 5c60770c511..463a6fd2d85 100644
+--- a/Lib/test/test_pyrepl/test_utils.py
++++ b/Lib/test/test_pyrepl/test_utils.py
+@@ -46,6 +46,9 @@ def test_wlen(self):
+         self.assertEqual(wlen('hello' + '\x1a'), 7)
+         self.assertEqual(wlen('e\N{COMBINING ACUTE ACCENT}'), 1)
+         self.assertEqual(wlen('a\N{ZERO WIDTH JOINER}b'), 2)
++        # Hangul Jamo L + V (+ T) form a single wide syllable
++        self.assertEqual(wlen('\u1100\u1161'), 2)
++        self.assertEqual(wlen('\u1100\u1161\u11a8'), 2)
+ 
+     def test_wlen_with_osc_sequence(self):
+         prompt = ">>> "
+diff --git a/Lib/traceback.py b/Lib/traceback.py
+index 3ecb1dd318f..a97276933b5 100644
+--- a/Lib/traceback.py
++++ b/Lib/traceback.py
+@@ -1030,6 +1030,10 @@ def _str_width(c: str) -> int:
+     category = unicodedata.category(c)
+     if category == "Cf" and c != "\u00ad":
+         return 0
++    # gh-139246: Hangul Jamo medial vowels and final consonants
++    # combine with the preceding initial consonant
++    if "\u1160" <= c <= "\u11ff" or "\ud7b0" <= c <= "\ud7ff":
++        return 0
+     w = unicodedata.east_asian_width(c)
+     if w in ("N", "Na", "H", "A"):
+         return 1

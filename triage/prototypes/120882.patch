@@ -1,0 +1,70 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..06e3823797a 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -959,7 +959,7 @@ def move(src, dst, copy_function=copy2):
+         if os.path.islink(src):
+             linkto = os.readlink(src)
+             os.symlink(linkto, real_dst)
+-            os.unlink(src)
++            _unlink_moved(src, real_dst)
+         elif os.path.isdir(src):
+             if _destinsrc(src, dst):
+                 raise Error("Cannot move a directory '%s' into itself"
+@@ -975,9 +975,22 @@ def move(src, dst, copy_function=copy2):
+             rmtree(src)
+         else:
+             copy_function(src, real_dst)
+-            os.unlink(src)
++            _unlink_moved(src, real_dst)
+     return real_dst
+ 
++def _unlink_moved(src, dst):
++    # Remove the source after it has been copied to dst.  If this fails
++    # (e.g. the file is in use on Windows or its directory is read-only),
++    # remove the copy so that a failed move does not leave two files.
++    try:
++        os.unlink(src)
++    except BaseException:
++        try:
++            os.unlink(dst)
++        except OSError:
++            pass
++        raise
++
+ def _destinsrc(src, dst):
+     src = os.path.realpath(src)
+     dst = os.path.realpath(dst)
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..9999092c3f8 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -3073,6 +3073,21 @@ def test_move_file_to_dir(self):
+         # Move a file inside an existing dir on the same filesystem.
+         self._check_move_file(self.src_file, self.dst_dir, self.dst_file)
+ 
++    @mock_rename
++    def test_move_file_unlink_fails(self):
++        # If the source cannot be removed after copying, the copy is
++        # removed and the source is left in place.
++        real_unlink = os.unlink
++        def unlink(path, *args, **kwargs):
++            if os.fspath(path) == self.src_file:
++                raise PermissionError(errno.EACCES, 'Permission denied', path)
++            return real_unlink(path, *args, **kwargs)
++        with unittest.mock.patch('os.unlink', unlink):
++            with self.assertRaises(PermissionError):
++                shutil.move(self.src_file, self.dst_dir)
++        self.assertTrue(os.path.exists(self.src_file))
++        self.assertFalse(os.path.exists(self.dst_file))
++
+     def test_move_file_to_dir_pathlike_src(self):
+         # Move a pathlike file to another location on the same filesystem.
+         src = FakePath(self.src_file)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-120882.MvRlBk.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-120882.MvRlBk.rst
+new file mode 100644
+index 00000000000..b2f887477c6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-120882.MvRlBk.rst
+@@ -0,0 +1 @@
++:func:`shutil.move` now removes the copied file if the source file cannot be removed after a copy, so a failed move no longer leaves the file in both places.

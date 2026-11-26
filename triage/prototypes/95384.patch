@@ -1,0 +1,101 @@
+diff --git a/Lib/test/test_ctypes/test_byteswap.py b/Lib/test/test_ctypes/test_byteswap.py
+index 1351b3e6bd2..abb6ef623c1 100644
+--- a/Lib/test/test_ctypes/test_byteswap.py
++++ b/Lib/test/test_ctypes/test_byteswap.py
+@@ -218,6 +218,23 @@ def test_endian_other(self):
+         self.assertIs(c_char.__ctype_le__, c_char)
+         self.assertIs(c_char.__ctype_be__, c_char)
+ 
++    def test_subclass_swapped(self):
++        # gh-95384: subclasses of byte-swapped types stay byte-swapped
++        for typ, value in ((c_ushort, 1), (c_int, -2), (c_double, 1.5)):
++            for swapped in (typ.__ctype_be__, typ.__ctype_le__):
++                with self.subTest(typ=typ, swapped=swapped):
++                    class Sub(swapped):
++                        pass
++                    class SubSub(Sub):
++                        pass
++                    data = bytes(swapped(value))
++                    for cls in (Sub, SubSub):
++                        self.assertEqual(bytes(cls(value)), data)
++                        self.assertEqual(cls.from_buffer_copy(data).value,
++                                         value)
++                        self.assertEqual(memoryview(cls(value)).format,
++                                         memoryview(swapped(value)).format)
++
+     def test_struct_fields_unsupported_byte_order(self):
+ 
+         fields = [
+diff --git a/Modules/_ctypes/_ctypes.c b/Modules/_ctypes/_ctypes.c
+index 301c28d2eb2..200d6745b71 100644
+--- a/Modules/_ctypes/_ctypes.c
++++ b/Modules/_ctypes/_ctypes.c
+@@ -2441,10 +2441,30 @@ PyCSimpleType_init(PyObject *self, PyObject *args, PyObject *kwds)
+     stginfo->size = fmt->pffi_type->size;
+     stginfo->setfunc = fmt->setfunc;
+     stginfo->getfunc = fmt->getfunc;
++    /* A subclass of a byte-swapped type (e.g. c_int.__ctype_be__ on a
++       little-endian platform) stays byte-swapped. */
++    int swapped_base = 0;
++    if (fmt->setfunc_swapped && fmt->getfunc_swapped
++        && fmt->getfunc_swapped != fmt->getfunc)
++    {
++        StgInfo *base_info;
++        if (PyStgInfo_FromType(st, (PyObject *)((PyTypeObject *)self)->tp_base,
++                               &base_info) < 0)
++        {
++            goto error;
++        }
++        if (base_info && base_info->getfunc == fmt->getfunc_swapped) {
++            swapped_base = 1;
++            stginfo->setfunc = fmt->setfunc_swapped;
++            stginfo->getfunc = fmt->getfunc_swapped;
++        }
++    }
+ #ifdef WORDS_BIGENDIAN
+-    stginfo->format = _ctypes_alloc_format_string_for_type(proto_str, 1);
++    stginfo->format = _ctypes_alloc_format_string_for_type(proto_str,
++                                                           !swapped_base);
+ #else
+-    stginfo->format = _ctypes_alloc_format_string_for_type(proto_str, 0);
++    stginfo->format = _ctypes_alloc_format_string_for_type(proto_str,
++                                                           swapped_base);
+ #endif
+     if (stginfo->format == NULL) {
+         Py_DECREF(proto);
+@@ -2520,6 +2540,7 @@ PyCSimpleType_init(PyObject *self, PyObject *args, PyObject *kwds)
+ 
+     PyTypeObject *type = Py_TYPE(self);
+     if (type == st->PyCSimpleType_Type
++        && !swapped_base
+         && fmt->setfunc_swapped
+         && fmt->getfunc_swapped)
+     {
+@@ -2561,7 +2582,18 @@ PyCSimpleType_init(PyObject *self, PyObject *args, PyObject *kwds)
+         if (sw_info->format == NULL) {
+             return -1;
+         }
+-    };
++    }
++    else if (swapped_base) {
++#ifdef WORDS_BIGENDIAN
++        if (PyObject_SetAttrString(self, "__ctype_le__", self) < 0) {
++            return -1;
++        }
++#else
++        if (PyObject_SetAttrString(self, "__ctype_be__", self) < 0) {
++            return -1;
++        }
++#endif
++    }
+ 
+     return 0;
+ }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-95384.sWp4Nd.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-95384.sWp4Nd.rst
+new file mode 100644
+index 00000000000..4f5eff86ad5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-95384.sWp4Nd.rst
+@@ -0,0 +1,2 @@
++Subclasses of byte-swapped :mod:`ctypes` simple types (such as
++``c_int.__ctype_be__``) are now byte-swapped too.

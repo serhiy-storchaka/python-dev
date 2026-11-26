@@ -1,0 +1,58 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..3627fd22022 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -841,7 +841,8 @@ def get_message(self, key):
+         """Return a Message representation or raise a KeyError."""
+         start, stop = self._lookup(key)
+         self._file.seek(start)
+-        from_line = self._file.readline().replace(linesep, b'').decode('ascii')
++        from_line = self._file.readline().replace(linesep, b'')
++        from_line = from_line.decode('ascii', 'surrogateescape')
+         string = self._file.read(stop - self._file.tell())
+         msg = self._message_factory(string.replace(linesep, b'\n'))
+         msg.set_unixfrom(from_line)
+@@ -884,12 +885,12 @@ def _install_message(self, message):
+                 from_line = message
+                 message = b''
+         elif isinstance(message, _mboxMMDFMessage):
+-            author = message.get_from().encode('ascii')
++            author = message.get_from().encode('ascii', 'surrogateescape')
+             from_line = b'From ' + author
+         elif isinstance(message, email.message.Message):
+             from_line = message.get_unixfrom()  # May be None.
+             if from_line is not None:
+-                from_line = from_line.encode('ascii')
++                from_line = from_line.encode('ascii', 'surrogateescape')
+         if from_line is None:
+             from_line = b'From MAILER-DAEMON ' + time.asctime(time.gmtime()).encode()
+         start = self._file.tell()
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..5561241ba88 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1178,6 +1178,17 @@ def test_get_string_from(self):
+         self.assertEqual(self._box.get_string(key1, from_=True).split('\n'),
+                          (unixfrom + _sample_message).split('\n'))
+ 
++    def test_nonascii_from_line(self):
++        # gh-86599: a non-ASCII "From " line must not prevent reading.
++        from_line = b'From here \xe2\x80\x9cquote\xe2\x80\x9d'
++        key = self._box.add(from_line + b'\nSubject: x\n\nbody\n')
++        msg = self._box[key]
++        self.assertEqual(msg.get_from(), 'here \udce2\udc80\udc9cquote\udce2\udc80\udc9d')
++        self.assertEqual(msg.get_payload(), 'body\n')
++        key2 = self._box.add(msg)
++        self.assertEqual(self._box.get_bytes(key2, from_=True),
++                         from_line + b'\nSubject: x\n\nbody\n')
++
+     def test_add_from_string(self):
+         # Add a string starting with 'From ' to the mailbox
+         key = self._box.add('From foo@bar blah\nFrom: foo\n\n0\n')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86599.mBxF7q.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86599.mBxF7q.rst
+new file mode 100644
+index 00000000000..001da31ac0b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86599.mBxF7q.rst
+@@ -0,0 +1 @@
++Reading :class:`mailbox.mbox` and :class:`mailbox.MMDF` messages whose "From " line contains non-ASCII bytes no longer raises :exc:`UnicodeDecodeError`; such bytes are preserved using the ``surrogateescape`` error handler.

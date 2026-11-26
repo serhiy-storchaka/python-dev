@@ -1,0 +1,68 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..a28973c3024 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -2933,8 +2933,16 @@ def chmod(self, tarinfo, targetpath):
+         """
+         if tarinfo.mode is None:
+             return
++        mode = tarinfo.mode
++        if tarinfo.isdir():
++            # Keep the set-group-ID bit which the directory may have
++            # inherited from its parent directory, like GNU tar does.
++            try:
++                mode |= os.stat(targetpath).st_mode & stat.S_ISGID
++            except OSError:
++                pass
+         try:
+-            os.chmod(targetpath, tarinfo.mode)
++            os.chmod(targetpath, mode)
+         except OSError as e:
+             raise ExtractError("could not change mode") from e
+ 
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..2e045b5ec85 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -5582,6 +5582,34 @@ def test_getmembers_big_size(self, format):
+                 tar.getmembers()
+ 
+ 
++class SetgidDirectoryTest(unittest.TestCase):
++
++    @unittest.skipUnless(hasattr(os, 'chmod'), 'requires os.chmod')
++    def test_inherited_setgid_bit_is_kept(self):
++        # gh-82467: the set-group-ID bit inherited by a newly created
++        # directory from its parent directory should not be cleared.
++        bio = io.BytesIO()
++        with tarfile.open(fileobj=bio, mode='w') as tar:
++            t = tarfile.TarInfo('sub')
++            t.type = tarfile.DIRTYPE
++            t.mode = 0o755
++            tar.addfile(t)
++        DIR = pathlib.Path(TEMPDIR) / 'setgid'
++        with os_helper.temp_dir(DIR):
++            os.chmod(DIR, 0o2755)
++            probe = DIR / 'probe'
++            probe.mkdir()
++            if not (DIR.stat().st_mode & probe.stat().st_mode
++                    & stat.S_ISGID):
++                self.skipTest('setgid bit is not inherited')
++            bio.seek(0)
++            with tarfile.open(fileobj=bio) as tar:
++                tar.extractall(DIR, filter='tar')
++            mode = (DIR / 'sub').stat().st_mode
++            self.assertEqual(stat.S_IMODE(mode) & ~stat.S_ISGID, 0o755)
++            self.assertTrue(mode & stat.S_ISGID)
++
++
+ class OverwriteTests(archiver_tests.OverwriteTests, unittest.TestCase):
+     testdir = os.path.join(TEMPDIR, "testoverwrite")
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82467.SgIdDr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82467.SgIdDr.rst
+new file mode 100644
+index 00000000000..59baac4b367
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82467.SgIdDr.rst
+@@ -0,0 +1 @@
++:mod:`tarfile` no longer clears the set-group-ID bit which an extracted directory inherited from its parent directory.

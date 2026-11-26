@@ -1,0 +1,64 @@
+diff --git a/Lib/modulefinder.py b/Lib/modulefinder.py
+index b8dccc2dd33..48b1e7e3a71 100644
+--- a/Lib/modulefinder.py
++++ b/Lib/modulefinder.py
+@@ -440,7 +440,15 @@ def scan_code(self, co, m):
+             elif what == "relative_import":
+                 level, fromlist, name = args
+                 if name:
+-                    self._safe_import_hook(name, m, fromlist, level=level)
++                    try:
++                        parent = self.determine_parent(m, level=level)
++                    except ImportError:
++                        self._safe_import_hook(name, m, fromlist, level=level)
++                    else:
++                        # Use the absolute name, so that names imported
++                        # from it are recorded correctly.
++                        self._safe_import_hook(parent.__name__ + "." + name,
++                                               m, fromlist, level=0)
+                 else:
+                     parent = self.determine_parent(m, level=level)
+                     self._safe_import_hook(parent.__name__, None, fromlist, level=0)
+diff --git a/Lib/test/test_modulefinder.py b/Lib/test/test_modulefinder.py
+index 703bfbf94d7..7ab338d679a 100644
+--- a/Lib/test/test_modulefinder.py
++++ b/Lib/test/test_modulefinder.py
+@@ -220,6 +220,21 @@ def foo(): pass
+                                 from . import *
+ """]
+ 
++relative_import_test_5 = [
++    "a.b.module",
++    ["a", "a.b", "a.b.module", "a.c"],
++    ["a.c.bar"],
++    [],
++    """\
++a/__init__.py
++a/b/__init__.py
++a/b/module.py
++                                from ..c import foo
++                                from ..c import bar
++a/c/__init__.py
++                                def foo(): pass
++"""]
++
+ bytecode_test = [
+     "a",
+     ["a"],
+@@ -389,6 +404,9 @@ def test_relative_imports_3(self):
+     def test_relative_imports_4(self):
+         self._do_test(relative_import_test_4)
+ 
++    def test_relative_imports_5(self):
++        self._do_test(relative_import_test_5)
++
+     def test_syntax_error(self):
+         self._do_test(syntax_error_test)
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81977.mFrRel.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81977.mFrRel.rst
+new file mode 100644
+index 00000000000..9955a938043
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81977.mFrRel.rst
+@@ -0,0 +1 @@
++Fix :mod:`modulefinder` reporting names imported with ``from ..package import name`` as missing.

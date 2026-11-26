@@ -1,0 +1,89 @@
+diff --git a/Lib/enum.py b/Lib/enum.py
+index 8a6519e0065..bd2df68543f 100644
+--- a/Lib/enum.py
++++ b/Lib/enum.py
+@@ -482,9 +482,8 @@ def __prepare__(metacls, cls, bases, **kwds):
+         # inherit previous flags and _generate_next_value_ function
+         member_type, first_enum = metacls._get_mixins_(cls, bases)
+         if first_enum is not None:
+-            enum_dict['_generate_next_value_'] = getattr(
+-                    first_enum, '_generate_next_value_', None,
+-                    )
++            # look it up in the bases (including mixins) in MRO order
++            enum_dict['_generate_next_value_'] = metacls._find_gnv_(bases)
+         return enum_dict
+ 
+     def __new__(metacls, cls, bases, classdict, *, boundary=None, _simple=False, **kwds):
+@@ -889,7 +888,7 @@ def _create_(cls, class_name, names, *, module=None, qualname=None, type=None, s
+             original_names, names = names, []
+             last_values = []
+             for count, name in enumerate(original_names):
+-                value = first_enum._generate_next_value_(name, start, count, last_values[:])
++                value = classdict._generate_next_value(name, start, count, last_values[:])
+                 last_values.append(value)
+                 names.append((name, value))
+         if names is None:
+@@ -988,6 +987,27 @@ def _get_mixins_(mcls, class_name, bases):
+         member_type = mcls._find_data_type_(class_name, bases) or object
+         return member_type, first_enum
+ 
++    @staticmethod
++    def _find_gnv_(bases):
++        """
++        Return the _generate_next_value_ that a class with the given *bases*
++        would inherit, looking in the bases (including mixins) in MRO order.
++        """
++        # every enum class stores a copy of the inherited function, so skip
++        # classes whose function is also found later in the MRO
++        found = []
++        for i, base in enumerate(bases):
++            for klass in base.__mro__:
++                if any(klass in later.__mro__ for later in bases[i+1:]):
++                    # a later base inherits it; it comes later in the MRO
++                    continue
++                if '_generate_next_value_' in klass.__dict__:
++                    found.append(getattr(klass, '_generate_next_value_'))
++        for i, gnv in enumerate(found):
++            if gnv not in found[i+1:]:
++                return gnv
++        return None
++
+     @classmethod
+     def _find_data_repr_(mcls, class_name, bases):
+         for chain in bases:
+diff --git a/Lib/test/test_enum.py b/Lib/test/test_enum.py
+index 4484749eac4..fba7acb5239 100644
+--- a/Lib/test/test_enum.py
++++ b/Lib/test/test_enum.py
+@@ -4940,6 +4940,24 @@ class Color(Enum):
+                 def _generate_next_value_(name, start, count, last):
+                     return name
+ 
++    def test_auto_generate_next_value_from_mixin(self):
++        class Mixin:
++            @staticmethod
++            def _generate_next_value_(name, start, count, last_values):
++                return name.upper()
++        class Color(Mixin, Enum):
++            red = auto()
++        self.assertEqual(Color.red.value, 'RED')
++        Shape = Enum('Shape', 'circle square', type=Mixin)
++        self.assertEqual(Shape.circle.value, 'CIRCLE')
++        class Base1(Enum):
++            _generate_next_value_ = Mixin._generate_next_value_
++        class Base2(Enum):
++            pass
++        class Fruit(Base1, Base2):
++            apple = auto()
++        self.assertEqual(Fruit.apple.value, 'APPLE')
++
+     def test_auto_order_weird(self):
+         weird_auto = auto()
+         weird_auto.value = 'pathological case'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86844.Gnv7mR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86844.Gnv7mR.rst
+new file mode 100644
+index 00000000000..43f84c85e98
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86844.Gnv7mR.rst
+@@ -0,0 +1 @@
++:class:`enum.Enum` now looks up an inherited :meth:`~enum.Enum._generate_next_value_` in mixins and all enum bases in method resolution order, not only in the last base.

@@ -1,0 +1,43 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..a645dea2854 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -1123,6 +1123,9 @@ def return_ok(self, cookie, request):
+         return True
+ 
+     def return_ok_version(self, cookie, request):
++        if cookie.version is None:
++            _debug("   missing version attribute")
++            return False
+         if cookie.version < 0:
+             _debug("   negative version attribute")
+             return False
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..6acaa410f82 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -1501,6 +1501,17 @@ def test_parse_ns_headers(self):
+         # shouldn't add version if header is empty
+         self.assertEqual(parse_ns_headers([""]), [])
+ 
++    def test_missing_version(self):
++        # gh-83009: a cookie with version None must not break
++        # add_cookie_header().
++        c = CookieJar()
++        c.set_cookie(Cookie(None, "test", "test", None, False,
++                            ".example.com", True, False, "/", True, False,
++                            None, False, None, None, {}))
++        req = urllib.request.Request("http://www.example.com/")
++        c.add_cookie_header(req)
++        self.assertFalse(req.has_header("Cookie"))
++
+     def test_bad_cookie_header(self):
+ 
+         def cookiejar_from_cookie_headers(headers):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-83009.Vb2nQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-83009.Vb2nQe.rst
+new file mode 100644
+index 00000000000..d8b97abce16
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-83009.Vb2nQe.rst
+@@ -0,0 +1 @@
++:meth:`http.cookiejar.CookieJar.add_cookie_header` no longer raises :exc:`TypeError` for a cookie whose :attr:`~http.cookiejar.Cookie.version` is ``None``; such cookies are not returned, as they are not accepted by :meth:`~http.cookiejar.DefaultCookiePolicy.set_ok`.

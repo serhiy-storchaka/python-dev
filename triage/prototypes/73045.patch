@@ -1,0 +1,55 @@
+diff --git a/Lib/ntpath.py b/Lib/ntpath.py
+index a515dda420f..e519d19efd0 100644
+--- a/Lib/ntpath.py
++++ b/Lib/ntpath.py
+@@ -293,7 +293,11 @@ def ismount(path):
+ 
+     if _getvolumepathname:
+         x = path.rstrip(seps)
+-        y =_getvolumepathname(path).rstrip(seps)
++        try:
++            y = _getvolumepathname(path).rstrip(seps)
++        except OSError:
++            # A path that cannot be resolved is not a mount point.
++            return False
+         return x.casefold() == y.casefold()
+     else:
+         return False
+diff --git a/Lib/test/test_ntpath.py b/Lib/test/test_ntpath.py
+index e24d3918cfa..8fb73d1a85a 100644
+--- a/Lib/test/test_ntpath.py
++++ b/Lib/test/test_ntpath.py
+@@ -6,6 +6,7 @@
+ import subprocess
+ import sys
+ import unittest
++import unittest.mock
+ import warnings
+ from ntpath import ALL_BUT_LAST, ALLOW_MISSING
+ from test import support
+@@ -1472,6 +1473,17 @@ def test_ismount(self):
+             self.assertTrue(ntpath.ismount(b"\\\\localhost\\c$"))
+             self.assertTrue(ntpath.ismount(b"\\\\localhost\\c$\\"))
+ 
++    def test_ismount_getvolumepathname_error(self):
++        # gh-73045: errors from GetVolumePathNameW() mean "not a mount point".
++        def getvolumepathname(path):
++            raise FileNotFoundError(2, 'The system cannot find the file '
++                                    'specified', path)
++        with unittest.mock.patch.object(ntpath, '_getvolumepathname',
++                                        getvolumepathname):
++            self.assertFalse(ntpath.ismount("F:\\doesnotexist"))
++            self.assertFalse(ntpath.ismount(b"F:\\doesnotexist"))
++            self.assertTrue(ntpath.ismount("F:\\"))
++
+     def test_ismount_invalid_paths(self):
+         ismount = ntpath.ismount
+         self.assertFalse(ismount("c:\\\udfff"))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73045.Xq3mZp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73045.Xq3mZp.rst
+new file mode 100644
+index 00000000000..2cadbe2b97d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73045.Xq3mZp.rst
+@@ -0,0 +1,2 @@
++:func:`os.path.ismount` on Windows now returns ``False`` instead of raising
++:exc:`OSError` for paths on non-existent drives.

@@ -1,0 +1,66 @@
+diff --git a/Lib/multiprocessing/spawn.py b/Lib/multiprocessing/spawn.py
+index d43864c939c..0ef881bbcfb 100644
+--- a/Lib/multiprocessing/spawn.py
++++ b/Lib/multiprocessing/spawn.py
+@@ -128,6 +128,13 @@ def _main(fd, parent_sentinel):
+         process.current_process()._inheriting = True
+         try:
+             preparation_data = reduction.pickle.load(from_parent)
++            if 'parent_name' in preparation_data:
++                # Make parent_process() usable while the main module is
++                # imported by prepare().  It is set again in _bootstrap().
++                process._parent_process = process._ParentProcess(
++                    preparation_data['parent_name'],
++                    preparation_data['parent_pid'],
++                    parent_sentinel)
+             prepare(preparation_data)
+             self = reduction.pickle.load(from_parent)
+         finally:
+@@ -180,6 +187,8 @@ def get_preparation_data(name):
+ 
+     d.update(
+         name=name,
++        parent_name=process.current_process().name,
++        parent_pid=os.getpid(),
+         sys_path=sys_path,
+         sys_argv=sys.argv,
+         orig_dir=process.ORIGINAL_DIR,
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..ba41ec2b59d 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -461,6 +461,27 @@ def test_parent_process_attributes(self):
+         self.assertEqual(parent_pid, os.getpid())
+         self.assertEqual(parent_name, self.current_process().name)
+ 
++    def test_parent_process_at_main_import(self):
++        # gh-111627: parent_process() is set while the main module is
++        # re-imported in a spawned child.
++        if self.TYPE == "threads" or self.start_method != "spawn":
++            self.skipTest('test only for the spawn start method')
++        source = textwrap.dedent("""
++            import multiprocessing, sys
++            parent = multiprocessing.parent_process()
++            def child():
++                sys.exit(0 if parent is not None else 1)
++            if __name__ == '__main__':
++                ctx = multiprocessing.get_context('spawn')
++                p = ctx.Process(target=child)
++                p.start()
++                p.join()
++                sys.exit(p.exitcode)
++            """)
++        with os_helper.temp_dir() as script_dir:
++            script = script_helper.make_script(script_dir, 'main', source)
++            assert_python_ok(script)
++
+     @classmethod
+     def _test_send_parent_process(cls, wconn):
+         from multiprocessing.process import parent_process
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-111627.pPr0c5.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-111627.pPr0c5.rst
+new file mode 100644
+index 00000000000..cb9cd09024e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-111627.pPr0c5.rst
+@@ -0,0 +1 @@
++In a child process started with the *spawn* start method, :func:`multiprocessing.parent_process` now returns the parent while the main module is being imported.

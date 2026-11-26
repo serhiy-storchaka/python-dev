@@ -1,0 +1,55 @@
+diff --git a/Lib/test/test_ctypes/test_simplesubclasses.py b/Lib/test/test_ctypes/test_simplesubclasses.py
+index 5f3ffb84ea4..d51d2510aeb 100644
+--- a/Lib/test/test_ctypes/test_simplesubclasses.py
++++ b/Lib/test/test_ctypes/test_simplesubclasses.py
+@@ -27,6 +27,18 @@ def test_type_flags(self):
+                 self.assertTrue(_SimpleCData.__flags__ & Py_TPFLAGS_IMMUTABLETYPE)
+                 self.assertFalse(_SimpleCData.__flags__ & Py_TPFLAGS_DISALLOW_INSTANTIATION)
+ 
++    def test_zero_argument_super(self):
++        # gh-73456: subclasses can use __class__ and super().
++        class MyUInt(c_int):
++            def __repr__(self):
++                return 'My' + super().__repr__()
++            def cls(self):
++                return __class__
++
++        x = MyUInt(5)
++        self.assertStartsWith(repr(x), 'My<')
++        self.assertIs(x.cls(), MyUInt)
++
+     def test_unhashable(self):
+         # gh-78327: CData objects are mutable and must not be hashable.
+         class S(Structure):
+diff --git a/Modules/_ctypes/_ctypes.c b/Modules/_ctypes/_ctypes.c
+index 301c28d2eb2..cc8af6c2694 100644
+--- a/Modules/_ctypes/_ctypes.c
++++ b/Modules/_ctypes/_ctypes.c
+@@ -2315,6 +2315,27 @@ static PyObject *CreateSwappedType(ctypes_state *st, PyTypeObject *type,
+     PyTuple_SET_ITEM(swapped_args, 0, newname);
+     for (i=1; i<PyTuple_GET_SIZE(args); ++i) {
+         PyObject *v = PyTuple_GET_ITEM(args, i);
++        if (i == 2 && PyDict_Check(v)) {
++            /* gh-73456: The __class__ cell belongs to the original class.
++               type.__new__() would set it to the swapped type. */
++            int rc = PyDict_Contains(v, &_Py_ID(__classcell__));
++            if (rc < 0) {
++                Py_DECREF(swapped_args);
++                return NULL;
++            }
++            if (rc) {
++                v = PyDict_Copy(v);
++                if (v == NULL ||
++                    PyDict_DelItem(v, &_Py_ID(__classcell__)) < 0)
++                {
++                    Py_XDECREF(v);
++                    Py_DECREF(swapped_args);
++                    return NULL;
++                }
++                PyTuple_SET_ITEM(swapped_args, i, v);
++                continue;
++            }
++        }
+         Py_INCREF(v);
+         PyTuple_SET_ITEM(swapped_args, i, v);
+     }

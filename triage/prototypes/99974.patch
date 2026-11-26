@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_code.py b/Lib/test/test_code.py
+index f54703cf37b..3d658116ee7 100644
+--- a/Lib/test/test_code.py
++++ b/Lib/test/test_code.py
+@@ -583,6 +583,19 @@ def func():
+             self.assertIsNone(line)
+             self.assertEqual(end_line, new_code.co_firstlineno + 1)
+ 
++    def test_co_positions_truncated_linetable(self):
++        # gh-99974: a truncated entry must not read past the end of
++        # the line table.
++        def func():
++            pass
++        code = func.__code__
++        for linetable in (b'\xf0', b'\xe8', b'\xd0'):
++            with self.subTest(linetable=linetable):
++                new_code = code.replace(co_linetable=linetable)
++                positions = list(new_code.co_positions())
++                self.assertEqual(positions[0][:2],
++                                 (code.co_firstlineno, code.co_firstlineno))
++
+     def test_code_equality(self):
+         def f():
+             try:
+diff --git a/Objects/codeobject.c b/Objects/codeobject.c
+index 2255220bec3..ccbf43da2a5 100644
+--- a/Objects/codeobject.c
++++ b/Objects/codeobject.c
+@@ -1134,6 +1134,11 @@ previous_code_delta(PyCodeAddressRange *bounds)
+ static int
+ read_byte(PyCodeAddressRange *bounds)
+ {
++    /* Malformed line tables (e.g. from code.replace()) must not cause
++       out-of-bounds reads. */
++    if (bounds->opaque.lo_next >= bounds->opaque.limit) {
++        return 0;
++    }
+     return *bounds->opaque.lo_next++;
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-99974.Qx3vLp.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-99974.Qx3vLp.rst
+new file mode 100644
+index 00000000000..f7cf64a191b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-99974.Qx3vLp.rst
+@@ -0,0 +1 @@
++Fix out-of-bounds read in :meth:`codeobject.co_positions` for malformed line tables.

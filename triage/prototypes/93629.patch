@@ -1,0 +1,57 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..12417d6730d 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -4771,6 +4771,52 @@ def test_dup_standard_stream(self):
+         self.addCleanup(os.close, fd)
+         self.assertGreater(fd, 0)
+ 
++    def test_dup_pipe(self):
++        # Duplicated pipe ends refer to the same pipe.
++        rfd, wfd = os.pipe()
++        self.addCleanup(os.close, rfd)
++        self.addCleanup(os.close, wfd)
++        rfd2 = os.dup(rfd)
++        self.addCleanup(os.close, rfd2)
++        wfd2 = os.dup(wfd)
++        self.addCleanup(os.close, wfd2)
++        os.write(wfd, b'spam')
++        self.assertEqual(os.read(rfd2, 100), b'spam')
++        os.write(wfd2, b'eggs')
++        self.assertEqual(os.read(rfd, 100), b'eggs')
++
++    def test_dup_shares_file_offset(self):
++        # Duplicated file descriptors share the file offset.
++        with tempfile.TemporaryFile(buffering=0) as f:
++            fd = os.dup(f.fileno())
++            self.addCleanup(os.close, fd)
++            f.write(b'hello there!')
++            self.assertEqual(os.lseek(fd, 0, os.SEEK_CUR), 12)
++            self.assertEqual(os.read(fd, 50), b'')
++            os.lseek(fd, 1, os.SEEK_SET)
++            self.assertEqual(f.tell(), 1)
++            self.assertEqual(f.read(100), b'ello there!')
++
++    @unittest.skipUnless(hasattr(os, 'dup2'), "need os.dup2()")
++    def test_dup2_redirect(self):
++        # Redirect a file descriptor with dup2() and restore it.
++        with (tempfile.TemporaryFile(buffering=0) as f1,
++              tempfile.TemporaryFile(buffering=0) as f2):
++            fd = f2.fileno()
++            saved = os.dup(fd)
++            self.addCleanup(os.close, saved)
++            os.dup2(f1.fileno(), fd)
++            os.write(fd, b'captured ')
++            os.dup2(saved, fd)
++            os.write(fd, b'not captured')
++            os.dup2(f1.fileno(), fd)
++            os.write(fd, b'again')
++            os.dup2(saved, fd)
++            f1.seek(0)
++            self.assertEqual(f1.read(), b'captured again')
++            f2.seek(0)
++            self.assertEqual(f2.read(), b'not captured')
++
+     @unittest.skipUnless(sys.platform == 'win32', 'win32-specific test')
+     def test_dup_nul(self):
+         # os.dup() was creating inheritable fds for character files.

@@ -1,0 +1,55 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..b3da4a140c7 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -824,8 +824,13 @@ def _get_field(cls, a_name, a_type, default_kw_only):
+     # that defines it.
+ 
+     # If the default value isn't derived from Field, then it's only a
+-    # normal default value.  Convert it to a Field().
+-    default = getattr(cls, a_name, MISSING)
++    # normal default value.  Convert it to a Field().  Only look at the
++    # class's own namespace, not at attributes inherited from (non-dataclass)
++    # base classes.  Use getattr() to support descriptors.
++    if a_name in cls.__dict__:
++        default = getattr(cls, a_name, MISSING)
++    else:
++        default = MISSING
+     if isinstance(default, Field):
+         f = default
+     else:
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..66b613ecb3c 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -547,6 +547,23 @@ class C:
+                                     "positional argument: 'x'"):
+             C()
+ 
++    def test_default_not_inherited_from_non_dataclass_base(self):
++        # gh-88609: a class attribute of a non-dataclass base class
++        # is not a default value for a field.
++        class Base:
++            x = 1
++
++        @dataclass
++        class C(Base):
++            x: int
++            y: int
++
++        self.assertIs(fields(C)[0].default, MISSING)
++        c = C(2, 3)
++        self.assertEqual((c.x, c.y), (2, 3))
++        with self.assertRaises(TypeError):
++            C()
++
+     def test_field_default(self):
+         default = object()
+         @dataclass
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88609.dFlt9q.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88609.dFlt9q.rst
+new file mode 100644
+index 00000000000..da18e2fe088
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88609.dFlt9q.rst
+@@ -0,0 +1 @@
++Fields of a :func:`~dataclasses.dataclass` no longer take their default values from class attributes inherited from base classes.

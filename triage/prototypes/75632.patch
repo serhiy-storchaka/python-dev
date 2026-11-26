@@ -1,0 +1,54 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..d818ec5096a 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -1056,6 +1056,32 @@ def test_PYTHONHOME_in_venv(self):
+         actual = getpath(ns, expected)
+         self.assertEqual(expected, actual)
+ 
++    def test_relative_PYTHONHOME_posix(self):
++        "Make sure a relative PYTHONHOME is made absolute."
++        ns = MockPosixNamespace(
++            argv0="/usr/bin/python",
++            PREFIX="/usr",
++            ENV_PYTHONHOME="pythonhome",
++        )
++        ns.add_known_xfile("/usr/bin/python")
++        ns.add_known_file("/Absolute/pythonhome/lib/python9.8/os.py")
++        ns.add_known_dir("/Absolute/pythonhome/lib/python9.8/lib-dynload")
++        expected = dict(
++            executable="/usr/bin/python",
++            prefix="/Absolute/pythonhome",
++            exec_prefix="/Absolute/pythonhome",
++            base_prefix="/Absolute/pythonhome",
++            base_exec_prefix="/Absolute/pythonhome",
++            module_search_paths_set=1,
++            module_search_paths=[
++                "/Absolute/pythonhome/lib/python98.zip",
++                "/Absolute/pythonhome/lib/python9.8",
++                "/Absolute/pythonhome/lib/python9.8/lib-dynload",
++            ],
++        )
++        actual = getpath(ns, expected)
++        self.assertEqual(expected, actual)
++
+ # ******************************************************************************
+ 
+ DEFAULT_NAMESPACE = dict(
+diff --git a/Modules/getpath.py b/Modules/getpath.py
+index 6afbe4c6898..07f32a77d0e 100644
+--- a/Modules/getpath.py
++++ b/Modules/getpath.py
+@@ -601,6 +601,12 @@ def strip_extended_length_prefix(path):
+         prefix, had_delim, exec_prefix = home.partition(DELIM)
+         if not had_delim:
+             exec_prefix = prefix
++        # Make relative paths absolute, so that sys.prefix and
++        # sys.exec_prefix do not depend on the current directory
++        if prefix:
++            prefix = abspath(prefix)
++        if exec_prefix:
++            exec_prefix = abspath(exec_prefix)
+         # Reset the standard library directory if it was not explicitly set
+         if not stdlib_dir_was_set_in_config:
+             stdlib_dir = None

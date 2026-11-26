@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_uuid.py b/Lib/test/test_uuid.py
+index fb278b6c404..02de97fbe5c 100755
+--- a/Lib/test/test_uuid.py
++++ b/Lib/test/test_uuid.py
+@@ -1669,6 +1669,25 @@ def test_find_mac_near_keyword(self):
+ 
+         self.assertEqual(mac, 0x1234567890ab)
+ 
++    def test_find_mac_near_keyword_omitted_leading_zeroes(self):
++        # gh-101531: arp on macOS omits leading zeroes in MAC addresses
++        data = '''
++? (172.17.0.1) at 0:1b:3:4:5:6 on en0 ifscope [ethernet]
++pikvm.local.lan (172.17.0.3) at e4:5f:1:67:22:2a on en0 ifscope [ethernet]
++'''
++        with mock.patch.multiple(self.uuid,
++                                 _MAC_DELIM=b':',
++                                 _MAC_OMITS_LEADING_ZEROES=False,
++                                 _get_command_stdout=mock_get_command_stdout(data)):
++            mac = self.uuid._find_mac_near_keyword(
++                command='arp',
++                args='-an',
++                keywords=[b'(172.17.0.3)'],
++                get_word_index=lambda x: x + 2,
++            )
++
++        self.assertEqual(mac, 0xe45f0167222a)
++
+     def check_node(self, node, requires=None):
+         if requires and node is None:
+             self.skipTest('requires ' + requires)
+diff --git a/Lib/uuid.py b/Lib/uuid.py
+index 485f5bd8477..9aaedbbdd79 100644
+--- a/Lib/uuid.py
++++ b/Lib/uuid.py
+@@ -534,7 +534,15 @@ def _find_mac_near_keyword(command, args, keywords, get_word_index):
+             if words[i] in keywords:
+                 try:
+                     word = words[get_word_index(i)]
+-                    mac = int(word.replace(_MAC_DELIM, b''), 16)
++                    parts = word.split(_MAC_DELIM)
++                    if (len(parts) == 6 and
++                            all(1 <= len(part) <= 2 for part in parts)):
++                        # Some arp implementations (e.g. on macOS) omit
++                        # leading zeroes: 'e4:5f:1:67:22:2a'.
++                        word = b''.join(part.rjust(2, b'0') for part in parts)
++                    else:
++                        word = word.replace(_MAC_DELIM, b'')
++                    mac = int(word, 16)
+                 except (ValueError, IndexError):
+                     # Virtual interfaces, such as those provided by
+                     # VPNs, do not have a colon-delimited MAC address
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101531.aRp0Zr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101531.aRp0Zr.rst
+new file mode 100644
+index 00000000000..c2761d39833
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101531.aRp0Zr.rst
+@@ -0,0 +1 @@
++Fix :func:`uuid.getnode` returning a wrong MAC address on macOS when the output of :program:`arp` omits leading zeroes.

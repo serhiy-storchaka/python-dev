@@ -1,0 +1,75 @@
+diff --git a/Lib/idlelib/colorizer.py b/Lib/idlelib/colorizer.py
+index dbe0723cfdb..a1bf3e897b2 100644
+--- a/Lib/idlelib/colorizer.py
++++ b/Lib/idlelib/colorizer.py
+@@ -79,7 +79,7 @@ def make_pat():
+ 
+ 
+ prog = make_pat()
+-idprog = re.compile(r"\s+(\w+)")
++idprog = re.compile(r"\s+([^\W\d]\w*)")
+ prog_group_name_to_tag = {
+     "MATCH_SOFTKW": "KEYWORD",
+     "CASE_SOFTKW": "KEYWORD",
+@@ -90,6 +90,19 @@ def make_pat():
+ }
+ 
+ 
++def identifier_end(chars, pos):
++    """Return the end of the identifier which continues at pos.
++
++    Besides the characters matched by \\w, identifiers can contain
++    combining marks, connector punctuation and a few other characters.
++    """
++    n = len(chars)
++    while pos < n and (chars[pos].isalnum() or
++                       ('_' + chars[pos]).isidentifier()):
++        pos += 1
++    return pos
++
++
+ def matched_named_groups(re_match):
+     "Get only the non-empty named groups from an re.Match object."
+     return ((k, v) for (k, v) in re_match.groupdict().items() if v)
+@@ -372,7 +385,8 @@ def _add_tags_in_section(self, chars, head):
+                 tags.append((a - line_start, b - line_start, head, name))
+                 if matched_text in ("def", "class"):
+                     if m1 := self.idprog.match(chars, b):
+-                        a, b = m1.span(1)
++                        a = m1.start(1)
++                        b = identifier_end(chars, m1.end(1))
+                         tags.append((a - line_start, b - line_start,
+                                      head, "DEFINITION"))
+             pos = m.end()
+diff --git a/Lib/idlelib/idle_test/test_colorizer.py b/Lib/idlelib/idle_test/test_colorizer.py
+index 16a8b10864b..3e7864393c8 100644
+--- a/Lib/idlelib/idle_test/test_colorizer.py
++++ b/Lib/idlelib/idle_test/test_colorizer.py
+@@ -485,6 +485,17 @@ def test_def_statement(self):
+         # def followed by non-keyword
+         self._assert_highlighting('def ++', {'KEYWORD': [('1.0', '1.3')]})
+ 
++        # def followed by a number, not an identifier
++        self._assert_highlighting('def 4545():', {'KEYWORD': [('1.0', '1.3')]})
++
++        # identifiers with characters not matched by \w
++        self._assert_highlighting('class MID\xb7DOT():',
++                                  {'KEYWORD': [('1.0', '1.5')],
++                                   'DEFINITION': [('1.6', '1.13')]})
++        self._assert_highlighting('def e\u0301t\u2040a(x):',
++                                  {'KEYWORD': [('1.0', '1.3')],
++                                   'DEFINITION': [('1.4', '1.9')]})
++
+     def test_match_soft_keyword(self):
+         # empty match
+         self._assert_highlighting('match', {'KEYWORD': [('1.0', '1.5')]})
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-135052.Xq7cDl.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-135052.Xq7cDl.rst
+new file mode 100644
+index 00000000000..10925351175
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-135052.Xq7cDl.rst
+@@ -0,0 +1,4 @@
++Fix highlighting of function and class names in IDLE: a number after
++``def`` or ``class`` is no longer highlighted as a definition, and names
++containing combining marks or other non-alphanumeric identifier characters
++are highlighted completely.

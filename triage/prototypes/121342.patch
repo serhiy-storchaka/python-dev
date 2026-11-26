@@ -1,0 +1,50 @@
+diff --git a/Lib/pkgutil.py b/Lib/pkgutil.py
+index 9121d6a1e22..299a97d1172 100644
+--- a/Lib/pkgutil.py
++++ b/Lib/pkgutil.py
+@@ -177,7 +177,7 @@ def _iter_file_finder_modules(importer, prefix=''):
+     from zipimport import zipimporter
+ 
+     def iter_zipimport_modules(importer, prefix=''):
+-        dirlist = sorted(zipimport._zip_directory_cache[importer.archive])
++        dirlist = sorted(importer._get_files())
+         _prefix = importer.prefix
+         plen = len(_prefix)
+         yielded = {}
+diff --git a/Lib/test/test_pkgutil.py b/Lib/test/test_pkgutil.py
+index 4623b7eb443..d2e8e5ac8d4 100644
+--- a/Lib/test/test_pkgutil.py
++++ b/Lib/test/test_pkgutil.py
+@@ -13,6 +13,7 @@
+ import tempfile
+ import shutil
+ import zipfile
++import zipimport
+ 
+ from test.support.import_helper import DirsOnSysPath
+ from test.support.os_helper import FakePath
+@@ -223,6 +224,17 @@ def test_walkpackages_zipfile(self):
+                 continue
+             del sys.modules[pkg]
+ 
++    def test_iter_modules_zipfile_invalidated_cache(self):
++        # gh-121342: iter_modules() must not rely on the zipimport cache.
++        zip_file = os.path.join(self.dirname, 'test_invalidated_cache.zip')
++        with zipfile.ZipFile(zip_file, 'w') as z:
++            z.writestr('test_invalidated_cache_mod.py', '')
++        importer = zipimport.zipimporter(zip_file)
++        importer.invalidate_caches()
++        actual = [name for name, ispkg in
++                  pkgutil.iter_importer_modules(importer)]
++        self.assertEqual(actual, ['test_invalidated_cache_mod'])
++
+     def test_walk_packages_raises_on_string_or_bytes_input(self):
+ 
+         str_input = 'test_dir'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-121342.zIpCaC.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-121342.zIpCaC.rst
+new file mode 100644
+index 00000000000..e1dfbdb0703
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-121342.zIpCaC.rst
+@@ -0,0 +1 @@
++Fix :func:`pkgutil.iter_modules` and :func:`pkgutil.walk_packages` raising :exc:`KeyError` for a zip archive whose :mod:`zipimport` cache was invalidated.

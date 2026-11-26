@@ -1,0 +1,56 @@
+diff --git a/Lib/logging/handlers.py b/Lib/logging/handlers.py
+index 4435e8e7b18..d42ad4f98ae 100644
+--- a/Lib/logging/handlers.py
++++ b/Lib/logging/handlers.py
+@@ -1061,7 +1061,15 @@ def emit(self, record):
+             elif self.socktype == socket.SOCK_DGRAM:
+                 self.socket.sendto(msg, self.address)
+             else:
+-                self.socket.sendall(msg)
++                try:
++                    self.socket.sendall(msg)
++                except OSError:
++                    # The connection may have been closed by the server.
++                    # Reconnect and retry once.
++                    self.socket.close()
++                    self.socket = None
++                    self.createSocket()
++                    self.socket.sendall(msg)
+         except Exception:
+             self.handleError(record)
+ 
+diff --git a/Lib/test/test_logging.py b/Lib/test/test_logging.py
+index 4c61019fc4f..b8a46614ea7 100644
+--- a/Lib/test/test_logging.py
++++ b/Lib/test/test_logging.py
+@@ -2141,6 +2141,30 @@ def test_tcp_timeout(self, mock_socket):
+ 
+         instance_mock_sock.close.assert_called()
+ 
++@support.requires_working_socket()
++class TCPSysLogHandlerTest(BaseTest):
++
++    """Test for SysLogHandler using TCP."""
++
++    def test_tcp_reconnection(self):
++        # gh-122959: reconnect if the connection is broken.
++        srv = socket.create_server(('127.0.0.1', 0))
++        self.addCleanup(srv.close)
++        srv.settimeout(support.LONG_TIMEOUT)
++        hdlr = logging.handlers.SysLogHandler(srv.getsockname(),
++                                              socktype=socket.SOCK_STREAM)
++        self.addCleanup(hdlr.close)
++        conn, _ = srv.accept()
++        conn.close()
++        # Make the old connection unusable.
++        hdlr.socket.shutdown(socket.SHUT_WR)
++        hdlr.emit(logging.makeLogRecord({'msg': 'sp\xe4m'}))
++        srv.settimeout(support.SHORT_TIMEOUT)
++        conn, _ = srv.accept()
++        with conn:
++            conn.settimeout(support.LONG_TIMEOUT)
++            self.assertEqual(conn.recv(1024), b'<12>sp\xc3\xa4m\x00')
++
+ @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "Unix sockets required")
+ class UnixSysLogHandlerTest(SysLogHandlerTest):
+ 

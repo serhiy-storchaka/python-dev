@@ -1,0 +1,56 @@
+diff --git a/Lib/idlelib/editor.py b/Lib/idlelib/editor.py
+index 95ae8f450fa..8dab71549f7 100644
+--- a/Lib/idlelib/editor.py
++++ b/Lib/idlelib/editor.py
+@@ -877,6 +877,10 @@ def ApplyKeybindings(self):
+             xkeydefs = idleConf.GetExtensionBindings(extensionName)
+             if xkeydefs:
+                 self.apply_bindings(xkeydefs)
++        # Re-add the fixed Tab binding for completions so that it again
++        # takes precedence over the configurable <<smart-indent>> binding.
++        self.text.event_delete('<<autocomplete>>', '<Key-Tab>')
++        self.text.event_add('<<autocomplete>>', '<Key-Tab>')
+ 
+         # Update menu accelerators.
+         menuEventDict = {}
+diff --git a/Lib/idlelib/idle_test/test_editor.py b/Lib/idlelib/idle_test/test_editor.py
+index 78fe68b2492..b333ff7e02a 100644
+--- a/Lib/idlelib/idle_test/test_editor.py
++++ b/Lib/idlelib/idle_test/test_editor.py
+@@ -55,6 +55,28 @@ def test_apply_bindings_caps_lock(self):
+         finally:
+             e._close()
+ 
++    def test_tab_completion_after_reapplying_keybindings(self):
++        # gh-87820: Tab must still invoke completion rather than
++        # smart-indent after the configurable bindings are reapplied.
++        e = Editor(root=self.root)
++        try:
++            text = e.text
++            def tab():
++                text.delete('1.0', 'end')
++                text.insert('1.0', 'i')
++                text.mark_set('insert', '1.1')
++                text.focus_force()
++                self.root.update()
++                text.event_generate('<Key-Tab>')
++                self.root.update()
++                return text.get('1.0', 'end-1c')
++            self.assertEqual(tab(), 'i')
++            e.RemoveKeybindings()
++            e.ApplyKeybindings()
++            self.assertEqual(tab(), 'i')
++        finally:
++            e._close()
++
+     def test_set_width_zero_char_width(self):
+         # A zero-width '0' must not raise ZeroDivisionError (gh-90304).
+         e = Editor(root=self.root)
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-87820.Ta5bC1.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-87820.Ta5bC1.rst
+new file mode 100644
+index 00000000000..13b7eea70f3
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-87820.Ta5bC1.rst
+@@ -0,0 +1,2 @@
++Fix tab completion in IDLE editor windows stopping to work after applying
++settings from the configuration dialog.

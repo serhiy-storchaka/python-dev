@@ -1,0 +1,43 @@
+diff --git a/Lib/socket.py b/Lib/socket.py
+index df99cc04ca8..dc576bcc1af 100644
+--- a/Lib/socket.py
++++ b/Lib/socket.py
+@@ -844,7 +844,8 @@ def getfqdn(name=''):
+     else:
+         aliases.insert(0, hostname)
+         for name in aliases:
+-            if '.' in name:
++            # Skip reverse lookup labels like '1.0.0.127.in-addr.arpa'.
++            if '.' in name and not name.lower().endswith('.arpa'):
+                 break
+         else:
+             name = hostname
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..014bec7423d 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -2042,6 +2042,17 @@ def test_getaddrinfo_ipv6_basic(self):
+         )
+         self.assertEqual(sockaddr, ('ff02::1de:c0:face:8d', 1234, 0, 0))
+ 
++    def test_getfqdn_skip_arpa(self):
++        # gh-79345: reverse lookup labels are not fully qualified host names
++        ip6 = '1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa'
++        result = ('localhost', [ip6], ['::1'])
++        with mock.patch('socket.gethostbyaddr', return_value=result):
++            self.assertEqual(socket.getfqdn('localhost'), 'localhost')
++        result = ('localhost', ['1.0.0.127.IN-ADDR.ARPA', 'host.example'],
++                  ['127.0.0.1'])
++        with mock.patch('socket.gethostbyaddr', return_value=result):
++            self.assertEqual(socket.getfqdn('localhost'), 'host.example')
++
+     def test_getfqdn_filter_localhost(self):
+         self.assertEqual(socket.getfqdn(), socket.getfqdn("0.0.0.0"))
+         self.assertEqual(socket.getfqdn(), socket.getfqdn("::"))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-79345.Hq4b2W.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-79345.Hq4b2W.rst
+new file mode 100644
+index 00000000000..a9db77f7a6d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-79345.Hq4b2W.rst
+@@ -0,0 +1 @@
++:func:`socket.getfqdn` no longer returns reverse lookup names ending with ``.arpa`` (such as ``1.0.0.127.in-addr.arpa``) as the fully qualified domain name.

@@ -1,0 +1,72 @@
+diff --git a/Lib/random.py b/Lib/random.py
+index a6a5784e8b5..c20dec501f6 100644
+--- a/Lib/random.py
++++ b/Lib/random.py
+@@ -240,6 +240,10 @@ def __init_subclass__(cls, /, **kwargs):
+                 break
+             if 'random' in c.__dict__:
+                 cls._randbelow = cls._randbelow_without_getrandbits
++                if cls.getrandbits is _random.Random.getrandbits:
++                    # Do not use the inherited Mersenne Twister state
++                    # for the bits when random() was overridden.
++                    cls.getrandbits = cls._getrandbits_from_random
+                 break
+ 
+     def _randbelow_with_getrandbits(self, n):
+@@ -273,6 +277,22 @@ def _randbelow_without_getrandbits(self, n, maxsize=1<<BPF):
+ 
+     _randbelow = _randbelow_with_getrandbits
+ 
++    def _getrandbits_from_random(self, k):
++        """getrandbits(k) -> x.  Generates an int with k random bits.
++
++        The implementation does not use the underlying generator, but only
++        random().
++        """
++        if k < 0:
++            raise ValueError('number of bits must be non-negative')
++        random = self.random
++        x = 0
++        bits = 0
++        while bits < k:
++            x = (x << BPF) | _floor(random() * 2.0 ** BPF)
++            bits += BPF
++        return x >> (bits - k)
++
+ 
+     ## --------------------------------------------------------
+     ## ---- Methods below this point generate custom distributions
+diff --git a/Lib/test/test_random.py b/Lib/test/test_random.py
+index 80af93d6e45..1d7914ed455 100644
+--- a/Lib/test/test_random.py
++++ b/Lib/test/test_random.py
+@@ -1319,6 +1319,29 @@ def __init__(self, newarg=None):
+                 random.Random.__init__(self)
+         Subclass(newarg=1)
+ 
++    def test_subclass_overriding_only_random(self):
++        # gh-131244: getrandbits() and randbytes() should be based on the
++        # overridden random() rather than on the inherited generator.
++        class SubClass(random.Random):
++            def random(self):
++                return 0.5
++        r = SubClass()
++        self.assertEqual(r.getrandbits(0), 0)
++        self.assertEqual(r.getrandbits(1), 1)
++        self.assertEqual(r.getrandbits(53), 1 << 52)
++        self.assertEqual(r.getrandbits(54), (1 << 53) | (1 << 0))
++        self.assertEqual(r.randbytes(2), r.getrandbits(16).to_bytes(2, 'little'))
++        self.assertEqual(r.randbytes(2), r.randbytes(2))
++        self.assertRaises(ValueError, r.getrandbits, -1)
++        # A user-defined getrandbits() is not replaced.
++        class SubClass2(random.Random):
++            def getrandbits(self, k):
++                return 0
++        class SubClass3(SubClass2):
++            def random(self):
++                return 0.5
++        self.assertEqual(SubClass3().getrandbits(8), 0)
++
+     def test_subclasses_overriding_methods(self):
+         # Subclasses with an overridden random, but only the original
+         # getrandbits method should not rely on getrandbits in for randrange,

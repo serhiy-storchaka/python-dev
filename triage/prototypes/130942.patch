@@ -1,0 +1,85 @@
+diff --git a/Lib/fnmatch.py b/Lib/fnmatch.py
+index 41558523a08..644a047b551 100644
+--- a/Lib/fnmatch.py
++++ b/Lib/fnmatch.py
+@@ -92,7 +92,7 @@ def translate(pat):
+ _re_escape = functools.lru_cache(maxsize=512)(re.escape)
+ 
+ 
+-def _translate(pat, star, question_mark):
++def _translate(pat, star, question_mark, seps=None):
+     res = []
+     add = res.append
+     star_indices = []
+@@ -154,7 +154,7 @@ def _translate(pat, star, question_mark):
+                     add('(?!)')
+                 elif stuff == '!':
+                     # Negated empty range: match any character.
+-                    add('.')
++                    add(question_mark)
+                 else:
+                     # Escape set operations (&&, ~~ and ||).
+                     stuff = _re_setops_sub(r'\\\1', stuff)
+@@ -162,7 +162,12 @@ def _translate(pat, star, question_mark):
+                         stuff = '^' + stuff[1:]
+                     elif stuff[0] in ('^', '['):
+                         stuff = '\\' + stuff
+-                    add(f'[{stuff}]')
++                    stuff = f'[{stuff}]'
++                    if seps and any(re.match(stuff, sep) for sep in seps):
++                        # A range must not match a path separator.
++                        escaped_seps = ''.join(map(re.escape, seps))
++                        stuff = f'(?![{escaped_seps}]){stuff}'
++                    add(stuff)
+         else:
+             add(_re_escape(c))
+     assert i == n
+diff --git a/Lib/glob.py b/Lib/glob.py
+index 07b9d3eb952..2aa33f44da9 100644
+--- a/Lib/glob.py
++++ b/Lib/glob.py
+@@ -324,7 +324,8 @@ def translate(pat, *, recursive=False, include_hidden=False, seps=None):
+             if part:
+                 if not include_hidden and part[0] in '*?':
+                     results.append(r'(?!\.)')
+-                results.extend(fnmatch._translate(part, f'{not_sep}*', not_sep)[0])
++                results.extend(fnmatch._translate(part, f'{not_sep}*', not_sep,
++                                                  seps)[0])
+             if idx < last_part_idx:
+                 results.append(any_sep)
+     res = ''.join(results)
+diff --git a/Lib/test/test_glob.py b/Lib/test/test_glob.py
+index 9e4e82b2542..f1fc02b3de0 100644
+--- a/Lib/test/test_glob.py
++++ b/Lib/test/test_glob.py
+@@ -482,6 +482,22 @@ def fn(pat):
+         self.assertEqual(fn('foo/bar\\baz'), r'(?s:foo[/\\]bar[/\\]baz)\z')
+         self.assertEqual(fn('**/*'), r'(?s:(?:.+[/\\])?[^/\\]+)\z')
+ 
++    def test_translate_range_seps(self):
++        # gh-130942: ranges must not match path separators.
++        for seps in '/', ['/', '\\']:
++            for pat in 'a[%-0]c', 'a[!b]c', 'a[!z-b]c', 'a[Z-a]c':
++                with self.subTest(seps=seps, pat=pat):
++                    match = re.compile(glob.translate(pat, seps=seps)).match
++                    for sep in seps:
++                        self.assertIsNone(match(f'a{sep}c'))
++        match = re.compile(glob.translate('a[%-0]c', seps='/')).match
++        self.assertIsNotNone(match('a0c'))
++        self.assertIsNotNone(match('a.c'))
++        match = re.compile(glob.translate('a[!b]c', seps='/')).match
++        self.assertIsNotNone(match('axc'))
++        self.assertIsNone(match('abc'))
++        self.assertEqual(glob.translate('a[ab]', seps='/'), r'(?s:a[ab])\z')
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130942.Rg5bQx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130942.Rg5bQx.rst
+new file mode 100644
+index 00000000000..65cc8d73a27
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130942.Rg5bQx.rst
+@@ -0,0 +1,2 @@
++:func:`glob.translate` no longer produces a pattern in which a character
++range (like ``[%-0]``) matches a path separator.

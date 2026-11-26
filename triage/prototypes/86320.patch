@@ -1,0 +1,58 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..ba072421682 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -828,8 +828,16 @@ def _callmethod(self, methodname, args=(), kwds={}):
+             self._connect()
+             conn = self._tls.connection
+ 
+-        conn.send((self._id, methodname, args, kwds))
+-        kind, result = conn.recv()
++        try:
++            conn.send((self._id, methodname, args, kwds))
++            kind, result = conn.recv()
++        except (OSError, EOFError):
++            # The connection is broken (e.g. the manager was restarted).
++            # Drop it so that the next call opens a new connection.
++            if getattr(self._tls, 'connection', None) is conn:
++                del self._tls.connection
++            conn.close()
++            raise
+ 
+         if kind == '#RETURN':
+             return result
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..31488e37326 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3933,6 +3933,23 @@ def test_rapid_restart(self):
+             if hasattr(manager, "shutdown"):
+                 self.addCleanup(manager.shutdown)
+ 
++    def test_broken_connection_is_dropped(self):
++        # gh-86320: a broken cached connection must not be reused.
++        manager = QueueManager(
++            address=(socket_helper.HOST, 0), authkey=os.urandom(32),
++            serializer=SERIALIZER, shutdown_timeout=SHUTDOWN_TIMEOUT)
++        manager.start()
++        try:
++            queue = manager.get_queue()
++            queue.qsize()
++            self.assertHasAttr(queue._tls, 'connection')
++        finally:
++            manager.shutdown()
++        with self.assertRaises((OSError, EOFError)):
++            queue.qsize()
++        self.assertNotHasAttr(queue._tls, 'connection')
++        del queue
++
+ 
+ class FakeConnection:
+     def send(self, payload):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86320.mPrXyC.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86320.mPrXyC.rst
+new file mode 100644
+index 00000000000..2738a5269f0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-86320.mPrXyC.rst
+@@ -0,0 +1 @@
++Fix :mod:`multiprocessing` manager proxies reusing a broken connection after the manager server was restarted.

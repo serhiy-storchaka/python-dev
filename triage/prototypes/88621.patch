@@ -1,0 +1,38 @@
+diff --git a/Lib/compileall.py b/Lib/compileall.py
+index 812a496611e..d5e31fa93bc 100644
+--- a/Lib/compileall.py
++++ b/Lib/compileall.py
+@@ -452,6 +452,9 @@ def main():
+                                         hardlink_dupes=args.hardlink_dupes):
+                         success = False
+                 else:
++                    if not os.path.isdir(dest):
++                        # compile_dir() reports it but succeeds.
++                        success = False
+                     if not compile_dir(dest, maxlevels, args.ddir,
+                                        args.force, args.rx, args.quiet,
+                                        args.legacy, workers=args.workers,
+diff --git a/Lib/test/test_compileall.py b/Lib/test/test_compileall.py
+index 9a6ca2be162..12195e09215 100644
+--- a/Lib/test/test_compileall.py
++++ b/Lib/test/test_compileall.py
+@@ -864,8 +864,11 @@ def test_compiles_as_much_as_possible(self):
+         self.assertCompiled(self.barfn)
+ 
+     def test_invalid_arg_produces_message(self):
+-        out = self.assertRunOK('badfilename')
++        # gh-88621: a nonexistent destination is an error.
++        rc, out, err = self.assertRunNotOK('badfilename')
+         self.assertRegex(out, b"Can't list 'badfilename'")
++        rc, out, err = self.assertRunNotOK('badfilename', self.initfn)
++        self.assertCompiled(self.initfn)
+ 
+     def test_pyc_invalidation_mode(self):
+         script_helper.make_script(self.pkgdir, 'f1', '')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-88621.cMpAll.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-88621.cMpAll.rst
+new file mode 100644
+index 00000000000..501cdd619b5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-88621.cMpAll.rst
+@@ -0,0 +1 @@
++The :mod:`compileall` command line now exits with a nonzero status if a given file or directory does not exist.

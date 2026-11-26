@@ -1,0 +1,937 @@
+<title>CPython Issue Triage: Close as not planned — build</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — build</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">100</span> interpreter-core</a><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-extension-modules.html"><span class="n">24</span> extension-modules</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">374</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="build">build (44)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (2)</option><option value="build">build (24)</option><option value="feature">feature (14)</option><option value="meta">meta (3)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">44</span></h2><details class="t" id="gh-139245" data-s="#139245 bolt issue with android: annotation value out of range build pending os-android  build build not-a-bug (third-party: llvm-bolt from an ndk beta aborts with &quot;annotation value out of range&quot; on an aarch64 pie shared library; reported upstream as llvm/llvm-project#160124; bolt is experimental and unsupported on android)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139245</span><span class="yr">2025</span><span class="ti">BOLT issue with Android: annotation value out of range</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (third-party: llvm-bolt from an NDK beta aborts with "annotation value out of range" on an aarch64 PIE shared library; reported upstream as llvm/llvm…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139245">Open issue #139245</a> · opened 2025-09-22 · <span class="lbl">build</span> <span class="lbl">pending</span> <span class="lbl">OS-android</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (third-party: llvm-bolt from an NDK beta aborts with "annotation value out of range" on an aarch64 PIE shared library; reported upstream as llvm/llvm-project#160124; BOLT is experimental and unsupported on Android)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (profile-bolt-stamp)
+</li>
+<li><span class="k">Platform</span> OS-android
+</li>
+<li><span class="k">Tested</span> code reading (CANNOT-TEST: Android)
+</li>
+<li><span class="k">Cause</span> LLVM BOLT internal error, not CPython.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (upstream)
+</li>
+<li><span class="k">Labels</span> ok (keep pending)
+</li>
+<li><span class="k">Suggested action</span> This is an LLVM BOLT failure (upstream llvm/llvm-project#160124), and BOLT builds are not supported on Android. Close as not planned unless upstream says that CPython must change something.
+</li></ul></div></details><details class="t" id="gh-132182" data-s="#132182 `__builtin_os_log_format_buffer_size` is missing for catalina+gcc type-bug os-mac build pending  build build not-a-bug (gcc cannot parse apple&#x27;s `&lt;os/log.h&gt;`, which requires a clang builtin; only clang is supported on macos per pep 11, and maintainers declined gcc workarounds)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132182</span><span class="yr">2025</span><span class="ti">`__builtin_os_log_format_buffer_size` is missing for Catalina+GCC</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (GCC cannot parse Apple's <code>&lt;os/log.h&gt;</code>, which requires a clang builtin; only clang is supported on macOS per PEP 11, and maintainers declined GCC wor…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132182">Open issue #132182</a> · opened 2025-04-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">build</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (GCC cannot parse Apple's <code>&lt;os/log.h&gt;</code>, which requires a clang builtin; only clang is supported on macOS per PEP 11, and maintainers declined GCC workarounds)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Python/pylifecycle.c (Apple system log, <code>os_log_with_type</code>)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main still includes <code>&lt;os/log.h&gt;</code> under <code>HAS_APPLE_SYSTEM_LOG</code> and calls <code>os_log_with_type</code>)
+</li>
+<li><span class="k">Cause</span> <code>os_log_with_type</code> macro in Apple's SDK expands to <code>__builtin_os_log_format_buffer_size</code>, a clang-only builtin.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (third-party compiler limitation)
+</li>
+<li><span class="k">Labels</span> ok (already pending)
+</li>
+<li><span class="k">Suggested action</span> This is a GCC limitation with Apple's SDK headers; CPython supports only clang on macOS (PEP 11). Building with <code>CC=clang</code> works. Closing as not planned; preferring the system compiler in configure could be a separate enhancement.
+</li></ul></div></details><details class="t" id="gh-127708" data-s="#127708 possible build regression in 3.13.1 with `-latomic` on mips type-bug build 3.13  build build not-a-bug (32-bit mips has no native 64-bit atomics, so `_py_atomic_*_uint64` in pyatomic.h needs libatomic; since gh-125416 (3.13.1) configure detects this with `ac_link_ifelse` also when cross-compiling, whereas 3.13.0&#x27;s `ac_run_ifelse` always assumed &quot;not needed&quot; in cross builds)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127708</span><span class="yr">2024</span><span class="ti">Possible build regression in 3.13.1 with `-latomic` on MIPS</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (32-bit MIPS has no native 64-bit atomics, so <code>_Py_atomic_*_uint64</code> in pyatomic.h needs libatomic; since <a href="https://github.com/python/cpython/pull/125416">GH-125416</a> (3.13.1) configure detects this wi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127708">Open issue #127708</a> · opened 2024-12-06 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (32-bit MIPS has no native 64-bit atomics, so <code>_Py_atomic_*_uint64</code> in pyatomic.h needs libatomic; since <a href="https://github.com/python/cpython/pull/125416">GH-125416</a> (3.13.1) configure detects this with <code>AC_LINK_IFELSE</code> also when cross-compiling, whereas 3.13.0's <code>AC_RUN_IFELSE</code> always assumed "not needed" in cross builds)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (<code>ac_cv_libatomic_needed</code>)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main configure.ac libatomic check)
+</li>
+<li><span class="k">Cause</span> configure.ac: the <code>whether libatomic is needed by &lt;pyatomic.h&gt;</code> check links a program using 64-bit atomic store/or/load; on mips/mipsel it needs <code>-latomic</code>, so the new link is correct.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as intended)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> The new <code>-latomic</code> link on 32-bit MIPS is the intended result of <a href="https://github.com/python/cpython/pull/125416">GH-125416</a>: 64-bit atomics need libatomic there, and 3.13.0 only left it out because the old run-time check was skipped when cross-compiling. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-118860" data-s="#118860 can&#x27;t start new python release 3.13.0 b1 type-bug os-windows stale 3.13 codecs and encodings issues build build not-a-bug (original report lacks info and the reporter never answered; the follow-up is an unsupported `/p:outdir=` build layout, `py_outdir` + `pc/layout` is the supported way per the windows maintainer)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118860</span><span class="yr">2024</span><span class="ti">Can&#x27;t start new Python release 3.13.0 b1</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (original report lacks info and the reporter never answered; the follow-up is an unsupported <code>/p:OutDir=</code> build layout, <code>Py_OutDir</code> + <code>PC/layout</code> is …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118860">Open issue #118860</a> · opened 2024-05-09 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stale</span> <span class="lbl">3.13</span> · projects: Codecs and encodings issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (original report lacks info and the reporter never answered; the follow-up is an unsupported <code>/p:OutDir=</code> build layout, <code>Py_OutDir</code> + <code>PC/layout</code> is the supported way per the Windows maintainer)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild (custom <code>/p:OutDir=</code> output directory)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (PCbuild/readme.txt on main mentions PC/layout only for installers, nothing on <code>Py_OutDir</code>)
+</li>
+<li><span class="k">Cause</span> built files moved away from the source tree cannot find <code>Lib/</code> (the encodings package); no install-layout step.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/153382">#153382</a> open: documentation of <code>Py_OutDir</code>/<code>PC/layout</code> in PCbuild/readme.txt; still relevant as a docs improvement, can be merged independently
+</li>
+<li><span class="k">Prototype</span> none (not a bug; docs PR exists)
+</li>
+<li><span class="k">Labels</span> -type-bug +build -3.13; drop project Codecs and encodings (unrelated to codecs)
+</li>
+<li><span class="k">Suggested action</span> The original report never got the requested details, and the later report comes from an unsupported <code>/p:OutDir=</code> build. As explained above, use <code>Py_OutDir</code> and <code>PC/layout</code> instead. Closing as not planned; <a class="h" href="https://github.com/python/cpython/issues/153382">gh-153382</a> can still document this in <code>PCbuild/readme.txt</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/153382">PR #153382</a> open: gh-118860: docs: clarify custom build output directory in PCbuild/readme.txt</li></ul></div></details><details class="t" id="gh-118670" data-s="#118670 should ./configure script alert of all missing packages that python needs before compiling? type-feature build  build feature superseded (since 3.12 `make` ends with a summary from tools/build/check_extension_modules.py, &quot;the necessary bits to build these optional modules were not found: …&quot;, and `pythonstrictextensionbuild=1` / `--strict` turns missing or failed modules into a build error; 7bd67d1d883, gh-94545, 3.12.0a1)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118670</span><span class="yr">2024</span><span class="ti">Should ./configure script alert of ALL missing packages that python needs before compiling?</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> SUPERSEDED (since 3.12 <code>make</code> ends with a summary from Tools/build/check_extension_modules.py, "The necessary bits to build these optional modules were not fou…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118670">Open issue #118670</a> · opened 2024-05-06 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>SUPERSEDED (since 3.12 <code>make</code> ends with a summary from Tools/build/check_extension_modules.py, "The necessary bits to build these optional modules were not found: …", and <code>PYTHONSTRICTEXTENSIONBUILD=1</code> / <code>--strict</code> turns missing or failed modules into a build error; <a class="h" href="https://github.com/python/cpython/commit/7bd67d1d883">7bd67d1d88</a>, <a class="h" href="https://github.com/python/cpython/issues/94545">gh-94545</a>, 3.12.0a1)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Tools/build/check_extension_modules.py
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main); report was against 3.10's setup.py-based build
+</li>
+<li><span class="k">Cause</span> optional extension dependencies (OpenSSL, libffi, …) are detected by configure and missing ones are skipped on purpose; mapping them to distro package names is out of scope (see the devguide's build-dependency lists).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Modern CPython (3.12+) prints a clear list of optional modules that could not be built at the end of <code>make</code>, and <code>PYTHONSTRICTEXTENSIONBUILD=1 make</code> makes that a hard error. Per-distro package names are listed in the devguide ("Install dependencies"). Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-116015" data-s="#116015 consider building with `-fpic` by default on linux, due to conflict with `rtld_deepbind` type-bug  build build not-a-bug (third-party: the segfault was libgomp 13 reading `environ` under rtld_deepbind, gcc pr 111556; copy relocations in the executable are a general glibc/rtld_deepbind limitation, not a cpython defect)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116015</span><span class="yr">2024</span><span class="ti">Consider building with `-fPIC` by default on Linux, due to conflict with `RTLD_DEEPBIND`</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (third-party: the segfault was libgomp 13 reading <code>environ</code> under RTLD_DEEPBIND, GCC <a href="https://github.com/python/cpython/pull/111556">PR <a class="h" href="https://github.com/python/cpython/issues/111556">#111556</a></a>; copy relocations in the executable are a general glib…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116015">Open issue #116015</a> · opened 2024-02-27 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (third-party: the segfault was libgomp 13 reading <code>environ</code> under RTLD_DEEPBIND, GCC <a href="https://github.com/python/cpython/pull/111556">PR <a class="h" href="https://github.com/python/cpython/issues/111556">#111556</a></a>; copy relocations in the executable are a general glibc/RTLD_DEEPBIND limitation, not a CPython defect)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (executable linking flags)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 reference builds (PIE, but still with an <code>R_X86_64_COPY</code> relocation for <code>__environ</code>) and the system python3: <code>ctypes.CDLL(lib linked with libgomp from GCC 15, os.RTLD_DEEPBIND)</code> loads fine, no crash
+</li>
+<li><span class="k">Cause</span> <code>RTLD_DEEPBIND</code> libraries bind to libc's own <code>environ</code> instead of the executable's copy; only libraries that read <code>environ</code> before libc initialises their copy are affected
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (would need building the interpreter executable with <code>-fPIC</code>/no copy relocations, with a performance cost, for a problem fixed in libgomp)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +build (if kept open)
+</li>
+<li><span class="k">Suggested action</span> The crash was caused by libgomp from GCC 13 (GCC <a href="https://github.com/python/cpython/pull/111556">PR <a class="h" href="https://github.com/python/cpython/issues/111556">#111556</a></a>) and does not reproduce with current libgomp; <code>RTLD_DEEPBIND</code> is known to break with copy-relocated symbols in any non-PIC executable. Users who need it can build with <code>CFLAGS=-fPIC</code>. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-105790" data-s="#105790 partial support for clang and windows in configure type-feature os-windows build  build feature outdated (the author abandoned the work in 2023-09 and pr #105789 was closed; mingw is not a pep 11 supported platform, and clang-cl already works through msbuild)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105790</span><span class="yr">2023</span><span class="ti">Partial support for clang and Windows in configure</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> OUTDATED (the author abandoned the work in 2023-09 and <a href="https://github.com/python/cpython/pull/105789">PR <a class="h" href="https://github.com/python/cpython/issues/105789">#105789</a></a> was closed; MinGW is not a PEP 11 supported platform, and clang-cl already works through MSBu…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105790">Open issue #105790</a> · opened 2023-06-14 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (the author abandoned the work in 2023-09 and <a href="https://github.com/python/cpython/pull/105789">PR <a class="h" href="https://github.com/python/cpython/issues/105789">#105789</a></a> was closed; MinGW is not a PEP 11 supported platform, and clang-cl already works through MSBuild)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (MinGW/clang on Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/105789">#105789</a> closed: abandoned by the author
+</li>
+<li><span class="k">Prototype</span> none (feature / platform support)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The author stopped this work and closed the PR. Building with clang on Windows is already supported via clang-cl in PCbuild, and configure-based MinGW support would need a PEP 11 platform proposal with a buildbot. Closing as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/105789">PR #105789</a> closed: gh-105790: Partial support for clang and Windows in configure</li></ul></div></details><details class="t" id="gh-104903" data-s="#104903 add github workflow to run autoreconf and regen configure on demand build infra  build meta superseded (`make regen-configure` runs the pinned autoconf in a container, and since d9fd33a869d (gh-112090, 3.13.0a2) the &quot;check if generated files are up to date&quot; ci job runs autoreconf and prints the `git diff` to apply)" data-a="build" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104903</span><span class="yr">2023</span><span class="ti">Add GitHub workflow to run autoreconf and regen configure on demand</span><span class="bd"></span><span class="vd"><span class="ty">meta · build</span> SUPERSEDED (<code>make regen-configure</code> runs the pinned autoconf in a container, and since <a class="h" href="https://github.com/python/cpython/commit/d9fd33a869d">d9fd33a869</a> (<a class="h" href="https://github.com/python/cpython/issues/112090">gh-112090</a>, 3.13.0a2) the "Check if generated files are up to…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104903">Open issue #104903</a> · opened 2023-05-24 · <span class="lbl">build</span> <span class="lbl">infra</span></p><div class="lab">Verdict</div><p>SUPERSEDED (<code>make regen-configure</code> runs the pinned autoconf in a container, and since <a class="h" href="https://github.com/python/cpython/commit/d9fd33a869d">d9fd33a869</a> (<a class="h" href="https://github.com/python/cpython/issues/112090">gh-112090</a>, 3.13.0a2) the "Check if generated files are up to date" CI job runs autoreconf and prints the <code>git diff</code> to apply)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> build · .github/workflows, Tools/build/regen-configure.sh
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> no comment-triggered regen workflow exists. A workflow that commits back to contributor PRs would also need write access to forks, which the default <code>GITHUB_TOKEN</code> does not have.
+</li>
+<li><span class="k">Linked PRs</span> none (counted links are from other repositories)
+</li>
+<li><span class="k">Prototype</span> none (infrastructure)
+</li>
+<li><span class="k">Labels</span> +type-feature
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/112090">gh-112090</a> the CI regenerates <code>configure</code> with the pinned autoconf and shows the exact diff, and <code>make regen-configure</code> gives the same result locally through a container. A bot that pushes to contributor forks is probably not worth the permissions it needs; suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-101331" data-s="#101331 installation of 3.10 and 3.11 failed on linux in the script &quot;compileall.py&quot; type-bug topic-installation  build build not-a-bug (reporter found the cause: a `config.site` forcing `cflags=-ofast`, which enables non-standard-conforming fp optimisations that break cpython)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101331</span><span class="yr">2023</span><span class="ti">installation of 3.10 and 3.11 failed on LINUX in the script &quot;compileall.py&quot;</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (reporter found the cause: a <code>config.site</code> forcing <code>CFLAGS=-Ofast</code>, which enables non-standard-conforming FP optimisations that break CPython)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101331">Open issue #101331</a> · opened 2023-01-25 · <span class="lbl">type-bug</span> <span class="lbl">topic-installation</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (reporter found the cause: a <code>config.site</code> forcing <code>CFLAGS=-Ofast</code>, which enables non-standard-conforming FP optimisations that break CPython)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (<code>libinstall</code> compileall step)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> none (reporter's own diagnosis)
+</li>
+<li><span class="k">Cause</span> <code>-Ofast</code> (=-O3 -ffast-math) miscompiles CPython.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As the reporter found, the hang came from a site <code>config.site</code> setting <code>CFLAGS=-Ofast</code>; <code>-ffast-math</code> is not supported for building CPython. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-100707" data-s="#100707 compiling static library with `-fpic` throws error type-bug build  build build not-a-bug (stale pgo profile data in a previously built tree; a clean `cflags=-fpic ./configure --enable-optimizations --disable-shared` build succeeds on main)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100707</span><span class="yr">2023</span><span class="ti">Compiling static library with `-fPIC` throws error</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (stale PGO profile data in a previously built tree; a clean <code>CFLAGS=-fPIC ./configure --enable-optimizations --disable-shared</code> build succeeds on main)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100707">Open issue #100707</a> · opened 2023-01-03 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (stale PGO profile data in a previously built tree; a clean <code>CFLAGS=-fPIC ./configure --enable-optimizations --disable-shared</code> build succeeds on main)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (profile-run-stamp / profile-opt)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, clean source tree, GCC 15, <code>CFLAGS=-fPIC --enable-optimizations --disable-shared</code> (reduced PROFILE_TASK): build and install succeed, no <code>-Wcoverage-mismatch</code>
+</li>
+<li><span class="k">Cause</span> <code>profile-run-stamp</code> has no dependency information, so after a reconfigure with other CFLAGS (or source edits) the old <code>.gcda</code> files are reused and GCC reports <code>coverage-mismatch</code>. Documented in the Makefile ("To force re-running of the profile task, remove the profile-run-stamp file").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as designed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <code>-fPIC</code> itself is fine: a clean PGO build with <code>CFLAGS=-fPIC</code> works. The error comes from reusing profile data from an earlier build in the same tree; run <code>make clean</code> (or remove <code>profile-run-stamp</code>) after changing configure options. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-100399" data-s="#100399 &quot;modulenotfounderror: no module named &#x27;pyexpat&#x27;&quot; when run pip install on embedded python type-bug topic-installation  build bug not-a-bug (the reporter deleted `python3xx._pth` and uses pip in the embeddable distro, which is unsupported; with flat dlls the `.pyd` files are only found via the `._pth` entry `.`, so pip&#x27;s isolated build subprocess cannot import pyexpat)" data-a="build" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100399</span><span class="yr">2022</span><span class="ti">&quot;ModuleNotFoundError: No module named &#x27;pyexpat&#x27;&quot; when run pip install on embedded Python</span><span class="bd"></span><span class="vd"><span class="ty">bug · build</span> NOT-A-BUG (the reporter deleted <code>python3XX._pth</code> and uses pip in the embeddable distro, which is unsupported; with flat DLLs the <code>.pyd</code> files are only found vi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100399">Open issue #100399</a> · opened 2022-12-21 · <span class="lbl">type-bug</span> <span class="lbl">topic-installation</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the reporter deleted <code>python3XX._pth</code> and uses pip in the embeddable distro, which is unsupported; with flat DLLs the <code>.pyd</code> files are only found via the <code>._pth</code> entry <code>.</code>, so pip's isolated build subprocess cannot import pyexpat)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> build · PC/layout (embeddable distribution, <code>--flat-dlls</code>)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (PC/layout/main.py still uses <code>flat_dlls</code> for the embeddable package)
+</li>
+<li><span class="k">Cause</span> embeddable layout puts extension modules next to python.exe (<code>--flat-dlls</code>); without the <code>._pth</code> the exe directory is not on <code>sys.path</code> in subprocesses run with a script path.
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (pypa/pip#11724 cross-reference)
+</li>
+<li><span class="k">Prototype</span> none (design of the embeddable distro)
+</li>
+<li><span class="k">Labels</span> -type-bug +OS-windows
+</li>
+<li><span class="k">Suggested action</span> The embeddable package is meant for applications with a fixed <code>._pth</code>; removing it and running pip is outside its scope (use a regular install, nuget package or venv). Dropping <code>--flat-dlls</code> from the embeddable layout would be a separate design change. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-97842" data-s="#97842 musl-cross-make cross compiling and specifying &quot;--with-libc=/custom/path/to/libc.so&quot; is dismissed type-bug build  build build outdated (3.9 setup.py-based cross build; setup.py removed in 3.12, cross builds now require `--with-build-python`; musl triplet detection added in 3.13 by c163d7f0b67, gh-pr 107221)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#97842</span><span class="yr">2022</span><span class="ti">musl-cross-make cross compiling and specifying &quot;--with-libc=/custom/path/to/libc.so&quot; is dismissed</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (3.9 setup.py-based cross build; setup.py removed in 3.12, cross builds now require <code>--with-build-python</code>; musl triplet detection added in 3.13 by c16…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/97842">Open issue #97842</a> · opened 2022-10-04 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (3.9 setup.py-based cross build; setup.py removed in 3.12, cross builds now require <code>--with-build-python</code>; musl triplet detection added in 3.13 by <a class="h" href="https://github.com/python/cpython/commit/c163d7f0b67">c163d7f0b6</a>, <a href="https://github.com/python/cpython/pull/107221">PR <a class="h" href="https://github.com/python/cpython/issues/107221">#107221</a></a>)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (--with-libc), cross compilation
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (attachment/CI log unavailable)
+</li>
+<li><span class="k">Cause</span> <code>--with-libc</code> only sets the <code>LIBC</code> link flag (e.g. <code>-lc</code>), not a sysroot; the host <code>libc.so</code> linker script was picked up when the 3.9 build tried to load modules with the host toolchain/loader. Also <code>--enable-optimizations</code> cannot work in a cross build (PGO runs the target binary).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (outdated)
+</li>
+<li><span class="k">Labels</span> +OS-linux; consider +pending
+</li>
+<li><span class="k">Suggested action</span> The 3.9 <code>setup.py</code> build has been replaced (3.12+) and cross compilation now uses <code>--with-build-python</code>; musl cross detection was improved in 3.13 (<a href="https://github.com/python/cpython/pull/107221">GH-107221</a>). <code>--with-libc</code> is a link flag, not a libc path: use the cross toolchain's sysroot (<code>CC=... --host=... --build=...</code>). Closing as outdated; please open a new issue if a 3.14+ cross build fails.
+</li></ul></div></details><details class="t" id="gh-94727" data-s="#94727 parallelize deepfreeze.py type-feature build 3.13  build performance outdated (deep-freezing was turned off in 3.13, 15d4c9fabce, gh-108722, and its build infrastructure removed in 9c7b3688e6f, gh-pr 116919)" data-a="build" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94727</span><span class="yr">2022</span><span class="ti">Parallelize deepfreeze.py</span><span class="bd"></span><span class="vd"><span class="ty">performance · build</span> OUTDATED (deep-freezing was turned off in 3.13, <a class="h" href="https://github.com/python/cpython/commit/15d4c9fabce">15d4c9fabc</a>, <a href="https://github.com/python/cpython/pull/108722">GH-108722</a>, and its build infrastructure removed in <a class="h" href="https://github.com/python/cpython/commit/9c7b3688e6f">9c7b3688e6</a>, <a href="https://github.com/python/cpython/pull/116919">PR <a class="h" href="https://github.com/python/cpython/issues/116919">#116919</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94727">Open issue #94727</a> · opened 2022-07-10 · <span class="lbl">type-feature</span> <span class="lbl">build</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>OUTDATED (deep-freezing was turned off in 3.13, <a class="h" href="https://github.com/python/cpython/commit/15d4c9fabce">15d4c9fabc</a>, <a href="https://github.com/python/cpython/pull/108722">GH-108722</a>, and its build infrastructure removed in <a class="h" href="https://github.com/python/cpython/commit/9c7b3688e6f">9c7b3688e6</a>, <a href="https://github.com/python/cpython/pull/116919">PR <a class="h" href="https://github.com/python/cpython/issues/116919">#116919</a></a>)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> build · Tools/build/deepfreeze.py
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main Makefile.pre.in has no deepfreeze step)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (obsolete)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> Deepfreeze is no longer part of the build since 3.13 (<a href="https://github.com/python/cpython/pull/108716">GH-108716</a>: code objects are no longer deep-frozen and the Makefile rules were removed), so there is nothing to parallelize. Closing as outdated.
+</li></ul></div></details><details class="t" id="gh-87060" data-s="#87060 debugging native python modules on windows with visual studio toolchain os-windows build 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol)  build build not-a-bug (support question: mixing debug crt and release crt is an msvc restriction; the installer offers debug binaries (`python_d.exe`, `pythonxy_d.lib`) and release builds with `/zi /od` are the usual approach; distutils is removed in 3.12)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87060</span><span class="yr">2021</span><span class="ti">Debugging native Python modules on Windows with Visual Studio Toolchain</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (support question: mixing debug CRT and release CRT is an MSVC restriction; the installer offers debug binaries (<code>python_d.exe</code>, <code>pythonXY_d.lib</code>) an…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87060">Open issue #87060</a> · opened 2021-01-11 · <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (support question: mixing debug CRT and release CRT is an MSVC restriction; the installer offers debug binaries (<code>python_d.exe</code>, <code>pythonXY_d.lib</code>) and release builds with <code>/Zi /Od</code> are the usual approach; distutils is removed in 3.12)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · extension building on Windows (distutils/setuptools)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> MSVC debug and release runtimes are ABI-incompatible; <code>pyconfig.h</code> picks <code>pythonXY_d.lib</code> for <code>_DEBUG</code> builds, so a debug extension needs a debug interpreter and debug builds of all other extensions.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (question)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Debug-CRT extensions need the debug interpreter (installable as "Download debug binaries") and debug builds of all their dependencies; otherwise build in release mode with symbols and no optimisation. Usage questions are better asked on discuss.python.org; closing as not planned.
+</li></ul></div></details><details class="t" id="gh-86785" data-s="#86785 python 3.9.1 failed to create .so files as universal2 (arm64, x86_64) on mac os-mac build 3.11 3.10 (eol) 3.12  build build outdated (the stdlib extensions have been built by the makefile with configure&#x27;s universal_arch_flags since 3.12 — 81dca70d704, gh-pr 94474, setup.py removed — so `_osx_support.compiler_fixup` no longer strips `-arch arm64` from cpython&#x27;s own .so files; building on macos 10.15 is also obsolete)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86785</span><span class="yr">2020</span><span class="ti">python 3.9.1 failed to create .so files as universal2 (arm64, x86_64) on Mac</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (the stdlib extensions have been built by the Makefile with configure's UNIVERSAL_ARCH_FLAGS since 3.12 — <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a href="https://github.com/python/cpython/pull/94474">PR <a class="h" href="https://github.com/python/cpython/issues/94474">#94474</a></a>, setup.py removed —…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86785">Open issue #86785</a> · opened 2020-12-11 · <span class="lbl">OS-mac</span> <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>OUTDATED (the stdlib extensions have been built by the Makefile with configure's UNIVERSAL_ARCH_FLAGS since 3.12 — <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a href="https://github.com/python/cpython/pull/94474">PR <a class="h" href="https://github.com/python/cpython/issues/94474">#94474</a></a>, setup.py removed — so <code>_osx_support.compiler_fixup</code> no longer strips <code>-arch arm64</code> from CPython's own .so files; building on macOS 10.15 is also obsolete)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Lib/_osx_support.py:_supports_arm64_builds, setup.py (removed)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> in 3.9/3.10, setup.py went through distutils/_osx_support, whose <code>_supports_arm64_builds()</code> only checks for macOS ≥ 11 and so dropped arm64 on 10.15 with Xcode 12.2. That check is unchanged on main (see <a class="h" href="bugs-other-areas.html#gh-88658">#88658</a> for the remaining effect on third-party extensions).
+</li>
+<li><span class="k">Linked PRs</span> none in the cache (Ronald's draft PR from 2021 is not linked)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 -3.12; close
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 the extension modules are built by the Makefile (<a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>), not by setup.py/distutils, so the <code>_osx_support</code> heuristic no longer applies to CPython's own build. The leftover <code>_supports_arm64_builds()</code> issue for third-party builds is tracked in <a class="h" href="bugs-other-areas.html#gh-88658">#88658</a>. Close as not planned (outdated).
+</li></ul></div></details><details class="t" id="gh-86487" data-s="#86487 limitations of building a static python library on windows (msvc) os-windows 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol)  build build not-a-bug (question answered: a static windows python cannot share its c api with separately built extension dlls; extensions would have to be linked statically too, which is not a supported configuration)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86487</span><span class="yr">2020</span><span class="ti">Limitations of building a static python library on Windows (MSVC)</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (question answered: a static Windows python cannot share its C API with separately built extension DLLs; extensions would have to be linked staticall…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86487">Open issue #86487</a> · opened 2020-11-11 · <span class="lbl">OS-windows</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (question answered: a static Windows python cannot share its C API with separately built extension DLLs; extensions would have to be linked statically too, which is not a supported configuration)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild/readme.txt ("Static library")
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (PCbuild/readme.txt still describes only the manual static-lib recipe; no static configuration added)
+</li>
+<li><span class="k">Cause</span> Windows DLLs must resolve all imports at link time, so each extension linking a static python.lib gets its own copy of the runtime.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (question / unsupported configuration)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> As explained above, a statically linked Windows python.exe does not support separately built extension modules; build them into the executable or use the DLL build. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-85823" data-s="#85823 refactor for object source files variable in makefile type-feature build  build feature not-a-bug (explicit object lists are deliberate: the makefile avoids gnu make-only constructs in core rules, and the lists must match pcbuild/*.vcxproj anyway)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85823</span><span class="yr">2020</span><span class="ti">Refactor for object source files variable in Makefile</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> NOT-A-BUG (explicit object lists are deliberate: the Makefile avoids GNU make-only constructs in core rules, and the lists must match PCbuild/*.vcxproj anyway)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85823">Open issue #85823</a> · opened 2020-08-28 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (explicit object lists are deliberate: the Makefile avoids GNU make-only constructs in core rules, and the lists must match PCbuild/*.vcxproj anyway)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in:OBJECT_OBJS
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (Makefile.pre.in on main still lists Objects/*.o explicitly)
+</li>
+<li><span class="k">Cause</span> <code>$(wildcard ...)</code>/<code>$(patsubst ...)</code> are GNU make extensions; a wildcard would also silently pick up stray .c files.
+</li>
+<li><span class="k">Linked PRs</span> none in the cache (bpo listed <a class="h" href="https://github.com/python/cpython/issues/21993">#21993</a>, not merged)
+</li>
+<li><span class="k">Prototype</span> none (not wanted)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> CPython keeps explicit source lists in <code>Makefile.pre.in</code> (as in <code>PCbuild/*.vcxproj</code>) so that adding a file is a reviewed, deliberate change and core rules stay usable with non-GNU make. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-84404" data-s="#84404 add -fwrapv for new icc versions type-bug build 3.9 (eol) 3.8 (eol) 3.7 (eol)  build build outdated (the -fwrapv logic was replaced by -fno-strict-overflow for all compilers that accept it in 3.12, eff9f43924f, gh-pr 96823; classic icc is discontinued by intel, its successor icx is clang-based)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84404</span><span class="yr">2020</span><span class="ti">Add -fwrapv for new icc versions</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">build · build</span> OUTDATED (the -fwrapv logic was replaced by -fno-strict-overflow for all compilers that accept it in 3.12, <a class="h" href="https://github.com/python/cpython/commit/eff9f43924f">eff9f43924</a>, <a href="https://github.com/python/cpython/pull/96823">PR <a class="h" href="https://github.com/python/cpython/issues/96823">#96823</a></a>; classic icc is discontinue…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84404">Open issue #84404</a> · opened 2020-04-08 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (the -fwrapv logic was replaced by -fno-strict-overflow for all compilers that accept it in 3.12, <a class="h" href="https://github.com/python/cpython/commit/eff9f43924f">eff9f43924</a>, <a href="https://github.com/python/cpython/pull/96823">PR <a class="h" href="https://github.com/python/cpython/issues/96823">#96823</a></a>; classic icc is discontinued by Intel, its successor icx is clang-based)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (signed-overflow flags)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main); no icc available
+</li>
+<li><span class="k">Cause</span> configure.ac no longer has a compiler-specific -fwrapv block; since <a class="h" href="close-completed-build.html#gh-96821">gh-96821</a> it adds <code>-fno-strict-overflow</code> whenever the compiler accepts <code>-fstrict-overflow -fno-strict-overflow</code>, so the icc special case the PR adds has nothing to attach to.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/19561">#19561</a> open: obsolete (modifies the removed -fwrapv/WRAP block of configure.ac)
+</li>
+<li><span class="k">Prototype</span> none (obsolete; classic icc is no longer a supported or available compiler)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a class="h" href="close-completed-build.html#gh-96821">gh-96821</a>) configure passes <code>-fno-strict-overflow</code> to every compiler that supports it, instead of special-casing <code>-fwrapv</code> for gcc/clang, and the classic Intel compiler (icc) has been discontinued in favour of the clang-based icx. Closing as outdated; please reopen with details if a current compiler still miscompiles CPython without a wraparound flag.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/19561">PR #19561</a> open: gh-84404: Add -fwrapv for new icc versions</li></ul></div></details><details class="t" id="gh-84342" data-s="#84342 name collisions in pythoncore, preventing unity/jumbo build interpreter-core build 3.9 (eol)  build build not-a-bug (identical file-static names in separate translation units are valid c; unity/jumbo builds are not a supported build mode; lto/pgo (`--with-lto`, `--enable-optimizations`) is the supported way to optimize across files; renaming hundreds of statics would be churn)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84342</span><span class="yr">2020</span><span class="ti">Name collisions in pythoncore, preventing unity/jumbo build</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (identical file-static names in separate translation units are valid C; unity/jumbo builds are not a supported build mode; LTO/PGO (<code>--with-lto</code>, `--…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84342">Open issue #84342</a> · opened 2020-04-02 · <span class="lbl">interpreter-core</span> <span class="lbl">build</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (identical file-static names in separate translation units are valid C; unity/jumbo builds are not a supported build mode; LTO/PGO (<code>--with-lto</code>, <code>--enable-optimizations</code>) is the supported way to optimize across files; renaming hundreds of statics would be churn)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Modules/*, Objects/* (file-static names such as <code>length_hint_doc</code>, still defined 11 times)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (<code>PyDoc_STRVAR(length_hint_doc</code> appears 11 times on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL); +type-feature
+</li>
+<li><span class="k">Suggested action</span> Duplicate static names in separate C files are valid, and CPython does not support unity builds. LTO and PGO are the supported ways to optimize across files. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-84332" data-s="#84332 _overlapped room for improvement type-feature os-windows 3.9 (eol)  build build outdated (release builds already use wholeprogramoptimization/ltcg and pgo via pyproject.props; the core dev asked to keep debug builds optimised for compile time, not size; patch attachment unavailable, no pr ever made)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84332</span><span class="yr">2020</span><span class="ti">_overlapped room for improvement</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (release builds already use WholeProgramOptimization/LTCG and PGO via pyproject.props; the core dev asked to keep debug builds optimised for compile t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84332">Open issue #84332</a> · opened 2020-04-02 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (release builds already use WholeProgramOptimization/LTCG and PGO via pyproject.props; the core dev asked to keep debug builds optimised for compile time, not size; patch attachment unavailable, no PR ever made)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild/_overlapped.vcxproj, PCbuild/pyproject.props
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (PCbuild/pyproject.props: Release <code>WholeProgramOptimization=true</code>, <code>LinkTimeCodeGeneration</code> for non-Debug; Debug <code>Optimization=Disabled</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (build-setting change, rejected direction for debug builds)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +build
+</li>
+<li><span class="k">Suggested action</span> Release binaries already get WPO, LTCG and PGO from the shared <code>pyproject.props</code>, and per the earlier review debug builds should favour recompile time over size. No PR was ever opened for the per-module flags. Closing as not planned; a project-wide size proposal could be opened separately with measurements against the PGO release build.
+</li></ul></div></details><details class="t" id="gh-83586" data-s="#83586 using relative path as a --prefix during configure. type-bug build 3.7 (eol)  build feature not-a-bug (autoconf requires an absolute `--prefix`; the interpreter already computes `sys.prefix` at runtime from the executable location (modules/getpath.py), so an installed tree is relocatable without a relative prefix; question, redirected to discourse)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83586</span><span class="yr">2020</span><span class="ti">Using relative path as a --prefix during configure.</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> NOT-A-BUG (autoconf requires an absolute <code>--prefix</code>; the interpreter already computes <code>sys.prefix</code> at runtime from the executable location (Modules/getpath.py)…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83586">Open issue #83586</a> · opened 2020-01-21 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (autoconf requires an absolute <code>--prefix</code>; the interpreter already computes <code>sys.prefix</code> at runtime from the executable location (Modules/getpath.py), so an installed tree is relocatable without a relative prefix; question, redirected to Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure (--prefix), Modules/getpath.py
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (support question)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -type-bug +type-feature
+</li>
+<li><span class="k">Suggested action</span> <code>--prefix</code> must be absolute (autoconf rejects relative directories), but a non-shared build is relocatable: <code>sys.prefix</code> is computed at startup from the executable location, so the tree can be moved after <code>make install</code>. For shared builds use <code>LDFLAGS='-Wl,-rpath,\$$ORIGIN/../lib'</code>. Closing as not planned; further help on discuss.python.org.
+</li></ul></div></details><details class="t" id="gh-80934" data-s="#80934 python modules not linking to libpython causes issues for rtld_local system-wide type-bug stdlib 3.8 (eol)  build build not-a-bug (documented design since 3.8, bpo-21536: extension modules are not linked to libpython on unix except android/cygwin; libpython must be loaded with rtld_global)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80934</span><span class="yr">2019</span><span class="ti">Python modules not linking to libpython causes issues for RTLD_LOCAL system-wide</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (documented design since 3.8, <a href="https://bugs.python.org/issue21536">bpo-21536</a>: extension modules are not linked to libpython on Unix except Android/Cygwin; libpython must be loaded with R…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80934">Open issue #80934</a> · opened 2019-04-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (documented design since 3.8, <a href="https://bugs.python.org/issue21536">bpo-21536</a>: extension modules are not linked to libpython on Unix except Android/Cygwin; libpython must be loaded with RTLD_GLOBAL)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (LIBPYTHON)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main still sets <code>LIBPYTHON=''</code> except Android/Cygwin)
+</li>
+<li><span class="k">Cause</span> configure.ac: extension modules intentionally rely on libpython symbols being globally visible; loading libpython (directly or transitively) with RTLD_LOCAL makes extension imports fail with undefined symbols.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design decision, not a small fix)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL); consider -type-bug +type-feature, or close
+</li>
+<li><span class="k">Suggested action</span> This is the intended behaviour documented in the 3.8 What's New ("When Python is embedded, libpython must not be loaded with <code>RTLD_LOCAL</code>"), decided in <a href="https://bugs.python.org/issue21536">bpo-21536</a>; nothing changed since. Changing it (linking extensions to libpython again, or libpython re-<code>dlopen</code>ing itself with <code>RTLD_GLOBAL</code>) would need a Discourse discussion. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-80262" data-s="#80262 cannot set ldflags containing $ build 3.7 (eol)  build build outdated (the setup.py/distutils path that expanded `$` differently was removed in 3.12, 81dca70d704, gh-93939; all modules are now linked by make, and `ldflags=&#x27;-wl,-rpath,\$$origin/../lib&#x27;` works consistently)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80262</span><span class="yr">2019</span><span class="ti">Cannot set LDFLAGS containing $</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (the setup.py/distutils path that expanded <code>$</code> differently was removed in 3.12, <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>; all modules are now linked by make, and `LDFLAG…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80262">Open issue #80262</a> · opened 2019-02-22 · <span class="lbl">build</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (the setup.py/distutils path that expanded <code>$</code> differently was removed in 3.12, <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>; all modules are now linked by make, and <code>LDFLAGS='-Wl,-rpath,\$$ORIGIN/../lib'</code> works consistently)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (LDFLAGS/LDSHARED), formerly setup.py
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> main, out-of-tree <code>configure LDFLAGS=...</code> builds of <code>python</code> and a shared module, RUNPATH checked with readelf: <code>'$ORIGIN'</code> → <code>RIGIN/../lib</code> (make expansion, for both), <code>'$$ORIGIN'</code> → <code>/../lib</code> (shell), <code>'\$$ORIGIN'</code> → <code>$ORIGIN/../lib</code> (both correct)
+</li>
+<li><span class="k">Cause</span> LDFLAGS is substituted verbatim into the Makefile, so it follows make and shell quoting rules like in any autoconf project. Minor leftover: <code>sysconfig.get_config_var('LDFLAGS')</code> then reports <code>-Wl,-rpath,\$ORIGIN/../lib</code>, which third-party build tools pass to the linker literally.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (outdated)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 extension modules are built by the Makefile instead of setup.py, so the inconsistency described here is gone; escape <code>$</code> for make and the shell (<code>LDFLAGS='-Wl,-rpath,\$$ORIGIN/../lib'</code>) and both the interpreter and the shared modules get <code>$ORIGIN/../lib</code>. Closing as outdated.
+</li></ul></div></details><details class="t" id="gh-79920" data-s="#79920 enable verbose of tests during pgo build on amd64 platforms type-feature os-windows build 3.8 (eol) 3.7 (eol)  build feature rejected (core dev preferred the quiet default; the `--pgo-job` option of build.bat already allows a custom training command)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79920</span><span class="yr">2019</span><span class="ti">Enable verbose of tests during PGO build on amd64 platforms</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> REJECTED (core dev preferred the quiet default; the <code>--pgo-job</code> option of build.bat already allows a custom training command)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79920">Open issue #79920</a> · opened 2019-01-15 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REJECTED (core dev preferred the quiet default; the <code>--pgo-job</code> option of build.bat already allows a custom training command)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · PCbuild/build.bat (PGO training job)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main PCbuild/build.bat)
+</li>
+<li><span class="k">Cause</span> build.bat runs <code>%pgo_job%</code> (default <code>-m test --pgo</code>); <code>--pgo-job</code> is now documented in <code>build.bat --help</code>, so a verbose job can be passed without changing the default.
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo-listed <a href="https://github.com/python/cpython/pull/11558">GH-11558</a> not merged)
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> As discussed, the default PGO job stays quiet; a verbose training run can be requested with <code>PCbuild\build.bat --pgo-job "-m test --pgo -v"</code> (documented in <code>build.bat --help</code>). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-78270" data-s="#78270 remove required (non-optional) modules from modules/setup.dist type-feature build  build feature superseded (bpo-45573: mandatory core modules moved to the vcs-tracked modules/setup.bootstrap.in in 3.11; 7e44dc0ba76, gh-29616)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78270</span><span class="yr">2018</span><span class="ti">Remove required (non-optional) modules from Modules/Setup.dist</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> SUPERSEDED (<a href="https://bugs.python.org/issue45573">bpo-45573</a>: mandatory core modules moved to the VCS-tracked Modules/Setup.bootstrap.in in 3.11; <a class="h" href="https://github.com/python/cpython/commit/7e44dc0ba76">7e44dc0ba7</a>, <a href="https://github.com/python/cpython/pull/29616">GH-29616</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78270">Open issue #78270</a> · opened 2018-07-10 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>SUPERSEDED (<a href="https://bugs.python.org/issue45573">bpo-45573</a>: mandatory core modules moved to the VCS-tracked Modules/Setup.bootstrap.in in 3.11; <a class="h" href="https://github.com/python/cpython/commit/7e44dc0ba76">7e44dc0ba7</a>, <a href="https://github.com/python/cpython/pull/29616">GH-29616</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Modules/Setup, Modules/Setup.bootstrap.in
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/Setup*, git history)
+</li>
+<li><span class="k">Cause</span> Since 3.11 Modules/Setup.dist was renamed to Modules/Setup (<a href="https://bugs.python.org/issue32430">bpo-32430</a>, 3.8), and the required modules live in Modules/Setup.bootstrap.in (processed by configure, tracked in git); Modules/Setup now contains only commented examples, and stdlib modules are in Setup.stdlib.in driven by configure.
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo <a href="https://github.com/python/cpython/pull/8233">PR <a class="h" href="https://github.com/python/cpython/issues/8233">#8233</a></a> not merged; superseded)
+</li>
+<li><span class="k">Prototype</span> none (superseded)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Resolved by a different design: since 3.11 the mandatory built-in modules are listed in the tracked <code>Modules/Setup.bootstrap.in</code> (<a class="h" href="https://github.com/python/cpython/issues/89736">gh-89736</a>/bpo-45573, <a href="https://github.com/python/cpython/pull/29616">GH-29616</a>), and <code>Modules/Setup</code> contains only commented-out examples. Closing as not planned/superseded.
+</li></ul></div></details><details class="t" id="gh-74590" data-s="#74590 build.bat: register binaries for py launcher type-feature os-windows build 3.13  build feature outdated (the legacy py.exe launcher was replaced by the python install manager (pep 773, 3.14) and its sources were removed from main by bd315837d81, gh-153512; `pcbuild\python.bat` already runs the last local build)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74590</span><span class="yr">2017</span><span class="ti">build.bat: register binaries for py launcher</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> OUTDATED (the legacy py.exe launcher was replaced by the Python install manager (PEP 773, 3.14) and its sources were removed from main by <a class="h" href="https://github.com/python/cpython/commit/bd315837d81">bd315837d8</a>, <a href="https://github.com/python/cpython/pull/15351">GH-15351</a>…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74590">Open issue #74590</a> · opened 2017-05-19 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>OUTDATED (the legacy py.exe launcher was replaced by the Python install manager (PEP 773, 3.14) and its sources were removed from main by <a class="h" href="https://github.com/python/cpython/commit/bd315837d81">bd315837d8</a>, <a href="https://github.com/python/cpython/pull/153512">GH-153512</a>; <code>PCbuild\python.bat</code> already runs the last local build)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · PCbuild/build.bat
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> Since PEP 773 the <code>py</code> command comes from the Python install manager, developed outside this repository, and the legacy launcher sources were removed from main (<a href="https://github.com/python/cpython/pull/153512">GH-153512</a>). For local builds <code>PCbuild\python.bat</code> points at the most recent build, as noted in the discussion. Closing as not planned; registering dev builds could be requested in the install manager's tracker.
+</li></ul></div></details><details class="t" id="gh-74438" data-s="#74438 configuration system does not work for windows/visual studio type-feature os-windows build 3.7 (eol)  build feature outdated (vague request; the cited `--without-threads` option was removed in 3.7, and the windows build is configured through pcbuild/build.bat options and msbuild properties)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74438</span><span class="yr">2017</span><span class="ti">Configuration system does not work for Windows/Visual Studio</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> OUTDATED (vague request; the cited <code>--without-threads</code> option was removed in 3.7, and the Windows build is configured through PCbuild/build.bat options and MSB…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74438">Open issue #74438</a> · opened 2017-05-03 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (vague request; the cited <code>--without-threads</code> option was removed in 3.7, and the Windows build is configured through PCbuild/build.bat options and MSBuild properties)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · PCbuild/, PC/pyconfig.h
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The example option (<code>--without-threads</code>) no longer exists, and PCbuild supports build-time options via <code>build.bat</code> flags and MSBuild properties (e.g. <code>--disable-gil</code>, <code>--experimental-jit</code>, <code>--pgo</code>, <code>/p:...</code>). Without a concrete missing option this is too vague to act on; closing as not planned (please open a new issue naming a specific option).
+</li></ul></div></details><details class="t" id="gh-73768" data-s="#73768 add python coverage make target(s) type-feature build  build feature outdated (motivated by the travis ci coverage job, long gone; c coverage targets exist as `coverage`/`coverage-lcov`/`coverage-report`, python coverage via `-m test --coverage` (trace) — nobody pursued renaming in 9 years)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73768</span><span class="yr">2017</span><span class="ti">Add Python coverage make target(s)</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> OUTDATED (motivated by the Travis CI coverage job, long gone; C coverage targets exist as <code>coverage</code>/<code>coverage-lcov</code>/<code>coverage-report</code>, Python coverage via `-m…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73768">Open issue #73768</a> · opened 2017-02-16 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (motivated by the Travis CI coverage job, long gone; C coverage targets exist as <code>coverage</code>/<code>coverage-lcov</code>/<code>coverage-report</code>, Python coverage via <code>-m test --coverage</code> (trace) — nobody pursued renaming in 9 years)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (coverage, coverage-lcov, coverage-report)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main Makefile.pre.in, Lib/test/libregrtest/cmdline.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The Travis-based coverage workflow this was meant to mirror no longer exists; C coverage is available through <code>make coverage-report</code> and Python coverage through <code>python -m test --coverage</code>. Closing as not planned unless someone still wants a dedicated <code>pycoverage</code> target.
+</li></ul></div></details><details class="t" id="gh-73585" data-s="#73585 python3.dll export forwarders not resolved in all situations due to missing python3?.dll dependency and dll search path behavior type-bug os-windows 3.8 (eol)  build bug outdated (only windows 7 and older; on windows 8+/10, loadlibraryex with load_with_altered_search_path resolves the forwarders, as confirmed in the thread; windows 7 is unsupported since 3.9)" data-a="build" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73585</span><span class="yr">2017</span><span class="ti">python3.dll export forwarders not resolved in all situations due to missing python3?.dll dependency and DLL search path behavior</span><span class="bd"></span><span class="vd"><span class="ty">bug · build</span> OUTDATED (only Windows 7 and older; on Windows 8+/10, LoadLibraryEx with LOAD_WITH_ALTERED_SEARCH_PATH resolves the forwarders, as confirmed in the thread; Win…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73585">Open issue #73585</a> · opened 2017-01-31 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (only Windows 7 and older; on Windows 8+/10, LoadLibraryEx with LOAD_WITH_ALTERED_SEARCH_PATH resolves the forwarders, as confirmed in the thread; Windows 7 is unsupported since 3.9)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> build · PC/python3dll.c
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading / discussion
+</li>
+<li><span class="k">Cause</span> Older Windows loaders resolved forwarded exports using the default search path instead of the altered one.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> As eryksun noted, only Windows 7 and older are affected, and Python 3.9+ does not support those. Close as not planned (outdated).
+</li></ul></div></details><details class="t" id="gh-72312" data-s="#72312 identify cross builds by a more generic environment setting. type-bug build  build build outdated (2016 design dispute; `_python_sysconfigdata_name` became the established cross-build mechanism, extended by `_python_sysconfigdata_path` in aecbc2e6f40, gh-115382; the proposed `_python_multiarch` was never pursued)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72312</span><span class="yr">2016</span><span class="ti">identify cross builds by a more generic environment setting.</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (2016 design dispute; <code>_PYTHON_SYSCONFIGDATA_NAME</code> became the established cross-build mechanism, extended by <code>_PYTHON_SYSCONFIGDATA_PATH</code> in <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f">aecbc2e6f</a>…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72312">Open issue #72312</a> · opened 2016-09-13 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (2016 design dispute; <code>_PYTHON_SYSCONFIGDATA_NAME</code> became the established cross-build mechanism, extended by <code>_PYTHON_SYSCONFIGDATA_PATH</code> in <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f40">aecbc2e6f4</a>, <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a>; the proposed <code>_PYTHON_MULTIARCH</code> was never pursued)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Lib/sysconfig/__init__.py (_get_sysconfigdata_name), configure.ac
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a — proposal to derive the sysconfigdata name from a <code>_PYTHON_MULTIARCH</code> variable instead of <code>_PYTHON_SYSCONFIGDATA_NAME</code>; opposed by the cross-build maintainer at the time, no patch was ever posted.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design question)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature
+</li>
+<li><span class="k">Suggested action</span> Cross builds have relied on <code>_PYTHON_SYSCONFIGDATA_NAME</code> (and since 3.13 also <code>_PYTHON_SYSCONFIGDATA_PATH</code>) for years, and the alternative proposed here never got a patch or consensus. Closing as not planned; a new proposal can be opened if the current mechanism causes concrete problems.
+</li></ul></div></details><details class="t" id="gh-72295" data-s="#72295 python configure fails to detect tzname on platforms that have it. type-bug build date and time issues 🕰️ build build not-a-bug (autoconf&#x27;s ac_struct_timezone defines have_tzname/have_decl_tzname only when `struct tm` lacks `tm_zone`; on linux/macos cpython therefore derives `time.tzname`/`timezone` from `tm_zone`/`tm_gmtoff` of january and july, which is more reliable than glibc&#x27;s globals, see glibc bug 23859)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72295</span><span class="yr">2016</span><span class="ti">Python configure fails to detect tzname on platforms that have it.</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (autoconf's AC_STRUCT_TIMEZONE defines HAVE_TZNAME/HAVE_DECL_TZNAME only when <code>struct tm</code> lacks <code>tm_zone</code>; on Linux/macOS CPython therefore derives `…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72295">Open issue #72295</a> · opened 2016-09-12 · <span class="lbl">type-bug</span> <span class="lbl">build</span> · projects: Date and time issues 🕰️</p><div class="lab">Verdict</div><p>NOT-A-BUG (autoconf's AC_STRUCT_TIMEZONE defines HAVE_TZNAME/HAVE_DECL_TZNAME only when <code>struct tm</code> lacks <code>tm_zone</code>; on Linux/macOS CPython therefore derives <code>time.tzname</code>/<code>timezone</code> from <code>tm_zone</code>/<code>tm_gmtoff</code> of January and July, which is more reliable than glibc's globals, see glibc bug 23859)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac AC_STRUCT_TIMEZONE; Modules/timemodule.c init_timezone
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading + main build pyconfig.h on Linux: <code>HAVE_DECL_TZNAME</code>/<code>HAVE_TZNAME</code> undefined, <code>HAVE_STRUCT_TM_TM_ZONE</code> 1 — unchanged since the report
+</li>
+<li><span class="k">Cause</span> autoconf design, not a probe failure.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> This is how <code>AC_STRUCT_TIMEZONE</code> is documented to work: <code>HAVE_TZNAME</code> is only defined when <code>struct tm</code> has no <code>tm_zone</code>. Glibc does not support the <code>tzname</code>/<code>timezone</code> globals for non-POSIX TZ values, so the <code>tm_zone</code>-based probing in <code>init_timezone()</code> is the better choice. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-71039" data-s="#71039 add the &#x27;--enable-sourceless-distribution&#x27; option to configure type-feature build  build feature rejected (bpo discussion: ned-deily and bitdancer asked for python-ideas/pep, bitdancer -1; official position is not to go out of the way to support sourceless distributions)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71039</span><span class="yr">2016</span><span class="ti">add the &#x27;--enable-sourceless-distribution&#x27; option to configure</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> REJECTED (bpo discussion: ned-deily and bitdancer asked for python-ideas/PEP, bitdancer -1; official position is not to go out of the way to support sourceless…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71039">Open issue #71039</a> · opened 2016-04-26 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>REJECTED (bpo discussion: ned-deily and bitdancer asked for python-ideas/PEP, bitdancer -1; official position is not to go out of the way to support sourceless distributions)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (libinstall compileall), configure.ac
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>COMPILEALL_OPTS</code> Makefile variable exists since 3.12, <a class="h" href="https://github.com/python/cpython/commit/9a7e9f99218">9a7e9f9921</a>, <a class="h" href="https://github.com/python/cpython/issues/99289">gh-99289</a>, so <code>make install COMPILEALL_OPTS='-j0 -b'</code> already gives legacy <code>.pyc</code> placement for packagers who then remove the sources)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs discussion)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 the <code>COMPILEALL_OPTS</code> Makefile variable lets packagers pass <code>-b</code> (legacy pyc locations) at install time, which covers the first part of the request; removing the sources is left to the packager, as decided in the discussion. A configure option would need a Discourse discussion. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-69161" data-s="#69161 cflags for visual studio type-feature os-windows build  build build outdated (motivated by intel icc `/fp:strict` buildbot builds, which no longer exist; cl.exe already appends options from the `_cl_` environment variable, so no project change is needed)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69161</span><span class="yr">2015</span><span class="ti">CFLAGS for Visual Studio</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (motivated by Intel ICC <code>/fp:strict</code> buildbot builds, which no longer exist; cl.exe already appends options from the <code>_CL_</code> environment variable, so n…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69161">Open issue #69161</a> · opened 2015-08-31 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (motivated by Intel ICC <code>/fp:strict</code> buildbot builds, which no longer exist; cl.exe already appends options from the <code>_CL_</code> environment variable, so no project change is needed)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild/pyproject.props
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no CFLAGS/PY_CFLAGS support in PCbuild on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not needed)
+</li>
+<li><span class="k">Labels</span> +pending
+</li>
+<li><span class="k">Suggested action</span> The original reason (passing <code>/fp:strict</code> to ICC on a buildbot) no longer applies, and MSVC already reads extra options from the <code>CL</code>/<code>_CL_</code> environment variables. Close as not planned unless someone still needs a project-level hook.
+</li></ul></div></details><details class="t" id="gh-68695" data-s="#68695 crlf issues build pending  build meta outdated (about the old hg `.hgeol`; the repository now uses `.gitattributes`, which marks `*.pdf binary`, `*.bat`/`*.ps1`/`*.sln` as dos and keeps decimaltestdata/coding20731.py untouched via `noeol`; `git ls-files --eol` shows no mixed-eol files on main)" data-a="build" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68695</span><span class="yr">2015</span><span class="ti">CRLF issues</span><span class="bd"></span><span class="vd"><span class="ty">meta · build</span> OUTDATED (about the old hg <code>.hgeol</code>; the repository now uses <code>.gitattributes</code>, which marks <code>*.pdf binary</code>, <code>*.bat</code>/<code>*.ps1</code>/<code>*.sln</code> as dos and keeps decimaltest…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68695">Open issue #68695</a> · opened 2015-06-25 · <span class="lbl">build</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>OUTDATED (about the old hg <code>.hgeol</code>; the repository now uses <code>.gitattributes</code>, which marks <code>*.pdf binary</code>, <code>*.bat</code>/<code>*.ps1</code>/<code>*.sln</code> as dos and keeps decimaltestdata/coding20731.py untouched via <code>noeol</code>; <code>git ls-files --eol</code> shows no mixed-EOL files on main)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> build · .gitattributes
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading / <code>git ls-files --eol</code> on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok (keep pending)
+</li>
+<li><span class="k">Suggested action</span> The original report targets <code>.hgeol</code>, which no longer exists; <code>.gitattributes</code> covers the listed file types and no file in main has mixed line endings. As suggested by Eric, any further <code>.gitattributes</code> audit (e.g. NEWS entries committed with CRLF) should be a separate issue; closing this one as not planned.
+</li></ul></div></details><details class="t" id="gh-68386" data-s="#68386 please align the platform tag for windows os-windows  build feature outdated (the `cp3x-win_amd64` / `win32` / `win_arm64` .pyd tags shipped in 3.5 (2015) and have been stable for ten years; they match the wheel/sysconfig platform names, so renaming them now would break existing tagged extensions)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68386</span><span class="yr">2015</span><span class="ti">please align the platform tag for windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> OUTDATED (the <code>cp3X-win_amd64</code> / <code>win32</code> / <code>win_arm64</code> .pyd tags shipped in 3.5 (2015) and have been stable for ten years; they match the wheel/sysconfig platf…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68386">Open issue #68386</a> · opened 2015-05-14 · <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>OUTDATED (the <code>cp3X-win_amd64</code> / <code>win32</code> / <code>win_arm64</code> .pyd tags shipped in 3.5 (2015) and have been stable for ten years; they match the wheel/sysconfig platform names, so renaming them now would break existing tagged extensions)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · PC/pyconfig.h (PYD_PLATFORM_TAG)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (PC/pyconfig.h on main)
+</li>
+<li><span class="k">Cause</span> n/a — tags are hard-coded in PC/pyconfig.h.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not wanted)
+</li>
+<li><span class="k">Labels</span> +type-feature
+</li>
+<li><span class="k">Suggested action</span> The Windows extension tags (<code>.cp3X-win_amd64.pyd</code>, etc.) were released with 3.5 and are now used consistently with <code>sysconfig.get_platform()</code> and wheel tags, so changing their format is no longer practical. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-68154" data-s="#68154 more clearly expose/explain native and cross-build target information type-feature build  build feature superseded (pep 739 `build-details.json`, 3.14; 1eb3ade6e5d, gh-130069 — records platform, soabi and `_multiarch`; platform triplets are now computed by misc/platform_triplet.c for linux, android, hurd, freebsd-kfreebsd, darwin/ios etc.)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68154</span><span class="yr">2015</span><span class="ti">More clearly expose/explain native and cross-build target information</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> SUPERSEDED (PEP 739 <code>build-details.json</code>, 3.14; <a class="h" href="https://github.com/python/cpython/commit/1eb3ade6e5d">1eb3ade6e5</a>, <a href="https://github.com/python/cpython/pull/130069">GH-130069</a> — records platform, SOABI and <code>_multiarch</code>; platform triplets are now computed by Misc/p…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68154">Open issue #68154</a> · opened 2015-04-15 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>SUPERSEDED (PEP 739 <code>build-details.json</code>, 3.14; <a class="h" href="https://github.com/python/cpython/commit/1eb3ade6e5d">1eb3ade6e5</a>, <a href="https://github.com/python/cpython/pull/130069">GH-130069</a> — records platform, SOABI and <code>_multiarch</code>; platform triplets are now computed by Misc/platform_triplet.c for Linux, Android, Hurd, FreeBSD-kfreebsd, Darwin/iOS etc.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · sysconfig / platform (<code>MULTIARCH</code>, <code>PLATFORM_TRIPLET</code>, build-details.json)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main build: <code>sys.implementation._multiarch</code> = <code>x86_64-linux-gnu</code>, <code>build-details.json</code> installed in the build lib dir; code reading of configure.ac/Tools/build/generate-build-details.py
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (broad design request)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Much of this has been addressed since 2015: the platform triplet is detected on many more platforms and exposed as <code>sys.implementation._multiarch</code>, and PEP 739 (3.14) installs a machine-readable <code>build-details.json</code> describing the target build. Windows still has no triplet, but that would be a new, more focused proposal. Suggest closing as not planned (superseded).
+</li></ul></div></details><details class="t" id="gh-67170" data-s="#67170 use cflags when extracting multiarch type-feature build  build build not-a-bug (multilib builds should pass the abi flag in `cc`, e.g. `cc=&quot;gcc -m32&quot;`, as suggested in the discussion; the proposed patch alone would make `multiarch` disagree with `platform_triplet`)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67170</span><span class="yr">2014</span><span class="ti">Use CFLAGS when extracting multiarch</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> NOT-A-BUG (multilib builds should pass the ABI flag in <code>CC</code>, e.g. <code>CC="gcc -m32"</code>, as suggested in the discussion; the proposed patch alone would make `MULTIAR…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67170">Open issue #67170</a> · opened 2014-12-02 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (multilib builds should pass the ABI flag in <code>CC</code>, e.g. <code>CC="gcc -m32"</code>, as suggested in the discussion; the proposed patch alone would make <code>MULTIARCH</code> disagree with <code>PLATFORM_TRIPLET</code>)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (<code>MULTIARCH</code>, <code>PLATFORM_TRIPLET</code>)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading of configure.ac main (<code>MULTIARCH=$($CC --print-multiarch)</code>, <code>PLATFORM_TRIPLET</code> from <code>$CPP $CPPFLAGS Misc/platform_triplet.c</code>); host gcc: <code>--print-multiarch</code> → x86_64-linux-gnu, with <code>-m32</code> → i386-linux-gnu (no 32-bit libc here to run a full <code>CFLAGS=-m32</code> configure)
+</li>
+<li><span class="k">Cause</span> <code>CFLAGS</code> is not used by either the multiarch query or the triplet preprocessing (<code>CPPFLAGS</code> only), so adding <code>$CFLAGS</code> only to the former would trigger the "internal configure error for the platform triplet" check; <code>CFLAGS=-m32</code> also misses <code>LDFLAGS</code>
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug / would need consistent handling in both checks)
+</li>
+<li><span class="k">Labels</span> -type-feature +OS-linux; ok
+</li>
+<li><span class="k">Suggested action</span> Build a 32-bit Python on a 64-bit host with <code>CC="gcc -m32"</code> (or a proper <code>--host</code> cross toolchain); then <code>MULTIARCH</code> and <code>PLATFORM_TRIPLET</code> are both computed for the 32-bit ABI. Using only <code>$CFLAGS</code> in <code>--print-multiarch</code> would make it inconsistent with <code>PLATFORM_TRIPLET</code> (computed from <code>$CPP $CPPFLAGS</code>). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-66813" data-s="#66813 port python to 3ds: micro kernel, homebrew, newlib (missing guards for some posix functions) extension-modules build  build build outdated (unsupported platform per pep 11; core devs preferred not to add per-function guards for it. meanwhile the wasi/emscripten ports added many such guards (have_getpwuid/getpwent, have_dup, have_umask, have_kill, have_pipe …; pwd module optional since 3.11, ca9689f8dac gh-31700), so the remaining 2014 patch is stale)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66813</span><span class="yr">2014</span><span class="ti">Port Python to 3DS: micro kernel, homebrew, newlib (Missing guards for some POSIX functions)</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (unsupported platform per PEP 11; core devs preferred not to add per-function guards for it. Meanwhile the WASI/Emscripten ports added many such guard…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66813">Open issue #66813</a> · opened 2014-10-13 · <span class="lbl">extension-modules</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (unsupported platform per PEP 11; core devs preferred not to add per-function guards for it. Meanwhile the WASI/Emscripten ports added many such guards (HAVE_GETPWUID/GETPWENT, HAVE_DUP, HAVE_UMASK, HAVE_KILL, HAVE_PIPE …; pwd module optional since 3.11, <a class="h" href="https://github.com/python/cpython/commit/ca9689f8dac">ca9689f8da</a> <a href="https://github.com/python/cpython/pull/31700">GH-31700</a>), so the remaining 2014 patch is stale)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac, Modules/posixmodule.c, Modules/pwdmodule.c
+</li>
+<li><span class="k">Platform</span> OS-other (Nintendo 3DS/Wii newlib)
+</li>
+<li><span class="k">Tested</span> code reading (pyconfig.h.in on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (unsupported platform)
+</li>
+<li><span class="k">Labels</span> +OS-unsupported
+</li>
+<li><span class="k">Suggested action</span> The 3DS is not a supported platform, and the WASI/Emscripten work since 3.11 has added guards for most of these functions. Suggest closing as not planned; a new targeted PR for a specific missing guard could still be considered.
+</li></ul></div></details><details class="t" id="gh-66298" data-s="#66298 use $hostpython when determining candidate interpreter for $python_for_build. type-feature build  build feature superseded (`./configure --with-build-python=path`, required for cross builds since 3.11; 992565f7f72, gh-29835, bpo-45881)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66298</span><span class="yr">2014</span><span class="ti">Use $HOSTPYTHON when determining candidate interpreter for $PYTHON_FOR_BUILD.</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> SUPERSEDED (<code>./configure --with-build-python=PATH</code>, required for cross builds since 3.11; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">GH-29835</a>, <a href="https://bugs.python.org/issue45881">bpo-45881</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66298">Open issue #66298</a> · opened 2014-07-29 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>SUPERSEDED (<code>./configure --with-build-python=PATH</code>, required for cross builds since 3.11; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">GH-29835</a>, <a href="https://bugs.python.org/issue45881">bpo-45881</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (<code>PYTHON_FOR_BUILD</code>)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac main lines 155-183)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (superseded)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since Python 3.11 cross builds take the build interpreter explicitly with <code>--with-build-python=...</code> (<a href="https://bugs.python.org/issue45881">bpo-45881</a>, <a href="https://github.com/python/cpython/pull/29835">GH-29835</a>), so a <code>$HOSTPYTHON</code> heuristic is no longer needed. Closing as not planned (superseded).
+</li></ul></div></details><details class="t" id="gh-62019" data-s="#62019 removes need for config_site external configuration type-feature build  build feature rejected (bpo discussion: maintainer doko explained the cache variables can be passed on the configure command line or environment, and per-test configure options are not wanted)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62019</span><span class="yr">2013</span><span class="ti">removes need for CONFIG_SITE external configuration</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> REJECTED (bpo discussion: maintainer doko explained the cache variables can be passed on the configure command line or environment, and per-test configure opti…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62019">Open issue #62019</a> · opened 2013-04-23 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>REJECTED (bpo discussion: maintainer doko explained the cache variables can be passed on the configure command line or environment, and per-test configure options are not wanted)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (<code>/dev/ptmx</code>, <code>/dev/ptc</code> checks)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac main: cross builds still require <code>ac_cv_file__dev_ptmx</code>/<code>ac_cv_file__dev_ptc</code>, but Android and iOS/tvOS/visionOS/watchOS now preset them to <code>no</code>, <a class="h" href="https://github.com/python/cpython/commit/bee7bb3310b">bee7bb3310</a>, <a class="h" href="https://github.com/python/cpython/issues/114099">gh-114099</a>, 3.13)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, rejected)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The values can be given as <code>./configure ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no ...</code> without a config.site file, and the reporter's Android case is now handled automatically by configure (3.13+). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-61564" data-s="#61564 enable-new-dtags only for gnu elf linker build  build build outdated (the `--enable-new-dtags` logic lived in distutils.unixccompiler, removed in 3.12; the only remaining use is `--with-openssl-rpath` in configure.ac, which only matters for non-elf gnu ld targets such as cygwin/mingw, not supported platforms)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61564</span><span class="yr">2013</span><span class="ti">enable-new-dtags only for GNU ELF linker</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (the <code>--enable-new-dtags</code> logic lived in distutils.unixccompiler, removed in 3.12; the only remaining use is <code>--with-openssl-rpath</code> in configure.ac, w…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61564">Open issue #61564</a> · opened 2013-03-05 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (the <code>--enable-new-dtags</code> logic lived in distutils.unixccompiler, removed in 3.12; the only remaining use is <code>--with-openssl-rpath</code> in configure.ac, which only matters for non-ELF GNU ld targets such as Cygwin/MinGW, not supported platforms)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (GNULD check); formerly distutils/unixccompiler.py
+</li>
+<li><span class="k">Platform</span> OS-cygwin
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main: <code>GNULD</code> only used for <code>rpath_arg="-Wl,--enable-new-dtags,-rpath="</code>)
+</li>
+<li><span class="k">Cause</span> configure.ac sets GNULD=yes for any GNU ld, without checking for ELF emulation; the comment still refers to distutils.unixccompiler
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (patch attachment unavailable; target platform unsupported)
+</li>
+<li><span class="k">Labels</span> +OS-cygwin; ok
+</li>
+<li><span class="k">Suggested action</span> The original consumer (distutils.unixccompiler) was removed in Python 3.12; configure now uses GNULD only for <code>--with-openssl-rpath</code>, which is irrelevant for ELF platforms and Cygwin is not a supported platform. Closing as not planned; the stale distutils comment in configure.ac could be updated in a cleanup.
+</li></ul></div></details><details class="t" id="gh-60646" data-s="#60646 path_max vs maxpathlen vs pathconf(..., _pc_path_max). build  build build outdated (the hp-ux build problem was fixed (bpo-15835, hp-ux block in include/osdefs.h); irix is not supported; generic code now consistently uses maxpathlen, which osdefs.h always defines)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60646</span><span class="yr">2012</span><span class="ti">PATH_MAX vs MAXPATHLEN vs pathconf(..., _PC_PATH_MAX).</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (the HP-UX build problem was fixed (<a href="https://bugs.python.org/issue15835">bpo-15835</a>, HP-UX block in Include/osdefs.h); IRIX is not supported; generic code now consistently uses MAXPATHLEN,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60646">Open issue #60646</a> · opened 2012-11-08 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (the HP-UX build problem was fixed (<a href="https://bugs.python.org/issue15835">bpo-15835</a>, HP-UX block in Include/osdefs.h); IRIX is not supported; generic code now consistently uses MAXPATHLEN, which osdefs.h always defines)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Include/osdefs.h (MAXPATHLEN)
+</li>
+<li><span class="k">Platform</span> OS-other (HP-UX, IRIX)
+</li>
+<li><span class="k">Tested</span> code reading of main: 50 MAXPATHLEN uses; the only raw PATH_MAX uses outside mimalloc are in AIX-only (Modules/_posixsubprocess.c) and Linux-only (Python/remote_debug.h) blocks where PATH_MAX is defined
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (nothing left to fix for supported platforms)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The HP-UX failure that motivated this was fixed long ago, IRIX is unsupported, and the core now uses <code>MAXPATHLEN</code> (always defined by <code>Include/osdefs.h</code>) except in platform-specific code. As proposed in the discussion, closing; a pathconf()/ENAMETOOLONG redesign would need a new, concrete issue.
+</li></ul></div></details><details class="t" id="gh-58532" data-s="#58532 do not rely on ac_run_ifelse tests in the configury build  build meta outdated (meta tracker from 2012; every remaining ac_run_ifelse in configure.ac now has a cross-compiling fallback — generated configure contains no &quot;cannot run test program while cross compiling&quot; error path — and cross builds for wasi/emscripten/android/ios are supported)" data-a="build" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58532</span><span class="yr">2012</span><span class="ti">Do not rely on AC_RUN_IFELSE tests in the configury</span><span class="bd"></span><span class="vd"><span class="ty">meta · build</span> OUTDATED (meta tracker from 2012; every remaining AC_RUN_IFELSE in configure.ac now has a cross-compiling fallback — generated configure contains no "cannot ru…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58532">Open issue #58532</a> · opened 2012-03-15 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (meta tracker from 2012; every remaining AC_RUN_IFELSE in configure.ac now has a cross-compiling fallback — generated configure contains no "cannot run test program while cross compiling" error path — and cross builds for WASI/Emscripten/Android/iOS are supported)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> build · configure.ac
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (23 AC_RUN_IFELSE in main's configure.ac, all with a cross default)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (changesets from 2012 for <a href="https://bugs.python.org/issue14324">bpo-14324</a> already applied)
+</li>
+<li><span class="k">Prototype</span> none (meta)
+</li>
+<li><span class="k">Labels</span> +type-feature (if kept)
+</li>
+<li><span class="k">Suggested action</span> The goal of this meta issue (configure must not fail in cross builds because of run tests) has been met: all run tests have cross-compile defaults or cache variables, and cross-compiling is routinely used for the mobile and WebAssembly targets. Suggest closing; specific wrong cross defaults can get their own issues.
+</li></ul></div></details><details class="t" id="gh-56627" data-s="#56627 python should inherit the library search path from the compiler for stdlib extensions type-bug build  build build outdated (setup.py was removed in 3.12; extension modules are now built by configure/make with flags found by autoconf/pkg-config checks that use the compiler&#x27;s own search path — 81dca70d704, gh-94474, v3.12.0a1)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56627</span><span class="yr">2011</span><span class="ti">python should inherit the library search path from the compiler for stdlib extensions</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> OUTDATED (setup.py was removed in 3.12; extension modules are now built by configure/make with flags found by autoconf/pkg-config checks that use the compiler'…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56627">Open issue #56627</a> · opened 2011-06-27 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>OUTDATED (setup.py was removed in 3.12; extension modules are now built by configure/make with flags found by autoconf/pkg-config checks that use the compiler's own search path — <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a href="https://github.com/python/cpython/pull/94474">GH-94474</a>, v3.12.0a1)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · setup.py (removed), configure.ac
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (no setup.py on main; no multiarch search-path hacks remain)
+</li>
+<li><span class="k">Cause</span> The request was about setup.py's hard-coded/Debian-multiarch library directory list.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (obsolete)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a href="https://github.com/python/cpython/pull/94474">GH-94474</a>) stdlib extensions are no longer built by setup.py; library and header discovery is done by configure through the compiler and pkg-config, so the compiler's default search path is used. Closing as not planned (outdated).
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

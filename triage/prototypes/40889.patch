@@ -1,0 +1,39 @@
+diff --git a/Lib/email/_parseaddr.py b/Lib/email/_parseaddr.py
+index 29718957a68..13cff81fdff 100644
+--- a/Lib/email/_parseaddr.py
++++ b/Lib/email/_parseaddr.py
+@@ -352,7 +352,7 @@ def getrouteaddr(self):
+             elif self.field[self.pos] == '@':
+                 self.pos += 1
+                 expectroute = True
+-            elif self.field[self.pos] == ':':
++            elif self.field[self.pos] in ',:':
+                 self.pos += 1
+             else:
+                 adlist = self.getaddrspec()
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..f909a3ac7e1 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -3199,6 +3199,21 @@ def test_parseaddr_empty(self):
+         self.assertEqual(utils.parseaddr('<>'), ('', ''))
+         self.assertEqual(utils.formataddr(utils.parseaddr('<>')), '')
+ 
++    def test_parseaddr_source_route(self):
++        # gh-40889: source routes with several hops.
++        for addr in ('"God" <@hop1.org:jeff@spec.org>',
++                     '"God" <@hop1.org,@hop2.net:jeff@spec.org>',
++                     '"God" <@hop1.org, @hop2.net : jeff@spec.org>'):
++            with self.subTest(addr=addr):
++                self.assertEqual(utils.parseaddr(addr),
++                                 ('God', 'jeff@spec.org'))
++                self.assertEqual(utils.parseaddr(addr, strict=False),
++                                 ('God', 'jeff@spec.org'))
++        self.assertEqual(
++            utils.getaddresses(['<@a.org,@b.org:x@y.org>, z@w.org'],
++                               strict=False),
++            [('', 'x@y.org'), ('', 'z@w.org')])
++
+     def test_parseaddr_multiple_domains(self):
+         self.assertEqual(
+             utils.parseaddr('a@b@c'),

@@ -1,0 +1,45 @@
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..32240b03227 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -890,6 +890,18 @@ def test_append_bom(self):
+             with self.open(filename, 'rb') as f:
+                 self.assertEqual(f.read(), 'aaaxxx'.encode(charset))
+ 
++    def test_non_seekable_bom(self):
++        # gh-80485: The BOM is written to a non-seekable stream
++        for charset in ('utf-8-sig', 'utf-16', 'utf-32'):
++            with self.subTest(charset=charset):
++                raw = self.BytesIO()
++                raw.seekable = lambda: False
++                f = self.TextIOWrapper(raw, encoding=charset)
++                f.write('aaa')
++                f.write('xxx')
++                f.flush()
++                self.assertEqual(raw.getvalue(), 'aaaxxx'.encode(charset))
++
+     def test_seek_bom(self):
+         # Same test, but when seeking manually
+         filename = os_helper.TESTFN
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..833bff7ad9f 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -1073,11 +1073,16 @@ _textiowrapper_set_encoder(textio *self, PyObject *codec_info,
+ static int
+ _textiowrapper_fix_encoder_state(textio *self)
+ {
+-    if (!self->seekable || !self->encoder) {
++    if (!self->encoder) {
+         return 0;
+     }
+ 
++    /* Like the codec's incremental encoder, write a BOM at the start of
++       a non-seekable stream. */
+     self->encoding_start_of_stream = 1;
++    if (!self->seekable) {
++        return 0;
++    }
+ 
+     PyObject *cookieObj = buffer_callmethod_noargs(self, &_Py_ID(tell));
+     if (cookieObj == NULL) {

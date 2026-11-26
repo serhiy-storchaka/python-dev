@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_wsgiref.py b/Lib/test/test_wsgiref.py
+index 56438522409..2b5c5c21007 100644
+--- a/Lib/test/test_wsgiref.py
++++ b/Lib/test/test_wsgiref.py
+@@ -779,6 +779,36 @@ def trivial_app4(e,s):
+             b'Content-Length: 12345\r\n'
+             b'\r\n')
+ 
++    def testEmptyBytesDoNotSendHeaders(self):
++        # gh-66089: headers must not be sent before the first
++        # non-empty bytestring, so start_response() can still replace them.
++        def app(e, s):
++            s('200 OK', [('Content-Type', 'text/plain')])
++            yield b''
++            try:
++                raise ValueError
++            except ValueError:
++                s('500 Error', [('Content-Type', 'text/plain')],
++                  sys.exc_info())
++            yield b'oops'
++
++        h = TestHandler()
++        h.run(app)
++        self.assertEqual(h.stdout.getvalue(),
++            b'Status: 500 Error\r\n'
++            b'Content-Type: text/plain\r\n'
++            b'\r\n'
++            b'oops')
++
++        def empty_app(e, s):
++            s('200 OK', [])
++            return [b'']
++
++        h = TestHandler()
++        h.run(empty_app)
++        self.assertEqual(h.stdout.getvalue(),
++            b'Status: 200 OK\r\nContent-Length: 0\r\n\r\n')
++
+     def testBasicErrorOutput(self):
+ 
+         def non_error_app(e,s):
+diff --git a/Lib/wsgiref/handlers.py b/Lib/wsgiref/handlers.py
+index b82862deea7..77ded1a2308 100644
+--- a/Lib/wsgiref/handlers.py
++++ b/Lib/wsgiref/handlers.py
+@@ -291,6 +291,10 @@ def write(self, data):
+             raise AssertionError("write() before start_response()")
+ 
+         elif not self.headers_sent:
++            if not data:
++                # PEP 3333: headers are only sent with the first
++                # non-empty bytestring
++                return
+             # Before the first output, send the stored headers
+             self.bytes_sent = len(data)    # make sure we know content-length
+             self.send_headers()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66089.Qe7Hn2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66089.Qe7Hn2.rst
+new file mode 100644
+index 00000000000..9db433bebd9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-66089.Qe7Hn2.rst
+@@ -0,0 +1 @@
++The :mod:`wsgiref` handlers no longer send the response headers when the application yields an empty bytestring.

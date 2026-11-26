@@ -1,0 +1,46 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..d8962287217 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -1153,7 +1153,7 @@ def return_ok_secure(self, cookie, request):
+         return True
+ 
+     def return_ok_expires(self, cookie, request):
+-        if cookie.is_expired(self._now):
++        if cookie.is_expired():
+             _debug("   cookie expired")
+             return False
+         return True
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..b6ddb7a05da 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -1501,6 +1501,21 @@ def test_parse_ns_headers(self):
+         # shouldn't add version if header is empty
+         self.assertEqual(parse_ns_headers([""]), [])
+ 
++    def test_return_ok_expires_current_time(self):
++        # gh-81427: return_ok() uses the current time to check expiry,
++        # and works with a policy not yet used by a CookieJar.
++        req = urllib.request.Request("http://www.example.com/")
++        expires = int(time.time()) + 3600
++        cookie = Cookie(0, "a", "b", None, False, "www.example.com", False,
++                        False, "/", False, False, expires, False, None, None,
++                        {})
++        policy = DefaultCookiePolicy()
++        self.assertTrue(policy.return_ok(cookie, req))
++        # The cookie has expired since the policy was last used by a jar.
++        policy._now = int(time.time()) - 3600
++        cookie.expires = int(time.time()) - 1
++        self.assertFalse(policy.return_ok(cookie, req))
++
+     def test_bad_cookie_header(self):
+ 
+         def cookiejar_from_cookie_headers(headers):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81427.Tp4kVn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81427.Tp4kVn.rst
+new file mode 100644
+index 00000000000..fdd433553c0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-81427.Tp4kVn.rst
+@@ -0,0 +1 @@
++:meth:`http.cookiejar.DefaultCookiePolicy.return_ok` now checks cookie expiry against the current time, and no longer raises :exc:`AttributeError` for a policy not yet used by a :class:`~http.cookiejar.CookieJar`.

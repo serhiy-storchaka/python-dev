@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_unittest/testmock/testsealable.py b/Lib/test/test_unittest/testmock/testsealable.py
+index 8bf98cfa562..aa93c659981 100644
+--- a/Lib/test/test_unittest/testmock/testsealable.py
++++ b/Lib/test/test_unittest/testmock/testsealable.py
+@@ -232,6 +232,32 @@ def ban(self): pass
+                 with self.assertRaises(AttributeError):
+                     foo.Baz.missing_method()
+ 
++    def test_seal_with_autospec_recursive_classes(self):
++        class Foo:
++            pass
++        class Bar:
++            foo = Foo
++            x = 1
++        Foo.bar = Bar
++
++        for spec_set in (True, False):
++            with self.subTest(spec_set=spec_set):
++                foo = mock.create_autospec(Foo, spec_set=spec_set)
++                mock.seal(foo)
++                deep = foo.bar.foo.bar
++                self.assertIsInstance(deep, mock.MagicMock)
++                self.assertTrue(deep._mock_sealed)
++                self.assertTrue(deep.x._mock_sealed)
++                self.assertIsInstance(deep.x, mock.NonCallableMagicMock)
++                with self.assertRaises(AttributeError):
++                    foo.bar.missing_attr
++                with self.assertRaises(AttributeError):
++                    deep.missing_attr
++                with self.assertRaises(AttributeError):
++                    deep.missing_attr = 1
++                with self.assertRaises(AttributeError):
++                    deep.x.missing_attr
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..fef16f7c8f4 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -731,6 +731,9 @@ def __getattr__(self, name):
+                         f'{target_name!r} as it has already been mocked out. '
+                         f'[target={self!r}, attr={result.spec!r}]')
+                 self._mock_children[name]  = result
++                if self._mock_sealed:
++                    # The child was not created when the parent was sealed.
++                    seal(result)
+ 
+         return result
+ 
+@@ -3173,14 +3176,16 @@ def seal(mock):
+     """
+     mock._mock_sealed = True
+     for attr in dir(mock):
++        if isinstance(mock._mock_children.get(attr), _SpecState):
++            # Autospecced child mocks are created lazily and will be
++            # sealed when created.
++            continue
+         try:
+             m = getattr(mock, attr)
+         except AttributeError:
+             continue
+         if not isinstance(m, NonCallableMock):
+             continue
+-        if isinstance(m._mock_children.get(attr), _SpecState):
+-            continue
+         if m._mock_new_parent is mock:
+             seal(m)
+ 

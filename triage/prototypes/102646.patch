@@ -1,0 +1,77 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..dd8a63603fe 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -1100,6 +1100,10 @@ def _process_class(cls, init, repr, eq, order, unsafe_hash, frozen,
+                 delattr(cls, f.name)
+             else:
+                 setattr(cls, f.name, f.default)
++                # If the default is a descriptor, its class access form
++                # provides the default value, as if it was assigned
++                # directly (gh-102646).
++                f.default = getattr(cls, f.name, MISSING)
+ 
+     # Do we have any Field members that don't also have annotations?
+     for name, value in cls.__dict__.items():
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..7879ca20ba4 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -4375,6 +4375,50 @@ class C:
+         with self.assertRaisesRegex(TypeError, 'missing 1 required positional argument'):
+             c = C()
+ 
++    def test_default_value_in_field(self):
++        # gh-102646: field(default=descriptor) behaves like
++        # a directly assigned descriptor.
++        class D:
++            def __get__(self, instance, owner):
++                if instance is None:
++                    return 100
++                return instance._x
++
++            def __set__(self, instance, value):
++                instance._x = int(value)
++
++        @dataclass
++        class C:
++            i: D = field(default=D(), repr=False)
++
++        self.assertIsInstance(C.__dict__['i'], D)
++        self.assertEqual(fields(C)[0].default, 100)
++        c = C()
++        self.assertEqual(c.i, 100)
++        c = C(5.5)
++        self.assertEqual(c.i, 5)
++        c.i = 2.5
++        self.assertEqual(c.i, 2)
++
++    def test_no_default_value_in_field(self):
++        class D:
++            def __get__(self, instance, owner):
++                if instance is None:
++                    raise AttributeError()
++                return instance._x
++
++            def __set__(self, instance, value):
++                instance._x = value
++
++        @dataclass
++        class C:
++            i: D = field(default=D())
++
++        self.assertIs(fields(C)[0].default, MISSING)
++        with self.assertRaisesRegex(TypeError, 'missing 1 required positional argument'):
++            C()
++        self.assertEqual(C(5).i, 5)
++
+ class TestStringAnnotations(unittest.TestCase):
+     def test_classvar(self):
+         # Some expressions recognized as ClassVar really aren't.  But
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-102646.dEsC01.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-102646.dEsC01.rst
+new file mode 100644
+index 00000000000..86a1c0298cd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-102646.dEsC01.rst
+@@ -0,0 +1 @@
++In :mod:`dataclasses`, a descriptor passed as ``field(default=...)`` now provides the default value through its ``__get__()`` method, as if it was assigned to the field directly.

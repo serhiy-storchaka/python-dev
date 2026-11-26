@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_traceback.py b/Lib/test/test_traceback.py
+index 40663e7d887..3e87beabfb9 100644
+--- a/Lib/test/test_traceback.py
++++ b/Lib/test/test_traceback.py
+@@ -3324,6 +3324,20 @@ def extract():
+             ])
+         self.assertEqual(len(result[0]), 4)
+ 
++    def test_exec_code_does_not_show_module_source(self):
++        # gh-122071: code compiled from a string with a non-existent
++        # filename and executed in the module namespace must not show
++        # lines of the module source.
++        linecache.clearcache()
++        filename = 'nonexistent-gh-122071'
++        code = compile('1/0', filename, 'exec')
++        try:
++            exec(code, globals())
++        except ZeroDivisionError as exc:
++            stack = traceback.extract_tb(exc.__traceback__)
++        self.assertEqual(stack[-1].filename, filename)
++        self.assertEqual(stack[-1].line, '')
++
+ 
+ class TestFrame(unittest.TestCase):
+ 
+diff --git a/Lib/traceback.py b/Lib/traceback.py
+index 3ecb1dd318f..7ffa4f79e11 100644
+--- a/Lib/traceback.py
++++ b/Lib/traceback.py
+@@ -478,6 +478,18 @@ def _get_code_position(code, instruction_index):
+ _RECURSIVE_CUTOFF = 3 # Also hardcoded in traceback.c.
+ 
+ 
++def _module_filename(module_globals):
++    if not isinstance(module_globals, dict):
++        return None
++    filename = module_globals.get('__file__')
++    if filename is None:
++        # __main__.__file__ is removed before an uncaught exception
++        # is printed, but the source file loader is kept.
++        loader = module_globals.get('__loader__')
++        filename = getattr(loader, 'path', None)
++    return filename
++
++
+ class StackSummary(list):
+     """A list of FrameSummary objects, representing a stack of frames."""
+ 
+@@ -531,7 +543,12 @@ def _extract_from_extended_frame_gen(klass, frame_gen, *, limit=None,
+             filename = co.co_filename
+             name = co.co_name
+             fnames.add(filename)
+-            linecache.lazycache(filename, f.f_globals)
++            f_globals = f.f_globals
++            # Code compiled from a string and executed in the module
++            # namespace (e.g. exec(compile(src, filename, 'exec'))) shares
++            # the module loader, which would return the module's source.
++            if _module_filename(f_globals) in (None, filename):
++                linecache.lazycache(filename, f_globals)
+             # Must defer line lookups until we have called checkcache.
+             if capture_locals:
+                 f_locals = f.f_locals
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122071.xTbLc1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122071.xTbLc1.rst
+new file mode 100644
+index 00000000000..347955028ac
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122071.xTbLc1.rst
+@@ -0,0 +1,2 @@
++Tracebacks no longer show lines of the module source for code compiled from
++a string with a non-existent file name and executed in the module namespace.

@@ -1,0 +1,122 @@
+diff --git a/Lib/test/test_free_threading/test_set.py b/Lib/test/test_free_threading/test_set.py
+index 639bc729fa3..ee7723ab74d 100644
+--- a/Lib/test/test_free_threading/test_set.py
++++ b/Lib/test/test_free_threading/test_set.py
+@@ -226,5 +226,35 @@ def test_exhausted_iterator_stays_exhausted(self):
+         self.assertEqual(list(it.__reduce__()[1][0]), [])
+ 
+ 
++
++@threading_helper.requires_working_threading()
++class TestSetCompare(unittest.TestCase):
++    def test_compare_mutate(self):
++        # gh-129519: comparison must not mix the sizes of an intermediate
++        # state with the contents of the final state.
++        base = set(range(200))
++        extra = set(range(200, 220))
++        target = base | {-1}  # never equal to base or base | extra
++        s = set(base)
++        done = Event()
++        results = []
++
++        def mutator():
++            while not done.is_set():
++                s.update(extra)
++                s.difference_update(extra)
++
++        def comparer():
++            try:
++                for _ in range(20000):
++                    if s == target or not (s != target) or s >= target:
++                        results.append(set(s))
++            finally:
++                done.set()
++
++        threading_helper.run_concurrently([mutator, comparer])
++        self.assertEqual(results, [])
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129519.Rq7vLm.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129519.Rq7vLm.rst
+new file mode 100644
+index 00000000000..662674dba89
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129519.Rq7vLm.rst
+@@ -0,0 +1 @@
++Fix :class:`set` comparisons in the :term:`free-threaded build` returning a wrong result when one of the sets is concurrently modified.
+diff --git a/Objects/setobject.c b/Objects/setobject.c
+index 6ba6e611d94..ea5a8a930cc 100644
+--- a/Objects/setobject.c
++++ b/Objects/setobject.c
+@@ -2523,15 +2523,11 @@ set_issuperset_impl(PySetObject *so, PyObject *other)
+ }
+ 
+ static PyObject *
+-set_richcompare(PyObject *self, PyObject *w, int op)
++set_richcompare_lock_held(PySetObject *v, PyObject *w, int op)
+ {
+-    PySetObject *v = _PySet_CAST(self);
+     PyObject *r1;
+     int r2;
+ 
+-    if(!PyAnySet_Check(w))
+-        Py_RETURN_NOTIMPLEMENTED;
+-
+     switch (op) {
+     case Py_EQ:
+         if (PySet_GET_SIZE(v) != PySet_GET_SIZE(w))
+@@ -2540,9 +2536,9 @@ set_richcompare(PyObject *self, PyObject *w, int op)
+         Py_hash_t w_hash = FT_ATOMIC_LOAD_SSIZE_RELAXED(((PySetObject *)w)->hash);
+         if (v_hash != -1 && w_hash != -1 && v_hash != w_hash)
+             Py_RETURN_FALSE;
+-        return set_issubset((PyObject*)v, w);
++        return set_issubset_impl(v, w);
+     case Py_NE:
+-        r1 = set_richcompare((PyObject*)v, w, Py_EQ);
++        r1 = set_richcompare_lock_held(v, w, Py_EQ);
+         if (r1 == NULL)
+             return NULL;
+         r2 = PyObject_IsTrue(r1);
+@@ -2551,21 +2547,37 @@ set_richcompare(PyObject *self, PyObject *w, int op)
+             return NULL;
+         return PyBool_FromLong(!r2);
+     case Py_LE:
+-        return set_issubset((PyObject*)v, w);
++        return set_issubset_impl(v, w);
+     case Py_GE:
+-        return set_issuperset((PyObject*)v, w);
++        return set_issuperset_impl(v, w);
+     case Py_LT:
+         if (PySet_GET_SIZE(v) >= PySet_GET_SIZE(w))
+             Py_RETURN_FALSE;
+-        return set_issubset((PyObject*)v, w);
++        return set_issubset_impl(v, w);
+     case Py_GT:
+         if (PySet_GET_SIZE(v) <= PySet_GET_SIZE(w))
+             Py_RETURN_FALSE;
+-        return set_issuperset((PyObject*)v, w);
++        return set_issuperset_impl(v, w);
+     }
+     Py_RETURN_NOTIMPLEMENTED;
+ }
+ 
++static PyObject *
++set_richcompare(PyObject *self, PyObject *w, int op)
++{
++    PyObject *res;
++
++    if (!PyAnySet_Check(w)) {
++        Py_RETURN_NOTIMPLEMENTED;
++    }
++    /* Lock both sets, so that the size checks and the subset test
++       observe the same state. */
++    Py_BEGIN_CRITICAL_SECTION2(self, w);
++    res = set_richcompare_lock_held(_PySet_CAST(self), w, op);
++    Py_END_CRITICAL_SECTION2();
++    return res;
++}
++
+ /*[clinic input]
+ @critical_section
+ set.add

@@ -1,0 +1,49 @@
+diff --git a/Lib/test/test_asyncio/test_streams.py b/Lib/test/test_asyncio/test_streams.py
+index 0b5de55fbca..482be78723c 100644
+--- a/Lib/test/test_asyncio/test_streams.py
++++ b/Lib/test/test_asyncio/test_streams.py
+@@ -1,7 +1,6 @@
+ """Tests for streams.py."""
+ 
+ import gc
+-import queue
+ import pickle
+ import socket
+ import threading
+@@ -1024,13 +1023,19 @@ def test_drain_raises(self):
+ 
+         messages = []
+         self.loop.set_exception_handler(lambda loop, ctx: messages.append(ctx))
+-        q = queue.Queue()
++
++        # Create the listening socket in the main thread, so that a failure
++        # is reported instead of blocking forever.  Use the address family
++        # of "localhost" to support IPv6-only hosts.
++        family = socket.getaddrinfo(socket_helper.HOST, 0,
++                                    type=socket.SOCK_STREAM)[0][0]
++        sock = socket.create_server((socket_helper.HOST, 0), family=family)
++        self.addCleanup(sock.close)
++        addr = sock.getsockname()[:2]
+ 
+         def server():
+             # Runs in a separate thread.
+-            with socket.create_server(('localhost', 0)) as sock:
+-                addr = sock.getsockname()
+-                q.put(addr)
++            with sock:
+                 clt, _ = sock.accept()
+                 clt.close()
+ 
+@@ -1041,11 +1046,10 @@ async def client(host, port):
+                 writer.write(b"foo\n")
+                 await writer.drain()
+ 
+-        # Start the server thread and wait for it to be listening.
++        # Start the server thread.
+         thread = threading.Thread(target=server)
+         thread.daemon = True
+         thread.start()
+-        addr = q.get()
+ 
+         # Should not be stuck in an infinite loop.
+         with self.assertRaises((ConnectionResetError, ConnectionAbortedError,

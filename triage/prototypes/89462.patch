@@ -1,0 +1,57 @@
+diff --git a/Lib/smtplib.py b/Lib/smtplib.py
+index 4cfc2338d99..303915e1a39 100644
+--- a/Lib/smtplib.py
++++ b/Lib/smtplib.py
+@@ -981,7 +981,10 @@ def send_message(self, msg, from_addr=None, to_addrs=None,
+                     bytesmsg, policy=msg.policy.clone(utf8=True))
+                 mail_options = (*mail_options, 'SMTPUTF8', 'BODY=8BITMIME')
+             else:
+-                g = email.generator.BytesGenerator(bytesmsg)
++                # BytesGenerator mangles From_ lines by default when no policy
++                # is given; honour the message's policy instead.
++                g = email.generator.BytesGenerator(
++                    bytesmsg, mangle_from_=msg.policy.mangle_from_)
+             g.flatten(msg_copy, linesep='\r\n')
+             flatmsg = bytesmsg.getvalue()
+         return self.sendmail(from_addr, to_addrs, flatmsg, mail_options,
+diff --git a/Lib/test/test_smtplib.py b/Lib/test/test_smtplib.py
+index b8aac8c2020..08bec4c447f 100644
+--- a/Lib/test/test_smtplib.py
++++ b/Lib/test/test_smtplib.py
+@@ -1,5 +1,6 @@
+ import base64
+ import email.mime.text
++import email.policy
+ from email.message import EmailMessage
+ from email.base64mime import body_encode as encode_base64
+ import email.utils
+@@ -1536,6 +1537,22 @@ def test_send_message_uses_smtputf8_if_addrs_non_ascii(self):
+         self.assertIn('SMTPUTF8', self.serv.last_mail_options)
+         self.assertEqual(self.serv.last_rcpt_options, [])
+ 
++    def test_send_message_respects_policy_mangle_from(self):
++        # gh-89462: From_ lines should only be mangled if the message's
++        # policy says so.
++        for policy, expected in ((email.policy.default, b'\nFrom here'),
++                                 (email.policy.compat32, b'\n>From here')):
++            with self.subTest(policy=policy):
++                msg = email.message_from_string(
++                    'From: a@example.com\nTo: b@example.com\n\n'
++                    'Body\nFrom here\n', policy=policy)
++                smtp = smtplib.SMTP(
++                    HOST, self.port, local_hostname='localhost',
++                    timeout=support.LOOPBACK_TIMEOUT)
++                self.addCleanup(smtp.close)
++                self.assertEqual(smtp.send_message(msg), {})
++                self.assertIn(expected, self.serv.last_message)
++
+ 
+ EXPECTED_RESPONSE = encode_base64(b'\0psu\0doesnotexist', eol='')
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89462.Sm7pFr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89462.Sm7pFr.rst
+new file mode 100644
+index 00000000000..2237eefe1a1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89462.Sm7pFr.rst
+@@ -0,0 +1 @@
++:meth:`smtplib.SMTP.send_message` no longer mangles ``From`` lines in the body when the message policy has :attr:`~email.policy.Policy.mangle_from_` set to false.

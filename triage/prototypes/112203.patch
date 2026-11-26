@@ -1,0 +1,47 @@
+diff --git a/Lib/codecs.py b/Lib/codecs.py
+index b789009ace5..4e0d6f5bbf5 100644
+--- a/Lib/codecs.py
++++ b/Lib/codecs.py
+@@ -822,6 +822,10 @@ def read(self, size=-1):
+         data, bytesencoded = self.encode(data, self.errors)
+         return data
+ 
++    def read1(self, size=-1):
++
++        return self.read(size)
++
+     def readline(self, size=None):
+ 
+         if size is None:
+diff --git a/Lib/test/test_codecs.py b/Lib/test/test_codecs.py
+index 4492e4d8741..02d5e368e79 100644
+--- a/Lib/test/test_codecs.py
++++ b/Lib/test/test_codecs.py
+@@ -4052,6 +4052,19 @@ def test_write(self):
+         sr.write(text.encode('latin1'))
+         self.assertEqual(bio.getvalue(), text.encode('utf-8'))
+ 
++    def test_read1(self):
++        # gh-112203: read1() must return recoded data, not the raw bytes
++        # of the underlying stream.
++        data = 'àñé\n' * 10
++        def make():
++            bio = io.BytesIO(data.encode('latin1'))
++            return codecs.EncodedFile(bio, 'utf-8', 'latin1')
++        self.assertEqual(make().read1(), data.encode('utf-8'))
++        self.assertEqual(make().read1(4), data[:4].encode('utf-8'))
++        with io.TextIOWrapper(make(), encoding='utf-8') as f:
++            self.assertEqual(f.read(5), data[:5])
++            self.assertEqual(f.read(), data[5:])
++
+     def test_seeking_read(self):
+         bio = io.BytesIO('line1\nline2\nline3\n'.encode('utf-16-le'))
+         sr = codecs.EncodedFile(bio, 'utf-8', 'utf-16-le')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-112203.Rc0dR1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-112203.Rc0dR1.rst
+new file mode 100644
+index 00000000000..c511f4821b0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-112203.Rc0dR1.rst
+@@ -0,0 +1,2 @@
++:meth:`!codecs.StreamRecoder.read1` now returns recoded data instead of the
++raw data of the underlying stream.

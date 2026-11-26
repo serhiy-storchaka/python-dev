@@ -1,0 +1,57 @@
+diff --git a/Lib/_pyrepl/readline.py b/Lib/_pyrepl/readline.py
+index fbc0f5926ea..34c2cdb1e05 100644
+--- a/Lib/_pyrepl/readline.py
++++ b/Lib/_pyrepl/readline.py
+@@ -223,7 +223,7 @@ def _get_this_line_indent(buffer: list[str], pos: int) -> int:
+     while pos > 0 and buffer[pos - 1] in " \t":
+         indent += 1
+         pos -= 1
+-    if pos > 0 and buffer[pos - 1] == "\n":
++    if pos == 0 or buffer[pos - 1] == "\n":
+         return indent
+     return 0
+ 
+@@ -331,6 +331,9 @@ def do(self) -> None:
+             if b[r.pos - 1] != "\n":
+                 indent = _get_this_line_indent(b, r.pos)
+                 if indent > 0:
++                    # Without a less indented previous line, delete back
++                    # to the previous multiple of 4 (as inserted by Tab).
++                    repeat = (indent - 1) % 4 + 1
+                     ls = r.pos - indent
+                     while ls > 0:
+                         ls, pi = _get_previous_line_indent(b, ls - 1)
+diff --git a/Lib/test/test_pyrepl/test_pyrepl.py b/Lib/test/test_pyrepl/test_pyrepl.py
+index c11c759f559..db93ccff568 100644
+--- a/Lib/test/test_pyrepl/test_pyrepl.py
++++ b/Lib/test/test_pyrepl/test_pyrepl.py
+@@ -528,6 +528,21 @@ def test_auto_indent_continuation(self):
+         output = multiline_input(reader)
+         self.assertEqual(output, output_code)
+ 
++    def test_backspace_dedent_first_line(self):
++        # gh-125923: backspace deletes the indentation inserted by Tab
++        # on the first line.
++        events = itertools.chain(
++            [
++                Event(evt="key", data="\t", raw=bytearray(b"\t")),
++                Event(evt="key", data="\t", raw=bytearray(b"\t")),
++                Event(evt="key", data="backspace", raw=bytearray(b"\x7f")),
++            ],
++            code_to_events("x = 1\n"),
++        )
++        reader = self.prepare_reader(events)
++        output = multiline_input(reader)
++        self.assertEqual(output, "    x = 1")
++
+     def test_auto_indent_prev_block(self):
+         # auto indenting according to indentation in different block
+         # fmt: off
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-125923.Bk4dTn.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-125923.Bk4dTn.rst
+new file mode 100644
+index 00000000000..2429eacc44f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-30-00.gh-issue-125923.Bk4dTn.rst
+@@ -0,0 +1,2 @@
++In the new :term:`REPL`, :kbd:`Backspace` now deletes the whole indentation
++level inserted by :kbd:`Tab` on the first line of input.

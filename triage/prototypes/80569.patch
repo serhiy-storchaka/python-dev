@@ -1,0 +1,62 @@
+diff --git a/Lib/pdb.py b/Lib/pdb.py
+index 13f629ae818..e009c97618d 100644
+--- a/Lib/pdb.py
++++ b/Lib/pdb.py
+@@ -2184,6 +2184,11 @@ def do_debug(self, arg):
+         if not arg:
+             self._print_invalid_arg(arg)
+             return
++        # Tracing is not active in post-mortem debugging.
++        if self.monitoring_tracer:
++            tracing = self.monitoring_tracer._enabled
++        else:
++            tracing = sys.gettrace() is not None
+         self.stop_trace()
+         globals = self.curframe.f_globals
+         locals = self.curframe.f_locals
+@@ -2195,7 +2200,8 @@ def do_debug(self, arg):
+         except Exception:
+             self._error_exc()
+         self.message("LEAVING RECURSIVE DEBUGGER")
+-        self.start_trace()
++        if tracing:
++            self.start_trace()
+         self.lastcmd = p.lastcmd
+ 
+     complete_debug = _complete_expression
+diff --git a/Lib/test/test_pdb.py b/Lib/test/test_pdb.py
+index bc9591d05de..d58c287af15 100644
+--- a/Lib/test/test_pdb.py
++++ b/Lib/test/test_pdb.py
+@@ -4544,6 +4544,24 @@ def foo():
+         stdout, stderr = self.run_pdb_script(script, commands)
+         self.assertIn("Restarting", stdout)
+ 
++    def test_debug_in_post_mortem(self):
++        script = textwrap.dedent("""
++            import pdb
++            try:
++                1/0
++            except ZeroDivisionError:
++                pdb.post_mortem()
++            print("END")
++        """)
++        commands = 'debug print(1)\ncontinue\ncontinue\n'
++        proc = subprocess.run(
++            [sys.executable, '-c', script], input=commands,
++            capture_output=True, text=True,
++            env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
++        self.assertEqual(proc.returncode, 0, proc.stderr)
++        self.assertNotIn('postcmd', proc.stdout)
++        self.assertIn('LEAVING RECURSIVE DEBUGGER\n(Pdb) END', proc.stdout)
++
+     def test_relative_imports(self):
+         self.module_name = 't_main'
+         os_helper.rmtree(self.module_name)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-80569.pdbDbg1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-80569.pdbDbg1.rst
+new file mode 100644
+index 00000000000..b8d6a340f2f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-80569.pdbDbg1.rst
+@@ -0,0 +1 @@
++The ``debug`` command of :mod:`pdb` no longer enables tracing when used in post-mortem debugging.

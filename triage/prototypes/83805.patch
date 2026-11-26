@@ -1,0 +1,87 @@
+diff --git a/Lib/test/test_trace.py b/Lib/test/test_trace.py
+index 241e841d732..3567e89f365 100644
+--- a/Lib/test/test_trace.py
++++ b/Lib/test/test_trace.py
+@@ -1,7 +1,7 @@
+ import os
+ from pickle import dump, load
+ import sys
+-from test.support import captured_stdout, requires_resource
++from test.support import captured_stdout, os_helper, requires_resource
+ from test.support.os_helper import (TESTFN, rmtree, unlink)
+ from test.support.script_helper import assert_python_ok, assert_python_failure
+ import textwrap
+@@ -501,6 +501,28 @@ def test_cover_files_written_with_highlight(self):
+ 
+ class TestCommandLine(unittest.TestCase):
+ 
++    def test_parse_ignore_dir(self):
++        prefix = os.path.join(os.sep, 'usr', 'lib', 'python')
++        exec_prefix = os.path.join(os.sep, 'usr', 'lib64', 'python')
++        parse = lambda s: trace._parse_ignore_dir(s, prefix, exec_prefix)
++        self.assertEqual(parse('$prefix'), prefix)
++        self.assertEqual(parse('$exec_prefix'), exec_prefix)
++        self.assertEqual(parse(os.path.join('$prefix', 'foo')),
++                         os.path.join(prefix, 'foo'))
++        self.assertEqual(parse(os.path.join('$exec_prefix', 'foo')),
++                         os.path.join(exec_prefix, 'foo'))
++        for s in ('$prefixvar', os.path.join('$prefixvar', 'foo'),
++                  os.path.join('not', 'a', '$prefix'),
++                  '$exec_prefixvar'):
++            with self.subTest(s=s), os_helper.EnvironmentVarGuard() as env:
++                env.unset('prefix')
++                env.unset('prefixvar')
++                env.unset('exec_prefixvar')
++                self.assertEqual(parse(s), os.path.normpath(s))
++        with os_helper.EnvironmentVarGuard() as env:
++            env['prefix'] = 'spam'
++            self.assertEqual(parse('$prefix'), prefix)
++
+     def test_failures(self):
+         _errors = (
+             (b'progname is missing: required with the main options', '-l', '-T'),
+diff --git a/Lib/trace.py b/Lib/trace.py
+index 66471f45e1c..0d325164c4e 100644
+--- a/Lib/trace.py
++++ b/Lib/trace.py
+@@ -604,6 +604,17 @@ def results(self):
+                                calledfuncs=self._calledfuncs,
+                                callers=self._callers)
+ 
++def _parse_ignore_dir(s, prefix, exec_prefix):
++    # Replace $prefix and $exec_prefix only if they are the first
++    # path component.
++    for name, value in (('$prefix', prefix), ('$exec_prefix', exec_prefix)):
++        if s.startswith(name):
++            rest = s[len(name):]
++            if not rest or rest[0] in (os.sep, os.altsep):
++                return os.path.normpath(value + rest)
++    s = os.path.expanduser(os.path.expandvars(s))
++    return os.path.normpath(s)
++
+ def main():
+     import argparse
+ 
+@@ -679,14 +690,9 @@ def main():
+         _prefix = sysconfig.get_path("stdlib")
+         _exec_prefix = sysconfig.get_path("platstdlib")
+ 
+-    def parse_ignore_dir(s):
+-        s = os.path.expanduser(os.path.expandvars(s))
+-        s = s.replace('$prefix', _prefix).replace('$exec_prefix', _exec_prefix)
+-        return os.path.normpath(s)
+-
+     opts.ignore_module = [mod.strip()
+                           for i in opts.ignore_module for mod in i.split(',')]
+-    opts.ignore_dir = [parse_ignore_dir(s)
++    opts.ignore_dir = [_parse_ignore_dir(s, _prefix, _exec_prefix)
+                        for i in opts.ignore_dir for s in i.split(os.pathsep)]
+ 
+     if opts.report:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-83805.tR4cE1.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-83805.tR4cE1.rst
+new file mode 100644
+index 00000000000..d9a6f9a4293
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-83805.tR4cE1.rst
+@@ -0,0 +1 @@
++The :mod:`trace` command-line option :option:`!--ignore-dir` now only replaces ``$prefix`` and ``$exec_prefix`` at the start of a path.

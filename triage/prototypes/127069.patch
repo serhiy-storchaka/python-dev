@@ -1,0 +1,113 @@
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..db9f91fb109 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -27,6 +27,7 @@
+ import string
+ import struct
+ import sys
++import sysconfig
+ import tempfile
+ import threading
+ import time
+@@ -2665,6 +2666,17 @@ def testBind(self):
+                 raise
+ 
+ 
++@unittest.skipUnless(sysconfig.get_config_var('HAVE_LINUX_RDS_H'),
++                     'requires <linux/rds.h>')
++class RDSConstantsTest(unittest.TestCase):
++
++    def testRDSConstants(self):
++        # gh-127069: the constants from <linux/rds.h> are exported.
++        self.assertEqual(socket.RDS_CMSG_RDMA_ARGS, 1)
++        self.assertEqual(socket.RDS_CMSG_CONG_UPDATE, 5)
++        self.assertNotHasAttr(socket, 'RDS_CMSG_RDMA_UPDATE')
++
++
+ @unittest.skipUnless(HAVE_SOCKET_RDS, 'RDS sockets required for this test.')
+ class BasicRDSTest(unittest.TestCase):
+ 
+diff --git a/Modules/socketmodule.c b/Modules/socketmodule.c
+index 7a76882e163..a8ab6a0de0a 100644
+--- a/Modules/socketmodule.c
++++ b/Modules/socketmodule.c
+@@ -9184,8 +9184,8 @@ socket_exec(PyObject *m)
+ #ifdef RDS_CMSG_RDMA_STATUS
+     ADD_INT_MACRO(m, RDS_CMSG_RDMA_STATUS);
+ #endif
+-#ifdef RDS_CMSG_RDMA_UPDATE
+-    ADD_INT_MACRO(m, RDS_CMSG_RDMA_UPDATE);
++#ifdef RDS_CMSG_CONG_UPDATE
++    ADD_INT_MACRO(m, RDS_CMSG_CONG_UPDATE);
+ #endif
+ #ifdef RDS_RDMA_READWRITE
+     ADD_INT_MACRO(m, RDS_RDMA_READWRITE);
+diff --git a/Modules/socketmodule.h b/Modules/socketmodule.h
+index ac770889ae8..664ec06f9bd 100644
+--- a/Modules/socketmodule.h
++++ b/Modules/socketmodule.h
+@@ -148,6 +148,10 @@ typedef int socklen_t;
+ # include <linux/tipc.h>
+ #endif
+ 
++#ifdef HAVE_LINUX_RDS_H
++# include <linux/rds.h>
++#endif
++
+ #ifdef HAVE_LINUX_CAN_H
+ # include <linux/can.h>
+ #elif defined(HAVE_NETCAN_CAN_H)
+diff --git a/configure b/configure
+index da44380d27a..9f0b36b3d02 100755
+--- a/configure
++++ b/configure
+@@ -12323,6 +12323,12 @@ if test "x$ac_cv_header_linux_random_h" = xyes
+ then :
+   printf "%s\n" "#define HAVE_LINUX_RANDOM_H 1" >>confdefs.h
+ 
++fi
++ac_fn_c_check_header_compile "$LINENO" "linux/rds.h" "ac_cv_header_linux_rds_h" "$ac_includes_default"
++if test "x$ac_cv_header_linux_rds_h" = xyes
++then :
++  printf "%s\n" "#define HAVE_LINUX_RDS_H 1" >>confdefs.h
++
+ fi
+ ac_fn_c_check_header_compile "$LINENO" "linux/sched.h" "ac_cv_header_linux_sched_h" "$ac_includes_default"
+ if test "x$ac_cv_header_linux_sched_h" = xyes
+diff --git a/configure.ac b/configure.ac
+index c73f8f2fd28..976e577a3c7 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -3408,7 +3408,7 @@ AC_DEFINE([STDC_HEADERS], [1],
+ AC_CHECK_HEADERS([ \
+   alloca.h asm/types.h bluetooth.h conio.h direct.h dlfcn.h endian.h errno.h fcntl.h grp.h \
+   io.h langinfo.h libintl.h libutil.h linux/auxvec.h sys/auxv.h linux/fs.h linux/limits.h linux/memfd.h \
+-  linux/netfilter_ipv4.h linux/random.h linux/sched.h \
++  linux/netfilter_ipv4.h linux/random.h linux/rds.h linux/sched.h \
+   linux/tipc.h linux/wait.h netdb.h net/ethernet.h netinet/in.h netpacket/packet.h \
+   poll.h process.h pthread.h pthread_np.h pty.h \
+   sched.h setjmp.h signal.h spawn.h sys/bsdtty.h sys/devpoll.h \
+diff --git a/pyconfig.h.in b/pyconfig.h.in
+index 1d4f445a8b1..3785cae0c57 100644
+--- a/pyconfig.h.in
++++ b/pyconfig.h.in
+@@ -759,6 +759,9 @@
+ /* Define to 1 if you have the <linux/random.h> header file. */
+ #undef HAVE_LINUX_RANDOM_H
+ 
++/* Define to 1 if you have the <linux/rds.h> header file. */
++#undef HAVE_LINUX_RDS_H
++
+ /* Define to 1 if you have the <linux/sched.h> header file. */
+ #undef HAVE_LINUX_SCHED_H
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-127069.rdsCon.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-127069.rdsCon.rst
+new file mode 100644
+index 00000000000..15332f463ce
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-127069.rdsCon.rst
+@@ -0,0 +1,3 @@
++The ``RDS_*`` constants of the :mod:`socket` module are now actually defined
++on Linux. Replace the nonexistent ``RDS_CMSG_RDMA_UPDATE`` constant with
++``RDS_CMSG_CONG_UPDATE``.

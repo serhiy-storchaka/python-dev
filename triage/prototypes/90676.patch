@@ -1,0 +1,75 @@
+diff --git a/Lib/http/server.py b/Lib/http/server.py
+index 2fdfc78725e..eb0d3ddce49 100644
+--- a/Lib/http/server.py
++++ b/Lib/http/server.py
+@@ -156,7 +156,18 @@ def server_activate(self):
+         """Wrap the socket in SSLSocket."""
+         super().server_activate()
+         context = self._create_context()
+-        self.socket = context.wrap_socket(self.socket, server_side=True)
++        # Postpone the handshake to finish_request(), so that a client
++        # which does not complete it does not block accept().
++        self.socket = context.wrap_socket(self.socket, server_side=True,
++                                          do_handshake_on_connect=False)
++
++    def finish_request(self, request, client_address):
++        try:
++            request.do_handshake()
++        except OSError:
++            # Ignore handshake failures, as accept() failures are ignored.
++            return
++        super().finish_request(request, client_address)
+ 
+     def _create_context(self):
+         """Create a secure SSL context."""
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..edde0581776 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -5,6 +5,7 @@
+ """
+ 
+ from http.server import BaseHTTPRequestHandler, HTTPServer, HTTPSServer, \
++     ThreadingHTTPSServer, \
+      SimpleHTTPRequestHandler
+ from http import server, HTTPStatus
+ 
+@@ -436,6 +437,30 @@ def request(self, uri, method='GET', body=None, headers={}):
+         self.connection.request(method, uri, body, headers)
+         return self.connection.getresponse()
+ 
++    def test_idle_client_does_not_block_server(self):
++        # gh-90676: the TLS handshake must not be performed in accept().
++        server = ThreadingHTTPSServer(('localhost', 0), DummyRequestHandler,
++                                      certfile=self.CERTFILE)
++        thread = threading.Thread(target=server.serve_forever, args=(0.05,))
++        thread.start()
++        host, port = server.server_address[:2]
++        try:
++            # A client that connects but never starts the TLS handshake.
++            with socket.create_connection((host, port)):
++                context = ssl._create_unverified_context()
++                conn = http.client.HTTPSConnection(
++                    host, port, context=context,
++                    timeout=support.SHORT_TIMEOUT)
++                try:
++                    conn.request('GET', '/')
++                    self.assertEqual(conn.getresponse().status, HTTPStatus.OK)
++                finally:
++                    conn.close()
++        finally:
++            server.shutdown()
++            thread.join()
++            server.server_close()
++
+     def test_valid_certdata(self):
+         valid_certdata= [
+             (self.CERTFILE, None, None),
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-09-10-00.gh-issue-90676.hTt5Ak.rst b/Misc/NEWS.d/next/Library/2026-11-26-09-10-00.gh-issue-90676.hTt5Ak.rst
+new file mode 100644
+index 00000000000..3df8b798652
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-09-10-00.gh-issue-90676.hTt5Ak.rst
+@@ -0,0 +1,2 @@
++Fix :class:`http.server.HTTPSServer`: a client which does not complete the
++TLS handshake no longer blocks accepting other connections.

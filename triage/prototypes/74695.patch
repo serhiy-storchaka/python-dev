@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_ctypes/test_byteswap.py b/Lib/test/test_ctypes/test_byteswap.py
+index 1351b3e6bd2..bad6224b829 100644
+--- a/Lib/test/test_ctypes/test_byteswap.py
++++ b/Lib/test/test_ctypes/test_byteswap.py
+@@ -218,6 +218,22 @@ def test_endian_other(self):
+         self.assertIs(c_char.__ctype_le__, c_char)
+         self.assertIs(c_char.__ctype_be__, c_char)
+ 
++    @unittest.skipUnless(sizeof(ctypes.c_bool) == 1, 'requires 1-byte bool')
++    def test_endian_bool(self):
++        # gh-74695
++        for base in BigEndianStructure, LittleEndianStructure:
++            with self.subTest(base=base):
++                class S(base):
++                    _fields_ = [("a", c_uint32), ("b", ctypes.c_bool)]
++                s = S()
++                s.b = 256
++                self.assertIs(s.b, True)
++                self.assertEqual(bytes(s)[4:5], b'\x01')
++                s.b = []
++                self.assertIs(s.b, False)
++        for t in ctypes.c_bool.__ctype_be__, ctypes.c_bool.__ctype_le__:
++            self.assertIs(t(2).value, True)
++
+     def test_struct_fields_unsupported_byte_order(self):
+ 
+         fields = [
+diff --git a/Modules/_ctypes/cfield.c b/Modules/_ctypes/cfield.c
+index 193c60a1afe..98e052cdb49 100644
+--- a/Modules/_ctypes/cfield.c
++++ b/Modules/_ctypes/cfield.c
+@@ -1715,6 +1715,15 @@ for base_code, base_c_type in [
+     formattable.fmt_bool.code = "?";
+     formattable.fmt_bool.setfunc = bool_set;
+     formattable.fmt_bool.getfunc = bool_get;
++    if (sizeof(bool) == 1) {
++        /* gh-74695: byte order does not matter for a single byte. */
++        formattable.fmt_bool.setfunc_swapped = bool_set;
++        formattable.fmt_bool.getfunc_swapped = bool_get;
++    }
++    else {
++        formattable.fmt_bool.setfunc_swapped = NULL;
++        formattable.fmt_bool.getfunc_swapped = NULL;
++    }
+ 
+ /*[python input]
+ all_chars = "cbBhHiIlLdfuzZqQPXOv?g"

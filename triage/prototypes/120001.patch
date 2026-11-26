@@ -1,0 +1,98 @@
+diff --git a/Lib/selectors.py b/Lib/selectors.py
+index b8e5f6a4f77..545f345e03c 100644
+--- a/Lib/selectors.py
++++ b/Lib/selectors.py
+@@ -310,10 +310,7 @@ def _select(self, r, w, _, timeout=None):
+     def select(self, timeout=None):
+         timeout = None if timeout is None else max(timeout, 0)
+         ready = []
+-        try:
+-            r, w, _ = self._select(self._readers, self._writers, [], timeout)
+-        except InterruptedError:
+-            return ready
++        r, w, _ = self._select(self._readers, self._writers, [], timeout)
+         r = frozenset(r)
+         w = frozenset(w)
+         rw = r | w
+@@ -394,10 +391,7 @@ def select(self, timeout=None):
+             # zero to wait *at least* timeout seconds.
+             timeout = math.ceil(timeout * 1e3)
+         ready = []
+-        try:
+-            fd_event_list = self._selector.poll(timeout)
+-        except InterruptedError:
+-            return ready
++        fd_event_list = self._selector.poll(timeout)
+ 
+         fd_to_key_get = self._fd_to_key.get
+         for fd, event in fd_event_list:
+@@ -448,10 +442,7 @@ def select(self, timeout=None):
+             max_ev = len(self._fd_to_key) or 1
+ 
+             ready = []
+-            try:
+-                fd_event_list = self._selector.poll(timeout, max_ev)
+-            except InterruptedError:
+-                return ready
++            fd_event_list = self._selector.poll(timeout, max_ev)
+ 
+             fd_to_key = self._fd_to_key
+             for fd, event in fd_event_list:
+@@ -544,10 +535,7 @@ def select(self, timeout=None):
+             # (using max). See https://bugs.python.org/issue29255
+             max_ev = self._max_events or 1
+             ready = []
+-            try:
+-                kev_list = self._selector.control(None, max_ev, timeout)
+-            except InterruptedError:
+-                return ready
++            kev_list = self._selector.control(None, max_ev, timeout)
+ 
+             fd_to_key_get = self._fd_to_key.get
+             for kev in kev_list:
+diff --git a/Lib/test/test_selectors.py b/Lib/test/test_selectors.py
+index 643775597c5..25c2277da3b 100644
+--- a/Lib/test/test_selectors.py
++++ b/Lib/test/test_selectors.py
+@@ -453,6 +453,33 @@ def handler(*args):
+         finally:
+             signal.alarm(0)
+ 
++    @unittest.skipUnless(hasattr(signal, "alarm"),
++                         "signal.alarm() required for this test")
++    def test_select_interrupt_exc_interruptederror(self):
++        # gh-120001: InterruptedError raised by the signal handler must be
++        # propagated, not treated as a timeout.
++        s = self.SELECTOR()
++        self.addCleanup(s.close)
++
++        rd, wr = self.make_socketpair()
++
++        def handler(*args):
++            raise InterruptedError
++
++        orig_alrm_handler = signal.signal(signal.SIGALRM, handler)
++        self.addCleanup(signal.signal, signal.SIGALRM, orig_alrm_handler)
++
++        try:
++            signal.alarm(1)
++
++            s.register(rd, selectors.EVENT_READ)
++            t = time()
++            with self.assertRaises(InterruptedError):
++                s.select(30)
++            self.assertLess(time() - t, 5.0)
++        finally:
++            signal.alarm(0)
++
+     @unittest.skipUnless(hasattr(signal, "alarm"),
+                          "signal.alarm() required for this test")
+     def test_select_interrupt_noraise(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-120001.Sel3ct.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-120001.Sel3ct.rst
+new file mode 100644
+index 00000000000..54668be19a1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-120001.Sel3ct.rst
+@@ -0,0 +1,2 @@
++:meth:`selectors.BaseSelector.select` no longer returns an empty list when a
++signal handler raises :exc:`InterruptedError`; the exception is now propagated.

@@ -1,0 +1,451 @@
+<title>CPython Issue Triage: Open feature requests — subprocess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — subprocess</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="subprocess">subprocess (17)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (17)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">17</span></h2><details class="t" id="gh-125239" data-s="#125239 add pid to completedprocess object, which is returned by subprocess.run. type-feature  subprocess feature rfe-open (not implemented; trivial to add but of limited value since the pid may be reused after the process is reaped; small, needs a core dev decision)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125239</span><span class="yr">2024</span><span class="ti">Add pid to CompletedProcess object, which is returned by subprocess.run.</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (not implemented; trivial to add but of limited value since the PID may be reused after the process is reaped; small, needs a core dev decision)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125239">Open issue #125239</a> · opened 2024-10-10 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; trivial to add but of limited value since the PID may be reused after the process is reaped; small, needs a core dev decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:CompletedProcess, run
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>CompletedProcess.__init__(args, returncode, stdout, stderr)</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs a decision)
+</li>
+<li><span class="k">Labels</span> +stdlib +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Adding a <code>pid</code> attribute is easy, but since the PID is no longer valid when <code>run()</code> returns, it only helps with naming files such as <code>*.&lt;pid&gt;</code>; users who need it can use <code>Popen</code> directly. Needs a decision whether this is worth extending the API.
+</li></ul></div></details><details class="t" id="gh-114467" data-s="#114467 add support for posix_spawn call in subprocess.popen with cwd != none type-feature  subprocess feature rfe-open (still not implemented: `_execute_child` requires `cwd is none` for the posix_spawn path and `os.posix_spawn` has no chdir file action; reasonable, moderate size, needs a review of the wip pr)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#114467</span><span class="yr">2024</span><span class="ti">Add support for posix_spawn call in subprocess.Popen with cwd != None</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still not implemented: <code>_execute_child</code> requires <code>cwd is None</code> for the posix_spawn path and <code>os.posix_spawn</code> has no chdir file action; reasonable, mo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/114467">Open issue #114467</a> · opened 2024-01-23 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: <code>_execute_child</code> requires <code>cwd is None</code> for the posix_spawn path and <code>os.posix_spawn</code> has no chdir file action; reasonable, moderate size, needs a review of the WIP PR)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen._execute_child, Modules/posixmodule.c (posix_spawn file actions)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/114468">#114468</a> open (WIP): still needed; would need an <code>os.posix_spawn</code> chdir file action (<code>posix_spawn_file_actions_addchdir[_np]</code>) plus configure checks and docs
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR exists)
+</li>
+<li><span class="k">Labels</span> +stdlib +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented on main yet; the posix_spawn fast path still requires <code>cwd is None</code>. The WIP PR <a class="h" href="https://github.com/python/cpython/issues/114468">gh-114468</a> remains the vehicle; it needs to be updated and reviewed (configure detection of <code>posix_spawn_file_actions_addchdir[_np]</code>, docs for the new <code>os.posix_spawn</code> file action).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/114468">PR #114468</a> open: WIP: gh-114467: Support posix_spawn in subprocess.Popen with cwd != None</li></ul></div></details><details class="t" id="gh-107573" data-s="#107573 allowing pass_fds to be a mapping to pass arbitrary file descriptors to popen() type-feature  subprocess feature rfe-open (still not implemented on main; reasonable and fairly self-contained, but needs care in _posixsubprocess child code (dup2 ordering when targets collide with sources, interaction with close_fds/posix_spawn fast path); a mapping form of `pass_fds` or a new `map_fds` parameter needs agreement on the api)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107573</span><span class="yr">2023</span><span class="ti">Allowing pass_fds to be a mapping to pass arbitrary file descriptors to Popen()</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still not implemented on main; reasonable and fairly self-contained, but needs care in _posixsubprocess child code (dup2 ordering when targets collid…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107573">Open issue #107573</a> · opened 2023-08-02 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented on main; reasonable and fairly self-contained, but needs care in _posixsubprocess child code (dup2 ordering when targets collide with sources, interaction with close_fds/posix_spawn fast path); a mapping form of <code>pass_fds</code> or a new <code>map_fds</code> parameter needs agreement on the API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen, Modules/_posixsubprocess.c
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> code reading (main <code>pass_fds</code> is still a plain sequence)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature needing API decision; &gt;60 lines with C child-side handling)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-posix? ok otherwise
+</li>
+<li><span class="k">Suggested action</span> Still not supported; the workaround is <code>os.dup2()</code> in <code>preexec_fn</code> (not thread-safe) or a small wrapper process. A PR implementing a mapping (dup2 in the child before closing fds, handling overlapping source/target fds) would be welcome after settling the API (extend <code>pass_fds</code> vs. new parameter).
+</li></ul></div></details><details class="t" id="gh-103911" data-s="#103911 posix subprocess should support timeout when waiting on the errpipe_read pipe type-bug stdlib topic-subprocess  subprocess feature rfe-open (still a blocking `os.read(errpipe_read, 50000)` loop on main; needs a new popen argument, e.g. `exec_timeout=`, plumbed from run()/call(): moderate, needs api agreement)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103911</span><span class="yr">2023</span><span class="ti">posix subprocess should support timeout when waiting on the errpipe_read pipe</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still a blocking <code>os.read(errpipe_read, 50000)</code> loop on main; needs a new Popen argument, e.g. <code>exec_timeout=</code>, plumbed from run()/call(): moderate, …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103911">Open issue #103911</a> · opened 2023-04-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still a blocking <code>os.read(errpipe_read, 50000)</code> loop on main; needs a new Popen argument, e.g. <code>exec_timeout=</code>, plumbed from run()/call(): moderate, needs API agreement)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen._execute_child (POSIX errpipe read loop)
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> code reading on main (Lib/subprocess.py:_execute_child)
+</li>
+<li><span class="k">Cause</span> Popen waits unconditionally for the child's exec() to succeed or report failure through the CLOEXEC pipe; the timeout of run()/call() only starts afterwards.
+</li>
+<li><span class="k">Linked PRs</span> none shown in the cache (count says 1, presumably a cross-reference)
+</li>
+<li><span class="k">Prototype</span> none (new API parameter)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main. Implementing it means a new keyword (e.g. <code>exec_timeout</code>) and a selector-based non-blocking read of the error pipe; what to do with a child that has not exec'd when the timeout hits (kill and reap) must be specified. Hangs like <a class="h" href="https://github.com/python/cpython/issues/120998">#120998</a> are more likely caused by fork-without-exec problems in multithreaded parents than by this read itself.
+</li></ul></div></details><details class="t" id="gh-91183" data-s="#91183 subprocess.run(), subprocess.popen() should accept file descriptor as cwd parameter type-feature extension-modules topic-subprocess  subprocess feature rfe-open (still relevant and accepted in principle by the subprocess maintainer: call `fchdir()` for an int cwd; small/easy plumbing)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91183</span><span class="yr">2022</span><span class="ti">subprocess.run(), subprocess.Popen() should accept file descriptor as cwd parameter</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still relevant and accepted in principle by the subprocess maintainer: call <code>fchdir()</code> for an int cwd; small/easy plumbing)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91183">Open issue #91183</a> · opened 2022-03-15 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant and accepted in principle by the subprocess maintainer: call <code>fchdir()</code> for an int cwd; small/easy plumbing)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Modules/_posixsubprocess.c child_exec / Lib/subprocess.py
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> code reading on main (<code>child_exec</code> only calls <code>chdir(cwd)</code>; cwd goes through <code>os.fsdecode</code>/fsconverter)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Still not supported on main. Accept an <code>int</code> cwd on POSIX, pass it to <code>_posixsubprocess.fork_exec</code> and call <code>fchdir()</code> in <code>child_exec</code> (also disable the posix_spawn path in that case); Windows would raise TypeError. A PR would be welcome.
+</li></ul></div></details><details class="t" id="gh-87597" data-s="#87597 subprocess timeout causes output to be returned as bytes in text mode type-feature stdlib topic-subprocess  subprocess feature rfe-open (behaviour documented as bytes by b05dd796492 (gh-pr 97685, 3.11); changing it is an api change; suggested way forward is a new decoded attribute, needs design)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87597</span><span class="yr">2021</span><span class="ti">Subprocess timeout causes output to be returned as bytes in text mode</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (behaviour documented as bytes by <a class="h" href="https://github.com/python/cpython/commit/b05dd796492">b05dd79649</a> (<a href="https://github.com/python/cpython/pull/97685">PR <a class="h" href="https://github.com/python/cpython/issues/97685">#97685</a></a>, 3.11); changing it is an API change; suggested way forward is a new decoded attribute, nee…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87597">Open issue #87597</a> · opened 2021-03-08 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (behaviour documented as bytes by <a class="h" href="https://github.com/python/cpython/commit/b05dd796492">b05dd79649</a> (<a href="https://github.com/python/cpython/pull/97685">PR <a class="h" href="https://github.com/python/cpython/issues/97685">#97685</a></a>, 3.11); changing it is an API change; suggested way forward is a new decoded attribute, needs design)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py TimeoutExpired / Popen._communicate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main on Linux: <code>TimeoutExpired.stdout</code> is <code>b'x\n'</code> with <code>text=True</code>, <code>stderr</code> is None
+</li>
+<li><span class="k">Cause</span> Lib/subprocess.py <code>_communicate</code> passes the raw byte chunks to TimeoutExpired; decoding partial output can fail mid-character.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/95579">#95579</a> open (draft): changes the type, rejected as a breaking change, needs rework (e.g. keep bytes and add a decoded attribute); <a class="h" href="https://github.com/python/cpython/issues/97685">#97685</a>–#97688 merged: documented the current behaviour
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The current bytes behaviour has been documented since 3.11 (<a class="h" href="https://github.com/python/cpython/issues/97685">gh-97685</a>) and changing the attribute type would break existing code. A compatible path is an additional attribute (e.g. decoded text computed on demand with the Popen encoding/errors); <a class="h" href="https://github.com/python/cpython/issues/95579">gh-95579</a> would need to be reworked that way.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/95579">PR #95579</a> open: gh-87597: Decode subprocess output in text mode when timeout is hit</li><li><a href="https://github.com/python/cpython/pull/97685">PR #97685</a> merged: gh-87597: Document TimeoutExpired.stdout &amp; .stderr types.</li><li><a href="https://github.com/python/cpython/pull/97686">PR #97686</a> merged: [3.11] gh-87597: Document TimeoutExpired.stdout &amp; .stderr types (GH-97685)</li><li><a href="https://github.com/python/cpython/pull/97687">PR #97687</a> merged: [3.10] gh-87597: Document TimeoutExpired.stdout &amp; .stderr types (GH-97685)</li><li><a href="https://github.com/python/cpython/pull/97688">PR #97688</a> merged: [3.9] gh-87597: Document TimeoutExpired.stdout &amp; .stderr types (GH-97685)</li></ul></div></details><details class="t" id="gh-86902" data-s="#86902 add support for making linux prctl(...) calls to subprocess type-feature stdlib extension-modules  subprocess feature rfe-open (not implemented; no `os.prctl` and no pdeathsig-like popen parameter on main; assignee planned a specific `pr_set_pdeathsig` parameter in 2024; moderate, needs api decision)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86902</span><span class="yr">2020</span><span class="ti">Add support for making Linux prctl(...) calls to subprocess</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (not implemented; no <code>os.prctl</code> and no PDEATHSIG-like Popen parameter on main; assignee planned a specific <code>PR_SET_PDEATHSIG</code> parameter in 2024; moder…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86902">Open issue #86902</a> · opened 2020-12-25 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; no <code>os.prctl</code> and no PDEATHSIG-like Popen parameter on main; assignee planned a specific <code>PR_SET_PDEATHSIG</code> parameter in 2024; moderate, needs API decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py, Modules/_posixsubprocess.c
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main (Popen signature and <code>os</code> checked; no prctl support)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (new API)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-linux
+</li>
+<li><span class="k">Suggested action</span> Still open on main. The 2024 plan was a narrow PDEATHSIG-style parameter instead of a general prctl interface; a PR implementing that (with documented thread caveat), or first exposing <code>os.prctl</code> as suggested, would move this forward.
+</li></ul></div></details><details class="t" id="gh-85323" data-s="#85323 support for new windows pseudoterminals in the subprocess module type-feature stdlib topic-subprocess  subprocess feature rfe-open (still relevant: lpattributelist supports only `handle_list`; needs an api decision for proc_thread_attribute_pseudoconsole / conpty, moderate effort)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85323</span><span class="yr">2020</span><span class="ti">Support for new Windows pseudoterminals in the subprocess module</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still relevant: lpAttributeList supports only <code>handle_list</code>; needs an API decision for PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE / ConPTY, moderate effort)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85323">Open issue #85323</a> · opened 2020-06-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: lpAttributeList supports only <code>handle_list</code>; needs an API decision for PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE / ConPTY, moderate effort)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Modules/_winapi.c (lpAttributeList) / Lib/subprocess.py STARTUPINFO
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main (no ConPTY/PSEUDOCONSOLE support anywhere in Modules/ or Lib/)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported: <code>STARTUPINFO.lpAttributeList</code> only accepts <code>handle_list</code>. The minimal option 2 (accept an HPCON integer as a <code>pseudoconsole</code> attribute) would be a small, reviewable change; full ConPTY wrapping needs a design discussion.
+</li></ul></div></details><details class="t" id="gh-83071" data-s="#83071 subprocess.popen should not emit a resourcewarning for a detached process type-bug os-windows stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-subprocess  subprocess feature rfe-open (popen.__del__ still warns for any child that is still running, on all platforms; the detached_process-specific exemption was argued against (the flag is about the console, not about the process lifetime). what remains is a documented opt-out (for example a *daemon*/detach option, or documenting the `returncode` workaround); small, but needs agreement on the api)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83071</span><span class="yr">2019</span><span class="ti">subprocess.Popen should not emit a ResourceWarning for a detached process</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (Popen.__del__ still warns for any child that is still running, on all platforms; the DETACHED_PROCESS-specific exemption was argued against (the flag…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83071">Open issue #83071</a> · opened 2019-11-22 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (Popen.__del__ still warns for any child that is still running, on all platforms; the DETACHED_PROCESS-specific exemption was argued against (the flag is about the console, not about the process lifetime). What remains is a documented opt-out (for example a *daemon*/detach option, or documenting the <code>returncode</code> workaround); small, but needs agreement on the API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen.__del__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 on Linux (ResourceWarning "subprocess N is still running" for a still-running child); code reading for Windows (same __del__ code path)
+</li>
+<li><span class="k">Cause</span> Lib/subprocess.py:Popen.__del__ warns whenever returncode is None; on Windows nothing leaks, so there the warning is only a hint.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API decision needed)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.8 -3.9 -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The warning is intentional (it flags leaked children), and DETACHED_PROCESS is not a reliable signal. If a supported way to say "I intentionally leave this process running" is wanted, propose a small API (for example <code>Popen.detach()</code> that drops the warning and the <code>_active</code> tracking); otherwise document the <code>returncode</code> workaround and close.
+</li></ul></div></details><details class="t" id="gh-82616" data-s="#82616 start the deprecation cycle for subprocess preexec_fn type-feature stdlib topic-subprocess  subprocess feature rfe-open (the deprecation has not started; several replacements have landed (user/group/extra_groups/umask in 3.9, process_group in 3.11, gh-82616 #23930), but common uses remain without a replacement: setrlimit, prctl pdeathsig, controlling tty, signal dispositions/masks. strong pushback (astrand), so it needs a discourse/pep-level decision; the &quot;warn when threads are running&quot; idea (gpshead, 2024) is still not implemented)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82616</span><span class="yr">2019</span><span class="ti">Start the deprecation cycle for subprocess preexec_fn</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (the deprecation has not started; several replacements have landed (user/group/extra_groups/umask in 3.9, process_group in 3.11, <a class="h" href="#gh-82616">gh-82616</a> <a class="h" href="https://github.com/python/cpython/issues/23930">#23930</a>), but…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82616">Open issue #82616</a> · opened 2019-10-10 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (the deprecation has not started; several replacements have landed (user/group/extra_groups/umask in 3.9, process_group in 3.11, <a class="h" href="#gh-82616">gh-82616</a> <a class="h" href="https://github.com/python/cpython/issues/23930">#23930</a>), but common uses remain without a replacement: setrlimit, prctl PDEATHSIG, controlling tty, signal dispositions/masks. Strong pushback (astrand), so it needs a Discourse/PEP-level decision; the "warn when threads are running" idea (gpshead, 2024) is still not implemented)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen (preexec_fn), Modules/_posixsubprocess.c
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> code reading (main: preexec_fn is accepted without any warning; _posixsubprocess has no warning about running threads)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23930">#23930</a> merged (process_group); <a class="h" href="https://github.com/python/cpython/issues/23936">#23936</a> (bpo PR, 3.10 variant) not in the cache; the commit <a class="h" href="https://github.com/python/cpython/commit/22b75d9bef1">22b75d9bef</a> "Add Py_IS_TYPE_SIGNED()" also cites this issue
+</li>
+<li><span class="k">Prototype</span> none (policy decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still open as an umbrella. Concrete next steps: emit a <code>DeprecationWarning</code> when <code>preexec_fn</code> is used while other threads are running (the same check as for <code>os.fork()</code>), and open separate RFEs for the missing replacements (rlimits, PDEATHSIG, signal mask/defaults like <code>posix_spawn</code>'s <code>setsigdef</code>, controlling tty, see <a class="h" href="#gh-75477">#75477</a>). A full removal needs a Discourse discussion.
+</li></ul></div></details><details class="t" id="gh-81365" data-s="#81365 suggesting option to raise exception if process exits nonzero in `with subprocess.popen(...):` type-feature stdlib 3.9 (eol) topic-subprocess  subprocess feature rfe-open (not implemented; adds yet another popen parameter, and popen.__exit__ would raise from the exit of a with block; needs a discourse thread, which never happened (the python-ideas post was not approved by the moderators); likely to be declined)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81365</span><span class="yr">2019</span><span class="ti">suggesting option to raise exception if process exits nonzero in `with subprocess.Popen(...):`</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (not implemented; adds yet another Popen parameter, and Popen.__exit__ would raise from the exit of a with block; needs a Discourse thread, which neve…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81365">Open issue #81365</a> · opened 2019-06-06 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; adds yet another Popen parameter, and Popen.__exit__ would raise from the exit of a with block; needs a Discourse thread, which never happened (the python-ideas post was not approved by the moderators); likely to be declined)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen.__exit__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: Popen has no *check* parameter, __exit__ only closes the pipes and waits)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs discussion)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported. A user can already write <code>if proc.returncode: raise CalledProcessError(proc.returncode, proc.args)</code> after the <code>with</code> block. Close as not planned unless someone starts a Discourse (Ideas) thread proposing <code>check=True</code> for <code>Popen</code>.
+</li></ul></div></details><details class="t" id="gh-75477" data-s="#75477 support pty.fork and os.forkpty actions in posix subprocess module stdlib 3.7 (eol) topic-subprocess  subprocess feature rfe-open (still relevant: subprocess has no way to make a pty the controlling terminal of the child (setsid + tiocsctty / login_tty) without a preexec_fn; moderate c change plus an api design, needs a concrete proposal)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75477</span><span class="yr">2017</span><span class="ti">support pty.fork and os.forkpty actions in posix subprocess module</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still relevant: subprocess has no way to make a pty the controlling terminal of the child (setsid + TIOCSCTTY / login_tty) without a preexec_fn; mode…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75477">Open issue #75477</a> · opened 2017-08-28 · <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: subprocess has no way to make a pty the controlling terminal of the child (setsid + TIOCSCTTY / login_tty) without a preexec_fn; moderate C change plus an API design, needs a concrete proposal)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Modules/_posixsubprocess.c (child_exec)
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> code reading (main: child_exec supports setsid/setpgid/pass_fds but no TIOCSCTTY or login_tty)
+</li>
+<li><span class="k">Cause</span> pty.fork()/os.forkpty() run Python code between fork and exec, which is not safe in multithreaded programs; the only workaround in subprocess is preexec_fn, which is itself discouraged (<a class="h" href="#gh-82616">#82616</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; needs API design)
+</li>
+<li><span class="k">Labels</span> +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. You can already do <code>os.openpty()</code> + <code>start_new_session=True</code> + passing the slave as stdin/stdout/stderr, but that does not make the pty the controlling terminal; a small option (for example <code>controlling_tty=fd</code>, which would call <code>ioctl(fd, TIOCSCTTY)</code> in the child after <code>setsid()</code>) would cover the pexpect use case. Needs a concrete API proposal.
+</li></ul></div></details><details class="t" id="gh-74268" data-s="#74268 hide command prompt when using subprocess.popen with shell=false on windows type-feature os-windows stdlib 3.11 easy topic-subprocess  subprocess feature rfe-open (not implemented on main; small change with core-dev support (zooba, eryksun) and an open, recently rebased pr; workaround today: `creationflags=subprocess.create_no_window` or `startupinfo(dwflags=startf_useshowwindow, wshowwindow=sw_hide)`)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74268</span><span class="yr">2017</span><span class="ti">hide command prompt when using subprocess.Popen with shell=False on Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (not implemented on main; small change with core-dev support (zooba, eryksun) and an open, recently rebased PR; workaround today: `creationflags=subpr…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74268">Open issue #74268</a> · opened 2017-04-16 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">easy</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; small change with core-dev support (zooba, eryksun) and an open, recently rebased PR; workaround today: <code>creationflags=subprocess.CREATE_NO_WINDOW</code> or <code>STARTUPINFO(dwFlags=STARTF_USESHOWWINDOW, wShowWindow=SW_HIDE)</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Popen (Windows startupinfo/creationflags)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no <code>force_hide</code> in Lib/subprocess.py on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/19014">#19014</a> open (adds <code>force_hide</code>, rebased 2026-04): still needed; reviewed favourably in 2021, needs a final Windows-team review and retargeting to 3.16
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant, and <a class="h" href="https://github.com/python/cpython/issues/19014">#19014</a> implements the <code>force_hide</code> design agreed in the discussion. It needs a final review from a Windows expert, a <code>versionadded:: 3.16</code> and a What's New entry.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/19014">PR #19014</a> open: gh-74268: Popen: add kwarg to hide process window on Windows</li></ul></div></details><details class="t" id="gh-65952" data-s="#65952 windows cmd.exe character escaping function type-feature stdlib  subprocess feature rfe-open (not implemented: no cmd.exe quoting function exists in subprocess/shlex; correct cmd.exe escaping is context dependent (`^`, `%`, `!` with delayed expansion, quotes) and hard to get right — needs discussion on discourse, likely not planned)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65952</span><span class="yr">2014</span><span class="ti">Windows cmd.exe character escaping function</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (not implemented: no cmd.exe quoting function exists in subprocess/shlex; correct cmd.exe escaping is context dependent (<code>^</code>, <code>%</code>, <code>!</code> with delayed ex…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65952">Open issue #65952</a> · opened 2014-06-13 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: no cmd.exe quoting function exists in subprocess/shlex; correct cmd.exe escaping is context dependent (<code>^</code>, <code>%</code>, <code>!</code> with delayed expansion, quotes) and hard to get right — needs discussion on Discourse, likely not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py (list2cmdline), shlex.quote
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/subprocess.py, Lib/shlex.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-windows
+</li>
+<li><span class="k">Suggested action</span> Nothing like <code>shlex.quote</code> for cmd.exe has been added since 2014. Given the many cmd.exe parsing quirks (and that <code>shell=True</code> on Windows is discouraged), propose closing as not planned unless someone brings a well-specified design to Discourse.
+</li></ul></div></details><details class="t" id="gh-62361" data-s="#62361 call fchdir if subprocess.popen(cwd=integer|fileobject) type-feature stdlib topic-subprocess  subprocess feature rfe-open (still relevant: `cwd` only takes a path (`chdir()` in child_exec); small posix-only change (fchdir before closing fds, keep the fd open, also in the posix_spawn path); worth it because the `preexec_fn` workaround is not thread-safe)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62361</span><span class="yr">2013</span><span class="ti">call fchdir if subprocess.Popen(cwd=integer|fileobject)</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still relevant: <code>cwd</code> only takes a path (<code>chdir()</code> in child_exec); small POSIX-only change (fchdir before closing fds, keep the fd open, also in the …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62361">Open issue #62361</a> · opened 2013-06-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>cwd</code> only takes a path (<code>chdir()</code> in child_exec); small POSIX-only change (fchdir before closing fds, keep the fd open, also in the posix_spawn path); worth it because the <code>preexec_fn</code> workaround is not thread-safe)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Modules/_posixsubprocess.c child_exec
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API decision needed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported. An int <code>cwd</code> (like <code>os.chdir()</code> accepts on platforms in <code>os.supports_fd</code>) could be passed down to <code>_posixsubprocess</code> and applied with <code>fchdir()</code> before the fds are closed; the fd must be kept open in the child. It needs a decision from the subprocess maintainers.
+</li></ul></div></details><details class="t" id="gh-57787" data-s="#57787 add subprocess.iter_output() convenience function type-feature stdlib  subprocess feature rfe-open (still not implemented; api design unclear (stderr split, buffering, wait order) as the original author noted in 2025; needs discussion on discourse)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57787</span><span class="yr">2011</span><span class="ti">Add subprocess.iter_output() convenience function</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still not implemented; API design unclear (stderr split, buffering, wait order) as the original author noted in 2025; needs discussion on Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57787">Open issue #57787</a> · opened 2011-12-11 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; API design unclear (stderr split, buffering, wait order) as the original author noted in 2025; needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main has no such helper; only <code>run</code>/<code>check_output</code>/<code>Popen</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature needing API design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented on main. The 2025 comment confirms it is still wanted but lacks a design; consider moving to Discourse (Ideas) with a concrete API proposal, or closing as not planned if nobody picks it up.
+</li></ul></div></details><details class="t" id="gh-47798" data-s="#47798 subprocess.pipe function type-feature stdlib topic-subprocess  subprocess feature rfe-open (still relevant; assignee has an open draft pr adding `subprocess.run_pipeline()`, preparatory refactor merged)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#47798</span><span class="yr">2008</span><span class="ti">subprocess.pipe function</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · subprocess</span> RFE-OPEN (still relevant; assignee has an open draft PR adding <code>subprocess.run_pipeline()</code>, preparatory refactor merged)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/47798">Open issue #47798</a> · opened 2008-08-12 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; assignee has an open draft PR adding <code>subprocess.run_pipeline()</code>, preparatory refactor merged)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · subprocess.run_pipeline (proposed)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main has no pipeline API; refactor <a class="h" href="https://github.com/python/cpython/commit/2754e9a615d">2754e9a615</a> is on main)
+</li>
+<li><span class="k">Cause</span> n/a (feature request)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142080">#142080</a> open: still needed (the actual <code>run_pipeline()</code> API); <a class="h" href="https://github.com/python/cpython/issues/149032">#149032</a> merged: only refactors the POSIX <code>_communicate</code> selector loop into helpers, does not implement the feature
+</li>
+<li><span class="k">Prototype</span> none (feature with an open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Keep open while <a class="h" href="https://github.com/python/cpython/issues/142080">gh-142080</a> (<code>subprocess.run_pipeline()</code>) is under review; the helper refactor from <a class="h" href="https://github.com/python/cpython/issues/149032">gh-149032</a> is already on main.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142080">PR #142080</a> open: gh-47798: Add a `subprocess.run_pipeline()` API</li><li><a href="https://github.com/python/cpython/pull/149032">PR #149032</a> merged: gh-47798: Refactor the POSIX subprocess.Popen._communicate selector loop into helpers</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

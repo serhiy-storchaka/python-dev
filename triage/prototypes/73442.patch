@@ -1,0 +1,54 @@
+diff --git a/Lib/selectors.py b/Lib/selectors.py
+index b8e5f6a4f77..dc1875eadc7 100644
+--- a/Lib/selectors.py
++++ b/Lib/selectors.py
+@@ -11,6 +11,7 @@
+ import math
+ import select
+ import sys
++import time
+ 
+ 
+ # generic events, that must be mapped to implementation-specific ones
+@@ -302,6 +303,13 @@ def unregister(self, fileobj):
+ 
+     if sys.platform == 'win32':
+         def _select(self, r, w, _, timeout=None):
++            if not r and not w:
++                # Windows select() fails if all fd sets are empty.
++                if timeout is None:
++                    while True:
++                        time.sleep(86400)
++                time.sleep(timeout)
++                return [], [], []
+             r, w, x = select.select(r, w, w, timeout)
+             return r, w + x, []
+     else:
+diff --git a/Lib/test/test_selectors.py b/Lib/test/test_selectors.py
+index 643775597c5..e6c6d88723f 100644
+--- a/Lib/test/test_selectors.py
++++ b/Lib/test/test_selectors.py
+@@ -388,14 +388,14 @@ def test_selector(self):
+ 
+         self.assertEqual(bufs, [MSG] * NUM_SOCKETS)
+ 
+-    @unittest.skipIf(sys.platform == 'win32',
+-                     'select.select() cannot be used with empty fd sets')
+     def test_empty_select(self):
+         # Issue #23009: Make sure EpollSelector.select() works when no FD is
+         # registered.
++        # gh-73442: SelectSelector on Windows.
+         s = self.SELECTOR()
+         self.addCleanup(s.close)
+         self.assertEqual(s.select(timeout=0), [])
++        self.assertEqual(s.select(timeout=0.01), [])
+ 
+     def test_timeout(self):
+         s = self.SELECTOR()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-73442.sElEcT.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-73442.sElEcT.rst
+new file mode 100644
+index 00000000000..acbf7a7817b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-73442.sElEcT.rst
+@@ -0,0 +1 @@
++:meth:`selectors.SelectSelector.select` no longer fails on Windows when no file objects are registered.

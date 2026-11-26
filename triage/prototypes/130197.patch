@@ -1,0 +1,55 @@
+diff --git a/Lib/test/test_tools/test_i18n.py b/Lib/test/test_tools/test_i18n.py
+index 2dafdd3d059..df728b8ec56 100644
+--- a/Lib/test/test_tools/test_i18n.py
++++ b/Lib/test/test_tools/test_i18n.py
+@@ -170,6 +170,28 @@ def test_output_option(self):
+                 res = assert_python_ok(self.script, f'{opt}-')
+                 self.assertIn(b'Project-Id-Version: PACKAGE VERSION', res.out)
+ 
++    def test_exclude_file(self):
++        source = '_("hello")\n_("skip")\n'
++        for opt in ('-x', '--exclude-file='):
++            with self.subTest(opt=opt), temp_cwd():
++                Path('test.py').write_text(source, encoding='utf-8')
++                Path('exclude.txt').write_text('skip\n', encoding='utf-8')
++                assert_python_ok('-Xutf8', self.script, f'{opt}exclude.txt',
++                                 'test.py')
++                data = Path('messages.pot').read_text(encoding='utf-8')
++                self.assertEqual(self.get_msgids(data), ['', 'hello'])
++
++    def test_no_docstrings_option(self):
++        source = 'def f():\n    "doc"\ndef g():\n    "other"\n'
++        for opt in ('-X', '--no-docstrings='):
++            with self.subTest(opt=opt), temp_cwd():
++                Path('test.py').write_text(source, encoding='utf-8')
++                Path('nodoc.txt').write_text('test.py\n', encoding='utf-8')
++                assert_python_ok('-Xutf8', self.script, '--docstrings',
++                                 f'{opt}nodoc.txt', 'test.py')
++                data = Path('messages.pot').read_text(encoding='utf-8')
++                self.assertEqual(self.get_msgids(data), [''])
++
+     def test_funcdocstring(self):
+         for doc in ('"""doc"""', "r'''doc'''", "R'doc'", 'u"doc"'):
+             with self.subTest(doc):
+diff --git a/Tools/i18n/pygettext.py b/Tools/i18n/pygettext.py
+index 9d0fc184b84..fceb07fd934 100755
+--- a/Tools/i18n/pygettext.py
++++ b/Tools/i18n/pygettext.py
+@@ -703,7 +703,7 @@ def main():
+              'help', 'keyword=', 'no-default-keywords',
+              'add-location', 'no-location', 'output=', 'output-dir=',
+              'style=', 'verbose', 'version', 'width=', 'omit-header', 'exclude-file=',
+-             'docstrings', 'no-docstrings',
++             'docstrings', 'no-docstrings=',
+              ])
+     except getopt.error as msg:
+         usage(1, msg)
+@@ -809,7 +809,7 @@ class Options:
+     if options.excludefilename:
+         try:
+             with open(options.excludefilename) as fp:
+-                options.toexclude = fp.readlines()
++                options.toexclude = fp.read().splitlines()
+         except OSError:
+             print(f"Can't read --exclude-file: {options.excludefilename}",
+                   file=sys.stderr)

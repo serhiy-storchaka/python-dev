@@ -1,0 +1,47 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..0e4c7e041ae 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -2967,7 +2967,11 @@ def next(self):
+         if self.offset != self.fileobj.tell():
+             if self.offset == 0:
+                 return None
+-            self.fileobj.seek(self.offset - 1)
++            try:
++                self.fileobj.seek(self.offset - 1)
++            except (OverflowError, ValueError):
++                # The offset is too large for the file object.
++                raise ReadError("unexpected end of data") from None
+             if not self.fileobj.read(1):
+                 raise ReadError("unexpected end of data")
+ 
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..3d0fc73869d 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -5768,6 +5768,18 @@ def test_ignore_invalid_offset_headers(self):
+             self.assertEqual(members[0].name, "filename")
+             self.assertEqual(members[0].offset, expected_offset)
+ 
++    def test_huge_size(self):
++        # gh-83243: a size too large for seek() should raise ReadError.
++        header = tarfile.TarInfo("huge")
++        header.size = 1 << 80
++        buffer = (self.valid_gnu_header +
++                  header.tobuf(tarfile.GNU_FORMAT) + self.data_block)
++        self._write_buffer(buffer)
++        with tarfile.open(self.tarname) as tar:
++            with self.assertRaisesRegex(tarfile.ReadError,
++                                        "unexpected end of data"):
++                tar.getmembers()
++
+ 
+ class TestModule(unittest.TestCase):
+     def test_deprecated_module_attributes(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83243.HgSzRd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83243.HgSzRd.rst
+new file mode 100644
+index 00000000000..d3665d4def1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83243.HgSzRd.rst
+@@ -0,0 +1 @@
++:mod:`tarfile` now raises :exc:`~tarfile.ReadError` instead of :exc:`OverflowError` or :exc:`ValueError` for a member whose size is too large.

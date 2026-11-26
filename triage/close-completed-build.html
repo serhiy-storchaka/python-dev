@@ -1,0 +1,901 @@
+<title>CPython Issue Triage: Close as completed — build</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — build</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">145</span> interpreter-core</a><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-extension-modules.html"><span class="n">32</span> extension-modules</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">260</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="build">build (42)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (2)</option><option value="build">build (30)</option><option value="feature">feature (8)</option><option value="meta">meta (1)</option><option value="tests">tests (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">42</span></h2><details class="t" id="gh-142034" data-s="#142034 asm_trampoline.s misses gcs flag for aarch64 type-bug build  build build fixed (3.13.14, 3.14.6, 3.15.0b2; da8477b25c6, gh-pr 130864, 2026-05-12)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142034</span><span class="yr">2025</span><span class="ti">asm_trampoline.S misses GCS flag for aarch64</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13.14, 3.14.6, 3.15.0b2; <a class="h" href="https://github.com/python/cpython/commit/da8477b25c6">da8477b25c</a>, <a href="https://github.com/python/cpython/pull/130864">PR <a class="h" href="https://github.com/python/cpython/issues/130864">#130864</a></a>, 2026-05-12)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142034">Open issue #142034</a> · opened 2025-11-28 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.13.14, 3.14.6, 3.15.0b2; <a class="h" href="https://github.com/python/cpython/commit/da8477b25c6">da8477b25c</a>, <a href="https://github.com/python/cpython/pull/130864">PR <a class="h" href="https://github.com/python/cpython/issues/130864">#130864</a></a>, 2026-05-12)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Python/asm_trampoline_aarch64.h (GNU property note)
+</li>
+<li><span class="k">Platform</span> OS-linux (aarch64)
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.13–3.15 define <code>GNU_PROPERTY_AARCH64_GCS</code> from <code>__ARM_FEATURE_GCS_DEFAULT</code> and OR it into the FEATURE_1_AND note)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none listed; fixed by <a href="https://github.com/python/cpython/pull/130864">GH-130864</a> (<a class="h" href="https://github.com/python/cpython/issues/139808">gh-139808</a>), backports <a class="h" href="https://github.com/python/cpython/commit/c863e96455e">c863e96455</a> (3.14), <a class="h" href="https://github.com/python/cpython/commit/ddd50ab27ac">ddd50ab27a</a> (3.13), <a class="h" href="https://github.com/python/cpython/commit/564902ea8ae">564902ea8a</a> (3.15)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 (for the record)
+</li>
+<li><span class="k">Suggested action</span> <a href="https://github.com/python/cpython/pull/130864">GH-130864</a> (<a class="h" href="https://github.com/python/cpython/issues/139808">gh-139808</a>) added the GCS bit along with BTI/PAC to the GNU property note of the aarch64 trampoline; it is in 3.13.14, 3.14.6 and 3.15.0b2 and later, as already noted in the last comment. Close as completed.
+</li></ul></div></details><details class="t" id="gh-133312" data-s="#133312 enable building both an interpreter that statically links libpython and a shared library too type-feature build  build feature implemented (3.15; c88c27b0c1c, gh-pr 133313, 2026-04-14, first in v3.15.0b1)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133312</span><span class="yr">2025</span><span class="ti">Enable building both an interpreter that statically links libpython and a shared library too</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/c88c27b0c1c">c88c27b0c1</a>, <a href="https://github.com/python/cpython/pull/133313">PR <a class="h" href="https://github.com/python/cpython/issues/133313">#133313</a></a>, 2026-04-14, first in v3.15.0b1)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133312">Open issue #133312</a> · opened 2025-05-02 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/c88c27b0c1c">c88c27b0c1</a>, <a href="https://github.com/python/cpython/pull/133313">PR <a class="h" href="https://github.com/python/cpython/issues/133313">#133313</a></a>, 2026-04-14, first in v3.15.0b1)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac <code>--enable-static-libpython-for-interpreter</code>
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (option present in configure.ac on main and 3.15)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133313">#133313</a> merged: implements the requested option
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Implemented by <a class="h" href="https://github.com/python/cpython/issues/133313">#133313</a> (<code>./configure --enable-shared --enable-static-libpython-for-interpreter</code>), first released in 3.15.0b1. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133313">PR #133313</a> merged: gh-133312: configure: add --enable-static-libpython-for-interpreter</li></ul></div></details><details class="t" id="gh-132181" data-s="#132181 build uses wrong flags with gcc: `gcc-mp-14: error: unrecognized command-line option &#x27;-fprofile-instr-generate&#x27;; did you mean &#x27;-fprofile-generate&#x27;?` type-bug os-mac build  build build fixed (3.14.0; a5b94d06601, gh-pr 117815, 2024-11-07)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132181</span><span class="yr">2025</span><span class="ti">Build uses wrong flags with gcc: `gcc-mp-14: error: unrecognized command-line option &#x27;-fprofile-instr-generate&#x27;; did you mean &#x27;-fprofile-generate&#x27;?`</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.14.0; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132181">Open issue #132181</a> · opened 2025-04-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (PGO flags)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (3.13 configure.ac has a <code>*gcc*</code> + <code>Darwin*</code> case using clang's <code>-fprofile-instr-generate</code>; main/3.15/3.14 select PGO flags by <code>ac_cv_cc_name</code> from preprocessor macros, so real GCC gets <code>-fprofile-generate</code>)
+</li>
+<li><span class="k">Cause</span> 3.13 configure.ac assumed that <code>gcc</code> on Darwin is Apple's clang wrapper; <a class="h" href="https://github.com/python/cpython/issues/96398">gh-96398</a> removed that assumption.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed; 3.13 fix is part of a large refactor, not backportable). Minor leftover: main's comment "Any changes made here should be reflected in the GCC+Darwin case below" refers to a case that no longer exists.
+</li>
+<li><span class="k">Labels</span> ok (only 3.13 affected; GCC is not a supported compiler on macOS per PEP 11)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a href="https://github.com/python/cpython/pull/117815">GH-117815</a> (<a class="h" href="https://github.com/python/cpython/issues/96398">gh-96398</a>): configure now detects the real compiler from its predefined macros, so GNU GCC on macOS gets <code>-fprofile-generate</code>. With 3.13, pass <code>CC=clang</code> or use 3.14+. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-121608" data-s="#121608 support perf trampoline on -linux-musl type-feature build  build feature implemented (3.15.0b4; b9e8979dcd5, gh-pr 152774 for gh-152769, 2026-07-09; 3.15 backport a004341bd46)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121608</span><span class="yr">2024</span><span class="ti">support perf trampoline on -linux-musl</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.15.0b4; <a class="h" href="https://github.com/python/cpython/commit/b9e8979dcd5">b9e8979dcd</a>, <a href="https://github.com/python/cpython/pull/152774">PR <a class="h" href="https://github.com/python/cpython/issues/152774">#152774</a></a> for <a class="h" href="https://github.com/python/cpython/issues/152769">gh-152769</a>, 2026-07-09; 3.15 backport <a class="h" href="https://github.com/python/cpython/commit/a004341bd46">a004341bd4</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121608">Open issue #121608</a> · opened 2024-07-10 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0b4; <a class="h" href="https://github.com/python/cpython/commit/b9e8979dcd5">b9e8979dcd</a>, <a href="https://github.com/python/cpython/pull/152774">PR <a class="h" href="https://github.com/python/cpython/issues/152774">#152774</a></a> for <a class="h" href="https://github.com/python/cpython/issues/152769">gh-152769</a>, 2026-07-09; 3.15 backport <a class="h" href="https://github.com/python/cpython/commit/a004341bd46">a004341bd4</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (perf trampoline platform check)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main and 3.15 enables <code>perf_trampoline</code> for <code>x86_64-linux-musl</code> and <code>aarch64-linux-musl</code>; 3.14 does not)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122370">#122370</a> closed (superseded by <a href="https://github.com/python/cpython/pull/152774">GH-152774</a>); <a class="h" href="https://github.com/python/cpython/issues/153424">#153424</a>/#153457 merged (test follow-up for samply)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Implemented by <a href="https://github.com/python/cpython/pull/152774">GH-152774</a> (<a class="h" href="https://github.com/python/cpython/issues/152769">gh-152769</a>), which enables the perf trampoline on x86_64/aarch64 musl; it is in 3.15.0. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122370">PR #122370</a> closed: gh-121608: Add supporting perf trampoline on -linux-musl</li><li><a href="https://github.com/python/cpython/pull/152774">PR #152774</a> merged: gh-152769: Enable perf trampoline on Alpine</li><li><a href="https://github.com/python/cpython/pull/153424">PR #153424</a> merged: gh-121608: Fix test_samply_profiler: only check samply once</li><li><a href="https://github.com/python/cpython/pull/153457">PR #153457</a> merged: [3.15] gh-121608: Fix test_samply_profiler: only check samply once (GH-153424)</li></ul></div></details><details class="t" id="gh-121201" data-s="#121201 riscv64 fails to build python/perf_jit_trampoline.c: unsupported target architecture build triaged 3.13 3.14 3.15 os-risc-v  build build fixed (3.13.0b4 / 3.14.0a1; ca2e8765009, gh-pr 121328, 2024-07-03)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121201</span><span class="yr">2024</span><span class="ti">riscv64 fails to build Python/perf_jit_trampoline.c: Unsupported target architecture</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13.0b4 / 3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/ca2e8765009">ca2e876500</a>, <a href="https://github.com/python/cpython/pull/121328">PR <a class="h" href="https://github.com/python/cpython/issues/121328">#121328</a></a>, 2024-07-03)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121201">Open issue #121201</a> · opened 2024-07-01 · <span class="lbl">build</span> <span class="lbl">triaged</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> <span class="lbl">OS-risc-v</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0b4 / 3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/ca2e8765009">ca2e876500</a>, <a href="https://github.com/python/cpython/pull/121328">PR <a class="h" href="https://github.com/python/cpython/issues/121328">#121328</a></a>, 2024-07-03)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (perf trampoline), Python/perf_jit_trampoline.c, Python/jit_unwind.c
+</li>
+<li><span class="k">Platform</span> OS-linux (riscv64)
+</li>
+<li><span class="k">Tested</span> code reading (no riscv64 here)
+</li>
+<li><span class="k">Cause</span> perf trampoline support was enabled for riscv64 without DWARF register definitions. <a class="h" href="https://github.com/python/cpython/issues/121328">gh-121328</a> (and its 3.13 backport <a class="h" href="https://github.com/python/cpython/issues/121336">gh-121336</a>) removed riscv64 from the perf trampoline list in configure; main still only enables it for x86_64/aarch64 Linux and macOS, and the DWARF code (now in Python/jit_unwind.c) still has no riscv branch, so the build no longer fails.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120089">#120089</a> merged (added the RISC-V support that caused the failure); <a class="h" href="https://github.com/python/cpython/issues/121328">#121328</a>, <a class="h" href="https://github.com/python/cpython/issues/121336">#121336</a> merged: fixed the build; <a class="h" href="https://github.com/python/cpython/issues/121387">#121387</a> open (riscv64 support for the perf JIT): a feature, still relevant but needs rebasing onto Python/jit_unwind.c and testing on a riscv64 buildbot
+</li>
+<li><span class="k">Prototype</span> none (build fixed; enabling perf on riscv64 needs riscv hardware)
+</li>
+<li><span class="k">Labels</span> ok (or turn into type-feature 3.16 if kept open for <a class="h" href="https://github.com/python/cpython/issues/121387">gh-121387</a>) -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> The build failure was fixed by disabling the perf trampoline on riscv64 (<a class="h" href="https://github.com/python/cpython/issues/121328">gh-121328</a>, in 3.13.0b4 and 3.14). Supporting perf on riscv64 is a feature tracked by <a class="h" href="https://github.com/python/cpython/issues/121387">gh-121387</a>. Close as completed, or retitle and keep open for <a class="h" href="https://github.com/python/cpython/issues/121387">gh-121387</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120089">PR #120089</a> merged: gh-120400 ：Support Linux perf profile to see Python calls on RISC-V architecture</li><li><a href="https://github.com/python/cpython/pull/121328">PR #121328</a> merged: gh-121201: Disable perf_trampoline on riscv64 for now</li><li><a href="https://github.com/python/cpython/pull/121336">PR #121336</a> merged: [3.13] gh-121201: Disable perf_trampoline on riscv64 for now (GH-121328)</li><li><a href="https://github.com/python/cpython/pull/121387">PR #121387</a> open: gh-121201: Support riscv64 architecture for Perf JIT</li></ul></div></details><details class="t" id="gh-115852" data-s="#115852 --with-openssl-rpath not supported for macos type-bug os-mac build  build build fixed (3.13.0a3 / 3.12.2; cc13eabc7ce, gh-pr 113441, 2023-12-28)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115852</span><span class="yr">2024</span><span class="ti">--with-openssl-rpath not supported for macos</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13.0a3 / 3.12.2; <a class="h" href="https://github.com/python/cpython/commit/cc13eabc7ce">cc13eabc7c</a>, <a href="https://github.com/python/cpython/pull/113441">PR <a class="h" href="https://github.com/python/cpython/issues/113441">#113441</a></a>, 2023-12-28)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115852">Open issue #115852</a> · opened 2024-02-23 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a3 / 3.12.2; <a class="h" href="https://github.com/python/cpython/commit/cc13eabc7ce">cc13eabc7c</a>, <a href="https://github.com/python/cpython/pull/113441">PR <a class="h" href="https://github.com/python/cpython/issues/113441">#113441</a></a>, 2023-12-28)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (--with-openssl-rpath)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac uses <code>-Wl,-rpath,</code> on Darwin since <a class="h" href="https://github.com/python/cpython/issues/110459">gh-110459</a>)
+</li>
+<li><span class="k">Cause</span> before <a class="h" href="https://github.com/python/cpython/issues/110459">gh-110459</a> configure passed the GNU-ld <code>-rpath=</code> syntax on macOS. The remaining request (relocatable <code>_ssl</code> with absolute libssl load path) depends on OpenSSL's install_name, which must start with <code>@rpath</code>; that is outside CPython.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed / not a CPython issue)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>--with-openssl-rpath</code> works on macOS since 3.12.2/3.13 (<a class="h" href="https://github.com/python/cpython/issues/110459">gh-110459</a>, <a href="https://github.com/python/cpython/pull/113441">GH-113441</a>). For a relocatable build the OpenSSL dylibs need an <code>@rpath/...</code> install name (<code>install_name_tool -id</code>), as explained above. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-105737" data-s="#105737 building python 3.10.12, 3.11.4, 3.12.0b2 on windows with a case sensitive file system fails type-bug os-windows build  build build fixed (3.12.0a6; eb0c485b6c8, gh-pr 101904, 2023-02-15)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105737</span><span class="yr">2023</span><span class="ti">Building python 3.10.12, 3.11.4, 3.12.0b2 on Windows with a case sensitive file system fails</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.12.0a6; <a class="h" href="https://github.com/python/cpython/commit/eb0c485b6c8">eb0c485b6c</a>, <a href="https://github.com/python/cpython/pull/101904">PR <a class="h" href="https://github.com/python/cpython/issues/101904">#101904</a></a>, 2023-02-15)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105737">Open issue #105737</a> · opened 2023-06-13 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.12.0a6; <a class="h" href="https://github.com/python/cpython/commit/eb0c485b6c8">eb0c485b6c</a>, <a href="https://github.com/python/cpython/pull/101904">PR <a class="h" href="https://github.com/python/cpython/issues/101904">#101904</a></a>, 2023-02-15)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PC/_testconsole.c (include path case)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main/3.12 <code>PC/_testconsole.c</code> no longer includes <code>..\modules\_io\_iomodule.h</code>; no other lower-case relative includes found in PC/)
+</li>
+<li><span class="k">Cause</span> 3.10/3.11 <code>PC/_testconsole.c</code> included <code>..\modules\_io\_iomodule.h</code> (wrong case). The remaining report (incremental-build warnings for <code>vcdiv64.asm</code> in <code>_decimal.vcxproj</code>) comes from MSBuild lowercasing <code>CustomBuild</code> output paths, a VS issue, not a build failure.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on maintained branches; 3.10/3.11 are security-only)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The failing include was removed in 3.12 (<a class="h" href="https://github.com/python/cpython/issues/101819">gh-101819</a>); a later test confirmed that main builds on a case-sensitive directory. The leftover incremental-build warning comes from MSBuild lowercasing <code>CustomBuild</code> paths. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-104055" data-s="#104055 `pcbuild` needs an analog of `make regen-cases` type-feature os-windows build 3.13  build feature implemented (3.13.0a5; a2bb8ad1440, gh-115708)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104055</span><span class="yr">2023</span><span class="ti">`PCBuild` needs an analog of `make regen-cases`</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.13.0a5; <a class="h" href="https://github.com/python/cpython/commit/a2bb8ad1440">a2bb8ad144</a>, <a href="https://github.com/python/cpython/pull/115708">GH-115708</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104055">Open issue #104055</a> · opened 2023-05-01 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13.0a5; <a class="h" href="https://github.com/python/cpython/commit/a2bb8ad1440">a2bb8ad144</a>, <a href="https://github.com/python/cpython/pull/115708">GH-115708</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · PCbuild/regen.targets:_RegenCases
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main PCbuild/regen.targets: <code>_RegenCases</code> runs all Tools/cases_generator generators and is part of the <code>Regen</code> target, invoked by <code>build.bat --regen</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> Implemented in <a class="h" href="https://github.com/python/cpython/issues/115700">gh-115700</a> (<a href="https://github.com/python/cpython/pull/115708">GH-115708</a>, 3.13.0a5): <code>PCbuild\build.bat --regen</code> now runs the <code>_RegenCases</code> target. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-103090" data-s="#103090 touch profile-run-stamp exit code 2 for 3.11 in dockerfile using ubuntu:22.04 type-bug build  build build fixed (3.14/3.15/main, unreleased; 715d34fc38f, pr #95287 (gh-162170), 2026-11-17; backports 1502c9ae650 (3.14), 094f7fe8c16 (3.15))" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103090</span><span class="yr">2023</span><span class="ti">touch profile-run-stamp exit code 2 for 3.11 in Dockerfile using ubuntu:22.04</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.14/3.15/main, unreleased; <a class="h" href="https://github.com/python/cpython/commit/715d34fc38f">715d34fc38</a>, <a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a> (<a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>), 2026-11-17; backports <a class="h" href="https://github.com/python/cpython/commit/1502c9ae650">1502c9ae65</a> (3.14), <a class="h" href="https://github.com/python/cpython/commit/094f7fe8c16">094f7fe8c1</a> (3.15))</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103090">Open issue #103090</a> · opened 2023-03-28 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.14/3.15/main, unreleased; <a class="h" href="https://github.com/python/cpython/commit/715d34fc38f">715d34fc38</a>, <a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a> (<a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>), 2026-11-17; backports <a class="h" href="https://github.com/python/cpython/commit/1502c9ae650">1502c9ae65</a> (3.14), <a class="h" href="https://github.com/python/cpython/commit/094f7fe8c16">094f7fe8c1</a> (3.15))</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in:altbininstall
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> <code>./configure --enable-optimizations &amp;&amp; make -j altinstall</code> (PROFILE_TASK shortened): 3.13 branch fails (non-PGO <code>Programs/_freeze_module</code> link races with the PGO <code>clean-retain-profile</code>, "cannot find *.o"); main succeeds
+</li>
+<li><span class="k">Cause</span> Makefile.pre.in: <code>altbininstall</code> depended on <code>$(BUILDPYTHON)</code> rather than <code>all</code>, so with <code>make -j altinstall</code> a plain build ran in parallel with the <code>profile-opt</code> sub-makes, which delete object files. Now <code>altbininstall: all</code>.
+</li>
+<li><span class="k">Linked PRs</span> none in the cache (fixed by <a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a> for <a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (or none, closing)
+</li>
+<li><span class="k">Suggested action</span> <code>make -j altinstall</code> with <code>--enable-optimizations</code> raced because <code>altbininstall</code> depended on <code>$(BUILDPYTHON)</code> instead of <code>all</code>. This was fixed in <a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a> (<a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a>, also backported to 3.14 and 3.15). As a workaround on older versions, run <code>make -j &amp;&amp; make altinstall</code> as documented. Closing as completed (optionally as duplicate of <a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>).
+</li></ul></div></details><details class="t" id="gh-102031" data-s="#102031 dual declaration of directories in makefile is a foot gun type-bug build  build build implemented (3.16.0a1, backported to 3.15 and 3.14; 8a4ee5ca681, gh-pr 152664, 2026-08-10) for the ci fallback; the single-declaration redesign is not done" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102031</span><span class="yr">2023</span><span class="ti">Dual declaration of directories in Makefile is a foot gun</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> IMPLEMENTED (3.16.0a1, backported to 3.15 and 3.14; <a class="h" href="https://github.com/python/cpython/commit/8a4ee5ca681">8a4ee5ca68</a>, <a href="https://github.com/python/cpython/pull/152664">PR <a class="h" href="https://github.com/python/cpython/issues/152664">#152664</a></a>, 2026-08-10) for the CI fallback; the single-declaration redesign is not done</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102031">Open issue #102031</a> · opened 2023-02-18 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.16.0a1, backported to 3.15 and 3.14; <a class="h" href="https://github.com/python/cpython/commit/8a4ee5ca681">8a4ee5ca68</a>, <a href="https://github.com/python/cpython/pull/152664">PR <a class="h" href="https://github.com/python/cpython/issues/152664">#152664</a></a>, 2026-08-10) for the CI fallback; the single-declaration redesign is not done</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (LIBSUBDIRS/TESTSUBDIRS), .github/workflows
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> <code>libinstall</code> still installs only the directories listed in LIBSUBDIRS/TESTSUBDIRS, but the "Ubuntu (installed)" CI job (<code>reusable-install.yml</code>, <a class="h" href="https://github.com/python/cpython/issues/110793">gh-110793</a>) now runs <code>make install</code> and the test suite from the installed Python on every PR, so a missing directory fails in PR CI instead of on buildbots.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature
+</li>
+<li><span class="k">Suggested action</span> The "Short of that" part is done: since <a class="h" href="https://github.com/python/cpython/issues/110793">gh-110793</a> PR CI includes an "Ubuntu (installed)" job that runs the tests from an installed build, so a directory missing from <code>TESTSUBDIRS</code>/<code>LIBSUBDIRS</code> is caught before merge. Close as completed, or keep open only if someone wants to generate the lists automatically.
+</li></ul></div></details><details class="t" id="gh-101295" data-s="#101295 building python 3.11+ with `./configure --enable-optimizations &amp;&amp; make altinstall -j` results in exit code 2 type-bug build  build build fixed (main, 3.15 and 3.14 branches, unreleased; 715d34fc38f, gh-pr 95287 (gh-162170), 2026-11-17; backports 094f7fe8c16, 1502c9ae650)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101295</span><span class="yr">2023</span><span class="ti">Building Python 3.11+ with `./configure --enable-optimizations &amp;&amp; make altinstall -j` results in exit code 2</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (main, 3.15 and 3.14 branches, unreleased; <a class="h" href="https://github.com/python/cpython/commit/715d34fc38f">715d34fc38</a>, <a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a> (<a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>), 2026-11-17; backports <a class="h" href="https://github.com/python/cpython/commit/094f7fe8c16">094f7fe8c1</a>, <a class="h" href="https://github.com/python/cpython/commit/1502c9ae650">1502c9ae65</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101295">Open issue #101295</a> · opened 2023-01-24 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (main, 3.15 and 3.14 branches, unreleased; <a class="h" href="https://github.com/python/cpython/commit/715d34fc38f">715d34fc38</a>, <a href="https://github.com/python/cpython/pull/95287">PR <a class="h" href="https://github.com/python/cpython/issues/95287">#95287</a></a> (<a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>), 2026-11-17; backports <a class="h" href="https://github.com/python/cpython/commit/094f7fe8c16">094f7fe8c1</a>, <a class="h" href="https://github.com/python/cpython/commit/1502c9ae650">1502c9ae65</a>)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (altbininstall dependencies)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, clean tree, <code>--enable-optimizations --without-ensurepip</code>, <code>make -j8 altinstall DESTDIR=...</code>: exit 0; code reading: 3.11–3.13 have <code>altbininstall: $(BUILDPYTHON)</code>, which with <code>-j</code> builds a non-PGO interpreter in parallel with <code>profile-opt</code> (whose <code>clean-retain-profile</code> deletes objects under it); main/3.15/3.14 now have <code>altbininstall: all</code>
+</li>
+<li><span class="k">Cause</span> Makefile.pre.in:altbininstall depended on <code>$(BUILDPYTHON)</code> instead of <code>all</code>, so install raced with the PGO build.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> only if a backport is wanted (no 3.13 backport); otherwise ok
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/95287">GH-95287</a> (<a class="h" href="https://github.com/python/cpython/issues/162170">gh-162170</a>): <code>altbininstall</code> now depends on <code>all</code>, so <code>make -j altinstall</code> waits for the PGO build. Backported to 3.14 and 3.15, will be in the next releases; on older versions run <code>make -j8 &amp;&amp; make altinstall</code>. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-99042" data-s="#99042 windows builds fail when no version of python is present type-bug os-windows build  build build fixed (3.11.5, 3.12.0rc2, 3.13.0a1; 1e229e2c3d2, gh-pr 107815, 2023-08-10)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99042</span><span class="yr">2022</span><span class="ti">Windows builds fail when no version of Python is present</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11.5, 3.12.0rc2, 3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/1e229e2c3d2">1e229e2c3d</a>, <a href="https://github.com/python/cpython/pull/107815">PR <a class="h" href="https://github.com/python/cpython/issues/107815">#107815</a></a>, 2023-08-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99042">Open issue #99042</a> · opened 2022-11-03 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.11.5, 3.12.0rc2, 3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/1e229e2c3d2">1e229e2c3d</a>, <a href="https://github.com/python/cpython/pull/107815">PR <a class="h" href="https://github.com/python/cpython/issues/107815">#107815</a></a>, 2023-08-10)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild/find_python.bat, PCbuild/pyproject.props:FindPythonForBuild
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main <code>find_python.bat</code>)
+</li>
+<li><span class="k">Cause</span> <code>FindPythonForBuild</code> captures all console output of <code>find_python.bat -q</code> as <code>PythonForBuild</code>; nuget's progress output ("Downloading nuget...", "Feeds used: ...") polluted it. <a class="h" href="https://github.com/python/cpython/issues/107814">gh-107814</a> made the <code>-q</code> path suppress the echo and run <code>nuget install -Verbosity quiet</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/107814">gh-107814</a> (<a href="https://github.com/python/cpython/pull/107815">GH-107815</a>, in 3.11.5/3.12.0): <code>find_python.bat -q</code> no longer lets nuget output leak into <code>PythonForBuild</code>. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/107814">gh-107814</a> in effect).
+</li></ul></div></details><details class="t" id="gh-98557" data-s="#98557 python 3.11 loses the ability to set python_decimal_with_machine type-bug build  build build fixed (3.13; c7e7bfc4ca2, gh-pr 115406, 2024-04-29)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98557</span><span class="yr">2022</span><span class="ti">Python 3.11 loses the ability to set PYTHON_DECIMAL_WITH_MACHINE</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/c7e7bfc4ca2">c7e7bfc4ca</a>, <a href="https://github.com/python/cpython/pull/115406">PR <a class="h" href="https://github.com/python/cpython/issues/115406">#115406</a></a>, 2024-04-29)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98557">Open issue #98557</a> · opened 2022-10-22 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/c7e7bfc4ca2">c7e7bfc4ca</a>, <a href="https://github.com/python/cpython/pull/115406">PR <a class="h" href="https://github.com/python/cpython/issues/115406">#115406</a></a>, 2024-04-29)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (_decimal / libmpdec_machine)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (3.13+ configure.ac applies the <code>libmpdec_machine</code> CFLAGS only <code>AS_VAR_IF([with_system_libmpdec], [no], ...)</code>; main has removed the bundled libmpdec entirely, <a class="h" href="https://github.com/python/cpython/commit/9eb3b146686">9eb3b14668</a>)
+</li>
+<li><span class="k">Cause</span> 3.11/3.12 forced bundled-libmpdec machine flags (<code>-DUNIVERSAL=1</code> on macOS) also for <code>--with-system-libmpdec</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +OS-mac
+</li>
+<li><span class="k">Suggested action</span> Since 3.13 (<a href="https://github.com/python/cpython/pull/115406">GH-115406</a>) no machine flags are added when building against a system libmpdec, so <code>_decimal</code> uses the configuration from the installed <code>mpdecimal.h</code> (as the reporter confirmed); the bundled copy is gone on main. 3.11/3.12 are security-only. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-96821" data-s="#96821 enable `-fstrict-overflow` type-feature performance build  build feature implemented (3.12; eff9f43924f, gh-pr 96823)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96821</span><span class="yr">2022</span><span class="ti">Enable `-fstrict-overflow`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/eff9f43924f">eff9f43924</a>, <a href="https://github.com/python/cpython/pull/96823">PR <a class="h" href="https://github.com/python/cpython/issues/96823">#96823</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96821">Open issue #96821</a> · opened 2022-09-14 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/eff9f43924f">eff9f43924</a>, <a href="https://github.com/python/cpython/pull/96823">PR <a class="h" href="https://github.com/python/cpython/issues/96823">#96823</a></a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (--with-strict-overflow)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main configure.ac has <code>--with-strict-overflow</code>, STRICT_OVERFLOW_CFLAGS/NO_STRICT_OVERFLOW_CFLAGS)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/96823">#96823</a> merged: adds the option; <a class="h" href="https://github.com/python/cpython/issues/96739">#96739</a>, <a class="h" href="https://github.com/python/cpython/issues/96915">#96915</a>, <a class="h" href="https://github.com/python/cpython/issues/96923">#96923</a> (+3.10/3.11 backports) merged: UB fixes; <a class="h" href="https://github.com/python/cpython/issues/96925">#96925</a> closed; <a class="h" href="https://github.com/python/cpython/issues/139595">#139595</a> open: still relevant small refactor (only probe the compiler flag when <code>--with-strict-overflow</code> is given), not required for this issue
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <code>--with-strict-overflow</code> exists since 3.12 (<a href="https://github.com/python/cpython/pull/96823">GH-96823</a>). Making strict overflow the default would be a separate decision (benchmarks showed ~1%). <a href="https://github.com/python/cpython/pull/139595">GH-139595</a> can be reviewed as a follow-up refactor; this issue can be closed as completed once it lands (or now).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/96739">PR #96739</a> merged: gh-96735: Fix undefined behaviour in struct unpacking functions</li><li><a href="https://github.com/python/cpython/pull/96823">PR #96823</a> merged: gh-96821: Add config option `--with-strict-overflow`</li><li><a href="https://github.com/python/cpython/pull/96915">PR #96915</a> merged: gh-96821: Fix undefined behaviour in `_testcapimodule.c`</li><li><a href="https://github.com/python/cpython/pull/96923">PR #96923</a> merged: gh-96821: Fix undefined behaviour in `audioop.c`</li><li><a href="https://github.com/python/cpython/pull/96925">PR #96925</a> closed: gh-96821: Fix undefined behaviour in `_ctypes/cfield.c`</li><li><a href="https://github.com/python/cpython/pull/96926">PR #96926</a> merged: [3.10] gh-96821: Fix undefined behaviour in `_testcapimodule.c` (GH-96915)</li><li><a href="https://github.com/python/cpython/pull/96927">PR #96927</a> merged: [3.11] gh-96821: Fix undefined behaviour in `_testcapimodule.c` (GH-96915)</li><li><a href="https://github.com/python/cpython/pull/139595">PR #139595</a> open: gh-96821: Check for `-fstrict-overflow` only if `--with-strict-overflow` is passed</li></ul></div></details><details class="t" id="gh-96249" data-s="#96249 on macos, configure script assumes that &quot;gcc&quot; is an alias for &quot;clang&quot;, even if it really is gcc type-bug build  build bug fixed (3.14; a5b94d06601, gh-pr 117815, 2024-11-07)" data-a="build" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96249</span><span class="yr">2022</span><span class="ti">On macOS, Configure script assumes that &quot;gcc&quot; is an alias for &quot;clang&quot;, even if it really is GCC</span><span class="bd"></span><span class="vd"><span class="ty">bug · build</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96249">Open issue #96249</a> · opened 2022-08-24 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> build · configure.ac (PGO/LTO compiler detection)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main/3.14 configure.ac select PGO/LTO flags by <code>$ac_cv_cc_name</code>, i.e. the preprocessor-detected compiler, not by <code>$CC</code> name; 3.13 still uses <code>case $CC in *gcc*)</code> with Darwin→clang flags)
+</li>
+<li><span class="k">Cause</span> configure.ac matched <code>*gcc*</code> in <code>$CC</code> and on Darwin assumed Apple clang flags (<code>-fprofile-instr-generate</code>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +OS-mac
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a href="https://github.com/python/cpython/pull/117815">GH-117815</a>, <a class="h" href="https://github.com/python/cpython/issues/96398">gh-96398</a>) configure chooses LTO/PGO flags from the detected compiler (<code>ac_cv_cc_name</code>), so a real GCC on macOS gets <code>-fprofile-generate</code>. 3.13 still has the old heuristic, but the change is too large to backport. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-95973" data-s="#95973 add an option to include debug information in the python executable and shared libraries in macos build  build build implemented (3.12; 5b070c0d40b, gh-pr 95974, 2022-08-26)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95973</span><span class="yr">2022</span><span class="ti">Add an option to include debug information in the Python executable and shared libraries in MacOS</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/5b070c0d40b">5b070c0d40</a>, <a href="https://github.com/python/cpython/pull/95974">PR <a class="h" href="https://github.com/python/cpython/issues/95974">#95974</a></a>, 2022-08-26)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95973">Open issue #95973</a> · opened 2022-08-14 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/5b070c0d40b">5b070c0d40</a>, <a href="https://github.com/python/cpython/pull/95974">PR <a class="h" href="https://github.com/python/cpython/issues/95974">#95974</a></a>, 2022-08-26)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (--with-dsymutil), Makefile.pre.in
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main has <code>--with-dsymutil</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/95974">#95974</a> merged: added <code>--with-dsymutil</code>, fully implements the request
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +type-feature +OS-mac
+</li>
+<li><span class="k">Suggested action</span> The <code>--with-dsymutil</code> configure option was added in <a href="https://github.com/python/cpython/pull/95974">GH-95974</a> and is available since 3.12. Whether to enable it by default (or for the installer builds) can be handled separately in the macOS installer scripts. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/95974">PR #95974</a> merged: gh-95973: Add a new --with-dsymutil option to link debug information in macOS</li></ul></div></details><details class="t" id="gh-90258" data-s="#90258 simplify readline / editline detection type-feature build 3.11  build build implemented (3.12; e925241d95d, gh-pr 94452: pkg-config detection, termcap library probing dropped)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90258</span><span class="yr">2021</span><span class="ti">Simplify readline / editline detection</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/e925241d95d">e925241d95</a>, <a href="https://github.com/python/cpython/pull/94452">PR <a class="h" href="https://github.com/python/cpython/issues/94452">#94452</a></a>: pkg-config detection, termcap library probing dropped)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90258">Open issue #90258</a> · opened 2021-12-16 · <span class="lbl">type-feature</span> <span class="lbl">build</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/e925241d95d">e925241d95</a>, <a href="https://github.com/python/cpython/pull/94452">PR <a class="h" href="https://github.com/python/cpython/issues/94452">#94452</a></a>: pkg-config detection, termcap library probing dropped)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (readline detection)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (mostly done)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> configure.ac now uses pkg-config for readline/libedit and no longer probes extra termcap libraries (<a class="h" href="https://github.com/python/cpython/issues/90005">gh-90005</a>, <a href="https://github.com/python/cpython/pull/94452">GH-94452</a>, 3.12). The per-feature AC_CACHE_CHECKs (e.g. the <code>rl_completion_matches</code> fallback) remain; replacing them with an <code>RL_READLINE_VERSION &gt;= 0x0402</code> check could be a follow-up. Close as completed.
+</li></ul></div></details><details class="t" id="gh-90067" data-s="#90067 sysconfig --generate-posix-vars creates wrong file when cross compiling type-bug build 3.11  build build fixed (3.11.0a3; 992565f7f72, gh-pr 29835, 2021-11-29)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90067</span><span class="yr">2021</span><span class="ti">sysconfig --generate-posix-vars creates wrong file when cross compiling</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11.0a3; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">PR <a class="h" href="https://github.com/python/cpython/issues/29835">#29835</a></a>, 2021-11-29)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90067">Open issue #90067</a> · opened 2021-11-27 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>FIXED (3.11.0a3; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">PR <a class="h" href="https://github.com/python/cpython/issues/29835">#29835</a></a>, 2021-11-29)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac <code>PYTHON_FOR_BUILD</code>, Lib/sysconfig <code>--generate-posix-vars</code>
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading of configure.ac on main/3.13
+</li>
+<li><span class="k">Cause</span> a user-supplied <code>PYTHON_FOR_BUILD</code> (as the WASM scripts of the time used) lacked <code>_PYTHON_PROJECT_BASE</code>, <code>_PYTHON_HOST_PLATFORM</code> and <code>_PYTHON_SYSCONFIGDATA_NAME</code>, so the host's sysconfigdata name/values were used. <a href="https://bugs.python.org/issue45881">bpo-45881</a> added <code>--with-build-python</code> (required for cross builds since then) and configure now always builds <code>PYTHON_FOR_BUILD</code> with those variables (now also <code>_PYTHON_SYSCONFIGDATA_PATH</code>). The related build-details.json problem (<a class="h" href="https://github.com/python/cpython/issues/136267">gh-136267</a>, mentioned in the last comment) was fixed on main by <a class="h" href="https://github.com/python/cpython/commit/fb9330bbacb">fb9330bbac</a> (2026-11-18).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.11, cross builds need <code>--with-build-python</code>, and configure always passes the target sysconfig variables to the build Python (<a href="https://bugs.python.org/issue45881">bpo-45881</a>, <a href="https://github.com/python/cpython/pull/29835">GH-29835</a>), so the original WASM case is gone. The Windows-to-QNX case from the comments is a separate, unsupported scenario (as noted, it needs a new issue). Close as completed.
+</li></ul></div></details><details class="t" id="gh-88262" data-s="#88262 bad clang detection in configure script build  build build fixed (3.14.0a2; a5b94d06601, gh-pr 117815, 2024-11-07)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88262</span><span class="yr">2021</span><span class="ti">Bad clang detection in configure script</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88262">Open issue #88262</a> · opened 2021-05-10 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/a5b94d06601">a5b94d0660</a>, <a href="https://github.com/python/cpython/pull/117815">PR <a class="h" href="https://github.com/python/cpython/issues/117815">#117815</a></a>, 2024-11-07)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (compiler checks)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main/3.14 use <code>$ac_cv_cc_name</code>, detected with the preprocessor; 3.13 still has <code>case $CC in *clang*</code> checks)
+</li>
+<li><span class="k">Cause</span> checks compared <code>$CC</code> to "clang", so <code>CC=cc</code> pointing to clang was missed; ac_cv_cc_name (<a class="h" href="https://github.com/python/cpython/commit/3124d9a5aaf">3124d9a5aa</a>, 3.12) and its use in all compiler checks (<a class="h" href="https://github.com/python/cpython/issues/96398">gh-96398</a>, 3.14) fixed this.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a class="h" href="https://github.com/python/cpython/issues/96398">gh-96398</a>, <a href="https://github.com/python/cpython/pull/117815">GH-117815</a>) configure identifies the compiler from its predefined macros (<code>ac_cv_cc_name</code>) instead of matching <code>$CC</code>, so a clang invoked as <code>cc</code> gets the clang LTO/PGO flags. Closing as completed. (Related: <a class="h" href="bugs-build.html#gh-91296">#91296</a> for llvm tool lookup.)
+</li></ul></div></details><details class="t" id="gh-88228" data-s="#88228 cross: wrong interpreter returned when no python available build 3.11 3.10 (eol) 3.9 (eol)  build build fixed (3.11.0a3; 992565f7f72, gh-pr 29835, 2021-11-29)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88228</span><span class="yr">2021</span><span class="ti">cross: wrong interpreter returned when no python available</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11.0a3; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">PR <a class="h" href="https://github.com/python/cpython/issues/29835">#29835</a></a>, 2021-11-29)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88228">Open issue #88228</a> · opened 2021-05-06 · <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.11.0a3; <a class="h" href="https://github.com/python/cpython/commit/992565f7f72">992565f7f7</a>, <a href="https://github.com/python/cpython/pull/29835">PR <a class="h" href="https://github.com/python/cpython/issues/29835">#29835</a></a>, 2021-11-29)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (PYTHON_FOR_BUILD lookup for cross builds)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main configure.ac); the <code>for interp in python$PACKAGE_VERSION python3 python</code> loop no longer exists
+</li>
+<li><span class="k">Cause</span> the old loop fell through to <code>python</code>; since <a href="https://bugs.python.org/issue45881">bpo-45881</a> cross builds require <code>--with-build-python</code>, which is checked to exist and to have the same major.minor version (<code>AC_MSG_ERROR</code> otherwise).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/25951">#25951</a> closed: superseded by the --with-build-python rewrite
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.11 (<a href="https://bugs.python.org/issue45881">bpo-45881</a>, <a href="https://github.com/python/cpython/pull/29835">GH-29835</a>) cross builds require <code>--with-build-python</code>, and configure errors out if that interpreter is missing or has a different version, so a mismatched <code>python</code> can no longer be picked silently. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/25951">PR #25951</a> closed: bpo-44062: Fix PYTHON_FOR_BUILD interpreter lookup for cross-compile …</li></ul></div></details><details class="t" id="gh-86642" data-s="#86642 allow cross compiling python for macos-arm64 from macos-x86_64 type-feature os-mac build 3.12 3.13  build feature implemented (3.14; 6ecb620a0ca, gh-pr 128385 for gh-90905, 2025-01-14)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86642</span><span class="yr">2020</span><span class="ti">Allow cross compiling python for macos-arm64 from macos-x86_64</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/6ecb620a0ca">6ecb620a0c</a>, <a href="https://github.com/python/cpython/pull/128385">PR <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a></a> for <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a>, 2025-01-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86642">Open issue #86642</a> · opened 2020-11-26 · <span class="lbl">type-feature</span> <span class="lbl">OS-mac</span> <span class="lbl">build</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/6ecb620a0ca">6ecb620a0c</a>, <a href="https://github.com/python/cpython/pull/128385">PR <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a></a> for <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a>, 2025-01-14)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (cross-compiling host detection)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main/3.14: <code>*-*-darwin*</code> → <code>ac_sys_system=Darwin</code> and <code>_host_ident</code> for cross builds)
+</li>
+<li><span class="k">Cause</span> configure rejected Darwin hosts when cross compiling; <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a> added the missing cases.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23523">#23523</a> closed: superseded by <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a>
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.12 -3.13; close as duplicate of / completed by <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a>
+</li>
+<li><span class="k">Suggested action</span> Cross-compiling for macOS (e.g. <code>--host=aarch64-apple-darwin</code> on x86_64) is supported since 3.14 via <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a> (<a href="https://github.com/python/cpython/pull/128385">GH-128385</a>). Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23523">PR #23523</a> closed: gh-86642: Allow cross compiling on darwin</li></ul></div></details><details class="t" id="gh-86244" data-s="#86244 _tracemalloc.c and clang-cl build 3.10 (eol)  build build fixed (3.12.0a5; 737d367b1f4, gh-pr 101352, 2023-01-27)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86244</span><span class="yr">2020</span><span class="ti">_tracemalloc.c and Clang-cl</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.12.0a5; <a class="h" href="https://github.com/python/cpython/commit/737d367b1f4">737d367b1f</a>, <a href="https://github.com/python/cpython/pull/101352">PR <a class="h" href="https://github.com/python/cpython/issues/101352">#101352</a></a>, 2023-01-27)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86244">Open issue #86244</a> · opened 2020-10-19 · <span class="lbl">build</span> <span class="lbl">3.10 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.12.0a5; <a class="h" href="https://github.com/python/cpython/commit/737d367b1f4">737d367b1f</a>, <a href="https://github.com/python/cpython/pull/101352">PR <a class="h" href="https://github.com/python/cpython/issues/101352">#101352</a></a>, 2023-01-27)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Include/internal/pycore_tracemalloc.h (packed <code>tracemalloc_frame</code>)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no clang-cl here)
+</li>
+<li><span class="k">Cause</span> the <code>#pragma pack(push, 4)</code> was placed between <code>typedef struct</code> and <code>{</code>, which clang-cl rejects. The code moved to pycore_tracemalloc.h (<a class="h" href="https://github.com/python/cpython/issues/100151">gh-100151</a>), and <a class="h" href="https://github.com/python/cpython/issues/101352">gh-101352</a> (<a class="h" href="https://github.com/python/cpython/issues/77532">gh-77532</a>, ClangCL tweaks) placed <code>#pragma pack(push, 4)</code> before <code>struct</code> and <code>__attribute__((packed))</code> after <code>struct</code>, which is valid for both compilers. This is the layout in 3.13 through main.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +OS-windows
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.12 by <a class="h" href="https://github.com/python/cpython/issues/101352">gh-101352</a> (compiling with ClangCL on Windows): the <code>#pragma pack</code> is no longer placed inside the struct declaration. Close as completed.
+</li></ul></div></details><details class="t" id="gh-85540" data-s="#85540 allow compiling python with llvm-clang on windows. os-windows build 3.10 (eol)  build build fixed (3.12; 737d367b1f, gh-pr 101352, 2023-01-27)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85540</span><span class="yr">2020</span><span class="ti">Allow compiling Python with llvm-clang on Windows.</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/737d367b1f">737d367b1f</a>, <a href="https://github.com/python/cpython/pull/101352">PR <a class="h" href="https://github.com/python/cpython/issues/101352">#101352</a></a>, 2023-01-27)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85540">Open issue #85540</a> · opened 2020-07-22 · <span class="lbl">OS-windows</span> <span class="lbl">build</span> <span class="lbl">3.10 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/737d367b1f">737d367b1f</a>, <a href="https://github.com/python/cpython/pull/101352">PR <a class="h" href="https://github.com/python/cpython/issues/101352">#101352</a></a>, 2023-01-27)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PCbuild (PlatformToolset=ClangCL)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (git history, PCbuild)
+</li>
+<li><span class="k">Cause</span> PCbuild project files did not support the ClangCL toolset. <a class="h" href="https://github.com/python/cpython/issues/77532">gh-77532</a> / <a href="https://github.com/python/cpython/pull/101352">GH-101352</a> made <code>build.bat "/p:PlatformToolset=ClangCL"</code> work (first in 3.12.0a5); 3.14 added clang-cl PGO/ThinLTO support (<a class="h" href="https://github.com/python/cpython/commit/d8a1cf469e">d8a1cf469e</a>, <a href="https://github.com/python/cpython/pull/129907">GH-129907</a>) and a "Building Python using Clang/LLVM" section in PCbuild/readme.txt, plus many follow-up clang-cl warning fixes (<a class="h" href="https://github.com/python/cpython/issues/131296">gh-131296</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Building with clang-cl is supported since 3.12 (<a href="https://github.com/python/cpython/pull/101352">GH-101352</a>, for <a class="h" href="https://github.com/python/cpython/issues/77532">gh-77532</a>: <code>build.bat "/p:PlatformToolset=ClangCL"</code>), and 3.14 added PGO support and documentation in <code>PCbuild/readme.txt</code>. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/77532">gh-77532</a>).
+</li></ul></div></details><details class="t" id="gh-85124" data-s="#85124 gcc overflow warnings (format-overflow, stringop-overflow) build 3.13  build build fixed (3.10.0a3; 07f2adedf09, gh-20929, 2020-11-18)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85124</span><span class="yr">2020</span><span class="ti">GCC overflow warnings (format-overflow, stringop-overflow)</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.10.0a3; <a class="h" href="https://github.com/python/cpython/commit/07f2adedf09">07f2adedf0</a>, <a href="https://github.com/python/cpython/pull/20929">GH-20929</a>, 2020-11-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85124">Open issue #85124</a> · opened 2020-06-12 · <span class="lbl">build</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>FIXED (3.10.0a3; <a class="h" href="https://github.com/python/cpython/commit/07f2adedf09">07f2adedf0</a>, <a href="https://github.com/python/cpython/pull/20929">GH-20929</a>, 2020-11-18)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Parser/string_parser.c decode_unicode_with_escapes, Objects/unicodeobject.c xmlcharrefreplace, Python/compile.c assemble_lnotab
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> gcc 15.2 on main, the named files plus Objects/longobject.c compiled with -O3 and with -O2 -fsanitize=address,undefined and -Wall -Wformat-overflow=2 -Wstringop-overflow=4: no warnings
+</li>
+<li><span class="k">Cause</span> the two sprintf() warnings were addressed by <a href="https://bugs.python.org/issue40998">bpo-40998</a> (<a class="h" href="https://github.com/python/cpython/commit/07f2adedf09">07f2adedf0</a>); <code>assemble_lnotab</code> no longer exists (lnotab replaced by co_linetable in 3.10+); the libmpdec stringop-overflow case from <a class="h" href="https://github.com/python/cpython/issues/108562">#108562</a> was handled by <a class="h" href="https://github.com/python/cpython/commit/002a5948fc9">002a5948fc</a> (3.13.0a5)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no warnings remain)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> The warnings were addressed in <a href="https://bugs.python.org/issue40998">bpo-40998</a> (<a href="https://github.com/python/cpython/pull/20929">GH-20929</a>, 3.10) and the lnotab code was removed; GCC 15 no longer reports any of them with ASan/UBSan. Close as completed.
+</li></ul></div></details><details class="t" id="gh-85077" data-s="#85077 uuid module build fix on freebsd proposal build 3.11 os-freebsd 3.12 3.13  build build fixed (3.11; 8af6481f6b7, gh-29741, 2021-11-24)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85077</span><span class="yr">2020</span><span class="ti">uuid module build fix on FreeBSD proposal</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/8af6481f6b7">8af6481f6b</a>, <a href="https://github.com/python/cpython/pull/29741">GH-29741</a>, 2021-11-24)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85077">Open issue #85077</a> · opened 2020-06-07 · <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">OS-freebsd</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/8af6481f6b7">8af6481f6b</a>, <a href="https://github.com/python/cpython/pull/29741">GH-29741</a>, 2021-11-24)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac uuid detection, Modules/_uuidmodule.c includes
+</li>
+<li><span class="k">Platform</span> OS-freebsd
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac on main)
+</li>
+<li><span class="k">Cause</span> The old configure checked both <code>&lt;uuid/uuid.h&gt;</code> and <code>&lt;uuid.h&gt;</code> independently and setup.py searched its own paths, so FreeBSD base <code>uuid.h</code> and e2fsprogs-libuuid's <code>uuid/uuid.h</code> could be mixed. Since <a href="https://bugs.python.org/issue45847">bpo-45847</a> configure first checks <code>&lt;uuid.h&gt;</code> + <code>uuid_create</code>/<code>uuid_enc_be</code> (FreeBSD libc) and only falls back to pkg-config/<code>uuid/uuid.h</code> when that is missing; <code>_uuidmodule.c</code> includes exactly one header, and setup.py is gone.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/8711">#8711</a> closed, <a class="h" href="https://github.com/python/cpython/issues/20693">#20693</a> closed: obsolete (configure rewritten)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (EOL/security); -3.13
+</li>
+<li><span class="k">Suggested action</span> The uuid detection was rewritten in <a href="https://bugs.python.org/issue45847">bpo-45847</a> (<a href="https://github.com/python/cpython/pull/29741">GH-29741</a>, 3.11): FreeBSD's libc <code>&lt;uuid.h&gt;</code>/<code>uuid_create()</code> is now preferred and <code>&lt;uuid/uuid.h&gt;</code> is only probed when it is missing, so the header mix-up described here can no longer happen. Closing as completed; please reopen if the FreeBSD port still needs a patch on 3.13+.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/8711">PR #8711</a> closed: bpo-34366: fix FreeBSD with both system lib and libuuid present</li><li><a href="https://github.com/python/cpython/pull/20693">PR #20693</a> closed: gh-85077: uuid module build fix on FreeBSD proposal.</li></ul></div></details><details class="t" id="gh-82730" data-s="#82730 compiler build paths and related environment variables are ignored for native builds build 3.9 (eol) 3.8 (eol) 3.7 (eol)  build build fixed (3.12; 81dca70d704, gh-93939 gh-94474, 2022-07-14)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82730</span><span class="yr">2019</span><span class="ti">Compiler build paths and related environment variables are ignored for native builds</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a> <a href="https://github.com/python/cpython/pull/94474">GH-94474</a>, 2022-07-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82730">Open issue #82730</a> · opened 2019-10-21 · <span class="lbl">build</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a> <a href="https://github.com/python/cpython/pull/94474">GH-94474</a>, 2022-07-14)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · setup.py (removed) / configure.ac module detection
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main configure.ac, git history)
+</li>
+<li><span class="k">Cause</span> setup.py looked up headers/libraries with <code>find_file</code> in fixed dirs instead of using the compiler. Since 3.12 setup.py is gone; configure detects dependencies with pkg-config and <code>AC_CHECK_HEADERS</code>/<code>AC_CHECK_LIB</code>, which run the compiler and so honour CPATH/LIBRARY_PATH.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>) extension modules are no longer built by setup.py; configure checks headers and libraries by running the compiler, so <code>CPATH</code>/<code>LIBRARY_PATH</code> are honoured (e.g. for bz2). Closing as completed; <a class="h" href="https://github.com/python/cpython/issues/65770">#65770</a> can be closed likewise.
+</li></ul></div></details><details class="t" id="gh-81225" data-s="#81225 build/test artifacts not ignored for framework build type-bug os-mac build  build build fixed (3.11; 3167df16212, gh-pr 29408, 2021-11-05)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81225</span><span class="yr">2019</span><span class="ti">Build/test artifacts not ignored for framework build</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/3167df16212">3167df1621</a>, <a href="https://github.com/python/cpython/pull/29408">PR <a class="h" href="https://github.com/python/cpython/issues/29408">#29408</a></a>, 2021-11-05)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81225">Open issue #81225</a> · opened 2019-05-25 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/3167df16212">3167df1621</a>, <a href="https://github.com/python/cpython/pull/29408">PR <a class="h" href="https://github.com/python/cpython/issues/29408">#29408</a></a>, 2021-11-05)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · .gitignore
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main .gitignore: <code>Mac/Resources/app/Info.plist</code>, <code>Mac/Resources/framework/Info.plist</code>, <code>/*.framework/</code>, PythonLauncher and Mac/Makefile artifacts are ignored; the tracked <code>Python.framework/Resources</code> no longer exists); a 2026-11 comment confirms with <code>git check-ignore</code>
+</li>
+<li><span class="k">Cause</span> generated files of framework builds were missing from .gitignore.
+</li>
+<li><span class="k">Linked PRs</span> none (fixed by <a href="https://github.com/python/cpython/pull/29408">GH-29408</a> "Add generated artifacts in Mac/ to .gitignore")
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-bug; close
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/29408">GH-29408</a> (3.11), which added the framework build artifacts (incl. <code>/*.framework/</code>, so a custom <code>--with-framework-name</code> is covered too) to <code>.gitignore</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-81224" data-s="#81224 buildbots fail when new files are added tests topic-installation  build tests fixed (3.13; 72dbea28cd3, gh-pr 115813, 2024-03-07)" data-a="build" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81224</span><span class="yr">2019</span><span class="ti">Buildbots fail when new files are added</span><span class="bd"></span><span class="vd"><span class="ty">tests · build</span> FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/72dbea28cd3">72dbea28cd</a>, <a href="https://github.com/python/cpython/pull/115813">PR <a class="h" href="https://github.com/python/cpython/issues/115813">#115813</a></a>, 2024-03-07)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81224">Open issue #81224</a> · opened 2019-05-25 · <span class="lbl">tests</span> <span class="lbl">topic-installation</span></p><div class="lab">Verdict</div><p>FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/72dbea28cd3">72dbea28cd</a>, <a href="https://github.com/python/cpython/pull/115813">PR <a class="h" href="https://github.com/python/cpython/issues/115813">#115813</a></a>, 2024-03-07)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> build/tests · Makefile.pre.in (LIBSUBDIRS/TESTSUBDIRS), Lib/test/test_tools/test_makefile.py
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading: test_makefile (3.13.0a5+) fails in regular pre-merge CI when a test directory is missing from TESTSUBDIRS; additionally a GitHub Actions job that runs tests from an installed build (<a class="h" href="https://github.com/python/cpython/commit/8a4ee5ca681">8a4ee5ca68</a>, <a class="h" href="https://github.com/python/cpython/issues/110793">gh-110793</a>, main only, 2026-08-10) catches missing LIBSUBDIRS entries pre-merge; CI also runs <code>make install</code> in build.yml/reusable-install.yml.
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/111879">#111879</a> merged (moved configparser test data; an instance of the problem, not the fix)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The footgun is now caught before merge: <code>test_tools.test_makefile</code> (<a class="h" href="https://github.com/python/cpython/issues/115421">gh-115421</a>, 3.13) checks that every test directory is listed in <code>TESTSUBDIRS</code>, and since <a class="h" href="https://github.com/python/cpython/issues/110793">gh-110793</a> CI runs the test suite against an installed build. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/111879">PR #111879</a> merged: gh-108303: Move config parser data to `Lib/test/configparserdata/`</li></ul></div></details><details class="t" id="gh-80306" data-s="#80306 cannot cross-compile to more featureful but same tune build 3.11 3.10 (eol) 3.12  build build fixed (3.13.1/3.14; aecbc2e6f40, gh-115382, 2024-10-16)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80306</span><span class="yr">2019</span><span class="ti">Cannot cross-compile to more featureful but same tune</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13.1/3.14; <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f40">aecbc2e6f4</a>, <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a>, 2024-10-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80306">Open issue #80306</a> · opened 2019-02-26 · <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.13.1/3.14; <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f40">aecbc2e6f4</a>, <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a>, 2024-10-16)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (PYTHON_FOR_BUILD), Lib/sysconfig (<code>_PYTHON_SYSCONFIGDATA_PATH</code>)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (configure.ac PYTHON_FOR_BUILD on main, git history)
+</li>
+<li><span class="k">Cause</span> PYTHON_FOR_BUILD used to put the host build dir (<code>build/lib.*</code>, full of cross-compiled extension modules) on PYTHONPATH, so with an identical SOABI the build Python loaded target <code>.so</code> files. <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a> removed it from PYTHONPATH and passes only the sysconfigdata location via <code>_PYTHON_SYSCONFIGDATA_PATH</code>. Distinct <code>--build</code>/<code>--host</code> triplets remain the expected way to signal a cross build.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) -3.12
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a> (3.14, backported to 3.13.1): the cross build no longer puts the host extension-module directory on <code>PYTHONPATH</code>, only the sysconfigdata path via <code>_PYTHON_SYSCONFIGDATA_PATH</code>, so same-SOABI cross builds don't load target <code>.so</code> files. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-79218" data-s="#79218 pylong_bits_in_digit differs between mingw and msvc os-windows extension-modules build 3.11 3.10 (eol) 3.9 (eol)  build build fixed (3.12; 158b8a07212, gh-pr 100137, 2022-12-12)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79218</span><span class="yr">2018</span><span class="ti">PYLONG_BITS_IN_DIGIT differs between MinGW and MSVC</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/158b8a07212">158b8a0721</a>, <a href="https://github.com/python/cpython/pull/100137">PR <a class="h" href="https://github.com/python/cpython/issues/100137">#100137</a></a>, 2022-12-12)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79218">Open issue #79218</a> · opened 2018-10-21 · <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/158b8a07212">158b8a0721</a>, <a href="https://github.com/python/cpython/pull/100137">PR <a class="h" href="https://github.com/python/cpython/issues/100137">#100137</a></a>, 2022-12-12)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · PC/pyconfig.h (MS_WIN64 / SIZEOF_VOID_P)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> PC/pyconfig.h defined MS_WIN64 only for MSVC's _WIN64, so Mingw-w64 got SIZEOF_VOID_P 4 and 15-bit digits. <a href="https://github.com/python/cpython/pull/100137">GH-100137</a> defines MS_WIN64 for Mingw-w64 64-bit; also 30-bit digits are now the default everywhere.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/100137">#100137</a> merged: fixed it (first in v3.12.0a4)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/100137">GH-100137</a> (3.12): <code>PC/pyconfig.h</code> now defines <code>MS_WIN64</code> for 64-bit Mingw-w64, so <code>SIZEOF_VOID_P</code> and the digit size match the MSVC build. The issue seems to have stayed open by oversight; closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/100137">PR #100137</a> merged: gh-79218: Define `MS_WIN64` macro for Mingw-w64 64bit on Windows</li></ul></div></details><details class="t" id="gh-77666" data-s="#77666 autoconf target does not behave correctly type-bug build  build build fixed (3.11; 434ffb7f1f8, gh-31792, 2022-03-10)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77666</span><span class="yr">2018</span><span class="ti">autoconf target does not behave correctly</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/434ffb7f1f8">434ffb7f1f</a>, <a href="https://github.com/python/cpython/pull/31792">GH-31792</a>, 2022-03-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77666">Open issue #77666</a> · opened 2018-05-13 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/434ffb7f1f8">434ffb7f1f</a>, <a href="https://github.com/python/cpython/pull/31792">GH-31792</a>, 2022-03-10)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (<code>autoconf</code> target)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main Makefile.pre.in, git history)
+</li>
+<li><span class="k">Cause</span> The target now runs <code>(cd $(srcdir); autoreconf -ivf -Werror)</code> (the autoheader+autoconf pair was replaced by autoreconf in <a href="https://bugs.python.org/issue46973">bpo-46973</a>), and the supported way to regenerate is <code>make regen-configure</code> (container with pinned autoconf). The remaining nits (unquoted <code>$(srcdir)</code>, <code>;</code> instead of <code>&amp;&amp;</code> after <code>cd</code>) are cosmetic; srcdir with spaces is not supported by the build anyway.
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo <a href="https://github.com/python/cpython/pull/6782">PR <a class="h" href="https://github.com/python/cpython/issues/6782">#6782</a></a> was never merged; superseded by <a href="https://github.com/python/cpython/pull/31792">GH-31792</a>)
+</li>
+<li><span class="k">Prototype</span> none (main point already fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The <code>autoconf</code> target uses <code>autoreconf -ivf -Werror</code> since 3.11 (<a href="https://github.com/python/cpython/pull/31792">GH-31792</a>), and <code>make regen-configure</code> is now the recommended way to regenerate <code>configure</code>. Closing as completed; changing <code>;</code> to <code>&amp;&amp;</code> after <code>cd</code> could be done in passing if anyone cares.
+</li></ul></div></details><details class="t" id="gh-76322" data-s="#76322 configure with spaces in directory name on macos type-bug build  build build fixed (3.6.4; 14aa00b519c, gh-3935, 2017-10-09; 3.6 backport ac360fc56c1)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76322</span><span class="yr">2017</span><span class="ti">configure with Spaces in Directory Name on macOS</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.6.4; <a class="h" href="https://github.com/python/cpython/commit/14aa00b519c">14aa00b519</a>, <a href="https://github.com/python/cpython/pull/3935">GH-3935</a>, 2017-10-09; 3.6 backport <a class="h" href="https://github.com/python/cpython/commit/ac360fc56c1">ac360fc56c</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76322">Open issue #76322</a> · opened 2017-11-26 · <span class="lbl">type-bug</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.6.4; <a class="h" href="https://github.com/python/cpython/commit/14aa00b519c">14aa00b519</a>, <a href="https://github.com/python/cpython/pull/3935">GH-3935</a>, 2017-10-09; 3.6 backport <a class="h" href="https://github.com/python/cpython/commit/ac360fc56c1">ac360fc56c</a>)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (macOS compiler search loop)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> main configure on Linux with a compiler found in a PATH directory containing a space and a source tree path containing a space: succeeds; code reading of the macOS gcc/clang search loop (now quotes <code>"${as_dir}/gcc"</code>)
+</li>
+<li><span class="k">Cause</span> the macOS-specific <code>for as_dir in $PATH</code> loop in configure.ac used unquoted <code>$as_dir</code>; quoted in <a href="https://github.com/python/cpython/pull/3935">GH-3935</a>, which landed in 3.6.4 (the report was against 3.6.3).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The macOS compiler search in configure was fixed to quote PATH entries by <a href="https://github.com/python/cpython/pull/3935">GH-3935</a> (3.6.4/3.7.0). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-75297" data-s="#75297 &#x27;make install&#x27; fails when the configure &#x27;prefix&#x27; is &#x27;/&#x27; and destdir is used type-bug build 3.11 3.10 (eol) 3.12  build bug fixed (3.12; 81dca70d704, gh-94474 gh-93939, 2022-07-14)" data-a="build" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75297</span><span class="yr">2017</span><span class="ti">&#x27;make install&#x27; fails when the configure &#x27;prefix&#x27; is &#x27;/&#x27; and DESTDIR is used</span><span class="bd"></span><span class="vd"><span class="ty">bug · build</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a href="https://github.com/python/cpython/pull/94474">GH-94474</a> <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>, 2022-07-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75297">Open issue #75297</a> · opened 2017-08-03 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/81dca70d704">81dca70d70</a>, <a href="https://github.com/python/cpython/pull/94474">GH-94474</a> <a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>, 2022-07-14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (sharedinstall), formerly setup.py/distutils change_root
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>./configure --prefix=/ &amp;&amp; make &amp;&amp; make install DESTDIR=&lt;dir&gt;</code> succeeds; lib-dynload modules installed under <code>&lt;dir&gt;/lib/python3.16/lib-dynload</code>, installed python imports <code>_bisect</code> fine
+</li>
+<li><span class="k">Cause</span> the failure came from <code>setup.py install --root</code> (distutils <code>change_root</code> cannot rebase <code>//lib/...</code>). Since 3.12 extension modules are built and installed by the Makefile without setup.py, so <code>$(DESTDIR)//lib/...</code> is just a path.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/4172">#4172</a> (bpo-era, never merged): obsolete
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 -3.12
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 extension modules are no longer installed with setup.py/distutils (<a class="h" href="https://github.com/python/cpython/issues/93939">gh-93939</a>), and <code>make install DESTDIR=...</code> with <code>--prefix=/</code> works on main. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-74480" data-s="#74480 ./configure, pydebug and pymalloc build  build build fixed (3.9; 2de064e6305, gh-17747 bpo-39160, 2020-01-14)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74480</span><span class="yr">2017</span><span class="ti">./configure, pydebug and pymalloc</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/2de064e6305">2de064e630</a>, <a href="https://github.com/python/cpython/pull/17747">GH-17747</a> <a href="https://bugs.python.org/issue39160">bpo-39160</a>, 2020-01-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74480">Open issue #74480</a> · opened 2017-05-07 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/2de064e6305">2de064e630</a>, <a href="https://github.com/python/cpython/pull/17747">GH-17747</a> <a href="https://bugs.python.org/issue39160">bpo-39160</a>, 2020-01-14)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (AS_HELP_STRING texts)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> main <code>./configure --help</code> (<code>--with-pydebug ... (default is no)</code>, <code>--with-pymalloc ... (default is yes)</code>, defaults shown for ipv6, doc-strings, dtrace, computed-gotos, ensurepip, lto)
+</li>
+<li><span class="k">Cause</span> help strings did not show defaults; aligned by <a href="https://bugs.python.org/issue39160">bpo-39160</a>. The suggested renaming <code>--with-pydebug</code> → <code>--enable-pydebug</code> would break every build script for no gain (not planned). The stale <code>--with-wide-unicode</code> comment is now an accurate historical note ("In Python 3.2 and older ...").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +type-feature
+</li>
+<li><span class="k">Suggested action</span> <code>./configure --help</code> now shows the default of every option (<a href="https://bugs.python.org/issue39160">bpo-39160</a>, <a href="https://github.com/python/cpython/pull/17747">GH-17747</a>, 3.9). Renaming <code>--with-*</code> options to <code>--enable-*</code> is not worth the compatibility break. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-73429" data-s="#73429 --enable-optimizations makes common build commands always need to compile from scratch type-feature build 3.7 (eol)  build build fixed (3.6.2; a1054c3b00, gh-1478, 2017-05-05; backported to 3.5 and 2.7)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73429</span><span class="yr">2017</span><span class="ti">--enable-optimizations makes common build commands always need to compile from scratch</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.6.2; <a class="h" href="https://github.com/python/cpython/commit/a1054c3b00">a1054c3b00</a>, <a href="https://github.com/python/cpython/pull/1478">GH-1478</a>, 2017-05-05; backported to 3.5 and 2.7)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73429">Open issue #73429</a> · opened 2017-01-11 · <span class="lbl">type-feature</span> <span class="lbl">build</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.6.2; <a class="h" href="https://github.com/python/cpython/commit/a1054c3b00">a1054c3b00</a>, <a href="https://github.com/python/cpython/pull/1478">GH-1478</a>, 2017-05-05; backported to 3.5 and 2.7)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Makefile.pre.in (profile-opt, test/install targets)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main Makefile.pre.in: <code>profile-run-stamp</code>, <code>make test</code>/<code>install</code> no longer depend on profile-opt)
+</li>
+<li><span class="k">Cause</span> <code>make test</code>/<code>make install</code> re-ran the whole PGO build; fixed by <a href="https://bugs.python.org/issue29243">bpo-29243</a> changes, later refined with <code>profile-run-stamp</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/1478">#1478</a>, <a class="h" href="https://github.com/python/cpython/issues/1518">#1518</a>, <a class="h" href="https://github.com/python/cpython/issues/1520">#1520</a>, <a class="h" href="https://github.com/python/cpython/issues/1522">#1522</a> merged: fixed it
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/1478">GH-1478</a> (3.6.2/3.7.0) — <code>make test</code> and <code>make install</code> no longer rebuild from scratch with <code>--enable-optimizations</code>; the stage was left at "commit review" after the merges. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-70833" data-s="#70833 allow built-in module in package type-feature interpreter-core build  build feature implemented (3.12; 5d08c3ff7d, gh-103162)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70833</span><span class="yr">2016</span><span class="ti">Allow built-in module in package</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/5d08c3ff7d">5d08c3ff7d</a>, <a class="h" href="https://github.com/python/cpython/issues/103162">gh-103162</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70833">Open issue #70833</a> · opened 2016-03-26 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/5d08c3ff7d">5d08c3ff7d</a>, <a class="h" href="https://github.com/python/cpython/issues/103162">gh-103162</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · Lib/importlib/_bootstrap.py:BuiltinImporter.find_spec, Modules/makesetup
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (BuiltinImporter no longer rejects submodules since <a class="h" href="https://github.com/python/cpython/issues/102700">gh-102700</a>; <code>import_run_extension()</code> sets the package context for built-in modules too, so <code>__name__</code> is the dotted name)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented; remaining makesetup part is a separate small build feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Built-in modules can be submodules since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/102700">gh-102700</a>, <a href="https://github.com/python/cpython/pull/103162">GH-103162</a>) when registered with a dotted name in the inittab. <code>Modules/makesetup</code> still rejects dotted names (<code>bad word</code>) in Setup files; if that is still wanted it can be a new issue. Close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/102700">gh-102700</a>).
+</li></ul></div></details><details class="t" id="gh-66913" data-s="#66913 byte-compile fails for cross-builds build  build build fixed (3.13.1; 909d5ac2959 backport of aecbc2e6f40, gh-115382, 2024-10-20; main/3.14.0a2)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66913</span><span class="yr">2014</span><span class="ti">byte-compile fails for cross-builds</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.13.1; <a class="h" href="https://github.com/python/cpython/commit/909d5ac2959">909d5ac295</a> backport of <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f40">aecbc2e6f4</a>, <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a>, 2024-10-20; main/3.14.0a2)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66913">Open issue #66913</a> · opened 2014-10-24 · <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.13.1; <a class="h" href="https://github.com/python/cpython/commit/909d5ac2959">909d5ac295</a> backport of <a class="h" href="https://github.com/python/cpython/commit/aecbc2e6f40">aecbc2e6f4</a>, <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a>, 2024-10-20; main/3.14.0a2)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (<code>PYTHON_FOR_BUILD</code>), Makefile.pre.in (libinstall compileall)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main/3.13: <code>PYTHON_FOR_BUILD</code> now sets <code>PYTHONPATH=$(srcdir)/Lib</code> only and passes the target sysconfigdata via <code>_PYTHON_SYSCONFIGDATA_PATH</code>, so the cross-compiled extension modules in <code>build/lib.*</code> are no longer on the build interpreter's path)
+</li>
+<li><span class="k">Cause</span> formerly <code>PYTHON_FOR_BUILD</code> put the cross-built <code>build/lib.$PLATFORM</code> (extension modules + <code>_sysconfigdata</code>) on <code>PYTHONPATH</code>, so the build Python imported foreign <code>.so</code> files when SOABI/triplet matched
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> (fixed in); ok
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/115382">gh-115382</a> (3.13.1, 3.14): the build Python no longer gets the cross-built extension directory on <code>PYTHONPATH</code>; the target sysconfigdata is located via <code>_PYTHON_SYSCONFIGDATA_PATH</code>. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-64541" data-s="#64541 endianness not detected correctly due to ac_run_ifelse macros type-bug interpreter-core build  build build fixed (3.8.0a1; 2a9c3805dd, gh-pr 9085, 2018-09-18)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64541</span><span class="yr">2014</span><span class="ti">Endianness not detected correctly due to AC_RUN_IFELSE macros</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.8.0a1; <a class="h" href="https://github.com/python/cpython/commit/2a9c3805dd">2a9c3805dd</a>, <a href="https://github.com/python/cpython/pull/9085">PR <a class="h" href="https://github.com/python/cpython/issues/9085">#9085</a></a>, 2018-09-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64541">Open issue #64541</a> · opened 2014-01-22 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.8.0a1; <a class="h" href="https://github.com/python/cpython/commit/2a9c3805dd">2a9c3805dd</a>, <a href="https://github.com/python/cpython/pull/9085">PR <a class="h" href="https://github.com/python/cpython/issues/9085">#9085</a></a>, 2018-09-18)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · configure.ac (double word order detection)
+</li>
+<li><span class="k">Platform</span> build
+</li>
+<li><span class="k">Tested</span> code reading (main's configure.ac uses AX_C_FLOAT_WORDS_BIGENDIAN, a compile-only check that greps the object file, to define DOUBLE_IS_BIG/LITTLE_ENDIAN_IEEE754)
+</li>
+<li><span class="k">Cause</span> the old AC_RUN_IFELSE test could not run when cross-compiling, so no DOUBLE_IS_*_IEEE754 macro was defined, PY_NO_SHORT_FLOAT_REPR got set and float repr fell back to 17 digits.
+</li>
+<li><span class="k">Linked PRs</span> none (fixed by <a href="https://bugs.python.org/issue34585">bpo-34585</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -interpreter-core +build
+</li>
+<li><span class="k">Suggested action</span> Since 3.8, <code>configure</code> finds the double byte order with <code>AX_C_FLOAT_WORDS_BIGENDIAN</code>, a compile-only check, instead of a run test (<a href="https://bugs.python.org/issue34585">bpo-34585</a>, <a href="https://github.com/python/cpython/pull/9085">GH-9085</a>), so cross builds now get <code>DOUBLE_IS_*_IEEE754</code> and short float repr. Close as completed.
+</li></ul></div></details><details class="t" id="gh-63757" data-s="#63757 provide tcl/tk linkage information for extension module builds type-feature build  build feature implemented (3.11; b36d222110d, gh-31698)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63757</span><span class="yr">2013</span><span class="ti">Provide Tcl/Tk linkage information for extension module builds</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.11; <a class="h" href="https://github.com/python/cpython/commit/b36d222110d">b36d222110</a>, <a href="https://github.com/python/cpython/pull/31698">GH-31698</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63757">Open issue #63757</a> · opened 2013-11-12 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.11; <a class="h" href="https://github.com/python/cpython/commit/b36d222110d">b36d222110</a>, <a href="https://github.com/python/cpython/pull/31698">GH-31698</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac / sysconfig (<code>MODULE__TKINTER_CFLAGS</code>, <code>MODULE__TKINTER_LDFLAGS</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main build: <code>sysconfig.get_config_vars()</code> has <code>MODULE__TKINTER_CFLAGS='-I/usr/include/tcl8.6 ...'</code> and <code>MODULE__TKINTER_LDFLAGS='-ltk8.6 ... -ltcl8.6 ...'</code>
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.11 (<a href="https://bugs.python.org/issue45847">bpo-45847</a>, <a href="https://github.com/python/cpython/pull/31698">GH-31698</a>) the Tcl/Tk compile and link flags used to build <code>_tkinter</code> are recorded in sysconfig as <code>MODULE__TKINTER_CFLAGS</code>/<code>MODULE__TKINTER_LDFLAGS</code> (and <code>TCLTK_CFLAGS</code>/<code>TCLTK_LIBS</code> in the Makefile). As noted, they are only a hint for binary installers. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-62974" data-s="#62974 there is still last bit of gnu pth code in signalmodule.c extension-modules 3.13 signal issues 📡 (todo) build meta fixed (3.4; 44ed3de6f4f, issue #18774, 2013-08-18)" data-a="build" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62974</span><span class="yr">2013</span><span class="ti">There is still last bit of GNU Pth code in signalmodule.c</span><span class="bd"></span><span class="vd"><span class="ty">meta · build</span> FIXED (3.4; <a class="h" href="https://github.com/python/cpython/commit/44ed3de6f4f">44ed3de6f4</a>, Issue <a class="h" href="https://github.com/python/cpython/issues/18774">#18774</a>, 2013-08-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62974">Open issue #62974</a> · opened 2013-08-18 · <span class="lbl">extension-modules</span> <span class="lbl">3.13</span> · projects: Signal issues 📡 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.4; <a class="h" href="https://github.com/python/cpython/commit/44ed3de6f4f">44ed3de6f4</a>, Issue <a class="h" href="https://github.com/python/cpython/issues/18774">#18774</a>, 2013-08-18)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> build · Modules/signalmodule.c, configure.ac, Include/internal/pycore_pythread.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): no Pth code left in signalmodule.c; only two explanatory comments remain ("e.g. gnu pth with pthread emulation" in configure.ac and Include/internal/pycore_pythread.h), describing a generic case, not Pth-specific code
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (remaining mentions are harmless example comments)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> The Pth code in signalmodule.c was removed in 3.4 (<a class="h" href="https://github.com/python/cpython/commit/44ed3de6f4f">44ed3de6f4</a>). The two remaining comments only use GNU Pth as an example of a pthreads library that does not define <code>_POSIX_THREADS</code>, which is still a valid explanation. Close as completed.
+</li></ul></div></details><details class="t" id="gh-62435" data-s="#62435 _sysconfigdata.py wrong on aix installations type-bug build os-unsupported unsupported platforms build build fixed (3.4.0; 0abb21884c, bpo-18235, 2013-10-19)" data-a="build" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62435</span><span class="yr">2013</span><span class="ti">_sysconfigdata.py wrong on AIX installations</span><span class="bd"></span><span class="vd"><span class="ty">build · build</span> FIXED (3.4.0; <a class="h" href="https://github.com/python/cpython/commit/0abb21884c">0abb21884c</a>, <a href="https://bugs.python.org/issue18235">bpo-18235</a>, 2013-10-19)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62435">Open issue #62435</a> · opened 2013-06-17 · <span class="lbl">type-bug</span> <span class="lbl">build</span> <span class="lbl">OS-unsupported</span> · projects: Unsupported platforms</p><div class="lab">Verdict</div><p>FIXED (3.4.0; <a class="h" href="https://github.com/python/cpython/commit/0abb21884c">0abb21884c</a>, <a href="https://bugs.python.org/issue18235">bpo-18235</a>, 2013-10-19)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> build · Lib/sysconfig/__main__.py:_generate_posix_vars (BLDSHARED/LDSHARED), configure.ac (ld_so_aix)
+</li>
+<li><span class="k">Platform</span> OS-aix
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> The build-time kludge overwrote the installed <code>LDSHARED</code> with the build-tree <code>BLDSHARED</code>. The 2013 commit reversed the assignment (<code>vars['BLDSHARED'] = vars['LDSHARED']</code>, still in Lib/sysconfig/__main__.py), so the installed <code>_sysconfigdata</code> has the installed <code>$(LIBPL)/ld_so_aix</code> path. The rest of the thread was about distutils' in-tree tests, and distutils was removed in 3.12.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok (project Unsupported platforms Status → Done)
+</li>
+<li><span class="k">Suggested action</span> The installed <code>LDSHARED</code>/<code>BLDSHARED</code> paths were fixed in 3.4 by <a class="h" href="https://github.com/python/cpython/commit/0abb21884c">0abb21884c</a> (<a href="https://bugs.python.org/issue18235">bpo-18235</a>). The rest of the discussion was about distutils' in-tree tests, and distutils is gone since 3.12. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-60495" data-s="#60495 enable darwin-host cross compilation. tested with build=linux, host=darwin type-feature build  build feature implemented (3.14; 6ecb620a0ca, gh-pr 128385, gh-90905 &quot;allow cross-compilation on macos&quot;)" data-a="build" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60495</span><span class="yr">2012</span><span class="ti">Enable darwin-host cross compilation. Tested with build=linux, host=darwin</span><span class="bd"></span><span class="vd"><span class="ty">feature · build</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/6ecb620a0ca">6ecb620a0c</a>, <a href="https://github.com/python/cpython/pull/128385">PR <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a></a>, <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a> "Allow cross-compilation on macOS")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60495">Open issue #60495</a> · opened 2012-10-20 · <span class="lbl">type-feature</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/6ecb620a0ca">6ecb620a0c</a>, <a href="https://github.com/python/cpython/pull/128385">PR <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a></a>, <a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a> "Allow cross-compilation on macOS")</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> build · configure.ac (cross-compilation host detection)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading: main/3.14/3.15 configure.ac map <code>--host=*-*-darwin*</code> to <code>ac_sys_system=Darwin</code> (and <code>*-apple-ios*</code> etc.), so configure no longer errors with "cross build not supported"; not present in 3.13
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -type-feature? ok; +OS-mac
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a class="h" href="https://github.com/python/cpython/issues/90905">gh-90905</a>, <a class="h" href="https://github.com/python/cpython/issues/128385">#128385</a>) configure accepts a <code>*-*-darwin*</code> host when cross-compiling (and Apple mobile hosts are supported too), which covers this request. Cross-building macOS from Linux with a third-party toolchain remains unsupported/untested, but the configure blocker is gone. Closing as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

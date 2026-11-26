@@ -1,0 +1,75 @@
+diff --git a/Lib/multiprocessing/queues.py b/Lib/multiprocessing/queues.py
+index 981599acf5e..adb5d8991a1 100644
+--- a/Lib/multiprocessing/queues.py
++++ b/Lib/multiprocessing/queues.py
+@@ -259,7 +259,14 @@ def _feed(buffer, notempty, send_bytes, writelock, reader_close,
+                             return
+ 
+                         # serialize the data before acquiring the lock
+-                        obj = _ForkingPickler.dumps(obj)
++                        try:
++                            obj = _ForkingPickler.dumps(obj)
++                        except Exception as e:
++                            # The object cannot be sent; report the error
++                            # and drop it even if the process is exiting.
++                            queue_sem.release()
++                            onerror(e, obj)
++                            continue
+                         if wacquire is None:
+                             send_bytes(obj)
+                         else:
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..91342614c0a 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -1188,6 +1188,12 @@ def queue_full(q, maxsize):
+         return q.qsize() == maxsize
+ 
+ 
++class _SlowNotSerializable:
++    def __reduce__(self):
++        time.sleep(0.1)
++        raise AttributeError
++
++
+ class _TestQueue(BaseTestCase):
+ 
+ 
+@@ -1474,6 +1480,30 @@ def __reduce__(self):
+             self.assertTrue(q.empty())
+             close_queue(q)
+ 
++    @classmethod
++    def _put_not_serializable_and_exit(cls, q):
++        sys.stderr = io.StringIO()  # silence the reported error
++        q.put(_SlowNotSerializable())
++        q.put(True)
++
++    def test_queue_feeder_error_while_exiting(self):
++        # gh-79423: a pickling error in the feeder thread while the
++        # process exits must not drop the following items.
++        if self.TYPE != 'processes':
++            self.skipTest('test not appropriate for {}'.format(self.TYPE))
++
++        q = self.Queue()
++        p = self.Process(target=self._put_not_serializable_and_exit,
++                         args=(q,))
++        p.start()
++        p.join()
++        self.assertIs(q.get(timeout=support.SHORT_TIMEOUT), True)
++        try:
++            self.assertEqual(q.qsize(), 0)
++        except NotImplementedError:
++            pass
++        close_queue(q)
++
+     def test_queue_feeder_on_queue_feeder_error(self):
+         # bpo-30006: verify feeder handles exceptions using the
+         # _on_queue_feeder_error hook.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-79423.Zp2wQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-79423.Zp2wQe.rst
+new file mode 100644
+index 00000000000..71331b41634
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-79423.Zp2wQe.rst
+@@ -0,0 +1 @@
++Fix :class:`multiprocessing.Queue` silently dropping the remaining items and leaving a wrong :meth:`~multiprocessing.Queue.qsize` when an item fails to pickle while the process is exiting.

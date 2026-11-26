@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..a111f49a165 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -157,6 +157,36 @@ def test_registry_win32(self):
+         actual = getpath(ns, expected)
+         self.assertEqual(expected, actual)
+ 
++    def test_registry_core_path_with_zip_win32(self):
++        """Test that the core registry path is ignored if the stdlib is
++        found in a zip file (gh-119920).
++        """
++        hkey = rf"HKLM\Software\Python\PythonCore\9.8-XY\PythonPath"
++        winreg = MockWinreg({
++            hkey: r"C:\Other\Lib;C:\Other\DLLs",
++            f"{hkey}\\Path1": "path1-dir",
++        })
++        ns = MockNTNamespace(
++            argv0=r"C:\App\python.exe",
++            real_executable=r"C:\App\python.exe",
++            winreg=winreg,
++        )
++        ns.add_known_xfile(r"C:\App\python.exe")
++        ns.add_known_file(r"C:\App\python98.zip")
++        expected = dict(
++            prefix=r"C:\App",
++            exec_prefix=r"C:\App",
++            module_search_paths_set=1,
++            module_search_paths=[
++                r"C:\App\python98.zip",
++                "path1-dir",
++                r"C:\App",
++                r"C:\App\Lib",
++            ],
++        )
++        actual = getpath(ns, expected)
++        self.assertEqual(expected, actual)
++
+     def test_symlink_normal_win32(self):
+         "Test a 'standard' install layout via symlink on Windows."
+         ns = MockNTNamespace(
+diff --git a/Modules/getpath.py b/Modules/getpath.py
+index 6afbe4c6898..5b54ad342b2 100644
+--- a/Modules/getpath.py
++++ b/Modules/getpath.py
+@@ -768,8 +768,8 @@ def strip_extended_length_prefix(path):
+                         i += 1
+                     # Paths from the core key get appended last, but only
+                     # when home was not set and we haven't found our stdlib
+-                    # some other way.
+-                    if not home and not stdlib_dir:
++                    # some other way (including the default zip file).
++                    if not home and not stdlib_dir and not isfile(stdlib_zip):
+                         v = winreg.QueryValue(key, None)
+                         if isinstance(v, str):
+                             pythonpath.extend(v.split(DELIM))
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-30-00.gh-issue-119920.Rg7pZq.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-30-00.gh-issue-119920.Rg7pZq.rst
+new file mode 100644
+index 00000000000..450cf85638b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-30-00.gh-issue-119920.Rg7pZq.rst
+@@ -0,0 +1 @@
++The default module search path from the ``PythonPath`` registry key is no longer added to :data:`sys.path` when the standard library was found in the ``pythonXY.zip`` file.

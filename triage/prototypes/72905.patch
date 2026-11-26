@@ -1,0 +1,126 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..67bb8025df2 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -5471,6 +5471,25 @@ def test_writestr(self):
+                     with zipf.open('twos') as zopen:
+                         self.assertEqual(zopen.read(), b'222')
+ 
++    @requires_zlib()
++    def test_writestr_no_data_descriptor(self):
++        # writestr() knows the data in advance, so the output should not
++        # depend on whether the file is seekable.
++        for compression in zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED:
++            results = []
++            for wrapper in (lambda f: f), Unseekable:
++                f = io.BytesIO()
++                with zipfile.ZipFile(wrapper(f), 'w', compression) as zipfp:
++                    zinfo = zipfile.ZipInfo('ones', (2020, 1, 1, 0, 0, 0))
++                    zipfp.writestr(zinfo, b'111' * 100)
++                with zipfile.ZipFile(f) as zipfp:
++                    zinfo = zipfp.getinfo('ones')
++                    self.assertFalse(zinfo.flag_bits &
++                                     zipfile._MASK_USE_DATA_DESCRIPTOR)
++                    self.assertEqual(zipfp.read('ones'), b'111' * 100)
++                results.append(f.getvalue())
++            self.assertEqual(results[0], results[1])
++
+     def test_write(self):
+         for wrapper in (lambda f: f), Tellable, Unseekable:
+             with self.subTest(wrapper=wrapper):
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..35201234389 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -1348,10 +1348,13 @@ def tell(self):
+ 
+ 
+ class _ZipWriteFile(io.BufferedIOBase):
+-    def __init__(self, zf, zinfo, zip64):
++    def __init__(self, zf, zinfo, zip64, buffered=False):
+         self._zinfo = zinfo
+         self._zip64 = zip64
+         self._zipfile = zf
++        # If buffered, the compressed data is collected in memory and
++        # written after the local file header with the correct CRC and sizes.
++        self._buffer = io.BytesIO() if buffered else None
+         self._compressor = _get_compressor(zinfo.compress_type,
+                                            zinfo.compress_level)
+         self._file_size = 0
+@@ -1360,6 +1363,8 @@ def __init__(self, zf, zinfo, zip64):
+ 
+     @property
+     def _fileobj(self):
++        if self._buffer is not None:
++            return self._buffer
+         return self._zipfile.fp
+ 
+     @property
+@@ -1415,7 +1420,12 @@ def close(self):
+                     raise RuntimeError("Compressed size too large, try using force_zip64")
+ 
+             # Write updated header info
+-            if self._zinfo.flag_bits & _MASK_USE_DATA_DESCRIPTOR:
++            if self._buffer is not None:
++                fp = self._zipfile.fp
++                fp.write(self._zinfo.FileHeader(self._zip64))
++                fp.write(self._buffer.getbuffer())
++                self._zipfile.start_dir = fp.tell()
++            elif self._zinfo.flag_bits & _MASK_USE_DATA_DESCRIPTOR:
+                 # Write CRC and file sizes after the file data
+                 fmt = '<LLQQ' if self._zip64 else '<LLLL'
+                 self._fileobj.write(struct.pack(fmt, _DD_SIGNATURE, self._zinfo.CRC,
+@@ -2311,7 +2321,7 @@ def open(self, name, mode="r", pwd=None, *, force_zip64=False):
+             zef_file.close()
+             raise
+ 
+-    def _open_to_write(self, zinfo, force_zip64=False):
++    def _open_to_write(self, zinfo, force_zip64=False, buffered=False):
+         if force_zip64 and not self._allowZip64:
+             raise ValueError(
+                 "force_zip64 is True, but allowZip64 was False when opening "
+@@ -2332,7 +2342,10 @@ def _open_to_write(self, zinfo, force_zip64=False):
+         if zinfo.compress_type == ZIP_LZMA:
+             # Compressed data includes an end-of-stream (EOS) marker
+             zinfo.flag_bits |= _MASK_COMPRESS_OPTION_1
+-        if not self._seekable:
++        # The local file header can be written after the data is known
++        # only if the output is seekable or the data is buffered.
++        buffered = buffered and not self._seekable
++        if not self._seekable and not buffered:
+             zinfo.flag_bits |= _MASK_USE_DATA_DESCRIPTOR
+ 
+         if not zinfo.external_attr:
+@@ -2350,10 +2363,11 @@ def _open_to_write(self, zinfo, force_zip64=False):
+         self._writecheck(zinfo)
+         self._didModify = True
+ 
+-        self.fp.write(zinfo.FileHeader(zip64))
++        if not buffered:
++            self.fp.write(zinfo.FileHeader(zip64))
+ 
+         self._writing = True
+-        return _ZipWriteFile(self, zinfo, zip64)
++        return _ZipWriteFile(self, zinfo, zip64, buffered)
+ 
+     def extract(self, member, path=None, pwd=None):
+         """Extract a member from the archive to the current working directory,
+@@ -2618,7 +2632,9 @@ def writestr(self, zinfo_or_arcname, data,
+ 
+         zinfo.file_size = len(data)            # Uncompressed size
+         with self._lock:
+-            with self.open(zinfo, mode='w') as dest:
++            # All data is already in memory, so avoid the data descriptor
++            # for unseekable output by buffering the compressed data.
++            with self._open_to_write(zinfo, buffered=True) as dest:
+                 dest.write(data)
+ 
+     def mkdir(self, zinfo_or_directory_name, mode=511):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-72905.Qm3xVb.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-72905.Qm3xVb.rst
+new file mode 100644
+index 00000000000..26fbcc69358
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-72905.Qm3xVb.rst
+@@ -0,0 +1,2 @@
++:meth:`zipfile.ZipFile.writestr` no longer writes a data descriptor when
++writing to an unseekable stream, since the CRC and sizes are known in advance.

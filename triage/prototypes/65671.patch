@@ -1,0 +1,51 @@
+diff --git a/Lib/test/test_wsgiref.py b/Lib/test/test_wsgiref.py
+index 56438522409..58bf050c2d7 100644
+--- a/Lib/test/test_wsgiref.py
++++ b/Lib/test/test_wsgiref.py
+@@ -154,6 +154,20 @@ def test_environ(self):
+             b"Python test,Python test 2;query=test;/path/"
+         )
+ 
++    def test_absolute_request_target(self):
++        # gh-65671: an absolute-form request target only gives the path
++        # in PATH_INFO.
++        for target, path in [(b"http://example.com/p%61th/", "/path/"),
++                             (b"http://example.com", "/"),
++                             (b"HTTPS://example.com:8080/a/b", "/a/b")]:
++            with self.subTest(target=target):
++                request = (b"GET " + target + b"?query=test HTTP/1.0\n"
++                           b"X-Test-Header: Python test\n\n")
++                out, err = run_amock(header_app, request)
++                self.assertEqual(
++                    out.splitlines()[-1],
++                    b"Python test;query=test;" + path.encode())
++
+     def test_request_length(self):
+         out, err = run_amock(data=b"GET " + (b"x" * 65537) + b" HTTP/1.0\n\n")
+         self.assertEqual(out.splitlines()[0],
+diff --git a/Lib/wsgiref/simple_server.py b/Lib/wsgiref/simple_server.py
+index 31efd8c9bae..5ec86bc25d2 100644
+--- a/Lib/wsgiref/simple_server.py
++++ b/Lib/wsgiref/simple_server.py
+@@ -81,6 +81,14 @@ def get_environ(self):
+         else:
+             path,query = self.path,''
+ 
++        if not path.startswith('/'):
++            # RFC 9112, section 3.2.2: absolute-form request target
++            # (e.g. "GET http://host/path HTTP/1.1"); PATH_INFO must
++            # only contain the path.
++            scheme, sep, rest = path.partition('://')
++            if sep and scheme.isalpha():
++                path = '/' + rest.partition('/')[2]
++
+         env['PATH_INFO'] = urllib.parse.unquote(path, 'iso-8859-1')
+         env['QUERY_STRING'] = query
+         env['REMOTE_ADDR'] = self.client_address[0]
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-65671.Rt5Ux3.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-65671.Rt5Ux3.rst
+new file mode 100644
+index 00000000000..a1d2b927dd3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-65671.Rt5Ux3.rst
+@@ -0,0 +1 @@
++:mod:`wsgiref.simple_server` now sets ``PATH_INFO`` to only the path for absolute-form request targets such as ``GET http://host/path``.

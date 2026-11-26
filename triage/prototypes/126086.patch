@@ -1,0 +1,46 @@
+diff --git a/Makefile.pre.in b/Makefile.pre.in
+index c265f9b3e1e..0a654cfc896 100644
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -2439,6 +2439,7 @@ install: @FRAMEWORKINSTALLFIRST@ @INSTALLTARGETS@ @FRAMEWORKINSTALLLAST@
+ 			upgrade) ensurepip="--upgrade" ;; \
+ 			install|*) ensurepip="" ;; \
+ 		esac; \
++		umask 022; \
+ 		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -m ensurepip \
+ 			$$ensurepip --root=$(DESTDIR)/ ; \
+ 	fi
+@@ -2450,6 +2451,7 @@ altinstall: commoninstall
+ 			upgrade) ensurepip="--altinstall --upgrade" ;; \
+ 			install|*) ensurepip="--altinstall" ;; \
+ 		esac; \
++		umask 022; \
+ 		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -m ensurepip \
+ 			$$ensurepip --root=$(DESTDIR)/ ; \
+ 	fi
+@@ -2915,13 +2917,15 @@ libinstall:	all $(srcdir)/Modules/xxmodule.c
+ 		echo "Applying app store compliance patch"; \
+ 		patch --force --reject-file "$(abs_builddir)/app-store-compliance.rej" --strip 2 --directory "$(DESTDIR)$(LIBDEST)" --input "$(abs_srcdir)/$(APP_STORE_COMPLIANCE_PATCH)" || true ; \
+ 	fi
+-	@ # Build PYC files for the 3 optimization levels (0, 1, 2)
+-	-PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
++	@ # Build PYC files for the 3 optimization levels (0, 1, 2).
++	@ # Use the same permissions as for installed files (FILEMODE, DIRMODE),
++	@ # independently of the umask of the user.
++	-umask 022; PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
+ 		$(PYTHON_FOR_BUILD) -Wi $(DESTDIR)$(LIBDEST)/compileall.py \
+ 		-o 0 -o 1 -o 2 $(COMPILEALL_OPTS) -d $(LIBDEST) -f \
+ 		-x 'bad_coding|badsyntax|site-packages' \
+ 		$(DESTDIR)$(LIBDEST)
+-	-PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
++	-umask 022; PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
+ 		$(PYTHON_FOR_BUILD) -Wi $(DESTDIR)$(LIBDEST)/compileall.py \
+ 		-o 0 -o 1 -o 2 $(COMPILEALL_OPTS) -d $(LIBDEST)/site-packages -f \
+ 		-x badsyntax $(DESTDIR)$(LIBDEST)/site-packages
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-07-45-00.gh-issue-126086.Um4sk2.rst b/Misc/NEWS.d/next/Build/2026-11-26-07-45-00.gh-issue-126086.Um4sk2.rst
+new file mode 100644
+index 00000000000..595997b5ff2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-07-45-00.gh-issue-126086.Um4sk2.rst
+@@ -0,0 +1 @@
++Byte-compiled files and directories installed by ``make install`` are now world-readable regardless of the umask of the installing user.

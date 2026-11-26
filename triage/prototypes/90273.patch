@@ -1,0 +1,60 @@
+diff --git a/Lib/test/test_cmd_line.py b/Lib/test/test_cmd_line.py
+index 80b1e27366b..82dbd3f44a5 100644
+--- a/Lib/test/test_cmd_line.py
++++ b/Lib/test/test_cmd_line.py
+@@ -5,6 +5,7 @@
+ import locale
+ import os
+ import re
++import signal
+ import subprocess
+ import sys
+ import sysconfig
+@@ -1405,6 +1406,21 @@ def test_presite(self):
+         proc = assert_python_ok("-X", f"presite={entrypoint}", "-c", "pass")
+         self.assertEqual(proc.out.rstrip(), b"presite func")
+ 
++    @unittest.skipIf(sys.platform == 'win32', 'test requires SIGINT')
++    def test_keyboard_interrupt_during_startup(self):
++        # gh-90273: KeyboardInterrupt while importing the site module
++        # must not cause a fatal error.
++        with os_helper.temp_dir() as tmpdir:
++            with open(os.path.join(tmpdir, 'sitecustomize.py'), 'w') as f:
++                f.write('raise KeyboardInterrupt\n')
++            env = dict(os.environ, PYTHONPATH=tmpdir)
++            env.pop('PYTHONSAFEPATH', None)
++            proc = subprocess.run([sys.executable, '-c', 'pass'],
++                                  stdout=subprocess.PIPE,
++                                  stderr=subprocess.PIPE, env=env)
++        self.assertNotIn(b'Fatal Python error', proc.stderr)
++        self.assertEqual(proc.returncode, -signal.SIGINT)
++
+     def test_dump_path_config(self):
+         # gh-151253: At the first import (import encodings) during Python
+         # startup, if the import fails, dump the Python path configuration.
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-90273.Kb1ntS.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-90273.Kb1ntS.rst
+new file mode 100644
+index 00000000000..6e8fada9ca5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-90273.Kb1ntS.rst
+@@ -0,0 +1 @@
++Pressing :kbd:`Ctrl-C` during Python startup no longer causes a fatal error: the process now exits as if killed by :const:`~signal.SIGINT`.
+diff --git a/Modules/main.c b/Modules/main.c
+index d826ed17e02..10e1016b96a 100644
+--- a/Modules/main.c
++++ b/Modules/main.c
+@@ -925,6 +925,14 @@ pymain_main(_PyArgv *args)
+     PyStatus status = pymain_init(args);
+     assert(!_PyStatus_IS_EXIT(status));
+     if (_PyStatus_EXCEPTION(status)) {
++        /* gh-90273: Ctrl+C during startup (e.g. while importing the site
++           module) is not a fatal error: exit as if killed by SIGINT. */
++        if (_PyThreadState_GET() != NULL
++            && PyErr_ExceptionMatches(PyExc_KeyboardInterrupt))
++        {
++            PyErr_Clear();
++            exit(exit_sigint());
++        }
+         pymain_exit_error(status);
+     }
+ 

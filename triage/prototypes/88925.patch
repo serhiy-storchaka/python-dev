@@ -1,0 +1,84 @@
+diff --git a/Lib/getpass.py b/Lib/getpass.py
+index b9eec4c57ab..7ec79015ce1 100644
+--- a/Lib/getpass.py
++++ b/Lib/getpass.py
+@@ -155,8 +155,15 @@ def unix_getpass(prompt='Password: ', stream=None, *, echo_char=None):
+ 
+ def win_getpass(prompt='Password: ', stream=None, *, echo_char=None):
+     """Prompt for password with echo off, using Windows getwch()."""
+-    if sys.stdin is not sys.__stdin__:
+-        return fallback_getpass(prompt, stream)
++    # getwch() reads from the console, not from sys.stdin.  If sys.stdin
++    # is not the console (e.g. a pipe in mintty or in a subprocess), the
++    # console may be hidden or unattended and getwch() would block forever.
++    try:
++        is_console = sys.stdin is sys.__stdin__ and sys.stdin.isatty()
++    except (AttributeError, ValueError):
++        is_console = False
++    if not is_console:
++        return fallback_getpass(prompt, stream, echo_char=echo_char)
+     _check_echo_char(echo_char)
+ 
+     for c in prompt:
+diff --git a/Lib/test/test_getpass.py b/Lib/test/test_getpass.py
+index 23f8a328506..a489494f251 100644
+--- a/Lib/test/test_getpass.py
++++ b/Lib/test/test_getpass.py
+@@ -322,6 +322,50 @@ def test_echo_char_replaces_input_with_asterisks(self):
+                                                term_ctrl_chars=mock.ANY)
+             self.assertEqual(result, mock_result)
+ 
++@mock.patch('getpass.msvcrt', create=True)
++class WinGetpassTest(unittest.TestCase):
++
++    def test_reads_from_console(self, msvcrt):
++        msvcrt.getwch.side_effect = list('abc\r')
++        stdin = mock.Mock(spec=StringIO)
++        stdin.isatty.return_value = True
++        with mock.patch('sys.stdin', stdin), mock.patch('sys.__stdin__', stdin):
++            self.assertEqual(getpass.win_getpass(), 'abc')
++        stdin.readline.assert_not_called()
++
++    def check_falls_back(self, msvcrt, stdin):
++        with mock.patch('sys.stdin', stdin), \
++                mock.patch('sys.__stdin__', stdin), \
++                mock.patch('getpass.fallback_getpass') as fallback:
++            fallback.return_value = 'abc'
++            self.assertEqual(getpass.win_getpass(), 'abc')
++        fallback.assert_called_once_with('Password: ', None, echo_char=None)
++        msvcrt.getwch.assert_not_called()
++
++    def test_falls_back_if_stdin_is_not_a_tty(self, msvcrt):
++        # gh-88925: e.g. a pipe in mintty or in a subprocess.
++        stdin = mock.Mock(spec=StringIO)
++        stdin.isatty.return_value = False
++        self.check_falls_back(msvcrt, stdin)
++
++    def test_falls_back_if_stdin_is_closed(self, msvcrt):
++        stdin = mock.Mock(spec=StringIO)
++        stdin.isatty.side_effect = ValueError
++        self.check_falls_back(msvcrt, stdin)
++
++    def test_falls_back_if_stdin_is_none(self, msvcrt):
++        self.check_falls_back(msvcrt, None)
++
++    def test_falls_back_if_stdin_was_replaced(self, msvcrt):
++        stdin = mock.Mock(spec=StringIO)
++        stdin.isatty.return_value = True
++        with mock.patch('sys.stdin', stdin), \
++                mock.patch('getpass.fallback_getpass') as fallback:
++            getpass.win_getpass()
++        fallback.assert_called_once_with('Password: ', None, echo_char=None)
++        msvcrt.getwch.assert_not_called()
++
++
+ class GetpassEchoCharTest(unittest.TestCase):
+ 
+     def test_accept_none(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88925.mTtyWn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88925.mTtyWn.rst
+new file mode 100644
+index 00000000000..2721d26ec61
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-88925.mTtyWn.rst
+@@ -0,0 +1 @@
++:func:`getpass.getpass` on Windows now falls back to reading from :data:`sys.stdin` if it is not a console, instead of hanging (for example in mintty or with a piped stdin).

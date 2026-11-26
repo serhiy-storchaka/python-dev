@@ -1,0 +1,58 @@
+diff --git a/Lib/email/headerregistry.py b/Lib/email/headerregistry.py
+index 48cd85a65ba..4ec2c51b800 100644
+--- a/Lib/email/headerregistry.py
++++ b/Lib/email/headerregistry.py
+@@ -338,14 +338,22 @@ def parse(cls, value, kwds):
+             # We are translating here from the RFC language (address/mailbox)
+             # to our API language (group/address).
+             kwds['parse_tree'] = address_list = cls.value_parser(value)
++            defects = list(address_list.all_defects)
++            def sanitize(s):
++                # CR and LF can come from decoded encoded words.
++                if s and ('\r' in s or '\n' in s):
++                    defects.append(errors.InvalidHeaderDefect(
++                        "CR or LF in address part replaced by space"))
++                    s = s.replace('\r\n', ' ')
++                    s = s.replace('\r', ' ').replace('\n', ' ')
++                return s or ''
+             groups = []
+             for addr in address_list.addresses:
+                 groups.append(Group(addr.display_name,
+-                                    [Address(mb.display_name or '',
+-                                             mb.local_part or '',
+-                                             mb.domain or '')
++                                    [Address(sanitize(mb.display_name),
++                                             sanitize(mb.local_part),
++                                             sanitize(mb.domain))
+                                      for mb in addr.all_mailboxes]))
+-            defects = list(address_list.all_defects)
+         else:
+             # Assume it is Address/Group stuff
+             if not hasattr(value, '__iter__'):
+diff --git a/Lib/test/test_email/test_headerregistry.py b/Lib/test/test_email/test_headerregistry.py
+index c118fd5e20d..6f3a0b2eeba 100644
+--- a/Lib/test/test_email/test_headerregistry.py
++++ b/Lib/test/test_email/test_headerregistry.py
+@@ -1407,6 +1407,22 @@ def test_complex_address_list(self):
+             self.assertEqual(str(h.addresses[i]), examples[i][2])
+             self.assertEqual(h.addresses[i].addr_spec, examples[i][4])
+ 
++    def test_crlf_in_encoded_display_name(self):
++        # gh-114906: CR or LF in a decoded encoded word is a defect,
++        # not an exception
++        for value in ('=?UTF-8?Q?=0AMy_self?= <me@example.org>',
++                      '=?UTF-8?Q?My=0D=0Aself?= <me@example.org>',
++                      'grp: =?UTF-8?Q?My=0Dself?= <me@example.org>;'):
++            with self.subTest(value=value):
++                h = self.make_header('to', value)
++                self.assertIn(errors.InvalidHeaderDefect,
++                              [type(d) for d in h.defects])
++                addr, = h.addresses
++                self.assertNotIn('\n', addr.display_name)
++                self.assertNotIn('\r', addr.display_name)
++                self.assertEqual(addr.display_name.strip(), 'My self')
++                self.assertEqual(addr.addr_spec, 'me@example.org')
++
+     def test_address_read_only(self):
+         h = self.make_header('sender', 'abc@xyz.com')
+         with self.assertRaises(AttributeError):

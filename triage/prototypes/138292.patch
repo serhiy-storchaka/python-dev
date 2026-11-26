@@ -1,0 +1,37 @@
+diff --git a/Doc/c-api/gcsupport.rst b/Doc/c-api/gcsupport.rst
+index 2afade17767..2ab892e0b03 100644
+--- a/Doc/c-api/gcsupport.rst
++++ b/Doc/c-api/gcsupport.rst
+@@ -25,11 +25,16 @@ include the :c:macro:`Py_TPFLAGS_HAVE_GC` and provide an implementation of the
+ 
+ Constructors for container types must conform to two rules:
+ 
+-#. The memory for the object must be allocated using :c:macro:`PyObject_GC_New`
++#. The memory for the object must be allocated using the type's
++   :c:member:`~PyTypeObject.tp_alloc` slot (usually
++   :c:func:`PyType_GenericAlloc`), :c:macro:`PyObject_GC_New`
+    or :c:macro:`PyObject_GC_NewVar`.
+ 
+ #. Once all the fields which may contain references to other containers are
+    initialized, it must call :c:func:`PyObject_GC_Track`.
++   :c:func:`PyType_GenericAlloc` already tracks the new object; this is safe
++   because its memory is zeroed, so :c:member:`~PyTypeObject.tp_traverse`
++   must handle ``NULL`` fields.
+ 
+ Similarly, the deallocator for the object must conform to a similar pair of
+ rules:
+diff --git a/Doc/c-api/type.rst b/Doc/c-api/type.rst
+index e97436243aa..34f9b895781 100644
+--- a/Doc/c-api/type.rst
++++ b/Doc/c-api/type.rst
+@@ -206,7 +206,9 @@ Type Objects
+    For types that support garbage collection (i.e., the
+    :c:macro:`Py_TPFLAGS_HAVE_GC` flag is set), this function behaves like
+    :c:macro:`PyObject_GC_New` or :c:macro:`PyObject_GC_NewVar` (except the
+-   memory is guaranteed to be zeroed before initialization), and should be
++   memory is guaranteed to be zeroed before initialization and the new object
++   is already tracked by the garbage collector, as if by
++   :c:func:`PyObject_GC_Track`), and should be
+    paired with :c:func:`PyObject_GC_Del` in :c:member:`~PyTypeObject.tp_free`.
+    Otherwise, it behaves like :c:macro:`PyObject_New` or
+    :c:macro:`PyObject_NewVar` (except the memory is guaranteed to be zeroed

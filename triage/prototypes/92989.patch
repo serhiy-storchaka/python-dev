@@ -1,0 +1,54 @@
+diff --git a/Lib/test/test_syntax.py b/Lib/test/test_syntax.py
+index 04c759310d3..c6b337b9c10 100644
+--- a/Lib/test/test_syntax.py
++++ b/Lib/test/test_syntax.py
+@@ -1056,6 +1056,11 @@
+      ...
+    SyntaxError: no binding for nonlocal 'x' found
+ 
++   >>> exec("x = 1\\ndef f():\\n    nonlocal x")
++   Traceback (most recent call last):
++     ...
++   SyntaxError: no binding for nonlocal 'x' found in enclosing functions; did you mean 'global x'?
++
+ From SF bug #1705365
+    >>> nonlocal x
+    Traceback (most recent call last):
+diff --git a/Python/symtable.c b/Python/symtable.c
+index 429c204dba2..4908fd5cc19 100644
+--- a/Python/symtable.c
++++ b/Python/symtable.c
+@@ -711,10 +711,22 @@ analyze_name(PySTEntryObject *ste, PyObject *scopes, PyObject *name, long flags,
+             return 0;
+         }
+         if (!contains) {
+-            PyErr_Format(PyExc_SyntaxError,
+-                         "no binding for nonlocal '%U' found",
+-                         name);
+-
++            long gflags = _PyST_GetSymbol(ste->ste_table->st_top, name);
++            if (gflags < 0) {
++                return 0;
++            }
++            if (gflags & (DEF_BOUND | DEF_GLOBAL)) {
++                PyErr_Format(PyExc_SyntaxError,
++                             "no binding for nonlocal '%U' found in "
++                             "enclosing functions; "
++                             "did you mean 'global %U'?",
++                             name, name);
++            }
++            else {
++                PyErr_Format(PyExc_SyntaxError,
++                             "no binding for nonlocal '%U' found",
++                             name);
++            }
+             return error_at_directive(ste, name);
+         }
+         contains = PySet_Contains(type_params, name);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-92989.Rk4nWz.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-92989.Rk4nWz.rst
+new file mode 100644
+index 00000000000..0f29dcf2f73
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-92989.Rk4nWz.rst
+@@ -0,0 +1 @@
++Improve the :exc:`SyntaxError` message for a :keyword:`nonlocal` declaration of a name that is only bound at module level: it now suggests using :keyword:`global`.

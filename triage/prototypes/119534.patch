@@ -1,0 +1,46 @@
+diff --git a/Lib/multiprocessing/synchronize.py b/Lib/multiprocessing/synchronize.py
+index 9188114ae28..018a4241563 100644
+--- a/Lib/multiprocessing/synchronize.py
++++ b/Lib/multiprocessing/synchronize.py
+@@ -47,6 +47,9 @@ class SemLock(object):
+     _rand = tempfile._RandomNameSequence()
+ 
+     def __init__(self, kind, value, maxvalue, *, ctx):
++        if not 0 <= value <= SEM_VALUE_MAX:
++            raise ValueError(f'semaphore value must be between 0 and '
++                             f'{SEM_VALUE_MAX}, got {value}')
+         if ctx is None:
+             ctx = context._default_context.get_context()
+         self._is_fork_ctx = ctx.get_start_method() == 'fork'
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..354fd8087a1 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -1764,6 +1764,18 @@ def test_bounded_semaphore(self):
+         #    self.assertRaises(ValueError, sem.release)
+         #    self.assertReturnsIfImplemented(2, get_value, sem)
+ 
++    def test_invalid_value(self):
++        if self.TYPE != 'processes':
++            self.skipTest('test not appropriate for {}'.format(self.TYPE))
++        from multiprocessing.synchronize import SEM_VALUE_MAX
++        for value in (-1, SEM_VALUE_MAX + 1):
++            with self.subTest(value=value):
++                self.assertRaises(ValueError, self.Semaphore, value)
++                self.assertRaises(ValueError, self.BoundedSemaphore, value)
++        # gh-119534: maxsize larger than SEM_VALUE_MAX
++        self.assertRaises(ValueError, self.Queue, SEM_VALUE_MAX + 1)
++        self.assertRaises(ValueError, self.JoinableQueue, SEM_VALUE_MAX + 1)
++
+     def test_timeout(self):
+         if self.TYPE != 'processes':
+             self.skipTest('test not appropriate for {}'.format(self.TYPE))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119534.Qm7pSm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119534.Qm7pSm.rst
+new file mode 100644
+index 00000000000..f658cc5a388
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-119534.Qm7pSm.rst
+@@ -0,0 +1,3 @@
++:mod:`multiprocessing` semaphores now raise :exc:`ValueError` instead of
++:exc:`OSError` or :exc:`OverflowError` if the value is negative or larger
++than ``SEM_VALUE_MAX``; the same applies to the *maxsize* of queues.

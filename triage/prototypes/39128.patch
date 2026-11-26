@@ -1,0 +1,33 @@
+diff --git a/Lib/test/test_email/test_message.py b/Lib/test/test_email/test_message.py
+index 974b0ceaafb..6acc0922652 100644
+--- a/Lib/test/test_email/test_message.py
++++ b/Lib/test/test_email/test_message.py
+@@ -34,6 +34,28 @@ def test_rfc2043_auto_decoded_and_emailmessage_used(self):
+         self.assertEqual(m['from'], "Pepé Le Pew <pepe@example.com>")
+         self.assertIsInstance(m, EmailMessage)
+ 
++    def test_boundary_with_trailing_junk(self):
++        # gh-39128: headers wrongly indented after Content-Type become
++        # trailing junk after the quoted boundary parameter.
++        m = message_from_string(textwrap.dedent("""\
++            Content-Type: multipart/mixed; boundary="bound"
++            \tX-Priority: 3
++            \tX-Mailer: Microsoft Outlook Express 5.50.4522.1300
++            Subject: test
++
++            --bound
++            Content-Type: text/plain
++
++            text
++            --bound--
++            """), policy=policy.default)
++        self.assertEqual(m['content-type'].params, {'boundary': 'bound'})
++        self.assertTrue(m['content-type'].defects)
++        self.assertEqual(m.get_boundary(), 'bound')
++        self.assertTrue(m.is_multipart())
++        self.assertEqual(len(m.get_payload()), 1)
++        self.assertEqual(m.get_payload(0).get_content(), 'text')
++
+ 
+ @parameterize
+ class TestEmailMessageBase:

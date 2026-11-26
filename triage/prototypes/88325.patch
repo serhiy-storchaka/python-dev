@@ -1,0 +1,48 @@
+diff --git a/Lib/mimetypes.py b/Lib/mimetypes.py
+index 561b99a92c8..cbea2dd92f1 100644
+--- a/Lib/mimetypes.py
++++ b/Lib/mimetypes.py
+@@ -293,9 +293,7 @@ def read_windows_registry(self, strict=True):
+         if not _mimetypes_read_windows_registry and not _winreg:
+             return
+ 
+-        add_type = self.add_type
+-        if strict:
+-            add_type = lambda type, ext: self.add_type(type, ext, True)
++        add_type = lambda type, ext: self.add_type(type, ext, strict)
+ 
+         # Accelerated function if it is available
+         if _mimetypes_read_windows_registry:
+diff --git a/Lib/test/test_mimetypes.py b/Lib/test/test_mimetypes.py
+index 8e39552dba8..2c355886684 100644
+--- a/Lib/test/test_mimetypes.py
++++ b/Lib/test/test_mimetypes.py
+@@ -317,6 +317,21 @@ def test_init_knownfiles(self):
+         guess_file_type = db.guess_file_type
+         self.assertEqual(guess_file_type("file.test2")[0], None)
+ 
++    def test_read_windows_registry_strict(self):
++        def fake_read(add_type):
++            add_type('testing/registry', '.regtest')
++
++        for strict in True, False:
++            with self.subTest(strict=strict):
++                db = mimetypes.MimeTypes(())
++                with unittest.mock.patch.object(
++                        mimetypes, '_mimetypes_read_windows_registry',
++                        fake_read):
++                    db.read_windows_registry(strict=strict)
++                self.assertEqual(db.types_map[strict].get('.regtest'),
++                                 'testing/registry')
++                self.assertNotIn('.regtest', db.types_map[not strict])
++
+     def test_case_sensitivity(self):
+         eq = self.assertEqual
+         eq(self.db.guess_file_type("foobar.html"), ("text/html", None))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88325.Wr3gTq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88325.Wr3gTq.rst
+new file mode 100644
+index 00000000000..9d5a660b7ce
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-88325.Wr3gTq.rst
+@@ -0,0 +1 @@
++Fix :meth:`mimetypes.MimeTypes.read_windows_registry` ignoring ``strict=False``: the types were always added to the strict map.

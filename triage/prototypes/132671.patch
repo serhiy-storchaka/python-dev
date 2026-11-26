@@ -1,0 +1,53 @@
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..41ab0f0e511 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -1884,6 +1884,19 @@ def test_osx_proxy_bypass(self):
+         self.assertFalse(_proxy_bypass_macosx_sysconf(host, bypass),
+                         'expected bypass of %s to be False' % host)
+ 
++    def test_osx_proxy_bypass_with_port(self):
++        bypass = {
++            'exclude_simple': True,
++            'exceptions': ['foo.bar', '*.bar.com', '127.0.0.1', '10.0/16']
++        }
++        for host in ('foo.bar:8080', 'www.bar.com:443', '127.0.0.1:80',
++                     '10.0.0.1:8000', 'simple:8080'):
++            self.assertTrue(_proxy_bypass_macosx_sysconf(host, bypass),
++                            'expected bypass of %s to be True' % host)
++        for host in ('abc.foo.bar:8080', 'bar.com:443', '127.0.0.2:80'):
++            self.assertFalse(_proxy_bypass_macosx_sysconf(host, bypass),
++                             'expected bypass of %s to be False' % host)
++
+     def check_basic_auth(self, headers, realm):
+         with self.subTest(realm=realm, headers=headers):
+             opener = OpenerDirector()
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..c0b2fb5cad7 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -2113,7 +2113,7 @@ def ip2num(ipAddr):
+         return (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]
+ 
+     # Check for simple host names:
+-    if '.' not in host:
++    if '.' not in hostonly:
+         if proxy_settings['exclude_simple']:
+             return True
+ 
+@@ -2145,7 +2145,7 @@ def ip2num(ipAddr):
+             if (hostIP >> mask) == (base >> mask):
+                 return True
+ 
+-        elif fnmatch(host, value):
++        elif fnmatch(hostonly, value):
+             return True
+ 
+     return False
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132671.Qp4mZr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132671.Qp4mZr.rst
+new file mode 100644
+index 00000000000..f06b108ca01
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132671.Qp4mZr.rst
+@@ -0,0 +1 @@
++:func:`urllib.request.proxy_bypass` now ignores the port when matching host names against the macOS proxy exception list.

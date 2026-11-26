@@ -1,0 +1,58 @@
+diff --git a/Lib/email/_header_value_parser.py b/Lib/email/_header_value_parser.py
+index f396f4f9b32..a6b96d183f7 100644
+--- a/Lib/email/_header_value_parser.py
++++ b/Lib/email/_header_value_parser.py
+@@ -3125,12 +3125,19 @@ def _fold_as_ew(to_encode, lines, maxlen, last_ew, ew_combine_allowed, charset,
+         to_encode_word = to_encode[:text_space]
+         encoded_word = _ew.encode(to_encode_word, charset=encode_as)
+         excess = len(encoded_word) - remaining_space
+-        while excess > 0:
++        while excess > 0 and len(to_encode_word) > 1:
+             # Since the chunk to encode is guaranteed to fit into less than 100 characters,
+             # shrinking it by one at a time shouldn't take long.
+             to_encode_word = to_encode_word[:-1]
+             encoded_word = _ew.encode(to_encode_word, charset=encode_as)
+             excess = len(encoded_word) - remaining_space
++        if excess > 0 and lines[-1].strip(_WSP):
++            # Not even one character fits; continue on a new line rather
++            # than generate an empty encoded word.
++            newline = _steal_trailing_WSP_if_exists(lines)
++            lines.append(newline or ' ')
++            new_last_ew = len(lines[-1])
++            continue
+         lines[-1] += encoded_word
+         to_encode = to_encode[len(to_encode_word):]
+ 
+diff --git a/Lib/test/test_email/test_message.py b/Lib/test/test_email/test_message.py
+index 974b0ceaafb..cb9ecec9f7c 100644
+--- a/Lib/test/test_email/test_message.py
++++ b/Lib/test/test_email/test_message.py
+@@ -997,6 +997,20 @@ def test_folding_with_long_nospace_smtp_policy_1(self):
+         parsed_msg = message_from_bytes(m.as_bytes(), policy=policy.default)
+         self.assertEqual(parsed_msg['Message-ID'], m['Message-ID'])
+ 
++    def test_folding_no_empty_encoded_word(self):
++        # gh-136052: if not even one character fits into the rest of the
++        # line, start a new line instead of generating an empty encoded word.
++        m = EmailMessage(policy.SMTP)
++        subject = ('Re: some few filler words here RE: Routeraustausch und '
++                   'übriggebliebene Glasfaser')
++        m['Subject'] = subject
++        self.assertEqual(
++            m.as_bytes(),
++            b'Subject: Re: some few filler words here RE: Routeraustausch und\r\n'
++            b' =?utf-8?q?=C3=BCbriggebliebene?= Glasfaser\r\n\r\n')
++        parsed_msg = message_from_bytes(m.as_bytes(), policy=policy.default)
++        self.assertEqual(parsed_msg['Subject'], subject)
++
+     def test_folding_with_long_nospace_http_policy_1(self):
+         m = EmailMessage(policy.HTTP)
+         message = '123456789' * 10
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-136052.EmptEw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-136052.EmptEw.rst
+new file mode 100644
+index 00000000000..33924f94a8a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-136052.EmptEw.rst
+@@ -0,0 +1,2 @@
++The :mod:`email` header folder no longer generates empty :rfc:`2047`
++encoded words when not even one character fits into the rest of a line.

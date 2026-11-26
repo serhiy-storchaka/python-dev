@@ -1,0 +1,139 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..69eb510bc68 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -2175,6 +2175,7 @@ def _configure(self, encoding=None, errors=None, newline=None,
+         self._encoding = encoding
+         self._errors = errors
+         self._encoder = None
++        self._encoder_needs_final = False
+         self._decoder = None
+         self._b2cratio = 0.0
+ 
+@@ -2305,6 +2306,12 @@ def close(self):
+         if self.buffer is not None and not self.closed:
+             try:
+                 self.flush()
++                if self._encoder is not None and self._encoder_needs_final:
++                    # Let the encoder flush its internal state.
++                    self._encoder_needs_final = False
++                    b = self._encoder.encode('', final=True)
++                    if b:
++                        self.buffer.write(b)
+             finally:
+                 self.buffer.close()
+ 
+@@ -2336,6 +2343,7 @@ def write(self, s):
+         encoder = self._encoder or self._get_encoder()
+         # XXX What if we were just reading?
+         b = encoder.encode(s)
++        self._encoder_needs_final = True
+         self.buffer.write(b)
+         if self._line_buffering and (haslf or "\r" in s):
+             self.flush()
+@@ -2570,6 +2578,7 @@ def detach(self):
+     def seek(self, cookie, whence=0):
+         def _reset_encoder(position):
+             """Reset the encoder (merely useful for proper BOM handling)"""
++            self._encoder_needs_final = False
+             try:
+                 encoder = self._encoder or self._get_encoder()
+             except LookupError:
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..4b6e4a5815b 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -1398,6 +1398,27 @@ def test_issue25862(self):
+         t.write('x')
+         t.tell()
+ 
++    def test_close_finalizes_encoder(self):
++        # gh-82666: close() must call encoder.encode('', final=True).
++        class MyBytesIO(self.BytesIO):
++            def close(self):
++                self.value = self.getvalue()
++                super().close()
++        for encoding, text, expected in [
++                ('idna', 'www.python.org', b'www.python.org'),
++                ('iso2022_jp', '\u3042', b'\x1b$B$"\x1b(B'),
++                ('utf-16-le', 'ab', b'a\0b\0'),
++                # Nothing written, so no BOM.
++                ('utf-16', '', b''),
++                ('utf-8-sig', '', b'')]:
++            with self.subTest(encoding=encoding):
++                b = MyBytesIO()
++                t = self.TextIOWrapper(b, encoding=encoding)
++                if text:
++                    t.write(text)
++                t.close()
++                self.assertEqual(b.value, expected)
++
+     def test_issue35928(self):
+         p = self.BufferedRWPair(self.BytesIO(b'foo\nbar\n'), self.BytesIO())
+         f = self.TextIOWrapper(p)
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..2e7c1da4b1c 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -702,6 +702,9 @@ struct textio
+     encodefunc_t encodefunc;
+     /* Whether or not it's the start of the stream */
+     char encoding_start_of_stream;
++    /* Whether the incremental encoder may hold pending state that needs
++       a final encode('', final=True) call on close */
++    char encoder_needs_final;
+ 
+     /* Reads and writes are internally buffered in order to speed things up.
+        However, any read will first flush the write buffer if itsn't empty.
+@@ -1337,6 +1340,7 @@ _io_TextIOWrapper___init___impl(textio *self, PyObject *buffer,
+     self->has_read1 = r;
+ 
+     self->encoding_start_of_stream = 0;
++    self->encoder_needs_final = 0;
+     if (_textiowrapper_fix_encoder_state(self) < 0) {
+         goto error;
+     }
+@@ -1910,6 +1914,7 @@ textiowrapper_write_text(textio *self, PyObject *text)
+         PyObject *encoder = Py_NewRef(self->encoder);
+         b = PyObject_CallMethodOneArg(encoder, &_Py_ID(encode), text);
+         Py_DECREF(encoder);
++        self->encoder_needs_final = 1;
+     }
+ 
+     Py_DECREF(text);
+@@ -2630,6 +2635,7 @@ _textiowrapper_encoder_reset(textio *self, int start_of_stream)
+                                         _PyLong_GetZero());
+         self->encoding_start_of_stream = 0;
+     }
++    self->encoder_needs_final = 0;
+     if (res == NULL)
+         return -1;
+     Py_DECREF(res);
+@@ -3328,6 +3334,20 @@ _io_TextIOWrapper_close_impl(textio *self)
+         if (_PyFile_Flush((PyObject *)self) < 0) {
+             exc = PyErr_GetRaisedException();
+         }
++        else if (self->encoder_needs_final && self->encoder != NULL) {
++            /* Let the encoder flush its internal state. */
++            self->encoder_needs_final = 0;
++            PyObject *b = PyObject_CallMethod(self->encoder, "encode", "sO",
++                                              "", Py_True);
++            if (b != NULL && PyBytes_Check(b) && PyBytes_GET_SIZE(b) > 0) {
++                res = buffer_callmethod_onearg(self, &_Py_ID(write), b);
++                Py_XDECREF(res);
++            }
++            Py_XDECREF(b);
++            if (PyErr_Occurred()) {
++                exc = PyErr_GetRaisedException();
++            }
++        }
+ 
+         res = buffer_callmethod_noargs(self, &_Py_ID(close));
+         if (exc != NULL) {
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82666.TxEnc1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82666.TxEnc1.rst
+new file mode 100644
+index 00000000000..0b73c810675
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82666.TxEnc1.rst
+@@ -0,0 +1 @@
++:class:`io.TextIOWrapper` now calls ``encode("", final=True)`` of its incremental encoder on :meth:`~io.TextIOBase.close` if anything was written, so stateful encoders (``idna``, ``iso2022_jp`` …) are flushed.

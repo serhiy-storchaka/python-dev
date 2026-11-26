@@ -1,0 +1,109 @@
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..eb7220a24d1 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -1731,6 +1731,27 @@ def toggle_callback():
+ 
+         threading_helper.run_concurrently([do_handshakes] + 4 * [toggle_callback])
+ 
++    @threading_helper.requires_working_threading()
++    def test_set_alpn_protocols_race(self):
++        # gh-141012: replacing the ALPN list or the groups while another
++        # thread creates an SSL object from the same context must not
++        # read freed memory.
++        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
++        protocols = [f"p{i:03d}".ljust(250, "x") for i in range(600)]
++        deadline = time.monotonic() + 0.5
++
++        def wrap():
++            while time.monotonic() < deadline:
++                ctx.wrap_bio(ssl.MemoryBIO(), ssl.MemoryBIO(),
++                             server_hostname="localhost")
++
++        def setter():
++            while time.monotonic() < deadline:
++                ctx.set_alpn_protocols(protocols)
++                ctx.set_ecdh_curve("prime256v1")
++
++        threading_helper.run_concurrently(4 * [wrap] + 2 * [setter])
++
+     def test_cert_store_stats(self):
+         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+         self.assertEqual(ctx.cert_store_stats(),
+diff --git a/Modules/_ssl.c b/Modules/_ssl.c
+index 2e4c67b4058..859d40015f3 100644
+--- a/Modules/_ssl.c
++++ b/Modules/_ssl.c
+@@ -3998,7 +3998,11 @@ static PyObject *
+ _ssl__SSLContext_set_groups_impl(PySSLContext *self, const char *grouplist)
+ /*[clinic end generated code: output=0b5d05dfd371ffd0 input=2cc64cef21930741]*/
+ {
+-    if (!SSL_CTX_set1_groups_list(self->ctx, grouplist)) {
++    /* SSL_new() copies the groups from the context, see set_alpn_protocols(). */
++    PyMutex_Lock(&self->tstate_mutex);
++    int ret = SSL_CTX_set1_groups_list(self->ctx, grouplist);
++    PyMutex_Unlock(&self->tstate_mutex);
++    if (!ret) {
+         _setSSLError(get_state_ctx(self), "unrecognized group", 0, __FILE__, __LINE__);
+         return NULL;
+     }
+@@ -4175,17 +4179,27 @@ _ssl__SSLContext__set_alpn_protocols_impl(PySSLContext *self,
+         return NULL;
+     }
+ 
+-    PyMem_Free(self->alpn_protocols);
+-    self->alpn_protocols = PyMem_Malloc(protos->len);
+-    if (!self->alpn_protocols) {
++    unsigned char *alpn_protocols = PyMem_Malloc(protos->len);
++    if (!alpn_protocols) {
+         return PyErr_NoMemory();
+     }
+-    memcpy(self->alpn_protocols, protos->buf, protos->len);
+-    self->alpn_protocols_len = (unsigned int)protos->len;
+-    if (SSL_CTX_set_alpn_protos(self->ctx, self->alpn_protocols, self->alpn_protocols_len)) {
++    memcpy(alpn_protocols, protos->buf, protos->len);
++    /* SSL_new() copies the ALPN list from the context with the thread
++       state detached, so hold tstate_mutex while replacing it. */
++    PyMutex_Lock(&self->tstate_mutex);
++    int ret = SSL_CTX_set_alpn_protos(self->ctx, alpn_protocols,
++                                      (unsigned int)protos->len);
++    if (ret == 0) {
++        PyMem_Free(self->alpn_protocols);
++        self->alpn_protocols = alpn_protocols;
++        self->alpn_protocols_len = (unsigned int)protos->len;
++        SSL_CTX_set_alpn_select_cb(self->ctx, _selectALPN_cb, self);
++    }
++    PyMutex_Unlock(&self->tstate_mutex);
++    if (ret) {
++        PyMem_Free(alpn_protocols);
+         return PyErr_NoMemory();
+     }
+-    SSL_CTX_set_alpn_select_cb(self->ctx, _selectALPN_cb, self);
+ 
+     Py_RETURN_NONE;
+ }
+@@ -5599,10 +5613,16 @@ _ssl__SSLContext_set_ecdh_curve_impl(PySSLContext *self, PyObject *name)
+         _setSSLError(get_state_ctx(self), NULL, 0, __FILE__, __LINE__);
+         return NULL;
+     }
++    PyMutex_Lock(&self->tstate_mutex);
+     SSL_CTX_set_tmp_ecdh(self->ctx, key);
++    PyMutex_Unlock(&self->tstate_mutex);
+     EC_KEY_free(key);
+ #else
+-    if (!SSL_CTX_set1_groups(self->ctx, &nid, 1)) {
++    /* SSL_new() copies the groups from the context, see set_alpn_protocols(). */
++    PyMutex_Lock(&self->tstate_mutex);
++    int ret = SSL_CTX_set1_groups(self->ctx, &nid, 1);
++    PyMutex_Unlock(&self->tstate_mutex);
++    if (!ret) {
+         _setSSLError(get_state_ctx(self), NULL, 0, __FILE__, __LINE__);
+         return NULL;
+     }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141012.aLpNr4c3.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141012.aLpNr4c3.rst
+new file mode 100644
+index 00000000000..3870b0be4d3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141012.aLpNr4c3.rst
+@@ -0,0 +1 @@
++Fix a use-after-free in :mod:`ssl` when :meth:`ssl.SSLContext.set_alpn_protocols`, :meth:`~ssl.SSLContext.set_ecdh_curve` or :meth:`~ssl.SSLContext.set_groups` is called while another thread creates a connection from the same context.

@@ -1,0 +1,71 @@
+diff --git a/Lib/email/encoders.py b/Lib/email/encoders.py
+index 55741a22a07..80a62aab8a2 100644
+--- a/Lib/email/encoders.py
++++ b/Lib/email/encoders.py
+@@ -30,6 +30,7 @@ def encode_base64(msg):
+     orig = msg.get_payload(decode=True)
+     encdata = str(_bencode(orig), 'ascii')
+     msg.set_payload(encdata)
++    del msg['Content-Transfer-Encoding']
+     msg['Content-Transfer-Encoding'] = 'base64'
+ 
+ 
+@@ -41,16 +42,23 @@ def encode_quopri(msg):
+     orig = msg.get_payload(decode=True)
+     encdata = _qencode(orig)
+     msg.set_payload(encdata)
++    del msg['Content-Transfer-Encoding']
+     msg['Content-Transfer-Encoding'] = 'quoted-printable'
+ 
+ 
+ def encode_7or8bit(msg):
+     """Set the Content-Transfer-Encoding header to 7bit or 8bit."""
+     orig = msg.get_payload(decode=True)
++    cte = msg.get('Content-Transfer-Encoding', '').strip().lower()
++    del msg['Content-Transfer-Encoding']
+     if orig is None:
+         # There's no payload.  For backwards compatibility we use 7bit
+         msg['Content-Transfer-Encoding'] = '7bit'
+         return
++    if cte in ('base64', 'quoted-printable', 'x-uuencode', 'uuencode',
++               'uue', 'x-uue'):
++        # Undo the previous transfer encoding.
++        msg.set_payload(orig.decode('ascii', 'surrogateescape'))
+     # We play a trick to make this go fast.  If decoding from ASCII succeeds,
+     # we know the data must be 7bit, otherwise treat it as 8bit.
+     try:
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..93d932ddf6a 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -898,6 +898,23 @@ def test_EncodersEncode_base64(self):
+         lines = base64ed.split('\n')
+         self.assertLessEqual(max([ len(x) for x in lines ]), 76)
+ 
++    def test_reencode(self):
++        # gh-43702: re-encoding replaces the Content-Transfer-Encoding.
++        for encode, cte in ((encoders.encode_base64, 'base64'),
++                            (encoders.encode_quopri, 'quoted-printable'),
++                            (encoders.encode_7or8bit, '8bit')):
++            with self.subTest(cte=cte):
++                msg = MIMEText('h\xe9llo', 'plain', 'utf-8')
++                self.assertEqual(msg['content-transfer-encoding'], 'base64')
++                encode(msg)
++                self.assertEqual(msg.get_all('content-transfer-encoding'),
++                                 [cte])
++                self.assertEqual(msg.get_payload(decode=True),
++                                 'h\xe9llo'.encode())
++                msg2 = email.message_from_bytes(msg.as_bytes())
++                self.assertEqual(msg2.get_payload(decode=True),
++                                 'h\xe9llo'.encode())
++
+     def test_encode_empty_payload(self):
+         eq = self.assertEqual
+         msg = Message()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43702.Rk3eQw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43702.Rk3eQw.rst
+new file mode 100644
+index 00000000000..f6a76eeb627
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43702.Rk3eQw.rst
+@@ -0,0 +1 @@
++The :mod:`email.encoders` functions now replace an existing :mailheader:`Content-Transfer-Encoding` header instead of adding a second one.

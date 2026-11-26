@@ -1,0 +1,44 @@
+diff --git a/Lib/test/test_capi/test_import.py b/Lib/test/test_capi/test_import.py
+index ea845df75ef..87f357ee894 100644
+--- a/Lib/test/test_capi/test_import.py
++++ b/Lib/test/test_capi/test_import.py
+@@ -125,6 +125,13 @@ def test_import(self):
+         self.assertRaises(TypeError, import_, b'os')
+         self.assertRaises(SystemError, import_, NULL)
+ 
++        # gh-130272: globals without __builtins__
++        globs = {'import_': import_}
++        func = types.FunctionType(compile("import_('os')", '<test>', 'eval'),
++                                  globs)
++        self.assertIs(func(), os)
++        self.assertNotIn('__builtins__', globs)
++
+     def test_importmodule(self):
+         # Test PyImport_ImportModule()
+         importmodule = _testlimitedcapi.PyImport_ImportModule
+diff --git a/Python/import.c b/Python/import.c
+index 0f01815c71e..b36e93c39e7 100644
+--- a/Python/import.c
++++ b/Python/import.c
+@@ -4631,8 +4631,12 @@ PyImport_Import(PyObject *module_name)
+         // XXX Use _PyEval_EnsureBuiltins()?
+         builtins = PyObject_GetItem(globals, &_Py_ID(__builtins__));
+         if (builtins == NULL) {
+-            // XXX Fall back to interp->builtins or sys.modules['builtins']?
+-            goto err;
++            if (!_PyErr_ExceptionMatches(tstate, PyExc_KeyError)) {
++                goto err;
++            }
++            // Fall back to the builtins of the current frame.
++            _PyErr_Clear(tstate);
++            builtins = Py_NewRef(_PyEval_GetBuiltins(tstate));
+         }
+     }
+     else if (_PyErr_Occurred(tstate)) {
+diff --git a/Misc/NEWS.d/next/C_API/2026-11-26-06-30-00.gh-issue-130272.Bf3kQx.rst b/Misc/NEWS.d/next/C_API/2026-11-26-06-30-00.gh-issue-130272.Bf3kQx.rst
+new file mode 100644
+index 00000000000..e4da74fd84b
+--- /dev/null
++++ b/Misc/NEWS.d/next/C_API/2026-11-26-06-30-00.gh-issue-130272.Bf3kQx.rst
+@@ -0,0 +1 @@
++:c:func:`PyImport_Import` now falls back to the builtins of the current frame if the current globals have no ``__builtins__`` key.

@@ -1,0 +1,76 @@
+diff --git a/Lib/test/test_generators.py b/Lib/test/test_generators.py
+index 6eb25960101..85c2ea4dcf4 100644
+--- a/Lib/test/test_generators.py
++++ b/Lib/test/test_generators.py
+@@ -855,6 +855,33 @@ def g():
+         context = cm.exception.__context__
+         self.assertEqual((type(context), context.args), (KeyError, ('a',)))
+ 
++    def test_exception_context_with_nested_yield_from(self):
++        # gh-84871: intermediate exceptions must not be skipped.
++        def f():
++            yield
++
++        def g():
++            try:
++                raise KeyError('a')
++            except Exception:
++                yield from f()
++
++        def h():
++            try:
++                raise KeyError('b')
++            except Exception:
++                yield from g()
++
++        gen = h()
++        gen.send(None)
++        with self.assertRaises(ValueError) as cm:
++            gen.throw(ValueError)
++        context = cm.exception.__context__
++        self.assertEqual((type(context), context.args), (KeyError, ('a',)))
++        context = context.__context__
++        self.assertEqual((type(context), context.args), (KeyError, ('b',)))
++        self.assertIsNone(context.__context__)
++
+     def test_exception_context_with_yield_from_with_context_cycle(self):
+         # Check trying to create an exception context cycle:
+         # https://bugs.python.org/issue40696
+diff --git a/Python/errors.c b/Python/errors.c
+index 74fd2f0502f..395d9a51ce9 100644
+--- a/Python/errors.c
++++ b/Python/errors.c
+@@ -755,6 +755,26 @@ _PyErr_ChainStackItem(void)
+ 
+     PyObject *exc = _PyErr_GetRaisedException(tstate);
+ 
++    /* If the handled exception is already in the context chain (for example,
++       the exception was raised in a subgenerator delegated to by
++       "yield from" and was chained there), do not overwrite the context. */
++    PyObject *o = exc, *slow_o = exc;
++    int slow_update_toggle = 0;
++    while ((o = ((PyBaseExceptionObject *)o)->context) != NULL) {
++        if (o == exc_info->exc_value) {
++            _PyErr_SetRaisedException(tstate, exc);
++            return;
++        }
++        if (o == slow_o) {
++            /* pre-existing cycle */
++            break;
++        }
++        if (slow_update_toggle) {
++            slow_o = ((PyBaseExceptionObject *)slow_o)->context;
++        }
++        slow_update_toggle = !slow_update_toggle;
++    }
++
+     /* _PyErr_SetObject sets the context from PyThreadState. */
+     _PyErr_SetObject(tstate, (PyObject *) Py_TYPE(exc), exc);
+     Py_DECREF(exc);  // since _PyErr_Occurred was true
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-84871.Yf3kQ1.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-84871.Yf3kQ1.rst
+new file mode 100644
+index 00000000000..195af7e130b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-84871.Yf3kQ1.rst
+@@ -0,0 +1 @@
++Fix :meth:`generator.throw` losing intermediate exceptions from the exception context chain when throwing through nested ``yield from``.

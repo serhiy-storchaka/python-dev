@@ -1,0 +1,54 @@
+diff --git a/Lib/email/generator.py b/Lib/email/generator.py
+index ba11d63fba6..cf99650aa43 100644
+--- a/Lib/email/generator.py
++++ b/Lib/email/generator.py
+@@ -458,6 +458,17 @@ def _handle_text(self, msg):
+     # Default body handler
+     _writeBody = _handle_text
+ 
++    def _handle_multipart(self, msg):
++        # A multipart message with a string payload (e.g. a non-strict
++        # parse of a message with no starting boundary).  If the string
++        # has surrogates the original source was bytes, so just write it
++        # back out.
++        if (isinstance(msg._payload, str) and _has_surrogates(msg._payload)
++                and not self.policy.cte_type=='7bit'):
++            self._write_lines(msg._payload)
++        else:
++            super()._handle_multipart(msg)
++
+     @classmethod
+     def _compile_re(cls, s, flags):
+         return re.compile(s.encode('ascii'), flags)
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..3fcf1ea255d 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -4542,6 +4542,20 @@ def test_8bit_multipart(self):
+         g.flatten(msg)
+         self.assertEqual(s.getvalue(), source)
+ 
++    def test_8bit_multipart_without_boundary(self):
++        # gh-107575: non-ASCII data in a multipart message without
++        # a start boundary.
++        source = ('Content-Type: multipart/alternative; boundary="CUT"\n'
++                  'MIME-Version: 1.0\n'
++                  '\n'
++                  'No-break\xa0space!\n').encode('utf-8')
++        msg = email.message_from_bytes(source)
++        self.assertIsInstance(msg.get_payload(), str)
++        s = BytesIO()
++        g = email.generator.BytesGenerator(s)
++        g.flatten(msg)
++        self.assertEqual(s.getvalue(), source)
++
+     def test_bytes_generator_b_encoding_linesep(self):
+         # Issue 14062: b encoding was tacking on an extra \n.
+         m = Message()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-107575.Vn2pLc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-107575.Vn2pLc.rst
+new file mode 100644
+index 00000000000..30f44f2a3b6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-107575.Vn2pLc.rst
+@@ -0,0 +1 @@
++Fix :class:`email.generator.BytesGenerator` failing with :exc:`UnicodeEncodeError` on a multipart message without a start boundary containing non-ASCII bytes.

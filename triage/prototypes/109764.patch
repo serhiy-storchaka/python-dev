@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_itertools.py b/Lib/test/test_itertools.py
+index d47f9acf019..4b8c871ec75 100644
+--- a/Lib/test/test_itertools.py
++++ b/Lib/test/test_itertools.py
+@@ -2,7 +2,7 @@
+ import unittest
+ import itertools
+ from test import support
+-from test.support import threading_helper, script_helper
++from test.support import import_helper, threading_helper, script_helper
+ from itertools import *
+ import weakref
+ from decimal import Decimal
+@@ -967,6 +967,26 @@ def test_pairwise(self):
+         with self.assertRaises(TypeError):
+             pairwise(None)                                  # non-iterable argument
+ 
++    @support.cpython_only
++    def test_pairwise_memoryerror(self):
++        # gh-109764: after a failure to create the result tuple the
++        # iterator should not yield a pair with a skipped item.
++        _testcapi = import_helper.import_module('_testcapi')
++        it = pairwise([1, 2, 3, 4])
++        r = next(it)  # keep the result alive to not reuse it
++        # Empty the free list of 2-tuples.
++        keep = [tuple([i, i]) for i in range(10_000)]
++        _testcapi.set_nomemory(0)
++        try:
++            next(it)
++        except MemoryError:
++            pass
++        finally:
++            _testcapi.remove_mem_hooks()
++        del keep
++        self.assertEqual(r, (1, 2))
++        self.assertEqual(list(it), [])
++
+     def test_pairwise_reenter(self):
+         def check(reenter_at, expected):
+             class I:
+diff --git a/Modules/itertoolsmodule.c b/Modules/itertoolsmodule.c
+index 636b28fa06e..36e027a7b69 100644
+--- a/Modules/itertoolsmodule.c
++++ b/Modules/itertoolsmodule.c
+@@ -403,6 +403,16 @@ pairwise_next(PyObject *op)
+     }
+     else {
+         result = _PyTuple_FromPair(old, new);
++        if (result == NULL) {
++            /* The item fetched from the underlying iterator would be lost,
++               so the following pairs would be incorrect.  Stop the
++               iteration instead. */
++            Py_CLEAR(po->it);
++            Py_CLEAR(po->old);
++            Py_DECREF(new);
++            Py_DECREF(old);
++            return NULL;
++        }
+     }
+ 
+     Py_XSETREF(po->old, new);
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109764.pWsMEr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109764.pWsMEr.rst
+new file mode 100644
+index 00000000000..8d1256b740f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-109764.pWsMEr.rst
+@@ -0,0 +1,2 @@
++Fix :func:`itertools.pairwise` yielding an incorrect pair after a
++:exc:`MemoryError`. Now the iterator is exhausted after such error.

@@ -1,0 +1,124 @@
+diff --git a/Lib/test/test_zoneinfo/test_zoneinfo.py b/Lib/test/test_zoneinfo/test_zoneinfo.py
+index 6656d7c1dc2..9acd831f551 100644
+--- a/Lib/test/test_zoneinfo/test_zoneinfo.py
++++ b/Lib/test/test_zoneinfo/test_zoneinfo.py
+@@ -387,6 +387,39 @@ def test_folds_and_gaps(self):
+                     self.assertEqual(dt.utcoffset(), offset.utcoffset, dt)
+                     self.assertEqual(dt.dst(), offset.dst, dt)
+ 
++    def test_duck_typed_datetime(self):
++        # gh-111306: objects that are not datetime instances must be
++        # queried through their attributes.
++        class DuckDatetime:
++            def __init__(self, dt):
++                self._dt = dt
++
++            def __getattr__(self, name):
++                return getattr(self._dt, name)
++
++        zi = self.zone_from_key("America/New_York")
++        for dt in [datetime(2020, 11, 1, 1, 30),
++                   datetime(2020, 3, 8, 2, 30),
++                   datetime(1800, 1, 1),
++                   datetime(2050, 11, 6, 1, 30)]:
++            for fold in (0, 1):
++                dt = dt.replace(fold=fold)
++                with self.subTest(dt=dt, fold=fold):
++                    duck = DuckDatetime(dt)
++                    self.assertEqual(zi.utcoffset(duck), zi.utcoffset(dt))
++                    self.assertEqual(zi.dst(duck), zi.dst(dt))
++                    self.assertEqual(zi.tzname(duck), zi.tzname(dt))
++
++        class BadFold:
++            def toordinal(self):
++                return 1
++            year = 1
++            hour = minute = second = 0
++            fold = 2
++
++        with self.assertRaises((ValueError, IndexError)):
++            zi.utcoffset(BadFold())
++
+     def test_folds_from_utc(self):
+         for key in self.zones():
+             zi = self.zone_from_key(key)
+diff --git a/Modules/_zoneinfo.c b/Modules/_zoneinfo.c
+index d17b3df4dfb..3d29601cb7c 100644
+--- a/Modules/_zoneinfo.c
++++ b/Modules/_zoneinfo.c
+@@ -2216,6 +2216,21 @@ _bisect(const int64_t value, const int64_t *arr, size_t size)
+     return hi;
+ }
+ 
++static int
++get_long_attr(PyObject *obj, const char *name, long *value)
++{
++    PyObject *num = PyObject_GetAttrString(obj, name);
++    if (num == NULL) {
++        return -1;
++    }
++    *value = PyLong_AsLong(num);
++    Py_DECREF(num);
++    if (*value == -1 && PyErr_Occurred()) {
++        return -1;
++    }
++    return 0;
++}
++
+ /* Find the ttinfo rules that apply at a given local datetime. */
+ static _ttinfo *
+ find_ttinfo(zoneinfo_state *state, PyZoneInfo_ZoneInfo *self, PyObject *dt)
+@@ -2236,8 +2251,19 @@ find_ttinfo(zoneinfo_state *state, PyZoneInfo_ZoneInfo *self, PyObject *dt)
+         return NULL;
+     }
+ 
+-    unsigned char fold = PyDateTime_DATE_GET_FOLD(dt);
+-    assert(fold < 2);
++    // The PyDateTime_* macros can only be used with real datetime objects;
++    // duck-typed objects are queried through their attributes.
++    long fold;
++    if (PyDateTime_Check(dt)) {
++        fold = PyDateTime_DATE_GET_FOLD(dt);
++    }
++    else if (get_long_attr(dt, "fold", &fold) < 0) {
++        return NULL;
++    }
++    if (fold != 0 && fold != 1) {
++        PyErr_SetString(PyExc_ValueError, "fold must be either 0 or 1");
++        return NULL;
++    }
+     int64_t *local_transitions = self->trans_list_wall[fold];
+     size_t num_trans = self->num_transitions;
+ 
+@@ -2245,8 +2271,19 @@ find_ttinfo(zoneinfo_state *state, PyZoneInfo_ZoneInfo *self, PyObject *dt)
+         return self->ttinfo_before;
+     }
+     else if (!num_trans || ts > local_transitions[self->num_transitions - 1]) {
+-        return find_tzrule_ttinfo(&(self->tzrule_after), ts, fold,
+-                                  PyDateTime_GET_YEAR(dt));
++        long year;
++        if (PyDateTime_Check(dt)) {
++            year = PyDateTime_GET_YEAR(dt);
++        }
++        else if (get_long_attr(dt, "year", &year) < 0) {
++            return NULL;
++        }
++        if (year < 1 || year > 9999) {
++            PyErr_Format(PyExc_ValueError, "year %ld is out of range", year);
++            return NULL;
++        }
++        return find_tzrule_ttinfo(&(self->tzrule_after), ts,
++                                  (unsigned char)fold, (int)year);
+     }
+     else {
+         size_t idx = _bisect(ts, local_transitions, self->num_transitions) - 1;
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-111306.Zq4tYw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-111306.Zq4tYw.rst
+new file mode 100644
+index 00000000000..a5d259af10c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-111306.Zq4tYw.rst
+@@ -0,0 +1,4 @@
++Fix an out-of-bounds read in the C implementation of :class:`zoneinfo.ZoneInfo`
++when :meth:`~datetime.tzinfo.utcoffset`, :meth:`~datetime.tzinfo.dst` or
++:meth:`~datetime.tzinfo.tzname` is called with an object that is not a
++:class:`~datetime.datetime` instance.

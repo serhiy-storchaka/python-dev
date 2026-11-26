@@ -1,0 +1,67 @@
+diff --git a/Lib/pprint.py b/Lib/pprint.py
+index 6b574218277..cdfb33ead57 100644
+--- a/Lib/pprint.py
++++ b/Lib/pprint.py
+@@ -200,7 +200,7 @@ def _format(self, object, stream, indent, allowance, context, level):
+             return
+         rep = self._repr(object, context, level)
+         max_width = self._width - indent - prefix_len - allowance
+-        if len(rep) > max_width:
++        if len(rep) > max_width and not self._depth_folded(object, level):
+             p = self._dispatch.get(type(object).__repr__, None)
+             # Lazy import to improve module import time
+             from dataclasses import is_dataclass
+@@ -222,6 +222,16 @@ def _format(self, object, stream, indent, allowance, context, level):
+                 return
+         stream.write(rep)
+ 
++    def _depth_folded(self, object, level):
++        # Containers beyond the depth limit are represented as "[...]",
++        # "{...}", etc. by _safe_repr(); do not expand them to fit the width.
++        if not self._depth or level < self._depth or not object:
++            return False
++        r = type(object).__repr__
++        return (r in (dict.__repr__, frozendict.__repr__,
++                      list.__repr__, tuple.__repr__)
++                or r in self._view_reprs)
++
+     def _format_block_start(self, start_str, indent):
+         if self._expand:
+             return f"{start_str}\n{' ' * indent}"
+diff --git a/Lib/test/test_pprint.py b/Lib/test/test_pprint.py
+index dcb1cd69307..504a129ed92 100644
+--- a/Lib/test/test_pprint.py
++++ b/Lib/test/test_pprint.py
+@@ -1039,6 +1039,25 @@ def test_depth(self):
+         self.assertEqual(pprint.pformat(nested_dict, depth=1), lv1_dict)
+         self.assertEqual(pprint.pformat(nested_list, depth=1), lv1_list)
+ 
++    def test_depth_small_width(self):
++        # gh-89774: the depth limit is respected even if folded items
++        # do not fit in the width.
++        data = [["aaaaaaaaaaaaaaaaaa"], [2], [3]]
++        expected = '[[...],\n [...],\n [...]]'
++        for width in (7, 6, 1):
++            with self.subTest(width=width):
++                self.assertEqual(pprint.pformat(data, depth=1, width=width),
++                                 expected)
++        self.assertEqual(pprint.pformat({'k': {'a': 1}}, depth=1, width=1),
++                         "{'k': {...}}")
++        self.assertEqual(pprint.pformat([(1, 2)], depth=1, width=1),
++                         '[(...)]')
++        self.assertEqual(pprint.pformat([{1: 2}.keys()], depth=1, width=1),
++                         '[{...}]')
++        # Strings beyond the depth limit are still wrapped.
++        self.assertEqual(pprint.pformat(['aaaa bbbb'], depth=1, width=8),
++                         "['aaaa '\n 'bbbb']")
++
+     def test_sort_unorderable_values(self):
+         # Issue 3976:  sorted pprints fail for unorderable values.
+         n = 20
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89774.dPthWd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89774.dPthWd.rst
+new file mode 100644
+index 00000000000..218b38590c6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89774.dPthWd.rst
+@@ -0,0 +1 @@
++:mod:`pprint` now respects the *depth* limit when the folded items do not fit in the *width*.

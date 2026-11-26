@@ -1,0 +1,61 @@
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..a647d072fb7 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -22,7 +22,7 @@
+ )
+ from test.support.import_helper import import_module
+ from test.support.os_helper import (TESTFN, unlink, skip_unless_symlink,
+-                                    change_cwd, temp_dir,
++                                    can_symlink, change_cwd, temp_dir,
+                                     EnvironmentVarGuard)
+ from test.support.venv import VirtualEnvironmentMixin
+ 
+@@ -836,6 +836,15 @@ def check(script_copy, option, expected):
+                                       .format_map(makefile_vars))
+                 check(script_copy, '--includes', f'-I{incdir} -I{incdir}')
+ 
++                # gh-101735: a symlink to the script must report the prefix
++                # of the script, not of the symlink.
++                if fake_prefix is None and can_symlink():
++                    linkdir = os.path.join(tmpdir, 'link', 'bin')
++                    os.makedirs(linkdir)
++                    link = os.path.join(linkdir, 'python3-config')
++                    os.symlink(script_copy, link)
++                    check(link, '--prefix', prefix)
++
+     def test_parse_config_h(self):
+         config = textwrap.dedent('''
+             #ifndef Py_PYCONFIG_H
+diff --git a/Misc/python-config.sh.in b/Misc/python-config.sh.in
+index 39b0031b58b..eba77a1bc6b 100644
+--- a/Misc/python-config.sh.in
++++ b/Misc/python-config.sh.in
+@@ -18,11 +18,17 @@ if [ "$1" = "" ] ; then
+     exit_with_usage 1
+ fi
+ 
+-# Returns the actual prefix where this script was installed to.
++# Returns the actual prefix where this script was installed to, following
++# symbolic links to the script.
+ # Fails if the directory containing this script cannot be resolved.
+ installed_prefix ()
+ {
+-    RESULT=$(cd "$(dirname "$1")" && pwd -P) || return 1
++    script=$1
++    # Resolve a symlink to the script (gh-101735).
++    if script_real=$(readlink -f "$script" 2>/dev/null) && [ -n "$script_real" ]; then
++        script=$script_real
++    fi
++    RESULT=$(cd "$(dirname "$script")" && pwd -P) || return 1
+     RESULT=$(dirname "$RESULT")
+     if which readlink >/dev/null 2>&1 ; then
+         if readlink -f "$RESULT" >/dev/null 2>&1; then
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-101735.SymLnk.rst b/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-101735.SymLnk.rst
+new file mode 100644
+index 00000000000..d713e76f2d4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-12-10-00.gh-issue-101735.SymLnk.rst
+@@ -0,0 +1,2 @@
++The shell version of :program:`python-config` now reports the correct
++prefix when it is invoked via a symbolic link.

@@ -1,0 +1,60 @@
+diff --git a/Lib/_osx_support.py b/Lib/_osx_support.py
+index 29b89e311cb..333f5fa112f 100644
+--- a/Lib/_osx_support.py
++++ b/Lib/_osx_support.py
+@@ -535,13 +535,13 @@ def get_platform_osx(_config_vars, osname, release, machine):
+             # assume no universal support
+             macrelease = (10, 3)
+ 
+-        if (macrelease >= (10, 4)) and '-arch' in cflags.strip():
++        archs = re.findall(r'(?<!\S)-arch\s+(\S+)', cflags)
++        if (macrelease >= (10, 4)) and archs:
+             # The universal build will build fat binaries, but not on
+             # systems before 10.4
+ 
+             machine = 'fat'
+ 
+-            archs = re.findall(r'-arch\s+(\S+)', cflags)
+             archs = tuple(sorted(set(archs)))
+ 
+             if len(archs) == 1:
+diff --git a/Lib/test/test__osx_support.py b/Lib/test/test__osx_support.py
+index b92ce6796b5..ec45fdb22de 100644
+--- a/Lib/test/test__osx_support.py
++++ b/Lib/test/test__osx_support.py
+@@ -323,5 +323,15 @@ def test_get_platform_osx(self):
+         result = _osx_support.get_platform_osx(config_vars, ' ', ' ', ' ')
+         self.assertEqual(('macosx', '10.6', 'fat'), result)
+ 
++    def test_get_platform_osx_no_arch_flag(self):
++        # gh-91310: "-arch" inside another option must not be
++        # treated as an -arch flag.
++        config_vars = {
++        'CFLAGS': '-I/Users/me/handy-archives-env/include -O2',
++        'MACOSX_DEPLOYMENT_TARGET': '11.0',
++        }
++        result = _osx_support.get_platform_osx(config_vars, ' ', ' ', 'arm64')
++        self.assertEqual(('macosx', '11.0', 'arm64'), result)
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..19181d50c3c 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -360,7 +360,7 @@ def test_get_platform(self):
+ 
+         for macver in range(11, 16):
+             _osx_support._remove_original_values(get_config_vars())
+-            get_config_vars()['CFLAGS'] = ('-fno-strict-overflow -Wsign-compare -Wunreachable-code'
++            get_config_vars()['CFLAGS'] = ('-fno-strict-overflow -Wsign-compare -Wunreachable-code '
+                                         '-arch arm64 -fno-common -dynamic -DNDEBUG -g -O3 -Wall')
+             get_config_vars()['MACOSX_DEPLOYMENT_TARGET'] = f"{macver}.0"
+             self.assertEqual(get_platform(), 'macosx-%d.0-arm64' % macver)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91310.Ar5hPq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91310.Ar5hPq.rst
+new file mode 100644
+index 00000000000..59cf1f9c861
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91310.Ar5hPq.rst
+@@ -0,0 +1 @@
++Fix :mod:`sysconfig` platform detection on macOS when a compiler flag (such as an include path) contains the substring ``-arch``.

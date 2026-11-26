@@ -1,0 +1,42 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..c9f0f1d258a 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -2167,6 +2167,10 @@ def interact(self):
+             if not request:
+                 continue  # back to the prompt
+ 
++            # Accept "help(...)" typed by habit at the help> prompt.
++            if request.startswith('help(') and request.endswith(')'):
++                request = request[5:-1].strip() or 'help'
++
+             # Make sure significant trailing quoting marks of literals don't
+             # get deleted while cleaning input
+             if (len(request) > 2 and request[0] == request[-1] in ("'", '"')
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..c960920fde7 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -2331,6 +2331,15 @@ def test_interact_quit_commands_exit(self):
+                     [f"help> {quit_cmd}"],
+                 )
+ 
++    def test_interact_help_call(self):
++        # gh-94466: "help(x)" at the help> prompt is treated as "x".
++        output = '\n'.join(self.mock_interactive_session(
++            ["help(str)", "help('str')", "help()", "quit"]))
++        self.assertNotIn('No help entry found', output)
++        self.assertEqual(output.count('class str(object)'), 2)
++        self.assertIn('Welcome to Python', output)
++
++
+ 
+ class PydocWithMetaClasses(unittest.TestCase):
+     def tearDown(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-94466.hLpCaL.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-94466.hLpCaL.rst
+new file mode 100644
+index 00000000000..3020bf31490
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-94466.hLpCaL.rst
+@@ -0,0 +1 @@
++In the interactive :func:`help` utility, ``help(x)`` typed at the ``help>`` prompt is now treated as ``x`` instead of reporting that no documentation was found.

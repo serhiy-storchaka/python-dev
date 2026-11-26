@@ -1,0 +1,43 @@
+diff --git a/Lib/test/test_audit.py b/Lib/test/test_audit.py
+index e9e546fdbfd..363a547d1ed 100644
+--- a/Lib/test/test_audit.py
++++ b/Lib/test/test_audit.py
+@@ -1,6 +1,7 @@
+ """Tests for sys.audit and sys.addaudithook
+ """
+ 
++import os
+ import subprocess
+ import sys
+ import unittest
+@@ -343,5 +344,30 @@ def test_builtin__import__(self):
+     def test_import_statement(self):
+         self.do_test("test_import_statement")
+ 
++    @support.requires_subprocess()
++    def test_interactive_run_stdin(self):
++        # gh-121957: "python -i" and "python -m asyncio" must emit the
++        # "cpython.run_stdin" event before reading from stdin.
++        code = (
++            "import sys\n"
++            "def hook(event, args):\n"
++            "    if event == 'cpython.run_stdin':\n"
++            "        print('AUDIT', event, file=sys.stderr, flush=True)\n"
++            "sys.addaudithook(hook)\n"
++        )
++        asyncio_code = code + (
++            "import runpy\n"
++            "sys.argv[:] = ['asyncio']\n"
++            "runpy.run_module('asyncio', run_name='__main__')\n"
++        )
++        env = dict(os.environ, PYTHON_BASIC_REPL="1")
++        for name, args in [("-i", ["-i", "-c", code]),
++                           ("-m asyncio", ["-c", asyncio_code])]:
++            with self.subTest(name):
++                proc = subprocess.run([sys.executable, *args],
++                                      input="pass\n", env=env,
++                                      capture_output=True, text=True)
++                self.assertIn("AUDIT cpython.run_stdin", proc.stderr)
++
+ if __name__ == "__main__":
+     unittest.main()

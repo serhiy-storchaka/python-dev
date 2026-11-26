@@ -1,0 +1,66 @@
+diff --git a/Lib/profile.py b/Lib/profile.py
+index 304284da421..9ffd9a3dccb 100644
+--- a/Lib/profile.py
++++ b/Lib/profile.py
+@@ -525,8 +525,9 @@ def f(m, f1=f1):
+ 
+         # elapsed_profile <- time f(m) takes with profiling.  The difference
+         # is profiling overhead, only some of which the profiler subtracts
+-        # out on its own.
+-        p = Profile()
++        # out on its own.  Use the same timer, and no bias, so that the
++        # result is independent of the bias currently in effect.
++        p = Profile(self.timer, 0)
+         t0 = get_time()
+         p.runctx('f(m)', globals(), locals())
+         t1 = get_time()
+diff --git a/Lib/test/test_profile.py b/Lib/test/test_profile.py
+index c4b2d7ca05c..9008c945636 100644
+--- a/Lib/test/test_profile.py
++++ b/Lib/test/test_profile.py
+@@ -3,6 +3,7 @@
+ import sys
+ import pstats
+ import unittest
++import unittest.mock
+ import os
+ import warnings
+ from difflib import unified_diff
+@@ -134,6 +135,30 @@ def test_output_file_when_changing_directory(self):
+ 
+             self.assertTrue(os.path.exists('out.pstats'))
+ 
++    def test_calibrate_uses_timer(self):
++        if self.profilerclass is not profile.Profile:
++            self.skipTest('calibrate() is only supported by profile.Profile')
++        calls = 0
++        def counting_timer():
++            nonlocal calls
++            calls += 1
++            return 0.0
++        prof = self.profilerclass(counting_timer)
++        calls = 0
++        prof.calibrate(10)
++        # The timer is also used by the profiler run inside calibrate().
++        self.assertGreater(calls, 2 * 10)
++
++    def test_calibrate_independent_of_bias(self):
++        if self.profilerclass is not profile.Profile:
++            self.skipTest('calibrate() is only supported by profile.Profile')
++        def fake_timer():
++            return 0.0
++        with unittest.mock.patch.object(self.profilerclass, 'bias', 1.0):
++            prof = self.profilerclass(fake_timer)
++            self.assertEqual(prof.calibrate(10), 0.0)
++            self.assertEqual(prof.bias, 1.0)
++
+ 
+ def regenerate_expected_output(filename, cls):
+     filename = filename.rstrip('co')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58658.Kq3vXc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58658.Kq3vXc.rst
+new file mode 100644
+index 00000000000..4d15b81bbff
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58658.Kq3vXc.rst
+@@ -0,0 +1 @@
++:meth:`profile.Profile.calibrate` now uses the profiler's timer and ignores the current bias when measuring the profiling overhead.

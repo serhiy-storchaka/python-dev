@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..6f88750d9b7 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -259,6 +259,57 @@ def test_rename(self):
+         new = sys.getrefcount(path)
+         self.assertEqual(old, new)
+ 
++    def check_rename(self, src_is_dir, dst_kind, exc=None):
++        # dst_kind is None (does not exist), 'file', 'emptydir' or 'dir'.
++        with self.subTest(src_is_dir=src_is_dir, dst=dst_kind):
++            base = os_helper.TESTFN
++            os.mkdir(base)
++            self.addCleanup(os_helper.rmtree, base)
++            src = os.path.join(base, 'src')
++            dst = os.path.join(base, 'dst')
++            if src_is_dir:
++                os.mkdir(src)
++                create_file(os.path.join(src, 'a'), b'src')
++            else:
++                create_file(src, b'src')
++            if dst_kind == 'file':
++                create_file(dst, b'dst')
++            elif dst_kind is not None:
++                os.mkdir(dst)
++                if dst_kind == 'dir':
++                    create_file(os.path.join(dst, 'b'), b'dst')
++            if exc is not None:
++                self.assertRaises(exc, os.rename, src, dst)
++                self.assertTrue(os.path.lexists(src))
++            else:
++                os.rename(src, dst)
++                self.assertFalse(os.path.lexists(src))
++                if src_is_dir:
++                    self.assertEqual(os.listdir(dst), ['a'])
++                else:
++                    with open(dst, 'rb') as f:
++                        self.assertEqual(f.read(), b'src')
++            os_helper.rmtree(base)
++
++    def test_rename_to_new_path(self):
++        self.check_rename(False, None)
++        self.check_rename(True, None)
++
++    @unittest.skipUnless(sys.platform == 'win32', 'Windows specific')
++    def test_rename_existing_dst_windows(self):
++        for src_is_dir in False, True:
++            for dst_kind in 'file', 'emptydir', 'dir':
++                self.check_rename(src_is_dir, dst_kind, FileExistsError)
++
++    @unittest.skipIf(sys.platform == 'win32', 'POSIX specific')
++    def test_rename_existing_dst_posix(self):
++        self.check_rename(False, 'file')
++        self.check_rename(True, 'emptydir')
++        self.check_rename(False, 'emptydir', IsADirectoryError)
++        self.check_rename(False, 'dir', IsADirectoryError)
++        self.check_rename(True, 'file', NotADirectoryError)
++        self.check_rename(True, 'dir', OSError)
++
+     def test_read(self):
+         with open(os_helper.TESTFN, "w+b") as fobj:
+             fobj.write(b"spam")

@@ -1,0 +1,76 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..d55e861498d 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -2555,8 +2555,10 @@ def tell(self):
+ 
+     def truncate(self, pos=None):
+         self.flush()
+-        if pos is None:
+-            pos = self.tell()
++        if pos is None and self._snapshot is not None:
++            # Synchronize the position of the underlying buffer with the
++            # current text position, discarding read-ahead data.
++            self.seek(self.tell())
+         return self.buffer.truncate(pos)
+ 
+     def detach(self):
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..6558adb730f 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -816,6 +816,19 @@ def test_writelines_error(self):
+         self.assertRaises(TypeError, txt.writelines, None)
+         self.assertRaises(TypeError, txt.writelines, b'abc')
+ 
++    def test_truncate_after_read(self):
++        # gh-70346: truncate() without argument should use the current
++        # text position, not the position of the read-ahead buffer.
++        raw = self.BytesIO(b"ABCDE\nFGHIJ\nKLMNO\n")
++        txt = self.TextIOWrapper(raw, encoding="ascii")
++        self.assertEqual(txt.readline(), "ABCDE\n")
++        self.assertEqual(txt.truncate(), 6)
++        self.assertEqual(txt.tell(), 6)
++        self.assertEqual(txt.read(), "")
++        txt.write("xyz")
++        txt.flush()
++        self.assertEqual(raw.getvalue(), b"ABCDE\nxyz")
++
+     def test_issue1395_1(self):
+         txt = self.TextIOWrapper(self.BytesIO(self.testdata), encoding="ascii")
+ 
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..cab3eda8a6c 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -3135,6 +3135,23 @@ _io_TextIOWrapper_truncate_impl(textio *self, PyObject *pos)
+         return NULL;
+     }
+ 
++    if (pos == Py_None && self->snapshot != NULL) {
++        /* Synchronize the position of the underlying buffer with the
++           current text position, discarding read-ahead data. */
++        PyObject *cookie = PyObject_CallMethodNoArgs((PyObject *)self,
++                                                     &_Py_ID(tell));
++        if (cookie == NULL) {
++            return NULL;
++        }
++        PyObject *res = PyObject_CallMethodOneArg((PyObject *)self,
++                                                  &_Py_ID(seek), cookie);
++        Py_DECREF(cookie);
++        if (res == NULL) {
++            return NULL;
++        }
++        Py_DECREF(res);
++    }
++
+     return buffer_callmethod_onearg(self, &_Py_ID(truncate), pos);
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70346.Tr8nCt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70346.Tr8nCt.rst
+new file mode 100644
+index 00000000000..9c7f7abbfd3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70346.Tr8nCt.rst
+@@ -0,0 +1 @@
++Fix :meth:`io.TextIOWrapper.truncate` without argument after reading: it now truncates at the current text position instead of the position of the read-ahead buffer.

@@ -1,0 +1,140 @@
+diff --git a/Doc/library/profiling.tracing.rst b/Doc/library/profiling.tracing.rst
+index d45423cf0d8..61a138efc69 100644
+--- a/Doc/library/profiling.tracing.rst
++++ b/Doc/library/profiling.tracing.rst
+@@ -214,10 +214,13 @@ Module reference
+    .. versionchanged:: 3.8
+       Added context manager support.
+ 
+-   .. method:: enable()
++   .. method:: enable([subcalls[, builtins]])
+ 
+       Start collecting profiling data.
+ 
++      The optional *subcalls* and *builtins* arguments, if given, override
++      the corresponding arguments passed to the constructor.
++
+    .. method:: disable()
+ 
+       Stop collecting profiling data.
+diff --git a/Lib/test/test_profiling/test_tracing_profiler.py b/Lib/test/test_profiling/test_tracing_profiler.py
+index ac8fdf343b4..210095f7a6d 100644
+--- a/Lib/test/test_profiling/test_tracing_profiler.py
++++ b/Lib/test/test_profiling/test_tracing_profiler.py
+@@ -182,6 +182,36 @@ def test_profile_as_context_manager(self):
+         # profile shouldn't be set once we leave the with-block.
+         self.assertIs(sys.monitoring.get_tool(sys.monitoring.PROFILER_ID), None)
+ 
++    def test_enable_keeps_constructor_flags(self):
++        def builtin_names(prof):
++            return {entry.code for entry in prof.getstats()
++                    if isinstance(entry.code, str)}
++
++        def work():
++            return sorted([2, 1])
++
++        prof = self.profilerclass(builtins=False)
++        self.addCleanup(prof.disable)
++        prof.enable()
++        work()
++        prof.disable()
++        self.assertNotIn("<built-in method builtins.sorted>",
++                         builtin_names(prof))
++
++        prof = self.profilerclass(builtins=False)
++        prof.enable(builtins=True)
++        work()
++        prof.disable()
++        self.assertIn("<built-in method builtins.sorted>",
++                      builtin_names(prof))
++
++        prof = self.profilerclass(subcalls=False)
++        prof.enable()
++        work()
++        prof.disable()
++        self.assertTrue(all(entry.calls is None
++                            for entry in prof.getstats()))
++
+     def test_second_profiler(self):
+         pr = self.profilerclass()
+         pr2 = self.profilerclass()
+diff --git a/Modules/_lsprof.c b/Modules/_lsprof.c
+index c11973d3ed1..b67fee76b65 100644
+--- a/Modules/_lsprof.c
++++ b/Modules/_lsprof.c
+@@ -801,13 +801,15 @@ static const struct {
+ @critical_section
+ _lsprof.Profiler.enable
+ 
+-    subcalls: bool = True
+-        If True, also records for each function
++    subcalls: bool(c_default="-1") = True
++        If true, also records for each function
+         statistics separated according to its current caller.
++        If not specified, the value passed to the constructor is used.
+ 
+-    builtins: bool = True
+-        If True, records the time spent in
++    builtins: bool(c_default="-1") = True
++        If true, records the time spent in
+         built-in functions separately from their caller.
++        If not specified, the value passed to the constructor is used.
+ 
+ Start collecting profiling information.
+ [clinic start generated code]*/
+@@ -815,7 +817,7 @@ Start collecting profiling information.
+ static PyObject *
+ _lsprof_Profiler_enable_impl(ProfilerObject *self, int subcalls,
+                              int builtins)
+-/*[clinic end generated code: output=1e747f9dc1edd571 input=0b88115b1c796173]*/
++/*[clinic end generated code: output=1e747f9dc1edd571 input=4995edd3b8b7a74e]*/
+ {
+     int all_events = 0;
+     if (setSubcalls(self, subcalls) < 0 || setBuiltins(self, builtins) < 0) {
+diff --git a/Modules/clinic/_lsprof.c.h b/Modules/clinic/_lsprof.c.h
+index 0b1913a729a..96d964b96d2 100644
+--- a/Modules/clinic/_lsprof.c.h
++++ b/Modules/clinic/_lsprof.c.h
+@@ -246,11 +246,13 @@ PyDoc_STRVAR(_lsprof_Profiler_enable__doc__,
+ "Start collecting profiling information.\n"
+ "\n"
+ "  subcalls\n"
+-"    If True, also records for each function\n"
++"    If true, also records for each function\n"
+ "    statistics separated according to its current caller.\n"
++"    If not specified, the value passed to the constructor is used.\n"
+ "  builtins\n"
+-"    If True, records the time spent in\n"
+-"    built-in functions separately from their caller.");
++"    If true, records the time spent in\n"
++"    built-in functions separately from their caller.\n"
++"    If not specified, the value passed to the constructor is used.");
+ 
+ #define _LSPROF_PROFILER_ENABLE_METHODDEF    \
+     {"enable", _PyCFunction_CAST(_lsprof_Profiler_enable), METH_FASTCALL|METH_KEYWORDS, _lsprof_Profiler_enable__doc__},
+@@ -292,8 +294,8 @@ _lsprof_Profiler_enable(PyObject *self, PyObject *const *args, Py_ssize_t nargs,
+     #undef KWTUPLE
+     PyObject *argsbuf[2];
+     Py_ssize_t noptargs = nargs + (kwnames ? PyTuple_GET_SIZE(kwnames) : 0) - 0;
+-    int subcalls = 1;
+-    int builtins = 1;
++    int subcalls = -1;
++    int builtins = -1;
+ 
+     args = _PyArg_UnpackKeywords(args, nargs, NULL, kwnames, &_parser,
+             /*minpos*/ 0, /*maxpos*/ 2, /*minkw*/ 0, /*varpos*/ 0, argsbuf);
+@@ -478,4 +480,4 @@ skip_optional_pos:
+ exit:
+     return return_value;
+ }
+-/*[clinic end generated code: output=82541e3b3fe9819c input=a9049054013a1b77]*/
++/*[clinic end generated code: output=5a9e9f0eaf5e56f4 input=a9049054013a1b77]*/
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84386.Xq3b7a.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84386.Xq3b7a.rst
+new file mode 100644
+index 00000000000..ff3d8584ca3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84386.Xq3b7a.rst
+@@ -0,0 +1,3 @@
++Fix :meth:`profiling.tracing.Profile.enable` ignoring the *subcalls* and
++*builtins* arguments passed to the :class:`~profiling.tracing.Profile`
++constructor when called without arguments.

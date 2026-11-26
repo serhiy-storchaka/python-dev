@@ -1,0 +1,75 @@
+diff --git a/Lib/pyclbr.py b/Lib/pyclbr.py
+index 35772cc01d0..96f490078b0 100644
+--- a/Lib/pyclbr.py
++++ b/Lib/pyclbr.py
+@@ -201,9 +201,14 @@ def visit_ClassDef(self, node):
+             elif len(names := name.split(".")) > 1:
+                 # Super class form is module.class:
+                 # look in module for class.
+-                *_, module, class_ = names
++                *module, class_ = names
++                module = ".".join(module)
++                if module not in _modules and self.inpackage is not None:
++                    module = f"{self.inpackage}.{module}"
+                 if module in _modules:
+                     bases.append(_modules[module].get(class_, name))
++                else:
++                    bases.append(name)
+             else:
+                 bases.append(name)
+ 
+diff --git a/Lib/test/test_pyclbr.py b/Lib/test/test_pyclbr.py
+index b5ec41b17f7..da7f2f4cb58 100644
+--- a/Lib/test/test_pyclbr.py
++++ b/Lib/test/test_pyclbr.py
+@@ -4,12 +4,14 @@
+ '''
+ 
+ import importlib.machinery
++import os
+ import sys
+ from contextlib import contextmanager
+ from textwrap import dedent
+ from types import FunctionType, MethodType, BuiltinFunctionType
+ import pyclbr
+ from unittest import TestCase, main as unittest_main
++from test.support import os_helper
+ from test.test_importlib import util as test_importlib_util
+ 
+ 
+@@ -269,6 +271,27 @@ def tearDown(self):
+         pyclbr._modules = self._modules
+ 
+ 
++    def test_dotted_superclass(self):
++        # gh-68862: superclasses named as package.module.Class.
++        with os_helper.temp_dir() as d:
++            pkg = os.path.join(d, 'pyclbr_pkg68862')
++            os.mkdir(pkg)
++            with open(os.path.join(pkg, '__init__.py'), 'w'):
++                pass
++            with open(os.path.join(pkg, 'mod.py'), 'w') as f:
++                f.write('class A:\n    pass\nclass B(A):\n    pass\n')
++            with open(os.path.join(d, 'pyclbr_main68862.py'), 'w') as f:
++                f.write('import pyclbr_pkg68862.mod\n'
++                        'import unknown68862\n'
++                        'class C(pyclbr_pkg68862.mod.B):\n    pass\n'
++                        'class D(unknown68862.X):\n    pass\n')
++            tree = pyclbr.readmodule_ex('pyclbr_main68862', [d])
++        base, = tree['C'].super
++        self.assertIsInstance(base, pyclbr.Class)
++        self.assertEqual((base.module, base.name), ('pyclbr_pkg68862.mod', 'B'))
++        self.assertEqual(base.super[0].name, 'A')
++        self.assertEqual(tree['D'].super, ['unknown68862.X'])
++
+     def test_dotted_name_not_a_package(self):
+         # test ImportError is raised when the first part of a dotted name is
+         # not a package.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-68862.pYcLbR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-68862.pYcLbR.rst
+new file mode 100644
+index 00000000000..803dc8307d3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-68862.pYcLbR.rst
+@@ -0,0 +1,2 @@
++:mod:`pyclbr` now resolves superclasses written as ``package.module.Class``
++and no longer drops dotted superclass names it cannot resolve.

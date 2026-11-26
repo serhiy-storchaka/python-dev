@@ -1,0 +1,48 @@
+diff --git a/Lib/argparse.py b/Lib/argparse.py
+index 2eececc54ae..2f5017adec0 100644
+--- a/Lib/argparse.py
++++ b/Lib/argparse.py
+@@ -636,6 +636,9 @@ def _format_action_invocation(self, action):
+         t = self._theme
+ 
+         if not action.option_strings:
++            if action.nargs == REMAINDER and action.metavar is None:
++                # match the usage, which shows "..." for REMAINDER
++                return t.action + '...' + t.reset
+             default = self._get_default_metavar_for_positional(action)
+             return (
+                 t.action
+diff --git a/Lib/test/test_argparse.py b/Lib/test/test_argparse.py
+index bb6e5117a36..40835b3975f 100644
+--- a/Lib/test/test_argparse.py
++++ b/Lib/test/test_argparse.py
+@@ -3143,6 +3143,22 @@ def test_invalid_subparser_help(self):
+         self.assert_bad_help(TypeError, subparsers.add_parser, '1',
+                              help='%(prog)d')
+ 
++    def test_remainder_help(self):
++        parser = ErrorRaisingArgumentParser(prog='PROG')
++        parser.add_argument('command')
++        parser.add_argument('args', nargs=argparse.REMAINDER,
++                            help='command arguments')
++        self.assertEqual(parser.format_help(), textwrap.dedent('''\
++            usage: PROG [-h] command ...
++
++            positional arguments:
++              command
++              ...         command arguments
++
++            options:
++              -h, --help  show this help message and exit
++            '''))
++
+     def test_subparser_title_help(self):
+         parser = ErrorRaisingArgumentParser(prog='PROG',
+                                             description='main description')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-86022.RemHlp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-86022.RemHlp.rst
+new file mode 100644
+index 00000000000..d175fc82096
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-86022.RemHlp.rst
+@@ -0,0 +1 @@
++The help of :mod:`argparse` now shows ``...`` for a positional argument with ``nargs=argparse.REMAINDER`` and no *metavar*, matching the usage line.

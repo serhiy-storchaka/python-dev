@@ -1,0 +1,47 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..711b91280e1 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -841,7 +841,7 @@ def get_message(self, key):
+         """Return a Message representation or raise a KeyError."""
+         start, stop = self._lookup(key)
+         self._file.seek(start)
+-        from_line = self._file.readline().replace(linesep, b'').decode('ascii')
++        from_line = self._file.readline().rstrip(b'\r\n').decode('ascii')
+         string = self._file.read(stop - self._file.tell())
+         msg = self._message_factory(string.replace(linesep, b'\n'))
+         msg.set_unixfrom(from_line)
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..2275e14019f 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1325,6 +1325,22 @@ def test_message_separator(self):
+             data = f.read()
+             self.assertEndsWith(data, '0\n\n')
+ 
++    def test_from_line_foreign_line_endings(self):
++        # gh-110501: the line ending of the From line must be stripped
++        # even if it differs from os.linesep.
++        for eol in b'\n', b'\r\n':
++            with self.subTest(eol=eol):
++                self._box.close()
++                with open(self._path, 'wb') as f:
++                    f.write(eol.join([b'From foo@bar  Sat Apr  6 20:13:31 2013',
++                                      b'Subject: simple', b'', b'hello', b'']))
++                self._box = self._factory(self._path)
++                msg = self._box.get_message(self._box.keys()[0])
++                self.assertEqual(msg.get_unixfrom(),
++                                 'From foo@bar  Sat Apr  6 20:13:31 2013')
++                self.assertEqual(msg.get_from(),
++                                 'foo@bar  Sat Apr  6 20:13:31 2013')
++
+ 
+ class TestMMDF(_TestMboxMMDF, unittest.TestCase):
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-110501.mBxEol.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-110501.mBxEol.rst
+new file mode 100644
+index 00000000000..9f2a40c4575
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-110501.mBxEol.rst
+@@ -0,0 +1 @@
++Fix :mod:`mailbox` keeping the line ending in the "From " line of an mbox or MMDF message when the file uses line endings other than :data:`os.linesep`.

@@ -1,0 +1,61 @@
+diff --git a/Lib/_pyrepl/pager.py b/Lib/_pyrepl/pager.py
+index eee4e3675fc..e60d6cef909 100644
+--- a/Lib/_pyrepl/pager.py
++++ b/Lib/_pyrepl/pager.py
+@@ -22,7 +22,16 @@ def get_pager() -> Pager:
+         return plain_pager
+     if sys.platform == "emscripten":
+         return plain_pager
+-    use_pager = os.environ.get('MANPAGER') or os.environ.get('PAGER')
++    use_pager = os.environ.get('MANPAGER')
++    if use_pager and sys.platform != 'win32':
++        # Like man(1), split MANPAGER into words, but do not interpret
++        # shell metacharacters.  PAGER is still passed to the shell.
++        import shlex
++        try:
++            use_pager = shlex.join(shlex.split(use_pager))
++        except ValueError:
++            pass
++    use_pager = use_pager or os.environ.get('PAGER')
+     if use_pager:
+         if sys.platform == 'win32': # pipes completely broken in Windows
+             return lambda text, title='': tempfile_pager(plain(text), use_pager)
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..bfc68e0b993 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -511,6 +511,27 @@ def test_getpager_with_stdin_none(self):
+         finally:
+             sys.stdin = previous_stdin
+ 
++    @unittest.skipIf(sys.platform == 'win32', 'pipes are not used on Windows')
++    def test_getpager_manpager_not_passed_to_shell(self):
++        from _pyrepl import pager
++        tty = unittest.mock.Mock()
++        tty.isatty.return_value = True
++        with (unittest.mock.patch.object(sys, 'stdin', tty),
++              unittest.mock.patch.object(sys, 'stdout', tty),
++              unittest.mock.patch.object(pager, 'pipe_pager') as pipe_pager,
++              os_helper.EnvironmentVarGuard() as env):
++            env.unset('TERM')
++            env['MANPAGER'] = 'env LESS_TERMCAP_mb=a;b "less"  -R'
++            env['PAGER'] = 'more'
++            pydoc.getpager()('text')
++            cmd = pipe_pager.call_args.args[1]
++            self.assertEqual(cmd, "env 'LESS_TERMCAP_mb=a;b' less -R")
++
++            env.unset('MANPAGER')
++            pydoc.getpager()('text')
++            cmd = pipe_pager.call_args.args[1]
++            self.assertEqual(cmd, 'more')
++
+     def test_non_str_name(self):
+         # issue14638
+         # Treat illegal (non-str) name like no name
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83581.Mp9aQz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83581.Mp9aQz.rst
+new file mode 100644
+index 00000000000..1c2a41efcf6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83581.Mp9aQz.rst
+@@ -0,0 +1 @@
++:mod:`pydoc` no longer passes the value of the :envvar:`!MANPAGER` environment variable to the shell; like :manpage:`man(1)`, it only splits it into words.

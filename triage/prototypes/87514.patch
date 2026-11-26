@@ -1,0 +1,48 @@
+diff --git a/Lib/http/server.py b/Lib/http/server.py
+index 2fdfc78725e..aa60cb44d9f 100644
+--- a/Lib/http/server.py
++++ b/Lib/http/server.py
+@@ -660,7 +660,10 @@ def log_message(self, format, *args):
+         Unicode control characters are replaced with escaped hex
+         before writing the output to stderr.
+ 
++        Nothing is logged if sys.stderr is None (e.g. under pythonw).
+         """
++        if sys.stderr is None:
++            return
+         message = (format % args).translate(self._control_char_table)
+         t = _colorize.get_theme(tty_file=sys.stderr).http_server
+ 
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..15893692bf7 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -508,6 +508,21 @@ def test_err(self):
+         self.assertEndsWith(lines[0], 'code 404, message File not found')
+         self.assertEndsWith(lines[1], '"ERROR / HTTP/1.1" 404 -')
+ 
++    def test_no_stderr(self):
++        # gh-87514: logging must not break the request if there is no
++        # sys.stderr (e.g. under pythonw).
++        self.con = http.client.HTTPConnection(self.HOST, self.PORT)
++        self.con.connect()
++
++        with support.swap_attr(sys, 'stderr', None):
++            self.con.request('ERROR', '/')
++            res = self.con.getresponse()
++            res.read()
++            self.assertEqual(res.status, HTTPStatus.NOT_FOUND)
++            self.con.request('GET', '/')
++            res = self.con.getresponse()
++            self.assertEqual(res.status, HTTPStatus.OK)
++
+ 
+ @support.force_colorized_test_class
+ class RequestHandlerColorizedLoggingTestCase(RequestHandlerLoggingTestCase):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87514.aB3xQ1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87514.aB3xQ1.rst
+new file mode 100644
+index 00000000000..e32b656d97d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87514.aB3xQ1.rst
+@@ -0,0 +1 @@
++:class:`http.server.BaseHTTPRequestHandler` no longer fails to handle a request when :data:`sys.stderr` is ``None`` (for example, under :program:`pythonw`).

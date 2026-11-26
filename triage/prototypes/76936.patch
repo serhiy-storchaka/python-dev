@@ -1,0 +1,51 @@
+diff --git a/Lib/http/cookies.py b/Lib/http/cookies.py
+index 57ee1bd12f6..f516e380467 100644
+--- a/Lib/http/cookies.py
++++ b/Lib/http/cookies.py
+@@ -639,8 +639,11 @@ def __parse_string(self, str, patt=_CookiePattern):
+             else:
+                 assert tp == TYPE_KEYVALUE
+                 rval, cval = value
+-                self.__set(key, rval, cval)
+-                M = self[key]
++                # A new cookie with the same name supersedes the old one
++                # (RFC 6265, section 5.3): do not keep its attributes.
++                M = Morsel()
++                M.set(key, rval, cval)
++                dict.__setitem__(self, key, M)
+ 
+ 
+ class SimpleCookie(BaseCookie):
+diff --git a/Lib/test/test_http_cookies.py b/Lib/test/test_http_cookies.py
+index 6632c391598..d443a2c270d 100644
+--- a/Lib/test/test_http_cookies.py
++++ b/Lib/test/test_http_cookies.py
+@@ -171,6 +171,21 @@ def test_load(self):
+         </script>
+         """)
+ 
++    def test_load_replaces_attributes(self):
++        # gh-76936: a reloaded cookie must not keep the old attributes.
++        C = cookies.SimpleCookie()
++        C.load('a=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; Path=/')
++        C.load('a=new; Domain=example.com')
++        self.assertEqual(C['a'].value, 'new')
++        self.assertEqual(C['a']['expires'], '')
++        self.assertEqual(C['a']['path'], '')
++        self.assertEqual(C['a']['domain'], 'example.com')
++
++        C = cookies.SimpleCookie()
++        C.load('a=1; Path=/x; a=2')
++        self.assertEqual(C['a'].value, '2')
++        self.assertEqual(C['a']['path'], '')
++
+     def test_extended_encode(self):
+         # Issue 9824: some browsers don't follow the standard; we now
+         # encode , and ; to keep them from tripping up.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76936.Ck7bQx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76936.Ck7bQx.rst
+new file mode 100644
+index 00000000000..6550540abf6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76936.Ck7bQx.rst
+@@ -0,0 +1 @@
++:meth:`http.cookies.BaseCookie.load` now replaces an existing cookie with the same name instead of merging the attributes of the old cookie into the new one.

@@ -1,0 +1,128 @@
+diff --git a/Lib/idlelib/idle_test/test_run.py b/Lib/idlelib/idle_test/test_run.py
+index b106fd7be78..929b34281a5 100644
+--- a/Lib/idlelib/idle_test/test_run.py
++++ b/Lib/idlelib/idle_test/test_run.py
+@@ -2,10 +2,12 @@
+ 
+ from idlelib import run
+ import io
++import os
+ import signal
+ import sys
+ import threading
+ import time
++import traceback
+ from test import support
+ from test.support import captured_output, captured_stderr
+ import unittest
+@@ -42,6 +44,36 @@ def __eq__(self, other):
+         self.assertIn('UnhashableException: ex2', tb[3])
+         self.assertIn('UnhashableException: ex1', tb[10])
+ 
++    def test_cleanup_traceback(self):
++        # gh-68440: only IDLE's own frames should be removed.
++        idledir = os.path.dirname(run.__file__)
++        libdir = os.path.dirname(traceback.__file__)
++        run_py = os.path.join(idledir, 'run.py')
++        rpc_py = os.path.join(idledir, 'rpc.py')
++        debugger_r_py = os.path.join(idledir, 'debugger_r.py')
++        bdb_py = os.path.join(libdir, 'bdb.py')
++        queue_py = os.path.join(libdir, 'queue.py')
++        user_rpc_py = os.path.join(os.getcwd(), 'rpc.py')
++        exclude = run._get_excluded_files()
++
++        def cleanup(files):
++            tb = [(fn, 1, 'f', 'x') for fn in files]
++            with mock.patch.dict(run.rpc.objecttable, {'exec': mock.Mock()}):
++                run.cleanup_traceback(tb, exclude)
++            return [fn for fn, *_ in tb]
++
++        user = ['<pyshell#0>']
++        self.assertEqual(cleanup([rpc_py, run_py, *user]), user)
++        tail = [queue_py]
++        self.assertEqual(cleanup([run_py, *user, *tail]), user + tail)
++        tail = [user_rpc_py]
++        self.assertEqual(cleanup([run_py, *user, *tail]), user + tail)
++        # bdb frames from pdb are kept, from the IDLE debugger removed.
++        tail = [bdb_py, bdb_py]
++        self.assertEqual(cleanup([run_py, *user, *tail]), user + tail)
++        self.assertEqual(
++            cleanup([run_py, debugger_r_py, bdb_py, *user, bdb_py]), user)
++
+     data = (('1/0', ZeroDivisionError, "division by zero\n"),
+             ('abc', NameError, "name 'abc' is not defined. "
+                                "Did you mean: 'abs'? "
+diff --git a/Lib/idlelib/run.py b/Lib/idlelib/run.py
+index 5e04afe2ccc..95ba953c622 100644
+--- a/Lib/idlelib/run.py
++++ b/Lib/idlelib/run.py
+@@ -7,6 +7,7 @@
+ import functools
+ import io
+ import linecache
++import os
+ import queue
+ import signal
+ import sys
+@@ -256,8 +257,7 @@ def print_exception():
+     sys.last_type, sys.last_value, sys.last_traceback = excinfo
+     sys.last_exc = val
+     seen = set()
+-    exclude = ("run.py", "rpc.py", "threading.py", "queue.py",
+-               "debugger_r.py", "bdb.py")
++    exclude = _get_excluded_files()
+     max_group_width = 15
+     max_group_depth = 10
+     group_depth = 0
+@@ -347,23 +347,37 @@ def print_exc(typ, exc, tb, prefix=""):
+ 
+     print_exc(typ, val, tb)
+ 
++def _normpath(filename):
++    return os.path.normcase(os.path.abspath(filename))
++
++def _get_excluded_files():
++    "Return the normalized paths of IDLE files to hide in user tracebacks."
++    idledir = os.path.dirname(__file__)
++    libdir = os.path.dirname(traceback.__file__)
++    return {_normpath(os.path.join(idledir, 'run.py')),
++            _normpath(os.path.join(idledir, 'rpc.py')),
++            _normpath(os.path.join(idledir, 'debugger_r.py')),
++            _normpath(os.path.join(libdir, 'bdb.py'))}
++
+ def cleanup_traceback(tb, exclude):
+     "Remove excluded traces from beginning/end of tb; get cached lines"
+     orig_tb = tb[:]
+-    while tb:
+-        for rpcfile in exclude:
+-            if tb[0][0].count(rpcfile):
+-                break    # found an exclude, break for: and delete tb[0]
+-        else:
+-            break        # no excludes, have left RPC code, break while:
+-        del tb[0]
+-    while tb:
+-        for rpcfile in exclude:
+-            if tb[-1][0].count(rpcfile):
+-                break
+-        else:
+-            break
+-        del tb[-1]
++    files = [_normpath(frame[0]) for frame in tb]
++    debugger_r = _normpath(os.path.join(os.path.dirname(__file__),
++                                        'debugger_r.py'))
++    if debugger_r not in files:
++        # Only hide bdb frames if they come from the IDLE debugger,
++        # not from pdb or other bdb-based debuggers run by the user.
++        exclude = {fn for fn in exclude
++                   if os.path.basename(fn) != os.path.normcase('bdb.py')}
++    start = 0
++    while start < len(tb) and files[start] in exclude:
++        start += 1
++    end = len(tb)
++    while end > start and files[end - 1] in exclude:
++        end -= 1
++    del tb[end:]
++    del tb[:start]
+     if len(tb) == 0:
+         # exception was in IDLE internals, don't prune!
+         tb[:] = orig_tb[:]

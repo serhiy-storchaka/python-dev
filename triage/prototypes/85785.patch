@@ -1,0 +1,27 @@
+diff --git a/PC/venvlauncher.c b/PC/venvlauncher.c
+index b6bb0218236..1666718fb5a 100644
+--- a/PC/venvlauncher.c
++++ b/PC/venvlauncher.c
+@@ -441,9 +441,13 @@ launch(const wchar_t *executable, wchar_t *cmdline)
+         return RC_CREATE_PROCESS;
+     }
+ 
+-    si.dwFlags = STARTF_USESTDHANDLES;
++    // Keep the flags from our own STARTUPINFO (e.g. STARTF_USESHOWWINDOW).
++    si.dwFlags |= STARTF_USESTDHANDLES;
++    // If we were started without a console (e.g. with DETACHED_PROCESS),
++    // do not let the child allocate a new console window.
+     ok = CreateProcessW(executable, cmdline, NULL, NULL, TRUE,
+-                        0, NULL, NULL, &si, &pi);
++                        GetConsoleCP() ? 0 : DETACHED_PROCESS,
++                        NULL, NULL, &si, &pi);
+     if (!ok) {
+         winerror(GetLastError(), L"Unable to create process using '%ls'", cmdline);
+         return RC_CREATE_PROCESS;
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-85785.Vl4Dt9.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-85785.Vl4Dt9.rst
+new file mode 100644
+index 00000000000..b611f5d0b77
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-85785.Vl4Dt9.rst
+@@ -0,0 +1 @@
++The venv launcher now passes its startup flags and the absence of a console to the base interpreter, so a virtual environment Python started with ``DETACHED_PROCESS`` no longer pops up a console window.

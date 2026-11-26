@@ -1,0 +1,77 @@
+diff --git a/Lib/test/test_urlparse.py b/Lib/test/test_urlparse.py
+index 37e172f7f2c..43ac75394b2 100644
+--- a/Lib/test/test_urlparse.py
++++ b/Lib/test/test_urlparse.py
+@@ -554,6 +554,13 @@ def test_RFC3986(self):
+         # Test for issue9721
+         self.checkJoin('http://a/b/c/de', ';x','http://a/b/c/;x')
+ 
++        # Dot segments are removed from absolute URIs and network-path
++        # references (RFC 3986 section 5.2.2).
++        self.checkJoin(RFC3986_BASE, 'http://g/h/../i/./j', 'http://g/i/j')
++        self.checkJoin(RFC3986_BASE, '//g/h/i/..', 'http://g/h/')
++        self.checkJoin('ftp://netloc', 'http://a/b/../c/d', 'http://a/c/d')
++        self.checkJoin(RFC3986_BASE, 'mailto:a/../b', 'mailto:a/../b')
++
+     def test_urljoins(self):
+         self.checkJoin(SIMPLE_BASE, 'g:h','g:h')
+         self.checkJoin(SIMPLE_BASE, 'g','http://a/b/c/g')
+diff --git a/Lib/urllib/parse.py b/Lib/urllib/parse.py
+index f6c94060054..bde4bf39064 100644
+--- a/Lib/urllib/parse.py
++++ b/Lib/urllib/parse.py
+@@ -733,9 +733,16 @@ def urljoin(base, url, allow_fragments=True):
+     if scheme is None:
+         scheme = bscheme
+     if scheme != bscheme or (scheme and scheme not in uses_relative):
+-        return _coerce_result(url)
++        if netloc is None or path[:1] != '/':
++            return _coerce_result(url)
++        # An absolute URI with an authority: only remove dot segments.
++        return _coerce_result(_urlunsplit(scheme, netloc,
++                                          _remove_dot_segments(path),
++                                          query, fragment))
+     if not scheme or scheme in uses_netloc:
+         if netloc:
++            if path[:1] == '/':
++                path = _remove_dot_segments(path)
+             return _coerce_result(_urlunsplit(scheme, netloc, path,
+                                               query, fragment))
+         netloc = bnetloc
+@@ -764,6 +771,18 @@ def urljoin(base, url, allow_fragments=True):
+         # the resolved_path
+         segments[1:-1] = filter(None, segments[1:-1])
+ 
++    return _coerce_result(_urlunsplit(scheme, netloc,
++                                      _resolve_segments(segments),
++                                      query, fragment))
++
++
++def _remove_dot_segments(path):
++    if '.' not in path:
++        return path
++    return _resolve_segments(path.split('/'))
++
++
++def _resolve_segments(segments):
+     resolved_path = []
+ 
+     for seg in segments:
+@@ -784,8 +803,7 @@ def urljoin(base, url, allow_fragments=True):
+         # then we need to append the trailing '/'
+         resolved_path.append('')
+ 
+-    return _coerce_result(_urlunsplit(scheme, netloc, '/'.join(
+-        resolved_path) or '/', query, fragment))
++    return '/'.join(resolved_path) or '/'
+ 
+ 
+ def urldefrag(url, *, missing_as_none=_MISSING_AS_NONE_DEFAULT):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81416.Rj7dNq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81416.Rj7dNq.rst
+new file mode 100644
+index 00000000000..b75fc5df540
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81416.Rj7dNq.rst
+@@ -0,0 +1,2 @@
++:func:`urllib.parse.urljoin` now removes dot segments from the path of an
++absolute URL or a network-path reference, as required by :rfc:`3986`.

@@ -1,0 +1,52 @@
+diff --git a/Lib/pickle.py b/Lib/pickle.py
+index 64a77734205..b20e860cddd 100644
+--- a/Lib/pickle.py
++++ b/Lib/pickle.py
+@@ -1914,7 +1914,9 @@ def load_build(self):
+         slotstate = None
+         if isinstance(state, tuple) and len(state) == 2:
+             state, slotstate = state
+-        if state:
++        if state is not None:
++            if not isinstance(state, dict):
++                raise UnpicklingError("state is not a dictionary")
+             inst_dict = inst.__dict__
+             intern = sys.intern
+             for k, v in state.items():
+@@ -1922,7 +1924,9 @@ def load_build(self):
+                     inst_dict[intern(k)] = v
+                 else:
+                     inst_dict[k] = v
+-        if slotstate:
++        if slotstate is not None:
++            if not isinstance(slotstate, dict):
++                raise UnpicklingError("slot state is not a dictionary")
+             for k, v in slotstate.items():
+                 setattr(inst, k, v)
+     dispatch[BUILD[0]] = load_build
+diff --git a/Lib/test/pickletester.py b/Lib/test/pickletester.py
+index e9d367f9ea9..df6275a4864 100644
+--- a/Lib/test/pickletester.py
++++ b/Lib/test/pickletester.py
+@@ -1522,6 +1522,13 @@ def test_bad_state(self):
+         self.check_unpickling_error(error, base + b'}\x85b.')
+         # state = 3-tuple
+         self.check_unpickling_error(error, base + b'}}}\x87b.')
++        # false non-dict state
++        error = pickle.UnpicklingError
++        self.check_unpickling_error(error, base + b')b.')
++        self.check_unpickling_error(error, base + b']b.')
++        self.check_unpickling_error(error, base + b'K\x00b.')
++        self.check_unpickling_error(error, base + b'\x89b.')
++        self.check_unpickling_error(error, base + b'N)\x86b.')
+         # non-hashable slot name
+         self.check_unpickling_error(TypeError, base + b'}}]Ns\x86b.')
+         # non-string slot name
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70882.pKl3Sf.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70882.pKl3Sf.rst
+new file mode 100644
+index 00000000000..2b4cdc72e69
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-70882.pKl3Sf.rst
+@@ -0,0 +1,2 @@
++The pure-Python implementation of :mod:`pickle` now raises :exc:`~pickle.UnpicklingError`
++for a non-dict false object state, like the C implementation.

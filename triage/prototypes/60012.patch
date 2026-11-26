@@ -1,0 +1,81 @@
+diff --git a/Lib/idlelib/help.py b/Lib/idlelib/help.py
+index 48e7eca280e..004776bc232 100644
+--- a/Lib/idlelib/help.py
++++ b/Lib/idlelib/help.py
+@@ -300,12 +300,20 @@ def _get_dochome():
+     dochome = os.path.join(sys.base_prefix, 'Doc', 'index.html')
+     if sys.platform.count('linux'):
+         # look for html docs in a couple of standard places
+-        pyver = 'python-docs-' + '%s.%s.%s' % sys.version_info[:3]
+-        if os.path.isdir('/var/www/html/python/'):  # rpm package manager
+-            dochome = '/var/www/html/python/index.html'
+-        else:
+-            basepath = '/usr/share/doc/'  # dnf/apt package managers
+-            dochome = os.path.join(basepath, pyver, 'Doc', 'index.html')
++        ver = '%s.%s' % sys.version_info[:2]
++        for path in (
++                # Debian, Ubuntu (pythonX.Y-doc package)
++                f'/usr/share/doc/python{ver}/html/index.html',
++                f'/usr/share/doc/python{ver}-doc/html/index.html',
++                # Fedora, RHEL (python3-docs package)
++                f'/usr/share/doc/python{ver[0]}-docs/html/index.html',
++                f'/usr/share/doc/python{ver}-docs/html/index.html',
++                # Older rpm based distributions
++                '/var/www/html/python/index.html',
++                ):
++            if os.path.isfile(path):
++                dochome = path
++                break
+ 
+     elif sys.platform[:3] == 'win':
+         import winreg  # Windows only, block only executed once.
+diff --git a/Lib/idlelib/idle_test/test_help.py b/Lib/idlelib/idle_test/test_help.py
+index ebbaceb2eb7..7122d2bdbf6 100644
+--- a/Lib/idlelib/idle_test/test_help.py
++++ b/Lib/idlelib/idle_test/test_help.py
+@@ -1,17 +1,36 @@
+ "Test help, coverage 94%."
+ 
+ from idlelib import help
++import sys
+ import unittest
++from unittest import mock
+ from test.support import requires
+-requires('gui')
+ from tkinter import Tk
+ 
+ 
++class GetDochomeTest(unittest.TestCase):
++
++    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux paths')
++    def test_linux_paths(self):
++        ver = '%s.%s' % sys.version_info[:2]
++        for path in (f'/usr/share/doc/python{ver}/html/index.html',
++                     f'/usr/share/doc/python{ver}-doc/html/index.html',
++                     '/usr/share/doc/python3-docs/html/index.html',
++                     '/var/www/html/python/index.html'):
++            with self.subTest(path=path):
++                with mock.patch('os.path.isfile', lambda p: p == path):
++                    self.assertEqual(help._get_dochome(), path)
++        with mock.patch('os.path.isfile', lambda p: False):
++            self.assertTrue(help._get_dochome().startswith(
++                'https://docs.python.org/'))
++
++
+ class IdleDocTest(unittest.TestCase):
+ 
+     @classmethod
+     def setUpClass(cls):
+         "By itself, this tests that file parsed without exception."
++        requires('gui')
+         cls.root = root = Tk()
+         root.withdraw()
+         cls.window = help.show_idlehelp(root)
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-00.gh-issue-60012.uP7dLx.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-00.gh-issue-60012.uP7dLx.rst
+new file mode 100644
+index 00000000000..1571541bfef
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-00.gh-issue-60012.uP7dLx.rst
+@@ -0,0 +1,2 @@
++Update the locations where IDLE looks for offline Python documentation on
++Linux to the current Debian/Ubuntu and Fedora package paths.

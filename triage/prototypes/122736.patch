@@ -1,0 +1,51 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..142d6e87848 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -3083,7 +3083,11 @@ def _find_link_target(self, tarinfo):
+         """
+         if tarinfo.issym():
+             # Always search the entire archive.
+-            linkname = "/".join(filter(None, (os.path.dirname(tarinfo.name), tarinfo.linkname)))
++            if tarinfo.linkname.startswith("/"):
++                linkname = tarinfo.linkname
++            else:
++                linkname = "/".join(filter(None, (os.path.dirname(tarinfo.name),
++                                                  tarinfo.linkname)))
+             limit = None
+         else:
+             # Search the archive before the link, because a hard link is
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..250d724c535 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -987,6 +987,29 @@ def test_read_with_file_comment(self):
+ class MiscReadTest(MiscReadTestBase, unittest.TestCase):
+     test_fail_comp = None
+ 
++    def test_extractfile_absolute_symlink(self):
++        # gh-122736: the target of an absolute symlink is not relative
++        # to the symlink's directory.
++        bio = io.BytesIO()
++        with tarfile.open(fileobj=bio, mode="w") as tar:
++            t = tarfile.TarInfo("test/abs")
++            t.type = tarfile.SYMTYPE
++            t.linkname = "/usr/bin/env"
++            tar.addfile(t)
++            t = tarfile.TarInfo("/usr/bin/env")
++            t.size = 3
++            tar.addfile(t, io.BytesIO(b"abc"))
++            t = tarfile.TarInfo("test/missing")
++            t.type = tarfile.SYMTYPE
++            t.linkname = "/nonexistent"
++            tar.addfile(t)
++        bio.seek(0)
++        with tarfile.open(fileobj=bio) as tar:
++            with tar.extractfile("test/abs") as f:
++                self.assertEqual(f.read(), b"abc")
++            with self.assertRaisesRegex(KeyError, "'/nonexistent'"):
++                tar.extractfile("test/missing")
++
+ class GzipMiscReadTest(GzipTest, GzipReadTestBase, MiscReadTestBase, unittest.TestCase):
+     pass
+ 

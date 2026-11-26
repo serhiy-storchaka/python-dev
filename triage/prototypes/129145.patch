@@ -1,0 +1,79 @@
+diff --git a/Lib/test/test_traceback.py b/Lib/test/test_traceback.py
+index 40663e7d887..bbd84e0b036 100644
+--- a/Lib/test/test_traceback.py
++++ b/Lib/test/test_traceback.py
+@@ -1213,6 +1213,32 @@ def f():
+         result_lines = self.get_exception(f)
+         self.assertEqual(result_lines, expected_error.splitlines())
+ 
++    def test_class_definition(self):
++        # gh-129145: only the class header is shown, not the class body.
++        class Meta(type):
++            def __prepare__(*args, **kwargs):
++                raise ValueError
++        def f():
++            class Spam(metaclass=Meta):
++                a = 1
++                b = 2
++                c = 3
++
++        lineno_f = f.__code__.co_firstlineno
++        lineno_meta = Meta.__prepare__.__code__.co_firstlineno
++        expected_error = (
++            'Traceback (most recent call last):\n'
++            f'  File "{__file__}", line {self.callable_line}, in get_exception\n'
++            '    callable()\n'
++            '    ~~~~~~~~^^\n'
++            f'  File "{__file__}", line {lineno_f+1}, in f\n'
++            '    class Spam(metaclass=Meta):\n'
++            f'  File "{__file__}", line {lineno_meta+1}, in __prepare__\n'
++            '    raise ValueError\n'
++        )
++        result_lines = self.get_exception(f)
++        self.assertEqual(result_lines, expected_error.splitlines())
++
+     def test_many_lines_no_caret(self):
+         def f():
+             x = 1
+diff --git a/Python/codegen.c b/Python/codegen.c
+index ae60caf195f..d1aee0d2cd5 100644
+--- a/Python/codegen.c
++++ b/Python/codegen.c
+@@ -1745,6 +1745,9 @@ codegen_class(compiler *c, stmt_ty s)
+     }
+ 
+     /* generate the rest of the code for the call */
++    /* Attribute the call to the class header line only, not to the
++       whole class body. */
++    location call_loc = LOCATION(s->lineno, s->lineno, -1, -1);
+ 
+     if (is_generic) {
+         _Py_DECLARE_STR(type_params, ".type_params");
+@@ -1753,7 +1756,7 @@ codegen_class(compiler *c, stmt_ty s)
+         ADDOP_I_IN_SCOPE(c, loc, CALL_INTRINSIC_1, INTRINSIC_SUBSCRIPT_GENERIC);
+         RETURN_IF_ERROR_IN_SCOPE(c, codegen_nameop(c, loc, &_Py_STR(generic_base), Store));
+ 
+-        RETURN_IF_ERROR_IN_SCOPE(c, codegen_call_helper_impl(c, loc, 2,
++        RETURN_IF_ERROR_IN_SCOPE(c, codegen_call_helper_impl(c, call_loc, 2,
+                                                              s->v.ClassDef.bases,
+                                                              &_Py_STR(generic_base),
+                                                              s->v.ClassDef.keywords));
+@@ -1768,9 +1771,9 @@ codegen_class(compiler *c, stmt_ty s)
+         Py_DECREF(co);
+         RETURN_IF_ERROR(ret);
+         ADDOP(c, loc, PUSH_NULL);
+-        ADDOP_I(c, loc, CALL, 0);
++        ADDOP_I(c, call_loc, CALL, 0);
+     } else {
+-        RETURN_IF_ERROR(codegen_call_helper(c, loc, 2,
++        RETURN_IF_ERROR(codegen_call_helper(c, call_loc, 2,
+                                             s->v.ClassDef.bases,
+                                             s->v.ClassDef.keywords));
+     }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129145.ClsHdr.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129145.ClsHdr.rst
+new file mode 100644
+index 00000000000..c779370be43
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-129145.ClsHdr.rst
+@@ -0,0 +1 @@
++Tracebacks for exceptions raised while creating a class now show only the line of the class header instead of the whole class body.

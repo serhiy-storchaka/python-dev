@@ -1,0 +1,83 @@
+diff --git a/Lib/operator.py b/Lib/operator.py
+index 1b765522f85..042a118626e 100644
+--- a/Lib/operator.py
++++ b/Lib/operator.py
+@@ -94,7 +94,27 @@ def floordiv(a, b):
+ 
+ def index(a):
+     "Same as a.__index__()."
+-    return a.__index__()
++    if isinstance(a, int):
++        return int.__index__(a)
++    try:
++        meth = type(a).__index__
++    except AttributeError:
++        raise TypeError("'%s' object cannot be interpreted as an integer"
++                        % type(a).__name__) from None
++    res = meth(a)
++    if type(res) is int:
++        return res
++    if not isinstance(res, int):
++        raise TypeError('%s.__index__() must return an int, not %s'
++                        % (type(a).__name__, type(res).__name__))
++    import warnings
++    warnings.warn('%s.__index__() must return an int, not %s.  '
++                  'The ability to return an instance of a strict subclass '
++                  'of int is deprecated, and may be removed in a future '
++                  'version of Python.'
++                  % (type(a).__name__, type(res).__name__),
++                  DeprecationWarning, stacklevel=2)
++    return int.__index__(res)
+ 
+ def inv(a):
+     "Same as ~a."
+diff --git a/Lib/test/test_operator.py b/Lib/test/test_operator.py
+index 4da4eeb242e..5a88598ba5d 100644
+--- a/Lib/test/test_operator.py
++++ b/Lib/test/test_operator.py
+@@ -798,6 +798,38 @@ def __index__(self):
+             operator.index(Fraction(3, 7))
+         with self.assertRaises((AttributeError, TypeError)):
+             operator.index(Decimal(1))
++
++    def test_index_special_lookup(self):
++        operator = self.module
++        class I(int):
++            pass
++        a = I(42)
++        a.__index__ = lambda: 1729
++        self.assertEqual(operator.index(a), 42)
++        self.assertIs(type(operator.index(a)), int)
++        class X:
++            def __index__(self):
++                return 1
++        x = X()
++        x.__index__ = lambda: 1729
++        self.assertEqual(operator.index(x), 1)
++        with self.assertRaisesRegex(TypeError, "'str' object cannot be "
++                                    "interpreted as an integer"):
++            operator.index('x')
++        class Y:
++            def __index__(self):
++                return 1.5
++        with self.assertRaisesRegex(TypeError,
++                                    r'Y\.__index__\(\) must return an int, '
++                                    r'not float'):
++            operator.index(Y())
++        class Z:
++            def __index__(self):
++                return I(5)
++        with self.assertWarns(DeprecationWarning):
++            r = operator.index(Z())
++        self.assertEqual(r, 5)
++        self.assertIs(type(r), int)
+         with self.assertRaises((AttributeError, TypeError)):
+             operator.index(None)
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62912.Xq3pLm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62912.Xq3pLm.rst
+new file mode 100644
+index 00000000000..a774e7c20cd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62912.Xq3pLm.rst
+@@ -0,0 +1 @@
++Fix the pure Python implementation of :func:`operator.index` to look up :meth:`~object.__index__` on the type and to match the errors of the C implementation.

@@ -1,0 +1,99 @@
+diff --git a/Lib/test/test_abc.py b/Lib/test/test_abc.py
+index a47af15e6a2..bd0598d9582 100644
+--- a/Lib/test/test_abc.py
++++ b/Lib/test/test_abc.py
+@@ -538,6 +538,36 @@ class S(metaclass=abc_ABCMeta):
+             with self.assertRaisesRegex(CustomError, exc_msg):
+                 issubclass(int, S)
+ 
++        def test_issubclass_class_proxy(self):
++            # gh-89010: objects which pretend to be classes via __class__
++            # (e.g. transparent proxies) are accepted.
++            class Proxy:
++                def __init__(self, wrapped):
++                    self.__wrapped__ = wrapped
++                @property
++                def __class__(self):
++                    return self.__wrapped__.__class__
++                def __getattr__(self, name):
++                    return getattr(self.__wrapped__, name)
++
++            class A(metaclass=abc_ABCMeta):
++                pass
++            class B(A):
++                pass
++            class C:
++                pass
++            class D:
++                pass
++            class E(C):
++                pass
++            A.register(C)
++
++            self.assertIsInstance(Proxy(B), type)
++            self.assertTrue(issubclass(Proxy(B), A))
++            self.assertTrue(issubclass(Proxy(E), A))
++            self.assertFalse(issubclass(Proxy(D), A))
++            self.assertTrue(issubclass(Proxy(A), A))
++
+         def test_subclasshook(self):
+             class A(metaclass=abc.ABCMeta):
+                 @classmethod
+diff --git a/Modules/_abc.c b/Modules/_abc.c
+index 054cff51711..7a9bd181edf 100644
+--- a/Modules/_abc.c
++++ b/Modules/_abc.c
+@@ -719,8 +719,17 @@ _abc__abc_subclasscheck_impl(PyObject *module, PyObject *self,
+ /*[clinic end generated code: output=b56c9e4a530e3894 input=5bf1ef712f5d3610]*/
+ {
+     if (!PyType_Check(subclass)) {
+-        PyErr_SetString(PyExc_TypeError, "issubclass() arg 1 must be a class");
+-        return NULL;
++        /* Support objects which pretend to be classes, like proxies
++           (isinstance() uses __class__). */
++        int r = PyObject_IsInstance(subclass, (PyObject *)&PyType_Type);
++        if (r < 0) {
++            return NULL;
++        }
++        if (!r) {
++            PyErr_SetString(PyExc_TypeError,
++                            "issubclass() arg 1 must be a class");
++            return NULL;
++        }
+     }
+ 
+     PyObject *ok, *subclasses = NULL, *result = NULL;
+@@ -798,7 +807,25 @@ _abc__abc_subclasscheck_impl(PyObject *module, PyObject *self,
+     Py_DECREF(ok);
+ 
+     /* 4. Check if it's a direct subclass. */
+-    if (PyType_IsSubtype((PyTypeObject *)subclass, (PyTypeObject *)self)) {
++    int direct;
++    if (PyType_Check(subclass)) {
++        direct = PyType_IsSubtype((PyTypeObject *)subclass, (PyTypeObject *)self);
++    }
++    else {
++        PyObject *mro;
++        if (PyObject_GetOptionalAttrString(subclass, "__mro__", &mro) < 0) {
++            goto end;
++        }
++        direct = 0;
++        if (mro != NULL) {
++            direct = PySequence_Contains(mro, self);
++            Py_DECREF(mro);
++            if (direct < 0) {
++                goto end;
++            }
++        }
++    }
++    if (direct) {
+         if (_add_to_weak_set(impl, &impl->_abc_cache, subclass) < 0) {
+             goto end;
+         }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89010.AbcPrx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89010.AbcPrx.rst
+new file mode 100644
+index 00000000000..a9ea8f76e07
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-89010.AbcPrx.rst
+@@ -0,0 +1 @@
++:class:`abc.ABCMeta` now accepts objects which pretend to be classes via ``__class__`` (such as transparent proxies) in :func:`issubclass`, like the pure Python implementation.

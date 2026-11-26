@@ -1,0 +1,45 @@
+diff --git a/Lib/email/utils.py b/Lib/email/utils.py
+index c8a6d0af375..3959c1652a8 100644
+--- a/Lib/email/utils.py
++++ b/Lib/email/utils.py
+@@ -476,8 +476,9 @@ def collapse_rfc2231_value(value, errors='replace',
+         codecs.lookup(charset)
+         return str(rawbytes, charset, errors)
+     except LookupError:
+-        # charset is not a known codec.
+-        return unquote(text)
++        # charset is not a known codec.  Like the known charset case,
++        # do not unquote the text: get_param() has already done it.
++        return text
+ 
+ 
+ #
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..bb69efcb5ae 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -5803,6 +5803,17 @@ def test_rfc2231_unknown_encoding(self):
+         msg = email.message_from_string(m)
+         self.assertEqual(msg.get_filename(), 'myfile.txt')
+ 
++    def test_rfc2231_unknown_encoding_unquoted_once(self):
++        # gh-73206: the value must not be unquoted twice.
++        m = """\
++Content-Disposition: inline; filename*=X-UNKNOWN''%3Cmyfile.txt%3E
++
++"""
++        msg = email.message_from_string(m)
++        self.assertEqual(msg.get_filename(), '<myfile.txt>')
++        self.assertEqual(utils.collapse_rfc2231_value(('X-UNKNOWN', '', '"x"')),
++                         '"x"')
++
+     def test_rfc2231_bad_character_in_encoding(self):
+         m = """\
+ Content-Transfer-Encoding: 8bit
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-73206.Rk3mW9.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-73206.Rk3mW9.rst
+new file mode 100644
+index 00000000000..bf12168cf15
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-73206.Rk3mW9.rst
+@@ -0,0 +1 @@
++Fix :func:`email.utils.collapse_rfc2231_value` unquoting the value of an :rfc:`2231` parameter with an unknown charset a second time.

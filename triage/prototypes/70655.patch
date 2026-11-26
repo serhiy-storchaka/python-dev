@@ -1,0 +1,57 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..61e991b65b8 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -422,6 +422,10 @@ def _copyxattr(src, dst, *, follow_symlinks=True):
+     def _copyxattr(*args, **kwargs):
+         pass
+ 
++_UNSUPPORTED_ERRNOS = frozenset(getattr(errno, name)
++                                for name in ('EOPNOTSUPP', 'ENOTSUP')
++                                if hasattr(errno, name))
++
+ def copystat(src, dst, *, follow_symlinks=True):
+     """Copy file metadata
+ 
+@@ -478,6 +482,10 @@ def lookup(name):
+         # symlink.  give up, suppress the error.
+         # (which is what shutil always did in this circumstance.)
+         pass
++    except OSError as why:
++        # The file system does not support changing permissions.
++        if why.errno not in _UNSUPPORTED_ERRNOS:
++            raise
+     if hasattr(st, 'st_flags'):
+         try:
+             lookup("chflags")(dst, st.st_flags, follow_symlinks=follow)
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..0aa425af695 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -1378,6 +1378,26 @@ def _chflags_raiser(path, flags, *, follow_symlinks=True):
+         finally:
+             os.chflags = old_chflags
+ 
++    @unittest.skipUnless(hasattr(errno, 'EOPNOTSUPP'), 'requires EOPNOTSUPP')
++    def test_copystat_handles_unsupported_chmod(self):
++        # gh-70655: copystat() and copy2() should not fail if the file
++        # system does not support chmod.
++        tmpdir = self.mkdtemp()
++        file1 = os.path.join(tmpdir, 'file1')
++        file2 = os.path.join(tmpdir, 'file2')
++        create_file(file1, 'xxx')
++        def chmod(path, mode, *, follow_symlinks=True):
++            raise OSError(errno.EOPNOTSUPP, 'Operation not supported', path)
++        with unittest.mock.patch('os.chmod', chmod):
++            shutil.copy2(file1, file2)
++            shutil.copystat(file1, file2)
++        with open(file2) as f:
++            self.assertEqual(f.read(), 'xxx')
++        def chmod(path, mode, *, follow_symlinks=True):
++            raise OSError(errno.EACCES, 'Permission denied', path)
++        with unittest.mock.patch('os.chmod', chmod):
++            self.assertRaises(OSError, shutil.copystat, file1, file2)
++
+     ### shutil.copyxattr
+ 
+     @os_helper.skip_unless_xattr

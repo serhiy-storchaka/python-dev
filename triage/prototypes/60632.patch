@@ -1,0 +1,81 @@
+diff --git a/Lib/test/test_turtle.py b/Lib/test/test_turtle.py
+index 88e18e7daa5..5cc24801ae0 100644
+--- a/Lib/test/test_turtle.py
++++ b/Lib/test/test_turtle.py
+@@ -722,6 +722,20 @@ def test_stamp_without_undobuffer(self):
+         self.turtle.clearstamp(stamp)
+         self.assertEqual(self.turtle.stampItems, [])
+ 
++    def test_mouse_events_compound_shape(self):
++        # gh-60632: events are bound to every component of a compound shape.
++        screen = self.turtle.screen
++        self.turtle.turtle._item = items = [object(), object()]
++        fun = lambda x, y: None
++        for name in ('onclick', 'onrelease', 'ondrag'):
++            with self.subTest(name):
++                method = getattr(screen, '_' + name)
++                method.reset_mock()
++                getattr(self.turtle, name)(fun, 2, True)
++                self.assertEqual(method.call_args_list,
++                                 [unittest.mock.call(item, fun, 2, True)
++                                  for item in items])
++
+ class TestModuleLevel(unittest.TestCase):
+     def test_all_signatures(self):
+         import inspect
+diff --git a/Lib/turtle.py b/Lib/turtle.py
+index a060d3aa651..1b7899503c2 100644
+--- a/Lib/turtle.py
++++ b/Lib/turtle.py
+@@ -3650,6 +3650,14 @@ def _delay(self, delay=None):
+         """Set the delay which determines the speed of turtle animation."""
+         return self.screen.delay(delay)
+ 
++    def _shapeitems(self):
++        """Return the list of canvas items of the turtle's shape."""
++        item = self.turtle._item
++        if isinstance(item, list):
++            # A compound shape consists of several items.
++            return item
++        return [item]
++
+     def onclick(self, fun, btn=1, add=None):
+         """Bind fun to mouse-click events on this turtle.
+ 
+@@ -3671,7 +3679,8 @@ def onclick(self, fun, btn=1, add=None):
+             >>> onclick(turn)  # Now clicking into the turtle will turn it.
+             >>> onclick(None)  # event-binding will be removed
+         """
+-        self.screen._onclick(self.turtle._item, fun, btn, add)
++        for item in self._shapeitems():
++            self.screen._onclick(item, fun, btn, add)
+         self._update()
+ 
+     def onrelease(self, fun, btn=1, add=None):
+@@ -3703,7 +3712,8 @@ def onrelease(self, fun, btn=1, add=None):
+         Clicking on joe turns its fill color red, releasing the mouse button
+         turns it transparent again.
+         """
+-        self.screen._onrelease(self.turtle._item, fun, btn, add)
++        for item in self._shapeitems():
++            self.screen._onrelease(item, fun, btn, add)
+         self._update()
+ 
+     def ondrag(self, fun, btn=1, add=None):
+@@ -3727,7 +3737,8 @@ def ondrag(self, fun, btn=1, add=None):
+         Clicking and dragging the turtle then moves it across the screen,
+         drawing by hand if the pen is down.
+         """
+-        self.screen._ondrag(self.turtle._item, fun, btn, add)
++        for item in self._shapeitems():
++            self.screen._ondrag(item, fun, btn, add)
+ 
+ 
+     def _undo(self, action, data):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-60632.cMpSh1.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-60632.cMpSh1.rst
+new file mode 100644
+index 00000000000..192f6977515
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-60632.cMpSh1.rst
+@@ -0,0 +1 @@
++Fix :meth:`turtle.RawTurtle.onclick`, :meth:`~turtle.RawTurtle.onrelease` and :meth:`~turtle.RawTurtle.ondrag` for turtles with a compound shape.

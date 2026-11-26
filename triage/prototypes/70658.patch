@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..2f137f197e3 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -4228,6 +4228,36 @@ def test_ecc_cert(self):
+                 cert = s.getpeercert()
+                 self.assertTrue(cert, "Can't get peer certificate.")
+ 
++    def test_load_verify_cadata_trusted_certificate(self):
++        # gh-70658: cadata keeps the trust settings of "TRUSTED CERTIFICATE"
++        with open(SIGNING_CA) as f:
++            ca_der = ssl.PEM_cert_to_DER_cert(f.read())
++        server_auth = bytes.fromhex('06082b06010505070301')
++        def trusted_pem(aux):
++            data = ca_der + b'\x30' + bytes([len(aux)]) + aux
++            b64 = base64.encodebytes(data).decode('ascii')
++            return ('-----BEGIN TRUSTED CERTIFICATE-----\n' + b64 +
++                    '-----END TRUSTED CERTIFICATE-----\n')
++        trust = b'\x30\x0a' + server_auth
++        reject = b'\xa0\x0a' + server_auth
++        server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
++        server_context.load_cert_chain(SIGNED_CERTFILE)
++        for aux, ok in [(trust, True), (reject, False)]:
++            with self.subTest(ok=ok):
++                client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
++                client_context.load_verify_locations(cadata=trusted_pem(aux))
++                self.assertEqual(client_context.cert_store_stats()["x509_ca"], 1)
++                server = ThreadedEchoServer(context=server_context,
++                                            chatty=False)
++                with server:
++                    with client_context.wrap_socket(socket.socket(),
++                            server_hostname=SIGNED_CERTFILE_HOSTNAME) as s:
++                        if ok:
++                            s.connect((HOST, server.port))
++                        else:
++                            with self.assertRaises(ssl.SSLCertVerificationError):
++                                s.connect((HOST, server.port))
++
+     @unittest.skipUnless(IS_OPENSSL_3_0_0,
+                          "test requires RFC 5280 check added in OpenSSL 3.0+")
+     def test_verify_strict(self):
+diff --git a/Modules/_ssl.c b/Modules/_ssl.c
+index 2e4c67b4058..dcfcfeaae4b 100644
+--- a/Modules/_ssl.c
++++ b/Modules/_ssl.c
+@@ -4988,10 +4988,12 @@ _add_ca_certs(PySSLContext *self, const void *data, Py_ssize_t len,
+             }
+             cert = d2i_X509_bio(biobuf, NULL);
+         } else {
+-            cert = PEM_read_bio_X509(biobuf, NULL,
+-                                     SSL_CTX_get_default_passwd_cb(self->ctx),
+-                                     SSL_CTX_get_default_passwd_cb_userdata(self->ctx)
+-                                    );
++            /* Also accept "TRUSTED CERTIFICATE" blocks and keep their
++               trust settings, like the cafile and capath loaders do. */
++            cert = PEM_read_bio_X509_AUX(biobuf, NULL,
++                                         SSL_CTX_get_default_passwd_cb(self->ctx),
++                                         SSL_CTX_get_default_passwd_cb_userdata(self->ctx)
++                                        );
+         }
+         if (cert == NULL) {
+             break;

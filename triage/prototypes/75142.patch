@@ -1,0 +1,69 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..68b670ee43c 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -148,6 +148,15 @@ def splitdoc(doc):
+         return lines[0], '\n'.join(lines[2:])
+     return '', '\n'.join(lines)
+ 
++def _strip_signature(doc, object, argspec):
++    """Remove the first line of a class docstring if it duplicates
++    the signature shown by pydoc (like in namedtuple docstrings)."""
++    if doc and argspec:
++        first, _, rest = doc.partition('\n')
++        if first.strip() == object.__name__ + argspec:
++            return rest.lstrip('\n')
++    return doc
++
+ def _getargspec(object):
+     try:
+         signature = inspect.signature(object, annotation_format=Format.STRING)
+@@ -1067,7 +1076,7 @@ def spilldata(msg, attrs, predicate):
+ 
+         doc = getdoc(object)
+         if decl:
+-            doc = decl + (doc or '')
++            doc = decl + (_strip_signature(doc, object, argspec) or '')
+         doc = self.markup(doc, self.preformat, funcs, classes, mdict)
+ 
+         return self.section(title, 'title', contents, prelude=doc)
+@@ -1406,8 +1415,10 @@ def makename(c, m=object.__module__):
+         argspec = _getargspec(object)
+         if argspec and argspec != '()':
+             push(name + argspec + '\n')
++        else:
++            argspec = None
+ 
+-        doc = getdoc(object)
++        doc = _strip_signature(getdoc(object), object, argspec)
+         if doc:
+             doc = self._format_doc(doc)
+             push(doc + '\n')
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..77fc399a357 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -935,6 +935,16 @@ def test_namedtuple_fields(self):
+         self.assertIn("Alias for field number 0", helptext)
+         self.assertIn("Alias for field number 1", helptext)
+ 
++    def test_namedtuple_signature_not_duplicated(self):
++        # gh-75142: the signature in the docstring is not repeated.
++        Person = namedtuple('Person', ['nickname', 'firstname'])
++        text = pydoc.render_doc(Person, renderer=pydoc.plaintext)
++        self.assertEqual(text.count('|  Person(nickname, firstname)\n'), 1)
++        html = pydoc.HTMLDoc().docclass(Person)
++        docstring = html.partition('<div class="docstring">')[2]
++        docstring = docstring.partition('</div>')[0]
++        self.assertEqual(docstring.count('Person(nickname, firstname)'), 1)
++
+     def test_namedtuple_public_underscore(self):
+         NT = namedtuple('NT', ['abc', 'def'], rename=True)
+         with captured_stdout() as help_io:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-75142.Hd2kVb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-75142.Hd2kVb.rst
+new file mode 100644
+index 00000000000..c6adbe93649
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-40-00.gh-issue-75142.Hd2kVb.rst
+@@ -0,0 +1 @@
++:mod:`pydoc` no longer shows the signature of a class twice when the class docstring starts with it, as for :func:`~collections.namedtuple` classes.

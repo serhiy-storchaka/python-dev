@@ -1,0 +1,44 @@
+diff --git a/Lib/pkgutil.py b/Lib/pkgutil.py
+index 9121d6a1e22..3db61d98bdc 100644
+--- a/Lib/pkgutil.py
++++ b/Lib/pkgutil.py
+@@ -149,6 +149,9 @@ def _iter_file_finder_modules(importer, prefix=''):
+         path = os.path.join(importer.path, fn)
+         ispkg = False
+ 
++        if modname and os.path.isdir(path):
++            continue    # a directory named like a module is not importable
++
+         if not modname and os.path.isdir(path) and '.' not in fn:
+             modname = fn
+             try:
+diff --git a/Lib/test/test_pkgutil.py b/Lib/test/test_pkgutil.py
+index 4623b7eb443..e9698a5d5ff 100644
+--- a/Lib/test/test_pkgutil.py
++++ b/Lib/test/test_pkgutil.py
+@@ -148,6 +148,18 @@ def test_unreadable_dir_on_syspath(self):
+         for t in pkgutil.walk_packages(path=[self.dirname]):
+             self.fail("unexpected package found")
+ 
++    def test_iter_modules_ignores_directories_with_module_suffix(self):
++        # gh-73955: a directory "xy.py" is not an importable module
++        os.mkdir(os.path.join(self.dirname, 'notamodule.py'))
++        os.mkdir(os.path.join(self.dirname, 'pkg_with_suffix.py'))
++        with open(os.path.join(self.dirname, 'pkg_with_suffix.py',
++                               '__init__.py'), 'w'):
++            pass
++        with open(os.path.join(self.dirname, 'realmodule.py'), 'w'):
++            pass
++        names = [m.name for m in pkgutil.iter_modules([self.dirname])]
++        self.assertEqual(names, ['realmodule'])
++
+     def test_walkpackages_filesys(self):
+         pkg1 = 'test_walkpackages_filesys'
+         pkg1_dir = os.path.join(self.dirname, pkg1)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73955.dIrSuf.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73955.dIrSuf.rst
+new file mode 100644
+index 00000000000..0ea27bfa7a7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73955.dIrSuf.rst
+@@ -0,0 +1 @@
++Fix :func:`pkgutil.iter_modules` and :func:`pkgutil.walk_packages` reporting directories with a module suffix (such as :file:`xy.py/`) as modules.

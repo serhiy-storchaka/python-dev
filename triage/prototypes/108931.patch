@@ -1,0 +1,55 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..cc6b6d6000b 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -1590,6 +1590,18 @@ def _cookie_from_cookie_tuple(self, tup, request):
+                     self.clear(domain, path, name)
+                 except KeyError:
+                     pass
++                # The leading dot of the Domain attribute is ignored
++                # (RFC 6265 section 4.1.2.3), so also remove a cookie set
++                # with the same domain without the leading dot.
++                if domain_specified:
++                    undotted = domain[1:]
++                    try:
++                        old = self._cookies[undotted][path][name]
++                    except KeyError:
++                        pass
++                    else:
++                        if old.domain_specified:
++                            self.clear(undotted, path, name)
+                 _debug("Expiring cookie, domain='%s', path='%s', name='%s'",
+                        domain, path, name)
+             return None
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..a26c4b5e38f 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -765,6 +765,20 @@ def test_expired_cookie_from_other_domain_is_ignored(self):
+                           'session=x; Domain=.victim.test; Path=/; Max-Age=0')
+         self.assertEqual(len(c), 0)
+ 
++    def test_expire_cookie_with_domain_without_initial_dot(self):
++        # gh-108931
++        c = CookieJar()
++        for domain, specified in (('www.acme.com', True),
++                                  ('www.acme.com', False)):
++            cookie = Cookie(0, 'spam', 'eggs', None, False,
++                            domain, specified, False, '/', True,
++                            False, None, True, None, None, {})
++            c.set_cookie(cookie)
++            interact_netscape(c, "http://www.acme.com/",
++                              'spam=x; Domain=www.acme.com; Path=/; Max-Age=0')
++            self.assertEqual(len(c), 0 if specified else 1)
++            c.clear()
++
+     def test_expired_cookie_from_other_path_is_ignored(self):
+         pol = DefaultCookiePolicy(strict_ns_set_path=True)
+         c = CookieJar(pol)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-108931.Ck9xQz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-108931.Ck9xQz.rst
+new file mode 100644
+index 00000000000..6cb0b601e5f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-108931.Ck9xQz.rst
+@@ -0,0 +1 @@
++:meth:`http.cookiejar.CookieJar.extract_cookies` now removes an expired cookie whose domain was set without a leading dot.

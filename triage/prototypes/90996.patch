@@ -1,0 +1,79 @@
+diff --git a/Lib/test/test_xmlrpc.py b/Lib/test/test_xmlrpc.py
+index 78dbb5459cf..1ff22483b73 100644
+--- a/Lib/test/test_xmlrpc.py
++++ b/Lib/test/test_xmlrpc.py
+@@ -1351,6 +1351,29 @@ def test_transport(self):
+         p = xmlrpclib.ServerProxy(self.url, transport=t)
+         self.assertEqual(p('transport'), t)
+ 
++    def test_repr_hides_credentials(self):
++        p = xmlrpclib.ServerProxy('http://user:secret@fake.localhost:8000')
++        self.assertEqual(repr(p),
++                         '<ServerProxy for fake.localhost:8000/RPC2>')
++
++    def test_protocol_error_hides_credentials(self):
++        class FakeResponse:
++            status = 404
++            reason = 'Not Found'
++            def getheader(self, name, default=None):
++                return default
++            def getheaders(self):
++                return []
++        class FakeConnection:
++            def getresponse(self):
++                return FakeResponse()
++        t = xmlrpclib.Transport()
++        t.send_request = lambda *args: FakeConnection()
++        with self.assertRaises(xmlrpclib.ProtocolError) as cm:
++            t.single_request('user:secret@fake.localhost', '/RPC2', b'')
++        self.assertEqual(cm.exception.url, 'fake.localhost/RPC2')
++        self.assertNotIn('secret', repr(cm.exception))
++
+ 
+ # This is a contrived way to make a failure occur on the server side
+ # in order to test the _send_traceback_header flag on the server
+diff --git a/Lib/xmlrpc/client.py b/Lib/xmlrpc/client.py
+index 0d26ad03c51..6fa8038bcb3 100644
+--- a/Lib/xmlrpc/client.py
++++ b/Lib/xmlrpc/client.py
+@@ -1097,6 +1097,14 @@ def __getattr__(self, name):
+     def __call__(self, *args):
+         return self.__send(self.__name, args)
+ 
++# Remove the "user:password@" part of a host, so that credentials
++# are not exposed in reprs and error messages.
++
++def _strip_userinfo(host):
++    if isinstance(host, tuple):
++        host = host[0]
++    return urllib.parse._splituser(host)[1]
++
+ ##
+ # Standard transport class for XML-RPC over HTTP.
+ # <p>
+@@ -1170,7 +1178,7 @@ def single_request(self, host, handler, request_body, verbose=False):
+         if resp.getheader("content-length", ""):
+             resp.read()
+         raise ProtocolError(
+-            host + handler,
++            _strip_userinfo(host) + handler,
+             resp.status, resp.reason,
+             dict(resp.getheaders())
+             )
+@@ -1449,7 +1457,8 @@ def __request(self, methodname, params):
+     def __repr__(self):
+         return (
+             "<%s for %s%s>" %
+-            (self.__class__.__name__, self.__host, self.__handler)
++            (self.__class__.__name__, _strip_userinfo(self.__host),
++             self.__handler)
+             )
+ 
+     def __getattr__(self, name):
+diff --git a/Misc/NEWS.d/next/Security/2026-11-26-00-00-00.gh-issue-90996.Xm1Rpc.rst b/Misc/NEWS.d/next/Security/2026-11-26-00-00-00.gh-issue-90996.Xm1Rpc.rst
+new file mode 100644
+index 00000000000..ad1195a6024
+--- /dev/null
++++ b/Misc/NEWS.d/next/Security/2026-11-26-00-00-00.gh-issue-90996.Xm1Rpc.rst
+@@ -0,0 +1 @@
++:class:`xmlrpc.client.ServerProxy` no longer includes the credentials of the URL in its :func:`repr` and in :exc:`~xmlrpc.client.ProtocolError` URLs.

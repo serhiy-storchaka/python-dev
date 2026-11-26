@@ -1,0 +1,54 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..ac5451861c0 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -590,6 +590,10 @@ def _copytree(entries, src, dst, symlinks, ignore, copy_function,
+                     # We can't just leave it to `copy_function` because legacy
+                     # code with a custom `copy_function` may rely on copytree
+                     # doing the right thing.
++                    if (dirs_exist_ok and os.path.lexists(dstname) and
++                        (os.path.islink(dstname) or
++                         not os.path.isdir(dstname))):
++                        os.unlink(dstname)
+                     os.symlink(linkto, dstname)
+                     copystat(srcobj, dstname, follow_symlinks=not symlinks)
+                 else:
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..92343d948f9 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -879,6 +879,27 @@ def test_copytree_dirs_exist_ok(self):
+         with self.assertRaises(FileExistsError):
+             shutil.copytree(src_dir, dst_dir, dirs_exist_ok=False)
+ 
++    @os_helper.skip_unless_symlink
++    def test_copytree_dirs_exist_ok_symlinks(self):
++        src_dir = self.mkdtemp()
++        dst_dir = self.mkdtemp()
++        create_file((src_dir, 'file.txt'), 'foo')
++        os.mkdir(os.path.join(src_dir, 'sub'))
++        os.symlink('file.txt', os.path.join(src_dir, 'filelink'))
++        os.symlink('sub', os.path.join(src_dir, 'dirlink'))
++        # Existing symlinks pointing elsewhere and a regular file.
++        create_file((dst_dir, 'other.txt'), 'bar')
++        os.symlink('other.txt', os.path.join(dst_dir, 'filelink'))
++        create_file((dst_dir, 'dirlink'), 'baz')
++        for _ in range(2):
++            shutil.copytree(src_dir, dst_dir, symlinks=True,
++                            dirs_exist_ok=True)
++            self.assertEqual(os.readlink(os.path.join(dst_dir, 'filelink')),
++                             'file.txt')
++            self.assertEqual(os.readlink(os.path.join(dst_dir, 'dirlink')),
++                             'sub')
++        self.assertEqual(read_file((dst_dir, 'other.txt')), 'bar')
++
+     @os_helper.skip_unless_symlink
+     def test_copytree_symlinks(self):
+         tmp_dir = self.mkdtemp()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105919.CpTrSy.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105919.CpTrSy.rst
+new file mode 100644
+index 00000000000..539f5adeef3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105919.CpTrSy.rst
+@@ -0,0 +1 @@
++:func:`shutil.copytree` with *symlinks* and *dirs_exist_ok* true now replaces existing symbolic links and files in the destination instead of failing with :exc:`FileExistsError`.

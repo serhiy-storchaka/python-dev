@@ -1,0 +1,57 @@
+diff --git a/Lib/test/audit-tests.py b/Lib/test/audit-tests.py
+index 53bd369fabe..2ac5294370a 100644
+--- a/Lib/test/audit-tests.py
++++ b/Lib/test/audit-tests.py
+@@ -119,6 +119,13 @@ def test_block_add_hook_valueerror():
+                 pass
+ 
+ 
++def test_add_hook_not_callable():
++    # A non-callable hook is rejected and not added.
++    with assertRaises(TypeError):
++        sys.addaudithook(0)
++    sys.audit("test.event")
++
++
+ def test_marshal():
+     import marshal
+     o = ("a", "b", "c", 1, 2, 3)
+diff --git a/Lib/test/test_audit.py b/Lib/test/test_audit.py
+index e9e546fdbfd..62582538a1b 100644
+--- a/Lib/test/test_audit.py
++++ b/Lib/test/test_audit.py
+@@ -61,6 +61,9 @@ def test_block_add_hook_baseexception(self):
+     def test_block_add_hook_valueerror(self):
+         self.do_test("test_block_add_hook_valueerror")
+ 
++    def test_add_hook_not_callable(self):
++        self.do_test("test_add_hook_not_callable")
++
+     def test_marshal(self):
+         import_helper.import_module("marshal")
+ 
+diff --git a/Python/sysmodule.c b/Python/sysmodule.c
+index f8c72b096eb..091133fb773 100644
+--- a/Python/sysmodule.c
++++ b/Python/sysmodule.c
+@@ -533,6 +533,12 @@ sys_addaudithook_impl(PyObject *module, PyObject *hook)
+ {
+     PyThreadState *tstate = _PyThreadState_GET();
+ 
++    if (!PyCallable_Check(hook)) {
++        _PyErr_Format(tstate, PyExc_TypeError,
++                      "audit hook must be callable, not %T", hook);
++        return NULL;
++    }
++
+     /* Invoke existing audit hooks to allow them an opportunity to abort. */
+     if (_PySys_Audit(tstate, "sys.addaudithook", NULL) < 0) {
+         if (_PyErr_ExceptionMatches(tstate, PyExc_RuntimeError)) {
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83363.aUdHk1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83363.aUdHk1.rst
+new file mode 100644
+index 00000000000..07b146b0fc6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83363.aUdHk1.rst
+@@ -0,0 +1,2 @@
++:func:`sys.addaudithook` now raises :exc:`TypeError` if the hook is not
++callable, instead of adding it.

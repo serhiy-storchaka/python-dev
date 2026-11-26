@@ -1,0 +1,159 @@
+diff --git a/Lib/_py_abc.py b/Lib/_py_abc.py
+index 2bfb9489a7a..36ce65bc978 100644
+--- a/Lib/_py_abc.py
++++ b/Lib/_py_abc.py
+@@ -107,8 +107,9 @@ def __instancecheck__(cls, instance):
+                 subclass in cls._abc_negative_cache):
+                 return False
+             # Fall back to the subclass check.
+-            return cls.__subclasscheck__(subclass)
+-        return any(cls.__subclasscheck__(c) for c in (subclass, subtype))
++            return type(cls).__subclasscheck__(cls, subclass)
++        return any(type(cls).__subclasscheck__(cls, c)
++                   for c in (subclass, subtype))
+ 
+     def __subclasscheck__(cls, subclass):
+         """Override for issubclass(subclass, cls)."""
+@@ -143,7 +144,12 @@ def __subclasscheck__(cls, subclass):
+                 cls._abc_cache.add(subclass)
+                 return True
+         # Check if it's a subclass of a subclass (recursive)
+-        for scls in cls.__subclasses__():
++        if issubclass(cls, type):
++            # cls is a metaclass: cls.__subclasses__ is unbound.
++            subclasses = type.__subclasses__(cls)
++        else:
++            subclasses = cls.__subclasses__()
++        for scls in subclasses:
+             if issubclass(subclass, scls):
+                 cls._abc_cache.add(subclass)
+                 return True
+diff --git a/Lib/test/test_abc.py b/Lib/test/test_abc.py
+index a47af15e6a2..daf2935d062 100644
+--- a/Lib/test/test_abc.py
++++ b/Lib/test/test_abc.py
+@@ -489,6 +489,31 @@ class MyInt(int):
+             self.assertIsInstance(42, A)
+             self.assertIsInstance(42, (A,))
+ 
++        def test_abstract_metaclass(self):
++            # gh-81062: isinstance() and issubclass() with a metaclass
++            # whose metaclass is ABCMeta.
++            class AbstractMeta(type, metaclass=abc_ABCMeta):
++                pass
++            class Meta1(AbstractMeta):
++                pass
++            class Meta2(AbstractMeta):
++                pass
++            class Meta3(Meta2):
++                pass
++            class A(metaclass=Meta1):
++                pass
++            class B(metaclass=Meta3):
++                pass
++            self.assertNotIsInstance(A, Meta2)
++            self.assertIsInstance(A, AbstractMeta)
++            self.assertIsInstance(B, Meta2)
++            self.assertNotIsSubclass(Meta1, Meta2)
++            self.assertIsSubclass(Meta3, Meta2)
++            self.assertIsSubclass(Meta3, AbstractMeta)
++            AbstractMeta.register(int)
++            self.assertIsSubclass(int, AbstractMeta)
++            self.assertNotIsSubclass(int, Meta2)
++
+         def test_issubclass_bad_arguments(self):
+             class A(metaclass=abc_ABCMeta):
+                 pass
+diff --git a/Modules/_abc.c b/Modules/_abc.c
+index 054cff51711..f2c51a859b2 100644
+--- a/Modules/_abc.c
++++ b/Modules/_abc.c
+@@ -5,9 +5,10 @@
+ 
+ #include "Python.h"
+ #include "pycore_moduleobject.h"  // _PyModule_GetState()
+-#include "pycore_object.h"        // _PyType_GetSubclasses()
++#include "pycore_object.h"        // _PyObject_LookupSpecial()
+ #include "pycore_runtime.h"       // _Py_ID()
+ #include "pycore_setobject.h"     // _PySet_NextEntry()
++#include "pycore_typeobject.h"    // _PyType_GetSubclasses()
+ #include "pycore_weakref.h"       // _PyWeakref_GET_REF()
+ #include "clinic/_abc.c.h"
+ 
+@@ -607,6 +608,24 @@ _abc__abc_register_impl(PyObject *module, PyObject *self, PyObject *subclass)
+ }
+ 
+ 
++/* Call type(self).__subclasscheck__(self, subclass).  Looking the method
++   up on self would find the unbound type.__subclasscheck__ if self is
++   a metaclass. */
++static PyObject *
++call_subclasscheck(PyObject *self, PyObject *subclass)
++{
++    PyObject *meth = _PyObject_LookupSpecial(self, &_Py_ID(__subclasscheck__));
++    if (meth == NULL) {
++        if (!PyErr_Occurred()) {
++            PyErr_SetString(PyExc_AttributeError, "__subclasscheck__");
++        }
++        return NULL;
++    }
++    PyObject *res = PyObject_CallOneArg(meth, subclass);
++    Py_DECREF(meth);
++    return res;
++}
++
+ /*[clinic input]
+ @permit_long_summary
+ _abc._abc_instancecheck
+@@ -660,14 +679,12 @@ _abc__abc_instancecheck_impl(PyObject *module, PyObject *self,
+             }
+         }
+         /* Fall back to the subclass check. */
+-        result = PyObject_CallMethodOneArg(self, &_Py_ID(__subclasscheck__),
+-                                           subclass);
++        result = call_subclasscheck(self, subclass);
+         goto end;
+     }
+     /* A subclass check can change the instance's actual type. */
+     Py_INCREF(subtype);
+-    result = PyObject_CallMethodOneArg(self, &_Py_ID(__subclasscheck__),
+-                                       subclass);
++    result = call_subclasscheck(self, subclass);
+     if (result == NULL) {
+         Py_DECREF(subtype);
+         goto end;
+@@ -679,8 +696,7 @@ _abc__abc_instancecheck_impl(PyObject *module, PyObject *self,
+         break;
+     case 0:
+         Py_DECREF(result);
+-        result = PyObject_CallMethodOneArg(self, &_Py_ID(__subclasscheck__),
+-                                           subtype);
++        result = call_subclasscheck(self, subtype);
+         break;
+     case 1:  // Nothing to do.
+         break;
+@@ -813,7 +829,16 @@ _abc__abc_subclasscheck_impl(PyObject *module, PyObject *self,
+     }
+ 
+     /* 6. Check if it's a subclass of a subclass (recursive). */
+-    subclasses = PyObject_CallMethod(self, "__subclasses__", NULL);
++    if (PyType_Check(self) &&
++        PyType_IsSubtype((PyTypeObject *)self, &PyType_Type))
++    {
++        /* self is a metaclass: self.__subclasses__ would be the unbound
++           type.__subclasses__. */
++        subclasses = _PyType_GetSubclasses((PyTypeObject *)self);
++    }
++    else {
++        subclasses = PyObject_CallMethod(self, "__subclasses__", NULL);
++    }
+     if (subclasses == NULL) {
+         goto end;
+     }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81062.Ab1cMe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81062.Ab1cMe.rst
+new file mode 100644
+index 00000000000..3bc4df9cec9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-81062.Ab1cMe.rst
+@@ -0,0 +1 @@
++Fix :func:`isinstance` and :func:`issubclass` raising :exc:`TypeError` for a metaclass whose metaclass is :class:`abc.ABCMeta`.

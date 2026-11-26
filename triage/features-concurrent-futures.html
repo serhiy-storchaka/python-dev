@@ -1,0 +1,489 @@
+<title>CPython Issue Triage: Open feature requests — concurrent.futures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — concurrent.futures</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="concurrent.futures">concurrent.futures (19)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="docs">docs (1)</option><option value="feature">feature (17)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">19</span></h2><details class="t" id="gh-130975" data-s="#130975 cancel futures if concurrent.futures.executor is used as a context manager and there is an exception? type-feature stdlib  concurrent.futures feature rfe-open (still relevant; assignee proposed an opt-in `on_error=` constructor argument (&quot;wait&quot;/&quot;cancel&quot;/&quot;kill&quot;/&quot;terminate&quot;/callable) instead of changing the default; moderate size, design agreed in outline, not implemented on main)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130975</span><span class="yr">2025</span><span class="ti">Cancel futures if concurrent.futures.Executor is used as a context manager and there is an exception?</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (still relevant; assignee proposed an opt-in <code>on_error=</code> constructor argument ("wait"/"cancel"/"kill"/"terminate"/callable) instead of changing the de…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130975">Open issue #130975</a> · opened 2025-03-08 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; assignee proposed an opt-in <code>on_error=</code> constructor argument ("wait"/"cancel"/"kill"/"terminate"/callable) instead of changing the default; moderate size, design agreed in outline, not implemented on main)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py Executor.__exit__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (<code>Executor.__exit__</code> on main still calls <code>shutdown(wait=True)</code> only; no commit mentions <a class="h" href="#gh-130975">gh-130975</a>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none listed in the cache (none merged)
+</li>
+<li><span class="k">Prototype</span> none (feature, API design pending)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet; the direction from the 2026-06 discussion is a keyword-only <code>on_error=</code> argument, keeping today's default. Related: <a class="h" href="bugs-other-areas.html#gh-125886">#125886</a> (Ctrl-C keeps workers consuming the queue).
+</li></ul></div></details><details class="t" id="gh-118852" data-s="#118852 allowing to switch to a lifo queue in threadpoolexecutor type-feature  concurrent.futures feature rfe-open (not implemented: `_work_queue` is still a hard-coded `queue.simplequeue`; lifo also interacts badly with the `none` shutdown sentinels and `shutdown(cancel_futures=true)` draining; needs discourse discussion, lean not planned)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118852</span><span class="yr">2024</span><span class="ti">Allowing to switch to a LIFO queue in ThreadPoolExecutor</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented: <code>_work_queue</code> is still a hard-coded <code>queue.SimpleQueue</code>; LIFO also interacts badly with the <code>None</code> shutdown sentinels and `shutdown(…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118852">Open issue #118852</a> · opened 2024-05-09 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: <code>_work_queue</code> is still a hard-coded <code>queue.SimpleQueue</code>; LIFO also interacts badly with the <code>None</code> shutdown sentinels and <code>shutdown(cancel_futures=True)</code> draining; needs Discourse discussion, lean not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py ThreadPoolExecutor.__init__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118853">#118853</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +stdlib +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>ThreadPoolExecutor</code> still uses a FIFO <code>SimpleQueue</code>, and the worker shutdown protocol relies on <code>None</code> sentinels put after the work items, so a LIFO switch is not a one-line change. The linked PR was closed; without a Discourse discussion showing demand this should be closed as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/118853">PR #118853</a> closed: gh-118852: Add the option to use a LIFO queue in the ThreadPoolExecutor</li></ul></div></details><details class="t" id="gh-101344" data-s="#101344 add `add_running_callback()` and `remove_running_callback()` methods to `concurrent.futures.future` and `asyncio.future` type-feature stdlib  concurrent.futures feature rfe-open (not implemented; no motivating use case beyond what a wrapper in the submitted callable can do, asyncio.future has no &quot;running&quot; state at all; needs discussion on discourse, likely not planned)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101344</span><span class="yr">2023</span><span class="ti">Add `add_running_callback()` and `remove_running_callback()` methods to `concurrent.futures.Future` and `asyncio.Future`</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented; no motivating use case beyond what a wrapper in the submitted callable can do, asyncio.Future has no "running" state at all; needs d…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101344">Open issue #101344</a> · opened 2023-01-26 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; no motivating use case beyond what a wrapper in the submitted callable can do, asyncio.Future has no "running" state at all; needs discussion on Discourse, likely not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures, asyncio · Lib/concurrent/futures/_base.py Future
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no <code>running_callback</code> in main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +topic-asyncio
+</li>
+<li><span class="k">Suggested action</span> The same effect is available by wrapping the submitted function (call your hook at its start), and <code>asyncio.Future</code> has no running state to hook into. Please propose it on Discourse (Ideas) with concrete use cases; otherwise suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-89528" data-s="#89528 make concurrent.futures.future usable outside of executors type-feature stdlib 3.11 topic-multiprocessing multiprocessing issues concurrent.futures docs rfe-open (still relevant: docs still say future instances &quot;should not be created directly except for testing&quot;; the class works standalone, so this is mainly a decision to relax the docs; small, needs agreement of the concurrent.futures maintainers)" data-a="concurrent.futures" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89528</span><span class="yr">2021</span><span class="ti">Make concurrent.futures.Future usable outside of executors</span><span class="bd"></span><span class="vd"><span class="ty">docs · concurrent.futures</span> RFE-OPEN (still relevant: docs still say Future instances "should not be created directly except for testing"; the class works standalone, so this is mainly a …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89528">Open issue #89528</a> · opened 2021-10-04 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: docs still say Future instances "should not be created directly except for testing"; the class works standalone, so this is mainly a decision to relax the docs; small, needs agreement of the concurrent.futures maintainers)</p><ul>
+<li><span class="k">Type</span> docs (feature request about a documentation restriction)
+</li>
+<li><span class="k">Area</span> concurrent.futures · Doc/library/concurrent.futures.rst Future
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main docs and Lib/concurrent/futures/_base.py)
+</li>
+<li><span class="k">Cause</span> Doc/library/concurrent.futures.rst <code>.. class:: Future</code>; <code>set_running_or_notify_cancel()</code>/<code>set_result()</code>/<code>set_exception()</code> are documented as "for Executor implementations and unit tests" only.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on what is supported)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16; -topic-multiprocessing (not multiprocessing)
+</li>
+<li><span class="k">Suggested action</span> <code>concurrent.futures.Future</code> is thread-safe and works without an executor; the restriction is only in the docs. If maintainers agree, the docs could say that Futures may be created directly by code that then completes them with <code>set_result()</code>/<code>set_exception()</code> (calling <code>set_running_or_notify_cancel()</code> first if cancellation should be honoured).
+</li></ul></div></details><details class="t" id="gh-85544" data-s="#85544 log exception never retrieved in concurrent.futures type-feature stdlib 3.10 (eol) topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (still not implemented; asyncio-style &quot;exception was never retrieved&quot; logging in `future.__del__` would be a visible behaviour change for fire-and-forget users; needs discussion on discourse)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85544</span><span class="yr">2020</span><span class="ti">Log exception never retrieved in concurrent.futures</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (still not implemented; asyncio-style "exception was never retrieved" logging in <code>Future.__del__</code> would be a visible behaviour change for fire-and-for…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85544">Open issue #85544</a> · opened 2020-07-22 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; asyncio-style "exception was never retrieved" logging in <code>Future.__del__</code> would be a visible behaviour change for fire-and-forget users; needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py: Future
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>_base.Future</code> has no <code>__del__</code>/traceback logging)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs agreement)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Since many users submit tasks without checking results, logging on garbage collection could be noisy and has the <code>__del__</code>/logging-lock risks mentioned; this should get consensus on Discourse before a PR.
+</li></ul></div></details><details class="t" id="gh-83826" data-s="#83826 expand concurrent.futures.future&#x27;s public api type-feature stdlib 3.9 (eol) topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (no `future.state()` or public state api on main; the discussion stalled in 2020 without consensus between a read-only `state()` and a protocol for custom futures; needs discussion on discourse)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83826</span><span class="yr">2020</span><span class="ti">Expand concurrent.futures.Future&#x27;s public API</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (no <code>Future.state()</code> or public state API on main; the discussion stalled in 2020 without consensus between a read-only <code>state()</code> and a protocol for cu…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83826">Open issue #83826</a> · opened 2020-02-16 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>Future.state()</code> or public state API on main; the discussion stalled in 2020 without consensus between a read-only <code>state()</code> and a protocol for custom futures; needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py:Future
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>_base.py</code> has only the module-level private string constants and <code>_state</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API design undecided)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16 +topic-concurrent.futures (if available)
+</li>
+<li><span class="k">Suggested action</span> Nothing has been added since 2020. The narrow part (an advisory read-only <code>Future.state()</code>, like <code>Queue.qsize()</code>) had maintainer support and is small; the larger goal (letting third-party Future classes work with <code>as_completed()</code>/<code>wait()</code>) needs a design. Suggest a Discourse thread to pick one, or close as not planned.
+</li></ul></div></details><details class="t" id="gh-83798" data-s="#83798 max_workers argument to concurrent.futures.processpoolexecutor is not flexible enough type-feature stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (resizing max_workers at run time is still unsupported; partly addressed by on-demand worker spawning (3.9, 1ac6e37929, bpo-39207) and `max_tasks_per_child` (3.11); a resize api needs design and discussion on discourse)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83798</span><span class="yr">2020</span><span class="ti">max_workers argument to concurrent.futures.ProcessPoolExecutor is not flexible enough</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (resizing max_workers at run time is still unsupported; partly addressed by on-demand worker spawning (3.9, <a class="h" href="https://github.com/python/cpython/commit/1ac6e37929">1ac6e37929</a>, <a href="https://bugs.python.org/issue39207">bpo-39207</a>) and `max_tasks_per_…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83798">Open issue #83798</a> · opened 2020-02-12 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (resizing max_workers at run time is still unsupported; partly addressed by on-demand worker spawning (3.9, <a class="h" href="https://github.com/python/cpython/commit/1ac6e37929">1ac6e37929</a>, <a href="https://bugs.python.org/issue39207">bpo-39207</a>) and <code>max_tasks_per_child</code> (3.11); a resize API needs design and discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py:ProcessPoolExecutor
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_max_workers</code> fixed in <code>__init__</code>; workers are spawned lazily up to it)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16 +topic-concurrent.futures (if available)
+</li>
+<li><span class="k">Suggested action</span> Since 3.9 workers are started on demand (<a href="https://bugs.python.org/issue39207">bpo-39207</a>), and 3.11 added <code>max_tasks_per_child</code>, which covers part of the "spin up on demand" follow-up. Adjusting the pool size of a running executor (shrinking means stopping idle workers and resizing the call queue) is still not possible; it needs a concrete API proposal, otherwise throttle submissions on the caller side.
+</li></ul></div></details><details class="t" id="gh-80961" data-s="#80961 interpreter exit blocks waiting for futures of shut-down threadpoolexecutors type-bug stdlib 3.8 (eol) 3.7 (eol) threading issues 🧵 concurrent.futures feature rfe-open (opt-in way to abandon a pool with hung workers at exit; needs core-dev agreement on re-introducing daemon worker threads, which are fragile at finalization and unsupported in isolated subinterpreters)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80961</span><span class="yr">2019</span><span class="ti">Interpreter exit blocks waiting for futures of shut-down ThreadPoolExecutors</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (opt-in way to abandon a pool with hung workers at exit; needs core-dev agreement on re-introducing daemon worker threads, which are fragile at finali…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80961">Open issue #80961</a> · opened 2019-05-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (opt-in way to abandon a pool with hung workers at exit; needs core-dev agreement on re-introducing daemon worker threads, which are fragile at finalization and unsupported in isolated subinterpreters)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py (_python_exit, worker threads non-daemon since 3.9)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 — after <code>shutdown(wait=False)</code> the interpreter still waits for the running task at exit (documented behaviour)
+</li>
+<li><span class="k">Cause</span> workers are non-daemon threads (<a href="https://bugs.python.org/issue39812">bpo-39812</a>, <a class="h" href="https://github.com/python/cpython/commit/b61b818d916">b61b818d91</a>, 3.9) and <code>_python_exit</code> joins them via <code>threading._register_atexit</code>; dropping references alone cannot help because <code>threading._shutdown</code> joins all non-daemon threads.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/13250">#13250</a> open (updated 2026-03, adds a <code>daemon</code> parameter to ThreadPoolExecutor): still the only proposal; needs a design decision before review
+</li>
+<li><span class="k">Prototype</span> none (feature/design decision)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 -3.8 (EOL) +3.16; project Threading issues ok
+</li>
+<li><span class="k">Suggested action</span> Current behaviour is documented; the request is an opt-in "don't wait at exit" mode. <a href="https://github.com/python/cpython/pull/13250">PR <a class="h" href="https://github.com/python/cpython/issues/13250">#13250</a></a> implements it via daemon worker threads — needs a decision from the concurrent.futures maintainers on whether daemon threads should be re-allowed (and how it interacts with subinterpreters).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/13250">PR #13250</a> open: gh-80961: Add daemon parameter to ThreadPoolExecutor</li></ul></div></details><details class="t" id="gh-80576" data-s="#80576 add deferred single-threaded/fake executor to concurrent.futures type-feature 3.7 (eol) topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (no synchronous/deferred executor on main; the maintainer was hesitant to add a fake; better suited for a third-party package or a discourse proposal)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80576</span><span class="yr">2019</span><span class="ti">Add deferred single-threaded/fake executor to concurrent.futures</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (no synchronous/deferred executor on main; the maintainer was hesitant to add a fake; better suited for a third-party package or a Discourse proposal)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80576">Open issue #80576</a> · opened 2019-03-22 · <span class="lbl">type-feature</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (no synchronous/deferred executor on main; the maintainer was hesitant to add a fake; better suited for a third-party package or a Discourse proposal)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py Executor/Future
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>Future.__init__</code> docstring still says "Should not be called by clients")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still not available. Subclassing <code>Executor</code> with a <code>submit()</code> that returns a completed <code>Future</code> already works; a lazy variant conflicts with <code>wait()</code>/<code>as_completed()</code> semantics. If wanted in the stdlib, this needs a Discourse proposal; otherwise consider closing as not planned.
+</li></ul></div></details><details class="t" id="gh-80314" data-s="#80314 threadpoolexecutor and processpoolexecutor, dynamic worker count stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues threading issues 🧵 concurrent.futures feature rfe-open (no public api to resize executors exists on main; non-trivial for processpoolexecutor (shrinking needs worker shutdown, call-queue sizing depends on max_workers); needs discourse discussion)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80314</span><span class="yr">2019</span><span class="ti">ThreadPoolExecutor and ProcessPoolExecutor, dynamic worker count</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (no public API to resize executors exists on main; non-trivial for ProcessPoolExecutor (shrinking needs worker shutdown, call-queue sizing depends on …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80314">Open issue #80314</a> · opened 2019-02-27 · <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (no public API to resize executors exists on main; non-trivial for ProcessPoolExecutor (shrinking needs worker shutdown, call-queue sizing depends on max_workers); needs Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py, process.py (_max_workers)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +type-feature +3.16 -3.8 (EOL) +topic-concurrent.futures (if exists)
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Growing a ThreadPoolExecutor is straightforward, but shrinking either executor and resizing ProcessPoolExecutor's call queue need a design; please propose it on Discourse (Ideas) with use cases.
+</li></ul></div></details><details class="t" id="gh-73781" data-s="#73781 expose max_queue_size in threadpoolexecutor type-feature stdlib 3.8 (eol) threading issues 🧵 concurrent.futures feature rfe-open (partly addressed: `executor.map(buffersize=...)` in 3.14 bounds map(); a bounded queue for `submit()` is still missing; needs a design decision — blocking `submit()` vs. raising, and interaction with shutdown)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73781</span><span class="yr">2017</span><span class="ti">Expose max_queue_size in ThreadPoolExecutor</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (partly addressed: <code>Executor.map(buffersize=...)</code> in 3.14 bounds map(); a bounded queue for <code>submit()</code> is still missing; needs a design decision — blo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73781">Open issue #73781</a> · opened 2017-02-17 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (partly addressed: <code>Executor.map(buffersize=...)</code> in 3.14 bounds map(); a bounded queue for <code>submit()</code> is still missing; needs a design decision — blocking <code>submit()</code> vs. raising, and interaction with shutdown)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · ThreadPoolExecutor.__init__/submit
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_work_queue</code> is an unbounded <code>queue.SimpleQueue</code>)
+</li>
+<li><span class="k">Cause</span> Lib/concurrent/futures/thread.py:ThreadPoolExecutor uses an unbounded SimpleQueue.
+</li>
+<li><span class="k">Linked PRs</span> none (the 2017 PR mentioned in comments is not in the cache)
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Python 3.14 added the *buffersize* parameter to <code>Executor.map()</code> (<a class="h" href="https://github.com/python/cpython/issues/74028">gh-74028</a>, <a class="h" href="https://github.com/python/cpython/commit/a005835f699">a005835f69</a>), which covers the "map over a huge iterable" use case. Bounding <code>submit()</code> itself still needs a decision on semantics (block or raise, and what happens at shutdown); otherwise users can bound submission with a <code>Semaphore</code> released in a done-callback. Consider closing as superseded by *buffersize* unless someone wants to push the <code>submit()</code> variant on Discourse.
+</li></ul></div></details><details class="t" id="gh-72165" data-s="#72165 concurrent.futures.threading: add a timeout to executor shutdown() method type-feature stdlib topic-multiprocessing multiprocessing issues threading issues 🧵 concurrent.futures feature rfe-open (still missing: main has `shutdown(wait=true, *, cancel_futures=false)`; small api addition, but the semantics need agreement, e.g. what happens to still-running workers after a timeout and how processpoolexecutor behaves)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72165</span><span class="yr">2016</span><span class="ti">concurrent.futures.threading: Add a timeout to Executor shutdown() method</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (still missing: main has <code>shutdown(wait=True, *, cancel_futures=False)</code>; small API addition, but the semantics need agreement, e.g. what happens to st…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72165">Open issue #72165</a> · opened 2016-09-06 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still missing: main has <code>shutdown(wait=True, *, cancel_futures=False)</code>; small API addition, but the semantics need agreement, e.g. what happens to still-running workers after a timeout and how ProcessPoolExecutor behaves)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py:Executor.shutdown, thread.py:ThreadPoolExecutor.shutdown
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157215">#157215</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +topic-concurrent.futures? (it is not really multiprocessing)
+</li>
+<li><span class="k">Suggested action</span> Still not implemented on main (<code>shutdown()</code> only has *wait* and *cancel_futures*). A timeout needs a decision on what happens to workers that are still running, and it should be consistent across the executors. Discuss it on Discourse before reviving the closed PR.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157215">PR #157215</a> closed: gh-72165: Add timeout to Executor.shutdown</li></ul></div></details><details class="t" id="gh-68955" data-s="#68955 can concurrent.futures len(executor) return the number of tasks? type-feature stdlib topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (not implemented; `len()` was rejected by antoine pitrou in favour of a dedicated, approximate method, which the maintainer said needs a strong use case; low value, the caller can count its own pending futures)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68955</span><span class="yr">2015</span><span class="ti">can concurrent.futures len(Executor) return the number of tasks?</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented; <code>len()</code> was rejected by Antoine Pitrou in favour of a dedicated, approximate method, which the maintainer said needs a strong use ca…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68955">Open issue #68955</a> · opened 2015-07-31 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; <code>len()</code> was rejected by Antoine Pitrou in favour of a dedicated, approximate method, which the maintainer said needs a strong use case; low value, the caller can count its own pending futures)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py:Executor
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Executor on main has only submit/map/shutdown/context manager)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, no agreed design)
+</li>
+<li><span class="k">Labels</span> +3.16 (feature)
+</li>
+<li><span class="k">Suggested action</span> <code>len(executor)</code> was considered misleading, and a method would only give an approximation and would mean promising that <code>map()</code> always materializes its input (now false with *buffersize*, added in 3.14). Users can track pending futures themselves (<code>sum(not f.done() for f in futures)</code>). Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-67885" data-s="#67885 module level map &amp; submit for concurrent.futures topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (not implemented; two core devs raised deadlock and fork-bomb objections to implicit default executors in 2019 and nobody replied; likely close as not planned)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67885</span><span class="yr">2015</span><span class="ti">Module level map &amp; submit for concurrent.futures</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented; two core devs raised deadlock and fork-bomb objections to implicit default executors in 2019 and nobody replied; likely close as not…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67885">Open issue #67885</a> · opened 2015-03-18 · <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; two core devs raised deadlock and fork-bomb objections to implicit default executors in 2019 and nobody replied; likely close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/__init__.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no module-level map/submit or default executor on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, design objections)
+</li>
+<li><span class="k">Labels</span> +3.16 (feature); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> Implicit module-level executors risk deadlocks (nested <code>tsubmit</code> exhausting a shared thread pool) and process explosion (nested <code>psubmit</code>), as noted in the discussion, and nobody has argued for the idea since 2019. Suggest closing as not planned; a revived proposal should go to Discourse.
+</li></ul></div></details><details class="t" id="gh-66918" data-s="#66918 concurrent.futures `wait` and `as_completed` depend on private api type-bug stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (still true on main: `wait()`/`as_completed()` use `_acquirefutures` and append to `future._waiters`, so duck-typed futures (e.g. grpc.future) cannot be used; maintainers in 2017 called the idea good; blocked on resolving #66820 (waiters vs callbacks timing on cancel); medium-size change)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66918</span><span class="yr">2014</span><span class="ti">concurrent.futures `wait` and `as_completed` depend on private api</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (still true on main: <code>wait()</code>/<code>as_completed()</code> use <code>_AcquireFutures</code> and append to <code>Future._waiters</code>, so duck-typed futures (e.g. grpc.Future) cannot …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66918">Open issue #66918</a> · opened 2014-10-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still true on main: <code>wait()</code>/<code>as_completed()</code> use <code>_AcquireFutures</code> and append to <code>Future._waiters</code>, so duck-typed futures (e.g. grpc.Future) cannot be used; maintainers in 2017 called the idea good; blocked on resolving <a class="h" href="docs-other-areas.html#gh-66820">#66820</a> (waiters vs callbacks timing on cancel); medium-size change)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py: wait(), as_completed(), Future._waiters
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>_create_and_install_waiters()</code> uses the private <code>_waiters</code> list and <code>_condition</code> of each future.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (redesign; depends on <a class="h" href="docs-other-areas.html#gh-66820">#66820</a>)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant: <code>wait()</code>/<code>as_completed()</code> require the private <code>_waiters</code>/<code>_condition</code> attributes. Reimplementing them with <code>add_done_callback()</code> would allow interface-compatible futures, but first requires resolving <a class="h" href="docs-other-areas.html#gh-66820">#66820</a> so that callbacks and waiters fire at the same point on cancellation.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-other-areas.html#gh-136655">#136655</a>, <a class="h" href="docs-other-areas.html#gh-66820">#66820</a>, <a class="h" href="bugs-other-areas.html#gh-92001">#92001</a>, <a class="h" href="bugs-other-areas.html#gh-109934">#109934</a> (futures cancelled without notifying waiters)
+</li></ul></div></details><details class="t" id="gh-66557" data-s="#66557 ability to join() threads in concurrent.futures.threadpoolexecutor type-feature stdlib topic-multiprocessing multiprocessing issues threading issues 🧵 concurrent.futures feature rfe-open (not implemented; idle worker threads still block on the work queue until `shutdown()`; weak use case, core devs questioned its benefit; suggest closing as not planned)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66557</span><span class="yr">2014</span><span class="ti">Ability to join() threads in concurrent.futures.ThreadPoolExecutor</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented; idle worker threads still block on the work queue until <code>shutdown()</code>; weak use case, core devs questioned its benefit; suggest closi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66557">Open issue #66557</a> · opened 2014-09-08 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; idle worker threads still block on the work queue until <code>shutdown()</code>; weak use case, core devs questioned its benefit; suggest closing as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py: ThreadPoolExecutor
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no idle timeout / per-task thread exit option)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Idle workers are reused (since 3.8 the executor reuses idle threads before spawning new ones), and the cost of an idle thread is small. For a thread per event, create a <code>threading.Thread</code> directly. Suggest closing as not planned unless someone proposes an idle-timeout option on Discourse.
+</li></ul></div></details><details class="t" id="gh-66477" data-s="#66477 processpoolexecutor/threadpoolexecutor should provide introspection apis type-feature stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues threading issues 🧵 concurrent.futures feature rfe-open (not implemented: executors still expose only `submit`/`map`/`shutdown`; maintainer suggested a single `stats()` snapshot method; original author withdrew; needs a new design/pr, small-to-medium)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66477</span><span class="yr">2014</span><span class="ti">ProcessPoolExecutor/ThreadPoolExecutor should provide introspection APIs</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (not implemented: executors still expose only <code>submit</code>/<code>map</code>/<code>shutdown</code>; maintainer suggested a single <code>stats()</code> snapshot method; original author with…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66477">Open issue #66477</a> · opened 2014-08-27 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: executors still expose only <code>submit</code>/<code>map</code>/<code>shutdown</code>; maintainer suggested a single <code>stats()</code> snapshot method; original author withdrew; needs a new design/PR, small-to-medium)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py, process.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/4243">#4243</a> closed (abandoned; not merged)
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented on main. If anyone wants to pick it up, the suggested shape is a single <code>stats()</code> method returning a consistent snapshot (workers total/busy/idle, queued/running work items); otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/4243">PR #4243</a> closed: gh-66477: ENH add introspection API for concurrent.futures Executor</li></ul></div></details><details class="t" id="gh-64715" data-s="#64715 concurrent.futures base concurrency improvement (with patch) type-feature stdlib topic-multiprocessing multiprocessing issues concurrent.futures performance rfe-open (still relevant: `wait()`/`as_completed()` still lock all futures at once via `_acquirefutures`; the 2014 patch was abandoned by its author; moderate refactoring that needs a fresh pr and careful review)" data-a="concurrent.futures" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64715</span><span class="yr">2014</span><span class="ti">Concurrent.futures base concurrency improvement (with patch)</span><span class="bd"></span><span class="vd"><span class="ty">performance · concurrent.futures</span> RFE-OPEN (still relevant: <code>wait()</code>/<code>as_completed()</code> still lock all futures at once via <code>_AcquireFutures</code>; the 2014 patch was abandoned by its author; moderate …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64715">Open issue #64715</a> · opened 2014-02-05 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>wait()</code>/<code>as_completed()</code> still lock all futures at once via <code>_AcquireFutures</code>; the 2014 patch was abandoned by its author; moderate refactoring that needs a fresh PR and careful review)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py: wait(), as_completed(), _AcquireFutures
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>_AcquireFutures</code> acquires every future's condition up front and installs a waiter on every future, even completed ones.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (refactoring, not a small fix)
+</li>
+<li><span class="k">Labels</span> +type-performance? (keep type-feature) +3.16
+</li>
+<li><span class="k">Suggested action</span> The design is unchanged on main (<code>_AcquireFutures</code> locks the whole set). The old patch is abandoned; a new PR locking futures one at a time (and not installing waiters on already-done futures) would be welcome, with benchmarks. Otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-62156" data-s="#62156 concurrent.futures: add scheduledexecutor type-feature stdlib topic-multiprocessing multiprocessing issues concurrent.futures feature rfe-open (no scheduled/periodic executor in the stdlib yet; the 2013 patch was never reviewed and is stale. a large new api: needs a discourse discussion and could live on pypi first.)" data-a="concurrent.futures" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62156</span><span class="yr">2013</span><span class="ti">concurrent.futures: add ScheduledExecutor</span><span class="bd"></span><span class="vd"><span class="ty">feature · concurrent.futures</span> RFE-OPEN (no scheduled/periodic executor in the stdlib yet; the 2013 patch was never reviewed and is stale. A large new API: needs a Discourse discussion and c…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62156">Open issue #62156</a> · opened 2013-05-11 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (no scheduled/periodic executor in the stdlib yet; the 2013 patch was never reviewed and is stale. A large new API: needs a Discourse discussion and could live on PyPI first.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (new API)
+</li>
+<li><span class="k">Labels</span> +3.16 -topic-multiprocessing (it is about concurrent.futures)
+</li>
+<li><span class="k">Suggested action</span> Still not available. A <code>ScheduledExecutor</code> is a sizeable new API that overlaps with <code>sched</code>, <code>threading.Timer</code> and asyncio's <code>loop.call_later</code>, so it should go through a Discourse proposal first. Otherwise close as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

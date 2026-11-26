@@ -1,0 +1,115 @@
+diff --git a/Doc/library/urllib.request.rst b/Doc/library/urllib.request.rst
+index d032ab16250..3b9391233af 100644
+--- a/Doc/library/urllib.request.rst
++++ b/Doc/library/urllib.request.rst
+@@ -958,6 +958,12 @@ HTTPRedirectHandler Objects
+    The same as :meth:`http_error_301`, but called for the 'temporary redirect'
+    response. It does not allow changing the request method from ``POST``
+    to ``GET``.
++   The redirected request keeps the method and the body of the original
++   request.  If the body is not a :class:`bytes` or :class:`bytearray` object
++   (and so cannot be sent again), :exc:`~urllib.error.HTTPError` is raised.
++
++   .. versionchanged:: next
++      Requests with methods other than ``GET`` and ``HEAD`` are now redirected.
+ 
+ 
+ .. method:: HTTPRedirectHandler.http_error_308(req, fp, code, msg, hdrs)
+@@ -965,6 +971,12 @@ HTTPRedirectHandler Objects
+    The same as :meth:`http_error_301`, but called for the 'permanent redirect'
+    response. It does not allow changing the request method from ``POST``
+    to ``GET``.
++   The redirected request keeps the method and the body of the original
++   request.  If the body is not a :class:`bytes` or :class:`bytearray` object
++   (and so cannot be sent again), :exc:`~urllib.error.HTTPError` is raised.
++
++   .. versionchanged:: next
++      Requests with methods other than ``GET`` and ``HEAD`` are now redirected.
+ 
+    .. versionadded:: 3.11
+ 
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..41d17ebbc25 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -1396,19 +1396,20 @@ def test_redirect(self):
+ 
+         # ordinary redirect behaviour
+         for code in 301, 302, 303, 307, 308:
+-            for data in None, "blah\nblah\n":
++            for data in None, iter([b"blah\nblah\n"]):
+                 method = getattr(h, "http_error_%s" % code)
+                 req = Request(from_url, data)
+                 req.timeout = socket._GLOBAL_DEFAULT_TIMEOUT
+                 req.add_header("Nonsense", "viking=withhold")
+                 if data is not None:
+-                    req.add_header("Content-Length", str(len(data)))
++                    req.add_header("Content-Length", "10")
+                 req.add_unredirected_header("Spam", "spam")
+                 try:
+                     method(req, MockFile(), code, "Blah",
+                            MockHeaders({"location": to_url}))
+                 except urllib.error.HTTPError as err:
+-                    # 307 and 308 in response to POST require user OK
++                    # 307 and 308 in response to POST cannot be followed
++                    # if the body cannot be sent again
+                     self.assertIn(code, (307, 308))
+                     self.assertIsNotNone(data)
+                     err.close()
+@@ -1429,6 +1430,25 @@ def test_redirect(self):
+                 self.assertNotIn("Spam", o.req.headers)
+                 self.assertNotIn("Spam", o.req.unredirected_hdrs)
+ 
++        # gh-91306: 307 and 308 keep the method and the body
++        for code in 307, 308:
++            for method in "POST", "PUT":
++                with self.subTest(code=code, method=method):
++                    req = Request(from_url, b"blah", method=method)
++                    req.timeout = socket._GLOBAL_DEFAULT_TIMEOUT
++                    req.add_header("Content-Type", "text/plain")
++                    req.add_unredirected_header("Spam", "spam")
++                    method_ = getattr(h, "http_error_%s" % code)
++                    method_(req, MockFile(), code, "Blah",
++                            MockHeaders({"location": to_url}))
++                    self.assertEqual(o.req.get_full_url(), to_url)
++                    self.assertEqual(o.req.get_method(), method)
++                    self.assertEqual(o.req.data, b"blah")
++                    self.assertEqual(o.req.headers["Content-type"],
++                                     "text/plain")
++                    self.assertNotIn("Spam", o.req.headers)
++                    self.assertNotIn("Spam", o.req.unredirected_hdrs)
++
+         # loop detection
+         req = Request(from_url)
+         req.timeout = socket._GLOBAL_DEFAULT_TIMEOUT
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..ef3e2c47a5a 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -634,6 +634,19 @@ def redirect_request(self, req, fp, code, msg, headers, newurl):
+         but another Handler might.
+         """
+         m = req.get_method()
++        if code in (307, 308) and m not in ("GET", "HEAD"):
++            # The method and the body must be kept unchanged.  This is
++            # only possible if the body can be sent again.
++            data = req.data
++            if data is not None and not isinstance(data, (bytes, bytearray)):
++                raise HTTPError(req.full_url, code, msg, headers, fp)
++            newurl = newurl.replace(' ', '%20')
++            return Request(newurl,
++                           data=data,
++                           method=m,
++                           headers=dict(req.headers),
++                           origin_req_host=req.origin_req_host,
++                           unverifiable=True)
+         if (not (code in (301, 302, 303, 307, 308) and m in ("GET", "HEAD")
+             or code in (301, 302, 303) and m == "POST")):
+             raise HTTPError(req.full_url, code, msg, headers, fp)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-91306.r307pt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-91306.r307pt.rst
+new file mode 100644
+index 00000000000..b5617b2ae4e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-91306.r307pt.rst
+@@ -0,0 +1 @@
++:class:`urllib.request.HTTPRedirectHandler` now follows 307 and 308 redirects for ``POST`` and other requests, keeping the method and the body, if the body is a bytes-like object.

@@ -1,0 +1,465 @@
+<title>CPython Issue Triage: Confirmed bugs — dataclasses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — dataclasses</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="dataclasses">dataclasses (17)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (17)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">17</span></h2><details class="t" id="gh-137658" data-s="#137658 inconsistent dataclass order behavior on python 3.13+ type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#137658</span><span class="yr">2025</span><span class="ti">Inconsistent dataclass order behavior on Python 3.13+</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/137658">Open issue #137658</a> · opened 2025-08-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_process_class (order methods via tuple comparison)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>Data(nan) &lt;= Data(nan)</code> is True while <code>==</code> and <code>&lt;</code> are False)
+</li>
+<li><span class="k">Cause</span> since <a class="h" href="https://github.com/python/cpython/commit/18cfc1eea56">18cfc1eea5</a> (<a class="h" href="https://github.com/python/cpython/issues/104904">gh-104904</a>, 3.13), <code>__eq__</code> compares field by field with <code>==</code>. <code>__lt__</code>/<code>__le__</code>/… still compare tuples, which use the identity shortcut.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/137497">#137497</a> open: still relevant but needs a decision and a docs update (DavidCEllis lists the behaviour changes, incl. numpy arrays). Related <a class="h" href="https://github.com/python/cpython/issues/144191">#144191</a> / <a href="https://github.com/python/cpython/pull/144222">PR <a class="h" href="https://github.com/python/cpython/issues/144222">#144222</a></a> special-case single-field classes.
+</li>
+<li><span class="k">Prototype</span> none (open PR)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed. Whether order methods should follow the 3.13 <code>__eq__</code> semantics is up to the dataclasses maintainer. If accepted, change all classes in <a href="https://github.com/python/cpython/pull/137497">PR <a class="h" href="https://github.com/python/cpython/issues/137497">#137497</a></a> (not just single-field ones) and document it. Otherwise document the difference and close <a class="h" href="#gh-137658">#137658</a>/#144191.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/137497">PR #137497</a> open: gh-137658: Fix dataclass order method behaviors to align with the equality semantics</li></ul></div></details><details class="t" id="gh-132946" data-s="#132946 slotted dataclasses not calling descriptor field `__set__` type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132946</span><span class="yr">2025</span><span class="ti">slotted dataclasses not calling descriptor field `__set__`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132946">Open issue #132946</a> · opened 2025-04-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_add_slots
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>Slotted()</code> succeeds silently; <code>Slotted.__dict__['field']</code> is a <code>member_descriptor</code>, so the user descriptor is dropped)
+</li>
+<li><span class="k">Cause</span> <code>_add_slots</code> pops the field's class attribute (the descriptor) and replaces it with a slot. A hand-written class with the same <code>__slots__</code> and descriptor raises <code>ValueError</code> at class creation.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133002">#133002</a> open: still needed (raises an error for data descriptors with slots=True, as ericvsmith suggested)
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still silently drops the descriptor on main. Raising a TypeError in <code>_add_slots</code>, like a plain class with conflicting <code>__slots__</code> does, is the agreed direction. Review <a href="https://github.com/python/cpython/pull/133002">PR <a class="h" href="https://github.com/python/cpython/issues/133002">#133002</a></a> (probably 3.16 only, since it rejects code that currently runs).
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-88609">#88609</a>, <a class="h" href="#gh-89694">#89694</a>, <a class="h" href="#gh-102646">#102646</a>, <a class="h" href="#gh-121354">#121354</a> (dataclass default lookup/descriptors)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133002">PR #133002</a> open: gh-132946: Do not allow setting data descriptors in `@dataclass(slots=True)`</li></ul></div></details><details class="t" id="gh-129915" data-s="#129915 incorrect `__qualname__` in slotted dataclasses in `__init_subclass__` type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129915</span><span class="yr">2025</span><span class="ti">Incorrect `__qualname__` in slotted dataclasses in `__init_subclass__`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129915.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129915">Open issue #129915</a> · opened 2025-02-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_add_slots
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (the second <code>__init_subclass__</code> call sees <code>Dataclass</code> instead of <code>Container.Dataclass</code>)
+</li>
+<li><span class="k">Cause</span> <code>_add_slots</code> creates the new class with <code>type(cls)(name, bases, cls_dict)</code> and only sets <code>__qualname__</code> afterwards, so <code>__init_subclass__</code> sees the default qualname.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129916">#129916</a> open: still needed, same approach (put <code>__qualname__</code> into the namespace)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129915.patch">129915.patch</a> (19 changed lines, test test_slots_qualname_in_init_subclass)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main. Passing <code>__qualname__</code> in the class namespace in <code>_add_slots</code> fixes it. <a href="https://github.com/python/cpython/pull/129916">PR <a class="h" href="https://github.com/python/cpython/issues/129916">#129916</a></a> does this and only needs a test and a NEWS entry.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129916">PR #129916</a> open: gh-129915: Add `__qualname__` to class namespace when constructing slotted dataclass</li></ul></div></details><details class="t" id="gh-121354" data-s="#121354 dataclass overriding a property in the parent class is broken type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121354</span><span class="yr">2024</span><span class="ti">dataclass overriding a property in the parent class is broken</span><span class="bd"></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121354">Open issue #121354</a> · opened 2024-07-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_process_class (delattr of Field without default)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>B.b</code> is the inherited property; <code>B(a=2)</code> raises <code>AttributeError: property 'b' of 'B' object has no setter</code>)
+</li>
+<li><span class="k">Cause</span> a <code>field()</code> without <code>default</code> (e.g. <code>default_factory</code>) is deleted from the class namespace, which exposes the base class's property. Its <code>__set__</code> then fails in <code>__init__</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (ericvsmith prefers keeping the current behaviour; a fix needs a decision on shadowing inherited descriptors)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. The maintainer leaned towards leaving it as is. If so, document that a field without a default does not shadow an inherited class attribute or descriptor, and close as not planned.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-88609">#88609</a>, <a class="h" href="#gh-89694">#89694</a>, <a class="h" href="#gh-102646">#102646</a>, <a class="h" href="#gh-132946">#132946</a> (dataclass default lookup/descriptors)
+</li></ul></div></details><details class="t" id="gh-118829" data-s="#118829 always check for `__dictrefoffset__` and `__weakoffset__` in `dataclasses` with slots type-bug stdlib  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118829</span><span class="yr">2024</span><span class="ti">Always check for `__dictrefoffset__` and `__weakoffset__` in `dataclasses` with slots</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/118829.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118829">Open issue #118829</a> · opened 2024-05-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_get_slots
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 — base class whose <code>__dict__['__slots__']</code> does not reflect its real layout (<code>__slots__</code> assigned after class creation): <code>@dataclass(slots=True, weakref_slot=True)</code> subclass raises <code>TypeError: __weakref__ slot disallowed: we already got one</code>. Corner case; no real-world C type found that triggers it.
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py:_get_slots consults <code>__weakrefoffset__</code>/<code>__dictoffset__</code> only when the class has no <code>__slots__</code> in its dict, otherwise trusts <code>__slots__</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/118829.patch">118829.patch</a> (35 changed lines incl. NEWS, test test_weakref_slot_base_with_stale_slots) — always yield <code>__weakref__</code>/<code>__dict__</code> from the offsets, then the <code>__slots__</code> names
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_get_slots()</code> only consults <code>__weakrefoffset__</code>/<code>__dictoffset__</code> for classes without <code>__slots__</code>. It can be reproduced with a base class whose <code>__slots__</code> was set after creation. A small fix is to always check the offsets in addition to <code>__slots__</code> (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/118829.patch">118829.patch</a>); low priority since it is a corner case.
+</li></ul></div></details><details class="t" id="gh-108611" data-s="#108611 processing of fields in dataclasses is inconsistent with mro type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108611</span><span class="yr">2023</span><span class="ti">Processing of fields in dataclasses is inconsistent with MRO</span><span class="bd"></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108611">Open issue #108611</a> · opened 2023-08-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_process_class (base <code>__dataclass_fields__</code> collection)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>D().field == 10</code> but <code>D.field == D.attr == 50</code>)
+</li>
+<li><span class="k">Cause</span> <code>_process_class</code> merges each base's full <code>__dataclass_fields__</code> (inherited fields included) in reverse MRO order. So <code>B</code>'s copy of <code>A.field</code> overrides <code>C.field</code> even though <code>C</code> comes earlier in D's MRO. PEP 681 mentions this ordering as a known difference.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (changes which defaults/types/kw_only get inherited in diamond hierarchies; needs a maintainer decision, and the type checkers disagree)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: fields are taken from each base's full <code>__dataclass_fields__</code>, not only the ones it defines, so the result disagrees with the MRO, with <code>get_type_hints()</code> and with the class attribute. A fix could merge only the fields each base defines itself (e.g. tracked with an owner/inherited marker). Needs a decision from the dataclasses maintainer.
+</li></ul></div></details><details class="t" id="gh-105877" data-s="#105877 dataclasses: pickling frozen dataclasses which derive from classes with slots does not work. type-bug stdlib  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105877</span><span class="yr">2023</span><span class="ti">dataclasses: pickling frozen dataclasses which derive from classes with slots does not work.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105877">Open issue #105877</a> · opened 2023-06-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_dataclass_getstate / _dataclass_setstate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — with <code>slots=True</code>: unpickled object lacks the base-class slot (<code>AttributeError: ... no attribute 'foo'</code>); also with <code>slots=False</code>: <code>pickle</code> and <code>copy.copy</code> raise <code>FrozenInstanceError: cannot assign to field 'foo'</code>
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py: <code>_dataclass_getstate</code> (added only for frozen <code>slots=True</code> classes) saves only dataclass fields, dropping slots of non-dataclass bases; for frozen classes without <code>slots=True</code>, the default state <code>(dict, slotstate)</code> is restored with <code>setattr()</code>, which the frozen <code>__setattr__</code> rejects.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/105878">#105878</a> open: still needed (aligns the custom <code>__getstate__</code>/<code>__setstate__</code> with the default ones); should also cover the <code>slots=False</code> frozen case (or that should be split out) — needs review
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all maintained branches. With <code>slots=True</code> the generated <code>__getstate__</code> only saves dataclass fields, so slots of non-dataclass bases are lost; without <code>slots=True</code> restoring the base slot goes through the frozen <code>__setattr__</code>. <a href="https://github.com/python/cpython/pull/105878">PR <a class="h" href="https://github.com/python/cpython/issues/105878">#105878</a></a> addresses the first part and needs review; please check it also handles (or a follow-up handles) the non-<code>slots</code> frozen case.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/105878">PR #105878</a> open: gh-105877: Align custom __getstate__ and __setstate__ with the default ones</li></ul></div></details><details class="t" id="gh-102646" data-s="#102646 dataclass descriptor behavior inconsistent type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102646</span><span class="yr">2023</span><span class="ti">Dataclass descriptor behavior inconsistent</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102646.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102646">Open issue #102646</a> · opened 2023-03-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_process_class
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>field(default=Descriptor())</code>: <code>Field.default</code> stays the descriptor object and <code>__init__</code> passes it to <code>__set__</code>, which raises TypeError)
+</li>
+<li><span class="k">Cause</span> <code>_process_class</code> puts the descriptor back on the class but never replaces <code>f.default</code> with its class-access value. The direct form <code>x: T = Descriptor()</code> does get that value through <code>getattr</code> in <code>_get_field</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102646.patch">102646.patch</a> (41 changed lines, tests test_default_value_in_field, test_no_default_value_in_field in TestDescriptors). After restoring the class attribute, it sets <code>f.default = getattr(cls, f.name, MISSING)</code>. For a non-descriptor this returns the object unchanged. Note that the mutable-default check is not re-run on the resolved value, as in the direct form.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>field(default=descr)</code> should behave like <code>x: T = descr</code>: the default should come from <code>descr.__get__(None, cls)</code>, as carljm said above. A fix for <code>_process_class</code> is available. It resolves the default after the descriptor is put back on the class.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-88609">#88609</a>, <a class="h" href="#gh-89694">#89694</a>, <a class="h" href="#gh-121354">#121354</a>, <a class="h" href="#gh-132946">#132946</a> (dataclass default lookup/descriptors)
+</li></ul></div></details><details class="t" id="gh-99856" data-s="#99856 `contextlib.contextmanager` raises `dataclasses.frozeninstanceerror` when handling a frozen dataclass exception type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99856</span><span class="yr">2022</span><span class="ti">`contextlib.contextmanager` raises `dataclasses.FrozenInstanceError` when handling a frozen dataclass exception</span><span class="bd"></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99856">Open issue #99856</a> · opened 2022-11-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_frozen_set_del_attr (trigger in Lib/contextlib.py:_GeneratorContextManager.__exit__)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>FrozenInstanceError: cannot assign to field '__traceback__'</code>)
+</li>
+<li><span class="k">Cause</span> since 3.11 (<a class="h" href="https://github.com/python/cpython/issues/92202">gh-92202</a>) <code>contextlib</code> restores <code>exc.__traceback__</code> by attribute assignment, which the frozen <code>__setattr__</code> rejects (it blocks every name for the exact class). <code>BaseException.add_note()</code> fails the same way (<code>__notes__</code>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design undecided: maintainer prefers documenting that exceptions must not be frozen; others suggest exempting <code>__traceback__</code>/<code>__notes__</code> etc. for BaseException subclasses as attrs does)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproduces. Either let frozen dataclasses that subclass <code>BaseException</code> assign the exception's own attributes (<code>__traceback__</code>, <code>__cause__</code>, <code>__context__</code>, <code>__suppress_context__</code>, <code>__notes__</code>), as attrs does, or document in the <code>frozen</code> section that frozen exception classes are not supported (agreed as the minimum in <a class="h" href="https://github.com/python/cpython/issues/117211">#117211</a>). Needs a maintainer decision.
+</li></ul></div></details><details class="t" id="gh-94845" data-s="#94845 (🐞) can&#x27;t modify attributes and properties on frozen dataclass, has incorrect error message type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13) — the message part; blocking all attribute assignment on frozen instances is by design" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94845</span><span class="yr">2022</span><span class="ti">(🐞) Can&#x27;t modify attributes and properties on frozen dataclass, has incorrect error message</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94845.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — the message part; blocking all attribute assignment on frozen instances is by design</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94845">Open issue #94845</a> · opened 2022-07-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — the message part; blocking all attribute assignment on frozen instances is by design</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_frozen_set_del_attr
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>cannot assign to field 'b'</code> / <code>'c'</code> for a plain class attribute and a property)
+</li>
+<li><span class="k">Cause</span> the generated <code>__setattr__</code>/<code>__delattr__</code> raise <code>FrozenInstanceError("cannot assign to field ...")</code> for every name when <code>type(self) is cls</code>, including non-fields.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94845.patch">94845.patch</a> (31 changed lines, test TestFrozen.test_frozen_error_message) — says "attribute" instead of "field" for names that are not fields.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The behaviour (frozen instances reject all attribute assignment) is intended and won't change, but the message wrongly calls non-fields "field". A small change to say <code>cannot assign to attribute 'b'</code> for non-fields fixes it; PR welcome (main only, as it changes a message).
+</li></ul></div></details><details class="t" id="gh-90669" data-s="#90669 dataclasses: allow typing.annotated to wrap dataclasses-specific annotations type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) topic-typing  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90669</span><span class="yr">2022</span><span class="ti">dataclasses: Allow typing.Annotated to wrap dataclasses-specific annotations</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90669.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90669">Open issue #90669</a> · opened 2022-01-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-typing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py: _get_field / _is_classvar / _is_initvar
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>Annotated[InitVar[int], 'x']</code> no longer raises (part 1 of the report is gone), but the field is treated as a regular field (it appears in <code>fields()</code> and is not passed to <code>__post_init__</code>); <code>Annotated[ClassVar[int], 'x']</code> also becomes a regular field; the same with string annotations
+</li>
+<li><span class="k">Cause</span> <code>_get_field()</code> checks only the outermost object (<code>get_origin()</code> is <code>Annotated</code>), and the string-annotation regex matches only <code>module.ClassVar[</code>-style prefixes.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/30997">#30997</a> open: still needed in substance (covers both object and string annotations via a regex change), but it is from 2022 and predates PEP 649/749 and the current <code>_get_type_from_annotation()</code>; probably needs rebasing or a fresh PR
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90669.patch">90669.patch</a> (27 changed lines, test test_dataclasses <code>test_annotated_class_var_and_init_var</code>; unwraps <code>Annotated[...]</code> before the ClassVar/InitVar checks for non-string annotations; string annotations such as <code>"Annotated[ClassVar[int], ...]"</code> are not handled)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>Annotated[ClassVar[int], ...]</code> and <code>Annotated[InitVar[int], ...]</code> are still treated as ordinary dataclass fields. A minimal fix strips <code>Annotated</code> before the ClassVar/InitVar checks in <code>_get_field()</code>. String annotations (PEP 563) would additionally need the regex extension from <a class="h" href="https://github.com/python/cpython/issues/30997">gh-30997</a>. Related: <a class="h" href="close-completed-other-areas.html#gh-89547">#89547</a> (nesting of <code>Final</code>/<code>ClassVar</code>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/30997">PR #30997</a> open: gh-90669: Let typing.Annotated wrap dataclasses annotations</li></ul></div></details><details class="t" id="gh-89694" data-s="#89694 field &quot;mro&quot; behaves strangely in dataclass type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89694</span><span class="yr">2021</span><span class="ti">field &quot;mro&quot; behaves strangely in dataclass</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89694.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89694">Open issue #89694</a> · opened 2021-10-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py:_get_field
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>TypeError: non-default argument 'x' follows default argument 'mro'</code>)
+</li>
+<li><span class="k">Cause</span> <code>_get_field()</code> takes the default from <code>getattr(cls, name, MISSING)</code>, which also finds attributes of the metaclass (<code>type.mro</code> bound to the class), so the field <code>mro</code> gets a default.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89694.patch">89694.patch</a> (19 changed lines, test test_field_named_like_metaclass_attribute) — only call <code>getattr()</code> if the name is in the <code>__dict__</code> of some class in <code>cls.__mro__</code>; keeps inherited plain class attributes as defaults (that is <a class="h" href="#gh-88609">#88609</a>, unchanged) and descriptor defaults. Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/88609.patch">88609.patch</a> (<a class="h" href="#gh-88609">#88609</a>); review together.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_get_field()</code> finds <code>type.mro</code> via the metaclass and treats it as a default. Looking the name up only in the class MRO dicts (not the metaclass) fixes it with a few lines; PR with test welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-88609">#88609</a>, <a class="h" href="#gh-102646">#102646</a>, <a class="h" href="#gh-121354">#121354</a>, <a class="h" href="#gh-132946">#132946</a> (dataclass default lookup/descriptors)
+</li></ul></div></details><details class="t" id="gh-89687" data-s="#89687 cross-module dataclass inheritance breaks get_type_hints type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) topic-typing topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89687</span><span class="yr">2021</span><span class="ti">Cross-module dataclass inheritance breaks get_type_hints</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89687">Open issue #89687</a> · opened 2021-10-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-typing</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · Lib/dataclasses.py: _process_class/_init_fn (generated <code>__init__</code> annotations)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with the reporter's two modules (with <code>from __future__ import annotations</code>): <code>get_type_hints(B.__init__)</code> and <code>inspect.signature(B.__init__, eval_str=True)</code> raise <code>NameError: name 'collections' is not defined</code>
+</li>
+<li><span class="k">Cause</span> the generated <code>__init__</code> of the subclass collects the inherited fields' string annotations, but the function's <code>__globals__</code> are those of the subclass's module, so the base class's names cannot be resolved. Without the future import 3.14+ works (deferred annotations).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/29158">#29158</a> closed (abandoned); <a class="h" href="https://github.com/python/cpython/issues/137168">#137168</a> open: still needed (no equivalent change on main)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on 3.13–main when the modules use <code>from __future__ import annotations</code>. Review <a class="h" href="https://github.com/python/cpython/issues/137168">gh-137168</a>. Without the future import, 3.14+ resolves the annotations correctly.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/29158">PR #29158</a> closed: gh-89687: fix `get_type_hints` with dataclasses `__init__` generation</li><li><a href="https://github.com/python/cpython/pull/137168">PR #137168</a> open: gh-89687: fix get_type_hints with dataclasses __init__ generation</li></ul></div></details><details class="t" id="gh-88609" data-s="#88609 dataclass looks up field default value on the class, not the class&#x27;s __dict__ type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88609</span><span class="yr">2021</span><span class="ti">dataclass looks up field default value on the class, not the class&#x27;s __dict__</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/88609.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88609">Open issue #88609</a> · opened 2021-06-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · _get_field
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>@dataclass class FtpHelper(ftplib.FTP): host: str; baz: str</code> -&gt; <code>TypeError: non-default argument 'baz' follows default argument 'host'</code>
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py:_get_field uses <code>getattr(cls, a_name, MISSING)</code>, which finds attributes inherited from non-dataclass bases.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/144619">#144619</a> closed (unrelated ClassVar change, <a class="h" href="https://github.com/python/cpython/issues/144618">gh-144618</a>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/88609.patch">88609.patch</a> (24 changed lines, test test_default_not_inherited_from_non_dataclass_base) — only consults <code>getattr()</code> when the name is in <code>cls.__dict__</code> (keeps descriptor <code>__get__(None, cls)</code> support). Behaviour change: re-annotating an inherited dataclass field without a default (<code>@dataclass class D(B): x: int</code> where <code>B.x = 0</code>) now makes it required, so it needs a NEWS/What's New entry and maybe a deprecation period. Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89694.patch">89694.patch</a> (<a class="h" href="#gh-89694">#89694</a>); review together.
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 +3.14 +3.15 +3.16 (or main only, as a behaviour change)
+</li>
+<li><span class="k">Suggested action</span> Still present. Looking only in the class's own namespace (as proposed) fixes it, but it also changes re-annotated fields of dataclass bases, so it should go to main only with a What's New note.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-89694">#89694</a>, <a class="h" href="#gh-102646">#102646</a>, <a class="h" href="#gh-121354">#121354</a>, <a class="h" href="#gh-132946">#132946</a> (dataclass default lookup/descriptors)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/144619">PR #144619</a> closed: gh-144618: Don&#x27;t track `ClassVar` dataclass members as defaults</li></ul></div></details><details class="t" id="gh-87307" data-s="#87307 `asdict` fails with frozen dataclass keys, using raw dict form type-bug stdlib 3.10 (eol) 3.9 (eol) topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87307</span><span class="yr">2021</span><span class="ti">`asdict` fails with frozen dataclass keys, using raw dict form</span><span class="bd"></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87307">Open issue #87307</a> · opened 2021-02-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · _asdict_inner
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: <code>TypeError: cannot use 'dict' as a dict key (unhashable type: 'dict')</code>; 3.13: <code>unhashable type: 'dict'</code>
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py:_asdict_inner recurses into dict keys, turning hashable dataclass keys into unhashable dicts.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: not recursing into keys changes output for custom hashable <code>dict_factory</code>, e.g. <code>frozendict</code>)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. Options: leave keys unconverted (copy them), or convert only when the result is hashable; this is a design decision for the dataclasses maintainer. At minimum the docs of <code>asdict()</code> could mention that dataclass dict keys are converted too.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-84110">#84110</a> (dataclasses.asdict)
+</li></ul></div></details><details class="t" id="gh-85587" data-s="#85587 duplicated signature of dataclass in help() type-bug stdlib 3.10 (eol) topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85587</span><span class="yr">2020</span><span class="ti">duplicated signature of dataclass in help()</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85587">Open issue #85587</a> · opened 2020-07-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · _process_class (<code>__doc__</code> default) / pydoc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>pydoc.render_doc(C)</code> shows both <code> |  C() -&gt; None</code> and <code> |  C()</code>
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py sets <code>__doc__</code> to <code>name + signature</code> when the class has no docstring; pydoc prints the signature and then the docstring.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/21652">#21652</a> open: still needed (no equivalent change on main); needs rebase after 6 years
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. <a href="https://github.com/python/cpython/pull/21652">PR <a class="h" href="https://github.com/python/cpython/issues/21652">#21652</a></a> is still relevant but needs a rebase and review; an alternative is to make pydoc skip a class docstring equal to the class name plus its signature.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/21652">PR #21652</a> open: gh-85587: Remove duplicated signature from help() on dataclass</li></ul></div></details><details class="t" id="gh-84110" data-s="#84110 dataclasses.asdict will mangle collection.counter instances type-bug stdlib topic-dataclasses  dataclasses bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="dataclasses" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84110</span><span class="yr">2020</span><span class="ti">dataclasses.asdict will mangle collection.Counter instances</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/84110.patch">patch</a></span><span class="vd"><span class="ty">bug · dataclasses</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84110">Open issue #84110</a> · opened 2020-03-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-dataclasses</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> dataclasses · _asdict_inner / _astuple_inner
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>asdict(Bob(Counter(a=1)))</code> -&gt; <code>{'c': Counter({('a', 1): 1})}</code>
+</li>
+<li><span class="k">Cause</span> Lib/dataclasses.py:_asdict_inner (and _astuple_inner) rebuild dict subclasses as <code>obj_type(&lt;generator of (k, v) pairs&gt;)</code>; Counter treats an iterable as elements to count.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/84110.patch">84110.patch</a> (27 changed lines, test test_helper_asdict_counter) — passes a dict built by a comprehension to the subclass constructor instead of a generator of pairs (works for Counter, OrderedDict, frozendict and other mapping-accepting constructors)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_asdict_inner()</code>/<code>_astuple_inner()</code> rebuild dict subclasses from an iterable of pairs, which <code>Counter</code> interprets as elements. Building the converted mapping first and passing a dict to the constructor fixes it; a PR with a test can follow.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-87307">#87307</a> (dataclasses.asdict)
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

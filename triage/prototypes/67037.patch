@@ -1,0 +1,50 @@
+diff --git a/Lib/argparse.py b/Lib/argparse.py
+index 2eececc54ae..99e0581f50a 100644
+--- a/Lib/argparse.py
++++ b/Lib/argparse.py
+@@ -1393,8 +1393,8 @@ def add_parser(self, name, *, deprecated=False, **kwargs):
+                 raise ValueError(f'conflicting subparser alias: {alias}')
+ 
+         # create a pseudo-action to hold the choice help
+-        if 'help' in kwargs:
+-            help = kwargs.pop('help')
++        help = kwargs.pop('help', SUPPRESS)
++        if help is not SUPPRESS:
+             choice_action = self._ChoicesPseudoAction(name, aliases, help)
+             self._choices_actions.append(choice_action)
+         else:
+diff --git a/Lib/test/test_argparse.py b/Lib/test/test_argparse.py
+index bb6e5117a36..66fe9c48f76 100644
+--- a/Lib/test/test_argparse.py
++++ b/Lib/test/test_argparse.py
+@@ -3143,6 +3143,23 @@ def test_invalid_subparser_help(self):
+         self.assert_bad_help(TypeError, subparsers.add_parser, '1',
+                              help='%(prog)d')
+ 
++    def test_subparser_help_suppress(self):
++        parser = ErrorRaisingArgumentParser(prog='PROG')
++        subparsers = parser.add_subparsers()
++        subparsers.add_parser('foo', help='foo help')
++        subparsers.add_parser('bar', help=argparse.SUPPRESS)
++        subparsers.add_parser('baz')
++        self.assertEqual(parser.format_help(), textwrap.dedent('''\
++            usage: PROG [-h] {foo,bar,baz} ...
++
++            positional arguments:
++              {foo,bar,baz}
++                foo          foo help
++
++            options:
++              -h, --help     show this help message and exit
++            '''))
++
+     def test_subparser_title_help(self):
+         parser = ErrorRaisingArgumentParser(prog='PROG',
+                                             description='main description')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-67037.SupSub.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-67037.SupSub.rst
+new file mode 100644
+index 00000000000..677cd991f68
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-67037.SupSub.rst
+@@ -0,0 +1 @@
++Subcommands added in :mod:`argparse` with ``help=argparse.SUPPRESS`` no longer show ``==SUPPRESS==`` in the help output.

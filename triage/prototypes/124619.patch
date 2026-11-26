@@ -1,0 +1,111 @@
+diff --git a/Python/pystate.c b/Python/pystate.c
+index 4df470f26ea..56c2b49ab1d 100644
+--- a/Python/pystate.c
++++ b/Python/pystate.c
+@@ -1640,6 +1640,16 @@ add_threadstate(PyInterpreterState *interp, PyThreadState *tstate,
+     interp->threads.head = tstate;
+ }
+ 
++// Finalization has taken the other thread states out of the interpreter
++// (_PyThreadState_RemoveExcept()) and counts on no new ones being added.
++static int
++finalization_took_threads(PyInterpreterState *interp)
++{
++    return (_PyInterpreterState_GetFinalizing(interp) != NULL &&
++            _PyInterpreterState_GetFinalizingID(interp)
++                != PyThread_get_thread_ident());
++}
++
+ static PyThreadState *
+ new_threadstate(PyInterpreterState *interp, int whence)
+ {
+@@ -1649,16 +1659,23 @@ new_threadstate(PyInterpreterState *interp, int whence)
+         return NULL;
+     }
+ 
++    // A thread state created this late never attaches: it needs no TLBC
++    // index nor QSBR slot (which the end of finalization frees).
++    int late = finalization_took_threads(interp);
+ #ifdef Py_GIL_DISABLED
+-    Py_ssize_t qsbr_idx = _Py_qsbr_reserve(interp);
+-    if (qsbr_idx < 0) {
+-        free_threadstate(tstate);
+-        return NULL;
+-    }
+-    int32_t tlbc_idx = _Py_ReserveTLBCIndex(interp);
+-    if (tlbc_idx < 0) {
+-        free_threadstate(tstate);
+-        return NULL;
++    Py_ssize_t qsbr_idx = -1;
++    int32_t tlbc_idx = -1;
++    if (!late) {
++        qsbr_idx = _Py_qsbr_reserve(interp);
++        if (qsbr_idx < 0) {
++            free_threadstate(tstate);
++            return NULL;
++        }
++        tlbc_idx = _Py_ReserveTLBCIndex(interp);
++        if (tlbc_idx < 0) {
++            free_threadstate(tstate);
++            return NULL;
++        }
+     }
+ #endif
+ 
+@@ -1670,16 +1687,29 @@ new_threadstate(PyInterpreterState *interp, int whence)
+     uint64_t id = interp->threads.next_unique_id;
+     init_threadstate(tstate, interp, id, whence);
+ 
+-    // Add the new thread state to the interpreter.
+-    PyThreadState *old_head = interp->threads.head;
+-    add_threadstate(interp, (PyThreadState *)tstate, old_head);
++    // Checked again under the lock that _PyThreadState_RemoveExcept() takes.
++    late = late || finalization_took_threads(interp);
++    if (late) {
++        // Treat it like the thread states that finalization took out: keep
++        // it out of the interpreter's list and mark it as shutting down, so
++        // that its thread hangs when it tries to attach.
++        ((PyThreadState *)tstate)->state = _Py_THREAD_SHUTTING_DOWN;
++    }
++    else {
++        // Add the new thread state to the interpreter.
++        PyThreadState *old_head = interp->threads.head;
++        add_threadstate(interp, (PyThreadState *)tstate, old_head);
++    }
+ 
+     HEAD_UNLOCK(interp->runtime);
+ 
+ #ifdef Py_GIL_DISABLED
+-    // Must be called with lock unlocked to avoid lock ordering deadlocks.
+-    _Py_qsbr_register(tstate, interp, qsbr_idx);
+-    tstate->tlbc_index = tlbc_idx;
++    if (!late) {
++        // Must be called with lock unlocked to avoid lock ordering deadlocks.
++        _Py_qsbr_register(tstate, interp, qsbr_idx);
++        tstate->tlbc_index = tlbc_idx;
++    }
++    // A reservation made before finalization started is left unused.
+ #endif
+ 
+     return (PyThreadState *)tstate;
+@@ -1905,16 +1935,18 @@ tstate_delete_common(PyThreadState *tstate, int release_gil, int is_unlinked)
+     _PyRuntimeState *runtime = interp->runtime;
+ 
+     HEAD_LOCK(runtime);
++    // A thread state created during finalization isn't in the list.
++    int linked = (tstate->prev != NULL || interp->threads.head == tstate);
+     if (tstate->prev) {
+         tstate->prev->next = tstate->next;
+     }
+-    else {
++    else if (linked) {
+         interp->threads.head = tstate->next;
+     }
+     if (tstate->next) {
+         tstate->next->prev = tstate->prev;
+     }
+-    if (tstate->state != _Py_THREAD_SUSPENDED) {
++    if (linked && tstate->state != _Py_THREAD_SUSPENDED) {
+         // Any ongoing stop-the-world request should not wait for us because
+         // our thread is getting deleted.
+         if (interp->stoptheworld.requested) {

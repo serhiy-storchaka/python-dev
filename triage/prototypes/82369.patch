@@ -1,0 +1,97 @@
+diff --git a/Lib/multiprocessing/reduction.py b/Lib/multiprocessing/reduction.py
+index fcccd3eef86..c4f60bc0538 100644
+--- a/Lib/multiprocessing/reduction.py
++++ b/Lib/multiprocessing/reduction.py
+@@ -94,7 +94,8 @@ def steal_handle(source_pid, handle):
+ 
+     def send_handle(conn, handle, destination_pid):
+         '''Send a handle over a local connection.'''
+-        dh = DupHandle(handle, _winapi.DUPLICATE_SAME_ACCESS, destination_pid)
++        dh = DupHandle(handle, 0, destination_pid,
++                       _winapi.DUPLICATE_SAME_ACCESS)
+         conn.send(dh)
+ 
+     def recv_handle(conn):
+@@ -103,7 +104,7 @@ def recv_handle(conn):
+ 
+     class DupHandle(object):
+         '''Picklable wrapper for a handle.'''
+-        def __init__(self, handle, access, pid=None):
++        def __init__(self, handle, access, pid=None, options=0):
+             if pid is None:
+                 # We just duplicate the handle in the current process and
+                 # let the receiving process steal the handle.
+@@ -112,10 +113,11 @@ def __init__(self, handle, access, pid=None):
+             try:
+                 self._handle = _winapi.DuplicateHandle(
+                     _winapi.GetCurrentProcess(),
+-                    handle, proc, access, False, 0)
++                    handle, proc, access, False, options)
+             finally:
+                 _winapi.CloseHandle(proc)
+             self._access = access
++            self._options = options
+             self._pid = pid
+ 
+         def detach(self):
+@@ -130,7 +132,8 @@ def detach(self):
+             try:
+                 return _winapi.DuplicateHandle(
+                     proc, self._handle, _winapi.GetCurrentProcess(),
+-                    self._access, False, _winapi.DUPLICATE_CLOSE_SOURCE)
++                    self._access, False,
++                    self._options | _winapi.DUPLICATE_CLOSE_SOURCE)
+             finally:
+                 _winapi.CloseHandle(proc)
+ 
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..596ccf67ca6 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -4180,6 +4180,38 @@ def test_fd_transfer(self):
+         with open(os_helper.TESTFN, "rb") as f:
+             self.assertEqual(f.read(), b"foo")
+ 
++    @classmethod
++    def _readfd(cls, conn):
++        fd = reduction.recv_handle(conn)
++        if msvcrt:
++            fd = msvcrt.open_osfhandle(fd, os.O_RDONLY)
++        with open(fd, "rb") as f:
++            conn.send_bytes(f.read())
++
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @unittest.skipUnless(HAS_REDUCTION, "test needs multiprocessing.reduction")
++    def test_fd_transfer_read(self):
++        # The transferred handle keeps the access rights of the original
++        # (gh-82369).
++        if self.TYPE != 'processes':
++            self.skipTest("only makes sense with processes")
++        conn, child_conn = self.Pipe(duplex=True)
++
++        p = self.Process(target=self._readfd, args=(child_conn,))
++        p.daemon = True
++        p.start()
++        self.addCleanup(os_helper.unlink, os_helper.TESTFN)
++        with open(os_helper.TESTFN, "wb") as f:
++            f.write(b"spam")
++        with open(os_helper.TESTFN, "rb") as f:
++            fd = f.fileno()
++            if msvcrt:
++                fd = msvcrt.get_osfhandle(fd)
++            reduction.send_handle(conn, fd, p.pid)
++        self.assertTrue(conn.poll(support.SHORT_TIMEOUT))
++        self.assertEqual(conn.recv_bytes(), b"spam")
++        p.join()
++
+     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
+     @unittest.skipUnless(HAS_REDUCTION, "test needs multiprocessing.reduction")
+     @unittest.skipIf(sys.platform == "win32",
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82369.Dh8aQp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82369.Dh8aQp.rst
+new file mode 100644
+index 00000000000..0d9decab9c3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82369.Dh8aQp.rst
+@@ -0,0 +1,2 @@
++Fix :func:`!multiprocessing.reduction.send_handle` on Windows: the
++transferred handle now has the same access rights as the original handle.

@@ -1,0 +1,98 @@
+diff --git a/Lib/_pyrepl/reader.py b/Lib/_pyrepl/reader.py
+index d552214f322..e0819d9426b 100644
+--- a/Lib/_pyrepl/reader.py
++++ b/Lib/_pyrepl/reader.py
+@@ -292,6 +292,7 @@ class Reader:
+     msg: str = ""
+     arg: int | None = None
+     finished: bool = False
++    in_readline: bool = False
+     paste_mode: bool = False
+     commands: dict[CommandName, CommandClass] = field(default_factory=make_default_commands)
+     last_command: CommandClass | None = None
+@@ -1022,17 +1023,24 @@ def readline(self, startup_hook: Callback | None = None) -> str:
+         """Read a line.  The implementation of this method also shows
+         how to drive Reader if you want more control over the event
+         loop."""
+-        self.prepare()
++        if self.in_readline:
++            # E.g. input() called from a signal handler.
++            raise RuntimeError("can't re-enter readline")
++        self.in_readline = True
+         try:
+-            if startup_hook is not None:
+-                startup_hook()
+-            self.refresh()
+-            while not self.finished:
+-                self.handle1()
+-            return self.get_unicode()
++            self.prepare()
++            try:
++                if startup_hook is not None:
++                    startup_hook()
++                self.refresh()
++                while not self.finished:
++                    self.handle1()
++                return self.get_unicode()
+ 
++            finally:
++                self.restore()
+         finally:
+-            self.restore()
++            self.in_readline = False
+ 
+     def bind(self, spec: KeySpec, command: CommandName) -> None:
+         self.keymap = self.keymap + ((spec, command),)
+diff --git a/Lib/_pyrepl/readline.py b/Lib/_pyrepl/readline.py
+index fbc0f5926ea..78cb56d810a 100644
+--- a/Lib/_pyrepl/readline.py
++++ b/Lib/_pyrepl/readline.py
+@@ -374,6 +374,8 @@ def input(self, prompt: object = "") -> str:
+         except _error:
+             assert raw_input is not None
+             return raw_input(prompt)
++        if reader.in_readline:
++            raise RuntimeError("can't re-enter readline")
+         prompt_str = str(prompt)
+         reader.ps1 = prompt_str
+         sys.audit("builtins.input", prompt_str)
+@@ -388,6 +390,8 @@ def multiline_input(self, more_lines: MoreLinesCallable, ps1: str, ps2: str) ->
+         boolean value is true.
+         """
+         reader = self.get_reader()
++        if reader.in_readline:
++            raise RuntimeError("can't re-enter readline")
+         saved = reader.more_lines
+         try:
+             reader.more_lines = more_lines
+diff --git a/Lib/test/test_pyrepl/test_reader.py b/Lib/test/test_pyrepl/test_reader.py
+index fd9900d9a32..84ef6b70f6e 100644
+--- a/Lib/test/test_pyrepl/test_reader.py
++++ b/Lib/test/test_pyrepl/test_reader.py
+@@ -321,6 +321,19 @@ def _prepare_console(events):
+ 
+         self.assertEqual(len(input_hook.mock_calls), 4)
+ 
++    def test_readline_is_not_reentrant(self):
++        # gh-130168: input() called e.g. from a signal handler while
++        # reading must not corrupt the saved terminal state.
++        console = prepare_console([])
++        reader = prepare_reader(console)
++        def hook():
++            reader.readline()
++        with self.assertRaisesRegex(RuntimeError, "re-enter"):
++            reader.readline(startup_hook=hook)
++        self.assertFalse(reader.in_readline)
++        self.assertEqual(console.prepare.call_count, 1)
++        self.assertEqual(console.restore.call_count, 1)
++
+     def test_keyboard_interrupt_clears_screen(self):
+         namespace = {"itertools": itertools}
+         code = "import itertools\nitertools."
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-130168.Tq8wLz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-130168.Tq8wLz.rst
+new file mode 100644
+index 00000000000..e02662261ac
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-130168.Tq8wLz.rst
+@@ -0,0 +1 @@
++Fix the :term:`REPL` leaving the terminal in raw mode when :func:`input` is called while it is already reading input, for example from a signal handler. Now :exc:`RuntimeError` is raised, as with the basic REPL.

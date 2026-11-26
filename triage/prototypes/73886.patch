@@ -1,0 +1,75 @@
+diff --git a/Lib/test/test_readline.py b/Lib/test/test_readline.py
+index 074faf94d2d..8decb93aa55 100644
+--- a/Lib/test/test_readline.py
++++ b/Lib/test/test_readline.py
+@@ -4,6 +4,7 @@
+ import codecs
+ import locale
+ import os
++import subprocess
+ import sys
+ import sysconfig
+ import tempfile
+@@ -264,6 +265,36 @@ def test_auto_history_disabled(self):
+         # end, so don't expect it in the output.
+         self.assertIn(b"History length: 0", output)
+ 
++    @unittest.skipUnless(sys.platform != 'win32', 'requires POSIX')
++    def test_high_fd(self):
++        # gh-73886: PyOS_Readline() must not pass a file descriptor
++        # >= FD_SETSIZE to select().
++        import_module('ctypes')
++        script = textwrap.dedent("""
++            import ctypes, os, pty, readline, sys
++            master, slave = pty.openpty()
++            try:
++                os.dup2(slave, 5000)
++            except OSError:
++                sys.exit(42)
++            os.write(master, b"hello\\n")
++            libc = ctypes.CDLL(None)
++            libc.fdopen.restype = ctypes.c_void_p
++            libc.fdopen.argtypes = [ctypes.c_int, ctypes.c_char_p]
++            fin = libc.fdopen(5000, b"r")
++            fout = libc.fdopen(5000, b"w")
++            func = ctypes.pythonapi.PyOS_Readline
++            func.restype = ctypes.c_char_p
++            func.argtypes = [ctypes.c_void_p] * 2 + [ctypes.c_char_p]
++            print(func(fin, fout, b"> "))
++        """)
++        proc = subprocess.run([sys.executable, '-c', script],
++                              capture_output=True)
++        if proc.returncode == 42:
++            self.skipTest('cannot open file descriptor 5000')
++        self.assertEqual(proc.returncode, 0, proc.stderr)
++        self.assertEqual(proc.stdout.rstrip(), b"b'hello\\n'")
++
+     def test_set_complete_delims(self):
+         script = textwrap.dedent("""
+             import readline
+diff --git a/Parser/myreadline.c b/Parser/myreadline.c
+index 339f55afa0d..2eb258d6cd4 100644
+--- a/Parser/myreadline.c
++++ b/Parser/myreadline.c
+@@ -24,6 +24,9 @@
+ #ifdef HAVE_UNISTD_H
+ #  include <unistd.h>             // isatty()
+ #endif
++#ifdef HAVE_SYS_SELECT_H
++#  include <sys/select.h>         // FD_SETSIZE
++#endif
+ 
+ 
+ // Export the symbol since it's used by the readline shared extension
+@@ -401,6 +404,11 @@ PyOS_Readline(FILE *sys_stdin, FILE *sys_stdout, const char *prompt)
+      * this: python -i < test1.py
+      */
+     if (!isatty(fileno(sys_stdin)) || !isatty(fileno(sys_stdout)) ||
++#if !defined(MS_WINDOWS) && defined(FD_SETSIZE)
++        // gh-73886: readline uses select(), which cannot handle
++        // file descriptors greater than or equal to FD_SETSIZE.
++        fileno(sys_stdin) >= FD_SETSIZE ||
++#endif
+         // GH-104668: Don't call global callbacks like PyOS_InputHook or
+         // PyOS_ReadlineFunctionPointer from subinterpreters, since it seems
+         // like there's no good way for users (like readline and tkinter) to

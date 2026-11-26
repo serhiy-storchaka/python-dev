@@ -1,0 +1,49 @@
+diff --git a/Lib/email/_header_value_parser.py b/Lib/email/_header_value_parser.py
+index f396f4f9b32..4d2f4544feb 100644
+--- a/Lib/email/_header_value_parser.py
++++ b/Lib/email/_header_value_parser.py
+@@ -3199,6 +3199,15 @@ def _fold_mime_parameters(part, lines, maxlen, encoding):
+                 # have that, we'd be stuck, so in that case fall back to
+                 # the RFC standard width.
+                 maxlen = 78
++            if maxlen <= chrome_len + 3:
++                # The parameter name is too long to fit even into the RFC
++                # standard width.  Put the rest of the value into a single
++                # overlong section rather than loop forever.
++                encoded_value = urllib.parse.quote(
++                    value, safe='', errors=error_handler)
++                lines.append(" {}*{}*={}{}".format(
++                    name, section, extra_chrome, encoded_value))
++                break
+             splitpoint = maxchars = maxlen - chrome_len - 2
+             while True:
+                 partial = value[:splitpoint]
+diff --git a/Lib/test/test_email/test__header_value_parser.py b/Lib/test/test_email/test__header_value_parser.py
+index 26e9249ba9e..0a21cd3813f 100644
+--- a/Lib/test/test_email/test__header_value_parser.py
++++ b/Lib/test/test_email/test__header_value_parser.py
+@@ -3445,6 +3445,16 @@ def test_long_filename_attachment(self):
+             " filename*1*=_TEST_TES.txt\n",
+             )
+ 
++    def test_fold_mime_parameter_with_overlong_name(self):
++        # gh-138223: a parameter name too long to fit into a line together
++        # with at least one character of its value used to loop forever.
++        name = 'a' * 130
++        self._test(parser.parse_content_type_header(
++            f'text/plain; {name}="too long parameter name"'),
++            "text/plain;\n"
++            f" {name}*0*=us-ascii''too%20long%20parameter%20name\n",
++            )
++
+     def test_fold_unfoldable_element_stealing_whitespace(self):
+         # gh-142006: When an element is too long to fit on the current line
+         # the previous line's trailing whitespace should not trigger a double newline.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-138223.LongPn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-138223.LongPn.rst
+new file mode 100644
+index 00000000000..8b72ed3ef06
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-138223.LongPn.rst
+@@ -0,0 +1,2 @@
++Fix an infinite loop in the :mod:`email` header folder when a MIME
++parameter name is too long to fit into a line.

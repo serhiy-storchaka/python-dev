@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_descr.py b/Lib/test/test_descr.py
+index 2f5953ba096..1139ce3cc72 100644
+--- a/Lib/test/test_descr.py
++++ b/Lib/test/test_descr.py
+@@ -6119,6 +6119,17 @@ def step_until(self, limit):
+             self.step += 1
+         return ret
+ 
++    def test_mro_without_self(self):
++        # gh-83846: a clear error instead of a super() error
++        class M(type):
++            def mro(cls):
++                return type.mro(cls)[1:]
++
++        msg = "the MRO of class .*X does not contain the class itself"
++        with self.assertRaisesRegex(TypeError, msg):
++            class X(metaclass=M):
++                pass
++
+     def test_incomplete_set_bases_on_self(self):
+         """
+         type_set_bases must be aware that type->tp_mro can be NULL.
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..ce1ca5a56e0 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -12449,6 +12449,13 @@ type_new_set_names(PyTypeObject *type)
+ static int
+ type_new_init_subclass(PyTypeObject *type, PyObject *kwds)
+ {
++    if (!PyType_IsSubtype(type, type)) {
++        PyErr_Format(PyExc_TypeError,
++                     "the MRO of class %N does not contain the class itself",
++                     type);
++        return -1;
++    }
++
+     PyObject *args[2] = {(PyObject *)type, (PyObject *)type};
+     PyObject *super = PyObject_Vectorcall((PyObject *)&PySuper_Type,
+                                           args, 2, NULL);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-83846.mroSlf.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-83846.mroSlf.rst
+new file mode 100644
+index 00000000000..c4250ca4664
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-83846.mroSlf.rst
+@@ -0,0 +1 @@
++Improve the error message when creating a class whose :meth:`~type.mro` does not include the class itself.

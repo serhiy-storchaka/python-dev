@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_xmlrpc.py b/Lib/test/test_xmlrpc.py
+index 78dbb5459cf..a1c1369a076 100644
+--- a/Lib/test/test_xmlrpc.py
++++ b/Lib/test/test_xmlrpc.py
+@@ -801,6 +801,16 @@ def make_request_and_skip(self):
+         return make_request_and_skip
+     return decorator
+ 
++def wait_for_server(evt, addr):
++    # Wait for the server thread to terminate.  If the test failed before
++    # making all expected requests, unblock the server by sending it
++    # empty connections instead of hanging forever.
++    while not evt.wait(0.1):
++        try:
++            socket.create_connection(addr, timeout=support.SHORT_TIMEOUT).close()
++        except OSError:
++            pass
++
+ class BaseServerTestCase(unittest.TestCase):
+     requestHandler = None
+     request_count = 1
+@@ -820,10 +830,11 @@ def setUp(self):
+         # wait for the server to be ready
+         self.evt.wait()
+         self.evt.clear()
++        self.addr = (ADDR, PORT)
+ 
+     def tearDown(self):
+         # wait on the server thread to terminate
+-        self.evt.wait()
++        wait_for_server(self.evt, self.addr)
+ 
+         # disable traceback reporting
+         xmlrpc.server.SimpleXMLRPCServer._send_traceback_header = False
+@@ -1374,10 +1385,11 @@ def setUp(self):
+         # wait for the server to be ready
+         self.evt.wait()
+         self.evt.clear()
++        self.addr = (ADDR, PORT)
+ 
+     def tearDown(self):
+         # wait on the server thread to terminate
+-        self.evt.wait()
++        wait_for_server(self.evt, self.addr)
+         # reset flag
+         xmlrpc.server.SimpleXMLRPCServer._send_traceback_header = False
+         # reset message class

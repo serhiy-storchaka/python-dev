@@ -1,0 +1,51 @@
+diff --git a/Lib/socketserver.py b/Lib/socketserver.py
+index ec389457ef5..ccffdb541c3 100644
+--- a/Lib/socketserver.py
++++ b/Lib/socketserver.py
+@@ -623,6 +623,13 @@ def process_request(self, request, client_address):
+                 # Child process.
+                 # This must never return, hence os._exit()!
+                 status = 1
++                # A stream server's child only needs the accepted socket;
++                # close the listening socket so that it is not kept open
++                # by the child.  A datagram request uses the server socket.
++                if isinstance(request, socket.socket):
++                    listener = getattr(self, 'socket', None)
++                    if listener is not None and listener is not request:
++                        listener.close()
+                 try:
+                     self.finish_request(request, client_address)
+                     status = 0
+diff --git a/Lib/test/test_socketserver.py b/Lib/test/test_socketserver.py
+index 4f2ed7140a7..c9fb24823ec 100644
+--- a/Lib/test/test_socketserver.py
++++ b/Lib/test/test_socketserver.py
+@@ -514,6 +514,21 @@ class MyServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+         self.assertLess(len(server._threads), 10)
+         server.server_close()
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @requires_forking
++    def test_forking_child_closes_listening_socket(self):
++        # gh-49965: the child process must not keep the listening socket.
++        class Handler(socketserver.BaseRequestHandler):
++            def handle(self):
++                closed = self.server.socket.fileno() == -1
++                self.request.sendall(b'closed' if closed else b'open')
++
++        with socketserver.ForkingTCPServer((HOST, 0), Handler) as server:
++            with socket.create_connection(server.server_address) as s:
++                server.handle_request()
++                self.assertEqual(s.recv(10), b'closed')
++            self.assertNotEqual(server.socket.fileno(), -1)
++
+ 
+ class TestModule(unittest.TestCase):
+     def test_deprecated_module_attributes(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-49965.Fk3sLs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-49965.Fk3sLs.rst
+new file mode 100644
+index 00000000000..705e0cc14a0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-49965.Fk3sLs.rst
+@@ -0,0 +1 @@
++:class:`socketserver.ForkingMixIn` now closes the listening socket of a stream server in the child process.

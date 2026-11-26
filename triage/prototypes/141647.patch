@@ -1,0 +1,54 @@
+diff --git a/Lib/ipaddress.py b/Lib/ipaddress.py
+index 3421c9f40ce..6a7fbac283b 100644
+--- a/Lib/ipaddress.py
++++ b/Lib/ipaddress.py
+@@ -719,9 +719,11 @@ def __lt__(self, other):
+ 
+     def __eq__(self, other):
+         try:
+-            return (self.version == other.version and
+-                    self.network_address == other.network_address and
+-                    int(self.netmask) == int(other.netmask))
++            # Check version last: it is also a class attribute, so it
++            # should not be the only attribute accessed on foreign objects.
++            return (self.network_address == other.network_address and
++                    int(self.netmask) == int(other.netmask) and
++                    self.version == other.version)
+         except AttributeError:
+             return NotImplemented
+ 
+diff --git a/Lib/test/test_ipaddress.py b/Lib/test/test_ipaddress.py
+index 4b398c1f41e..d1eac581e07 100644
+--- a/Lib/test/test_ipaddress.py
++++ b/Lib/test/test_ipaddress.py
+@@ -941,6 +941,20 @@ def test_foreign_type_equality(self):
+             self.assertEqual(obj.__eq__(other), NotImplemented)
+             self.assertEqual(obj.__ne__(other), NotImplemented)
+ 
++    def test_foreign_type_with_version_equality(self):
++        # gh-141647: a foreign object with a version attribute must not
++        # prevent the reflected __eq__ from being called
++        class AlwaysEqual:
++            version = 42
++            def __eq__(self, other):
++                return True
++        other = AlwaysEqual()
++        for obj in self.objects_with_scoped:
++            with self.subTest(obj=obj):
++                self.assertEqual(obj.__eq__(other), NotImplemented)
++                self.assertTrue(obj == other)
++                self.assertFalse(obj != other)
++
+     def test_mixed_type_equality(self):
+         # Ensure none of the internal objects accidentally
+         # expose the right set of attributes to become "equal"
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141647.Xq3bRt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141647.Xq3bRt.rst
+new file mode 100644
+index 00000000000..ae5427a5002
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-141647.Xq3bRt.rst
+@@ -0,0 +1,4 @@
++Fix a regression in :mod:`ipaddress`: comparing an
++:class:`~ipaddress.IPv4Network` or :class:`~ipaddress.IPv6Network` with a
++foreign object that has a ``version`` attribute no longer bypasses the
++foreign object's :meth:`~object.__eq__`.

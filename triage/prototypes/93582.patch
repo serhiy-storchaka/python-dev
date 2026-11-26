@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_unittest/testmock/testpatch.py b/Lib/test/test_unittest/testmock/testpatch.py
+index bd2a7fb6d67..b66a86a73a8 100644
+--- a/Lib/test/test_unittest/testmock/testpatch.py
++++ b/Lib/test/test_unittest/testmock/testpatch.py
+@@ -2101,6 +2101,35 @@ def test(_):
+ 
+         test()
+ 
++    def test_patch_class_decorator_inherited_method(self):
++        class Base(object):
++            def test_method(self, *args):
++                return something, something_else, args
++
++        @patch(f'{__name__}.something', sentinel.Patched1)
++        class Child1(Base):
++            pass
++
++        @patch(f'{__name__}.something_else')
++        class Child2(Child1):
++            pass
++
++        class Child3(Child1):
++            pass
++
++        self.assertEqual(Base().test_method(),
++                         (sentinel.Something, sentinel.SomethingElse, ()))
++        self.assertEqual(Child1().test_method(),
++                         (sentinel.Patched1, sentinel.SomethingElse, ()))
++        self.assertEqual(Child3().test_method(),
++                         (sentinel.Patched1, sentinel.SomethingElse, ()))
++        res = Child2().test_method()
++        self.assertIs(res[0], sentinel.Patched1)
++        self.assertIsInstance(res[1], MagicMock)
++        self.assertEqual(res[2], (res[1],))
++        self.assertEqual(len(Child1.test_method.patchings), 1)
++        self.assertEqual(len(Child2.test_method.patchings), 2)
++
+ 
+ class PatchLazyImportTest(unittest.TestCase):
+ 
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..ec21fb8ebf6 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -1404,7 +1404,16 @@ def decorate_class(self, klass):
+                 continue
+ 
+             patcher = self.copy()
+-            setattr(klass, attr, patcher(attr_value))
++            if (attr not in klass.__dict__ and
++                hasattr(attr_value, 'patchings') and
++                hasattr(attr_value, '__wrapped__')):
++                # Do not add patchings to the method inherited from
++                # the base class, but create a new wrapper.
++                patched = patcher(attr_value.__wrapped__)
++                patched.patchings[:0] = attr_value.patchings
++            else:
++                patched = patcher(attr_value)
++            setattr(klass, attr, patched)
+         return klass
+ 
+ 

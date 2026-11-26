@@ -1,0 +1,90 @@
+diff --git a/Doc/library/multiprocessing.rst b/Doc/library/multiprocessing.rst
+index dc45f840154..f878b33677b 100644
+--- a/Doc/library/multiprocessing.rst
++++ b/Doc/library/multiprocessing.rst
+@@ -2907,6 +2907,14 @@ Address Formats
+ * An ``'AF_INET'`` address is a tuple of the form ``(hostname, port)`` where
+   *hostname* is a string and *port* is an integer.
+ 
++* An ``'AF_INET6'`` address is a tuple of the form ``(host, port)`` or
++  ``(host, port, flowinfo, scope_id)``, as for :const:`socket.AF_INET6`.
++  A tuple is inferred to be an ``'AF_INET6'`` address if it has four items
++  or if *host* contains a colon.
++
++  .. versionchanged:: next
++     :func:`Client` supports ``'AF_INET6'`` addresses.
++
+ * An ``'AF_UNIX'`` address is a string representing a filename on the
+   filesystem.
+ 
+diff --git a/Lib/multiprocessing/connection.py b/Lib/multiprocessing/connection.py
+index e33d1ed800f..846c186db4e 100644
+--- a/Lib/multiprocessing/connection.py
++++ b/Lib/multiprocessing/connection.py
+@@ -104,9 +104,11 @@ def address_type(address):
+     '''
+     Return the types of the address
+ 
+-    This can be 'AF_INET', 'AF_UNIX', or 'AF_PIPE'
++    This can be 'AF_INET', 'AF_INET6', 'AF_UNIX', or 'AF_PIPE'
+     '''
+     if type(address) == tuple:
++        if len(address) == 4 or ':' in str(address[0]):
++            return 'AF_INET6'
+         return 'AF_INET'
+     elif type(address) is str and address.startswith('\\\\'):
+         return 'AF_PIPE'
+@@ -550,7 +552,7 @@ def Client(address, family=None, authkey=None):
+     if family == 'AF_PIPE':
+         c = PipeClient(address)
+     else:
+-        c = SocketClient(address)
++        c = SocketClient(address, family)
+ 
+     if authkey is not None and not isinstance(authkey, bytes):
+         raise TypeError('authkey should be a byte string')
+@@ -680,11 +682,11 @@ def close(self):
+                 unlink()
+ 
+ 
+-def SocketClient(address):
++def SocketClient(address, family=None):
+     '''
+     Return a connection object connected to the socket given by `address`
+     '''
+-    family = address_type(address)
++    family = family or address_type(address)
+     with socket.socket( getattr(socket, family) ) as s:
+         s.setblocking(True)
+         s.connect(address)
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..848874ad83b 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -6109,6 +6109,19 @@ def test_invalid_family_win32(self):
+         with self.assertRaises(ValueError):
+             multiprocessing.connection.Listener('/var/test.pipe')
+ 
++    @unittest.skipUnless(socket_helper.IPV6_ENABLED, "requires IPv6")
++    def test_ipv6(self):
++        # gh-90966: Client() supports IPv6 addresses.
++        for family in 'AF_INET6', None:
++            with self.subTest(family=family):
++                with multiprocessing.connection.Listener(
++                        ('::1', 0), family=family) as l:
++                    with multiprocessing.connection.Client(
++                            l.address, family=family) as c:
++                        with l.accept() as s:
++                            s.send('hello')
++                        self.assertEqual(c.recv(), 'hello')
++
+ #
+ # Issue 12098: check sys.flags of child matches that for parent
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90966.Ab3xQ1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90966.Ab3xQ1.rst
+new file mode 100644
+index 00000000000..08810f9b309
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90966.Ab3xQ1.rst
+@@ -0,0 +1 @@
++:func:`multiprocessing.connection.Client` now supports IPv6 addresses.

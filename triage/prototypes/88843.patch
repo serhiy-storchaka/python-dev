@@ -1,0 +1,85 @@
+diff --git a/Lib/csv.py b/Lib/csv.py
+index 4940aa2..18919cf 100644
+--- a/Lib/csv.py
++++ b/Lib/csv.py
+@@ -251,7 +251,17 @@ class Sniffer:
+ 
+         quotechar, doublequote, delimiter, skipinitialspace = \
+                    self._guess_quote_and_delimiter(sample, delimiters)
+-        if not delimiter:
++        if delimiter:
++            # A character next to a quote is weak evidence: it may be
++            # inside a field.  Prefer the delimiter guessed from
++            # character frequencies if it splits the sample into rows
++            # with the same number of fields more consistently.
++            delim2, skip2 = self._guess_delimiter(sample, delimiters)
++            if (delim2 and delim2 != delimiter and
++                self._consistency(sample, delim2, quotechar, doublequote) >
++                self._consistency(sample, delimiter, quotechar, doublequote)):
++                delimiter, skipinitialspace = delim2, skip2
++        else:
+             delimiter, skipinitialspace = self._guess_delimiter(sample,
+                                                                 delimiters)
+ 
+@@ -273,6 +283,31 @@ class Sniffer:
+         return dialect
+ 
+ 
++    def _consistency(self, data, delimiter, quotechar, doublequote):
++        """
++        Returns the fraction of rows which have the most common number
++        of fields, or 0 if that number is 1.
++        """
++        from collections import Counter
++
++        lines = data.split('\n')
++        if len(lines) > 1:
++            # The last line can be incomplete.
++            del lines[-1]
++        try:
++            rows = reader(lines, delimiter=delimiter,
++                          quotechar=quotechar or '"',
++                          doublequote=doublequote)
++            counts = Counter(len(row) for row in rows if row)
++        except (Error, ValueError, TypeError):
++            return 0
++        if not counts:
++            return 0
++        nfields, nrows = counts.most_common(1)[0]
++        if nfields < 2:
++            return 0
++        return nrows / counts.total()
++
+     def _guess_quote_and_delimiter(self, data, delimiters):
+         """
+         Looks for text enclosed between two identical quotes
+diff --git a/Lib/test/test_csv.py b/Lib/test/test_csv.py
+index 5c27896..105604e 100644
+--- a/Lib/test/test_csv.py
++++ b/Lib/test/test_csv.py
+@@ -1614,6 +1614,25 @@ ghi\0jkl
+         with self.assertRaisesRegex(csv.Error, "Could not determine delimiter"):
+             sniffer.sniff(sample, delimiters=',:|\t')
+ 
++    def test_sniff_delimiter_next_to_quote_inside_field(self):
++        # A character next to a quote inside a field is not taken as
++        # the delimiter if another one splits rows more consistently.
++        sniffer = csv.Sniffer()
++        # gh-88843
++        dialect = sniffer.sniff("a|b\nc| 'd\ne|' f")
++        self.assertEqual(dialect.delimiter, '|')
++        # gh-97611
++        sample = ('Surname;First Name;Year of birth\n'
++                  '"\t";"\t";1971\n'
++                  '"Le Trec";"Mary Ann";1486\n')
++        dialect = sniffer.sniff(sample, delimiters=',;\t')
++        self.assertEqual(dialect.delimiter, ';')
++        self.assertEqual(dialect.quotechar, '"')
++        sample = ('Surname;First Name;Year of birth\n'
++                  '"\tDoe;Jane"\t;1971\n')
++        dialect = sniffer.sniff(sample, delimiters=',;\t')
++        self.assertEqual(dialect.delimiter, ';')
++
+ 
+ class NUL:
+     def write(s, *args):

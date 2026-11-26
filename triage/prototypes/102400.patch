@@ -1,0 +1,41 @@
+diff --git a/Doc/library/asyncio-dev.rst b/Doc/library/asyncio-dev.rst
+index 713b40d7466..931eb6adc14 100644
+--- a/Doc/library/asyncio-dev.rst
++++ b/Doc/library/asyncio-dev.rst
+@@ -132,6 +132,36 @@ event loop.  See the :meth:`loop.run_in_executor` method for more
+ details.
+ 
+ 
++.. _asyncio-sync-calls-async:
++
++Calling Coroutines from Synchronous Code
++========================================
++
++A coroutine can only be run by awaiting it from another coroutine or
++by passing it to an event loop.  Do not try to run a coroutine to
++completion from a regular (synchronous) function that is itself called
++from code running in the event loop, for example::
++
++   def get_data():
++       # Wrong if get_data() is called from a coroutine or a callback.
++       return asyncio.run(fetch_data())
++
++:func:`asyncio.run` raises :exc:`RuntimeError` when called while an event
++loop is running in the same thread, and so does :meth:`loop.run_until_complete`.
++Working around this (for example by patching the event loop to make it
++re-entrant) breaks assumptions that asyncio code relies on: between two
++``await`` expressions no other task can run, so data shared between tasks
++can be updated without locks.  Running the event loop recursively from
++synchronous code lets other tasks run in the middle of such an update,
++and it also confuses the tracking of the current task and of
++:mod:`context variables <contextvars>`.
++
++Instead, make the calling function a coroutine function and ``await``
++the coroutine, or schedule it with :func:`asyncio.create_task`
++if the result is not needed right away.  To run a coroutine from
++a different OS thread, use :func:`asyncio.run_coroutine_threadsafe`.
++
++
+ .. _asyncio-logger:
+ 
+ Logging

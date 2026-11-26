@@ -1,0 +1,54 @@
+diff --git a/Lib/doctest.py b/Lib/doctest.py
+index a8f08868cf4..8219b222a5e 100644
+--- a/Lib/doctest.py
++++ b/Lib/doctest.py
+@@ -1058,6 +1058,9 @@ def _find(self, tests, obj, name, module, source_lines, globs, seen):
+         # Look for tests in a class's contained objects.
+         if inspect.isclass(obj) and self._recurse:
+             for valname, val in obj.__dict__.items():
++                # Special handling for singledispatchmethod.
++                if isinstance(val, functools.singledispatchmethod):
++                    val = val.func
+                 # Special handling for staticmethod/classmethod.
+                 if isinstance(val, (staticmethod, classmethod)):
+                     val = val.__func__
+diff --git a/Lib/test/test_doctest/test_doctest.py b/Lib/test/test_doctest/test_doctest.py
+index 776ad83ee6d..19f2b0414f3 100644
+--- a/Lib/test/test_doctest/test_doctest.py
++++ b/Lib/test/test_doctest/test_doctest.py
+@@ -869,6 +869,28 @@ def test_issue35753(self):
+         finder = doctest.DocTestFinder()
+         self.assertEqual(finder.find(dummy_module), [])
+ 
++    def test_singledispatchmethod(self):
++        # gh-129578: doctests in singledispatchmethod docstrings are found.
++        class C:
++            @functools.singledispatchmethod
++            def meth(self, arg):
++                """
++                >>> 1 + 1
++                2
++                """
++
++            @functools.singledispatchmethod
++            @classmethod
++            def cmeth(cls, arg):
++                """
++                >>> 2 + 2
++                4
++                """
++
++        tests = doctest.DocTestFinder().find(C, module=False)
++        self.assertEqual(sorted(t.name for t in tests),
++                         ['C.cmeth', 'C.meth'])
++
+     def test_empty_namespace_package(self):
+         pkg_name = 'doctest_empty_pkg'
+         with tempfile.TemporaryDirectory() as parent_dir:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-129578.dT5sMx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-129578.dT5sMx.rst
+new file mode 100644
+index 00000000000..ca2c5b3b029
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-129578.dT5sMx.rst
+@@ -0,0 +1 @@
++:mod:`doctest` now finds tests in the docstrings of methods decorated with :class:`functools.singledispatchmethod`.

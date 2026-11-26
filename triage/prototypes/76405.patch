@@ -1,0 +1,78 @@
+diff --git a/Doc/library/socket.rst b/Doc/library/socket.rst
+index 5aaad9a1bcc..62a82dece4e 100644
+--- a/Doc/library/socket.rst
++++ b/Doc/library/socket.rst
+@@ -868,7 +868,8 @@ directly; see :ref:`socket-objects` for its parameters and full description.
+ .. function:: create_connection(address, timeout=GLOBAL_DEFAULT, source_address=None, *, all_errors=False)
+ 
+    Connect to a TCP service listening on the internet *address* (a 2-tuple
+-   ``(host, port)``), and return the socket object.  This is a higher-level
++   ``(host, port)``, or for IPv6 a tuple ``(host, port, flowinfo, scope_id)``
++   as returned by :meth:`~socket.getpeername`), and return the socket object.  This is a higher-level
+    function than :meth:`socket.connect`: if *host* is a non-numeric hostname,
+    it will try to resolve it for both :data:`AF_INET` and :data:`AF_INET6`,
+    and then try to connect to all possible addresses in turn until a
+diff --git a/Lib/socket.py b/Lib/socket.py
+index df99cc04ca8..b5ecc5405a4 100644
+--- a/Lib/socket.py
++++ b/Lib/socket.py
+@@ -858,7 +858,8 @@ def create_connection(address, timeout=_GLOBAL_DEFAULT_TIMEOUT,
+     """Connect to *address* and return the socket object.
+ 
+     Convenience function.  Connect to *address* (a 2-tuple ``(host,
+-    port)``) and return the socket object.  Passing the optional
++    port)``, or a 4-tuple ``(host, port, flowinfo, scope_id)`` for IPv6)
++    and return the socket object.  Passing the optional
+     *timeout* parameter will set the timeout on the socket instance
+     before attempting to connect.  If no *timeout* is supplied, the
+     global default timeout setting returned by :func:`getdefaulttimeout`
+@@ -869,10 +870,14 @@ def create_connection(address, timeout=_GLOBAL_DEFAULT_TIMEOUT,
+     and an ExceptionGroup of all errors if *all_errors* is True.
+     """
+ 
+-    host, port = address
++    host, port, *extra = address
++    if len(extra) > 2:
++        raise ValueError("address must be a tuple of 2 to 4 items")
+     exceptions = []
+     for res in getaddrinfo(host, port, 0, SOCK_STREAM):
+         af, socktype, proto, canonname, sa = res
++        if extra and af == AF_INET6:
++            sa = (*sa[:2], *extra, *sa[2 + len(extra):])
+         sock = None
+         try:
+             sock = socket(af, socktype, proto)
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..5d9b3247020 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -6145,6 +6145,22 @@ def test_create_connection_timeout(self):
+                 self.fail('TimeoutError not raised')
+ 
+ 
++    @unittest.skipUnless(socket_helper.IPV6_ENABLED, 'IPv6 required')
++    def test_create_connection_ipv6_full_address(self):
++        # gh-76405: accept the 4-tuple returned by getsockname()/getpeername()
++        with socket.create_server(('::1', 0), family=socket.AF_INET6) as srv:
++            addr = srv.getsockname()
++            self.assertEqual(len(addr), 4)
++            with socket.create_connection(addr) as cli:
++                self.assertEqual(cli.getpeername(), addr)
++                with socket.create_connection(cli.getpeername()[:3]) as cli2:
++                    self.assertEqual(cli2.getpeername(), addr)
++
++    def test_create_connection_bad_address(self):
++        with self.assertRaises(ValueError):
++            socket.create_connection(('::1', 0, 0, 0, 0))
++
++
+ class NetworkConnectionAttributesTest(SocketTCPTest, ThreadableTest):
+     cli = None
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76405.Xa3c7q.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76405.Xa3c7q.rst
+new file mode 100644
+index 00000000000..029d4e14bc4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76405.Xa3c7q.rst
+@@ -0,0 +1 @@
++:func:`socket.create_connection` now accepts the full IPv6 address tuple ``(host, port, flowinfo, scope_id)``, as returned by :meth:`socket.socket.getpeername`.

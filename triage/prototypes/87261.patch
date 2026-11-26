@@ -1,0 +1,80 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf20..c767827 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -1637,7 +1637,16 @@ class FileIO(RawIOBase):
+                 if not closefd:
+                     raise ValueError('Cannot use closefd=False with file name')
+                 if opener is None:
+-                    fd = os.open(file, flags, 0o666)
++                    try:
++                        fd = os.open(file, flags, 0o666)
++                    except PermissionError:
++                        # On Windows, opening a directory fails with
++                        # ERROR_ACCESS_DENIED.
++                        if os.name == 'nt' and os.path.isdir(file):
++                            raise IsADirectoryError(errno.EISDIR,
++                                                    os.strerror(errno.EISDIR),
++                                                    file) from None
++                        raise
+                 else:
+                     fd = opener(file, flags)
+                     if not isinstance(fd, int):
+diff --git a/Lib/test/test_io/test_fileio.py b/Lib/test/test_io/test_fileio.py
+index b89a381..a70bbc8 100644
+--- a/Lib/test/test_io/test_fileio.py
++++ b/Lib/test/test_io/test_fileio.py
+@@ -249,15 +249,12 @@ class AutoFileTests:
+ 
+     def testOpendir(self):
+         # Issue 3703: opening a directory should fill the errno
+-        # Windows always returns "[Errno 13]: Permission denied
+-        # Unix uses fstat and returns "[Errno 21]: Is a directory"
+-        try:
+-            self.FileIO('.', 'r')
+-        except OSError as e:
+-            self.assertNotEqual(e.errno, 0)
+-            self.assertEqual(e.filename, ".")
+-        else:
+-            self.fail("Should have raised OSError")
++        for mode in 'r', 'w', 'a', 'r+':
++            with self.subTest(mode=mode):
++                with self.assertRaises(IsADirectoryError) as cm:
++                    self.FileIO('.', mode)
++                self.assertEqual(cm.exception.errno, errno.EISDIR)
++                self.assertEqual(cm.exception.filename, ".")
+ 
+     @unittest.skipIf(os.name == 'nt', "test only works on a POSIX-like system")
+     def testOpenDirFD(self):
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-18-00-00.gh-issue-87261.Dk3vWq.rst b/Misc/NEWS.d/next/Windows/2026-11-26-18-00-00.gh-issue-87261.Dk3vWq.rst
+new file mode 100644
+index 0000000..5b84a61
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-18-00-00.gh-issue-87261.Dk3vWq.rst
+@@ -0,0 +1 @@
++Opening a directory with :func:`open` or :class:`io.FileIO` now raises :exc:`IsADirectoryError` instead of :exc:`PermissionError` on Windows.
+diff --git a/Modules/_io/fileio.c b/Modules/_io/fileio.c
+index a954bc5..054d3d6 100644
+--- a/Modules/_io/fileio.c
++++ b/Modules/_io/fileio.c
+@@ -432,6 +432,20 @@ _io_FileIO___init___impl(fileio *self, PyObject *nameobj, const char *mode,
+                 goto error;
+ 
+             if (self->fd < 0) {
++#ifdef MS_WINDOWS
++                /* Opening a directory fails with ERROR_ACCESS_DENIED. */
++                if (errno == EACCES) {
++                    DWORD attrs;
++                    Py_BEGIN_ALLOW_THREADS
++                    attrs = GetFileAttributesW(widename);
++                    Py_END_ALLOW_THREADS
++                    if (attrs != INVALID_FILE_ATTRIBUTES &&
++                        (attrs & FILE_ATTRIBUTE_DIRECTORY))
++                    {
++                        errno = EISDIR;
++                    }
++                }
++#endif
+                 PyErr_SetFromErrnoWithFilenameObject(PyExc_OSError, nameobj);
+                 goto error;
+             }

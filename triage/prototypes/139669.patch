@@ -1,0 +1,92 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..c454e18bc95 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -930,6 +930,15 @@ def getabsfile(object, _filename=None):
+ modulesbyfile = {}
+ _filesbymodname = {}
+ 
++def _get_lazy_module_spec(module):
++    # Return the spec of a module created by importlib.util.LazyLoader
++    # which is not loaded yet, otherwise None.
++    util = sys.modules.get('importlib.util')
++    lazy_type = getattr(util, '_LazyModule', None)
++    if lazy_type is None or type(module) is not lazy_type:
++        return None
++    return object.__getattribute__(module, '__spec__')
++
+ def getmodule(object, _filename=None):
+     """Return the module an object was defined in, or None if not found."""
+     if ismodule(object):
+@@ -950,16 +959,30 @@ def getmodule(object, _filename=None):
+     # Update the filename to module name cache and check yet again
+     # Copy sys.modules in order to cope with changes while iterating
+     for modname, module in sys.modules.copy().items():
+-        if ismodule(module) and hasattr(module, '__file__'):
+-            f = module.__file__
+-            if f == _filesbymodname.get(modname, None):
+-                # Have already mapped this module, so skip it
++        if not ismodule(module):
++            continue
++        lazy = _get_lazy_module_spec(module)
++        if lazy is not None:
++            # Do not trigger loading of a lazy module.
++            if not lazy.has_location:
+                 continue
+-            _filesbymodname[modname] = f
++            f = lazy.origin
++        elif hasattr(module, '__file__'):
++            f = module.__file__
++        else:
++            continue
++        if f == _filesbymodname.get(modname, None):
++            # Have already mapped this module, so skip it
++            continue
++        _filesbymodname[modname] = f
++        if lazy is not None:
++            f = getabsfile(module, f)
++            name = lazy.name
++        else:
+             f = getabsfile(module)
+-            # Always map to the name the module knows itself by
+-            modulesbyfile[f] = modulesbyfile[
+-                os.path.realpath(f)] = module.__name__
++            name = module.__name__
++        # Always map to the name the module knows itself by
++        modulesbyfile[f] = modulesbyfile[os.path.realpath(f)] = name
+     if file in modulesbyfile:
+         return sys.modules.get(modulesbyfile[file])
+     # Check the main module
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..7b4a3c667ac 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -925,6 +925,21 @@ def _getabsfile(obj, _filename):
+             self.assertIsNone(inspect.getmodule(f))
+             inspect.getouterframes(f)  # smoke test
+ 
++    def test_getmodule_lazy_module(self):
++        source = 'import sys\nsys.modules[__name__].loaded = True\n'
++        with ready_to_import('inspect_lazy_mod', source) as (name, path):
++            spec = importlib.util.find_spec(name)
++            loader = importlib.util.LazyLoader(spec.loader)
++            spec.loader = loader
++            module = importlib.util.module_from_spec(spec)
++            sys.modules[name] = module
++            loader.exec_module(module)
++            inspect.getframeinfo(inspect.currentframe())
++            self.assertIs(type(module), importlib.util._LazyModule)
++            self.assertIs(inspect.getmodule(None, path), module)
++            self.assertIs(type(module), importlib.util._LazyModule)
++            self.assertIs(module.loaded, True)
++
+     def test_getframeinfo_get_first_line(self):
+         frame_info = inspect.getframeinfo(self.fodderModule.fr, 50)
+         self.assertEqual(frame_info.code_context[0], "# line 1\n")
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-139669.LzMd1a.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-139669.LzMd1a.rst
+new file mode 100644
+index 00000000000..1c04038d937
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-139669.LzMd1a.rst
+@@ -0,0 +1 @@
++:func:`inspect.getmodule` and functions using it, like :func:`inspect.getframeinfo`, no longer trigger loading of modules created by :class:`importlib.util.LazyLoader`.

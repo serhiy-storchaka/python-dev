@@ -1,0 +1,92 @@
+diff --git a/Lib/test/test_ctypes/test_bitfields.py b/Lib/test/test_ctypes/test_bitfields.py
+index f5f78bd4a25..41a9123f2dc 100644
+--- a/Lib/test/test_ctypes/test_bitfields.py
++++ b/Lib/test/test_ctypes/test_bitfields.py
+@@ -7,7 +7,7 @@
+                     c_byte, c_ubyte, c_char, c_char_p, c_void_p, c_wchar,
+                     c_uint8, c_uint16, c_uint32, c_uint64,
+                     c_short, c_ushort, c_int, c_uint, c_long, c_ulong,
+-                    c_longlong, c_ulonglong,
++                    c_longlong, c_ulonglong, c_bool,
+                     Union)
+ from ctypes.util import struct, CFieldInfo
+ from test import support
+@@ -548,6 +548,24 @@ class X(Structure):
+         x.a = 0xFEDCBA9876543211
+         self.assertEqual(x.a, 0xFEDCBA9876543211)
+ 
++    def test_bool(self):
++        # gh-90914: c_bool bitfields must not overwrite each other
++        class X(Structure):
++            _fields_ = [("a", c_bool, 1), ("b", c_bool, 1), ("c", c_bool, 1)]
++        self.check_struct(X)
++        x = X()
++        x.b = True
++        self.assertEqual((x.a, x.b, x.c), (False, True, False))
++        self.assertEqual(bytes(x), b'\x02')
++        x.a = 42
++        x.c = True
++        self.assertEqual((x.a, x.b, x.c), (True, True, True))
++        self.assertEqual(bytes(x), b'\x07')
++        x.b = False
++        self.assertEqual((x.a, x.b, x.c), (True, False, True))
++        self.assertEqual(bytes(x), b'\x05')
++        self.assertEqual(X.from_buffer_copy(b'\x02').b, True)
++
+     def test_uint32_swap_little_endian(self):
+         # Issue #23319
+         class Little(LittleEndianStructure):
+diff --git a/Modules/_ctypes/cfield.c b/Modules/_ctypes/cfield.c
+index 193c60a1afe..1af688fbdf1 100644
+--- a/Modules/_ctypes/cfield.c
++++ b/Modules/_ctypes/cfield.c
+@@ -694,22 +694,33 @@ static PyObject *
+ bool_set(void *ptr, PyObject *value, Py_ssize_t size)
+ {
+     assert(NUM_BITS(size) || (size == sizeof(bool)));
+-    switch (PyObject_IsTrue(value)) {
+-    case -1:
++    int v = PyObject_IsTrue(value);
++    if (v < 0) {
+         return NULL;
+-    case 0:
+-        *(bool *)ptr = 0;
+-        _RET(value);
+-    default:
+-        *(bool *)ptr = 1;
+-        _RET(value);
+     }
++    if (NUM_BITS(size)) {
++        static_assert(sizeof(bool) == sizeof(uint8_t), "unexpected bool size");
++        uint8_t prev;
++        memcpy(&prev, ptr, sizeof(prev));
++        prev = SET(uint8_t, prev, v, size);
++        memcpy(ptr, &prev, sizeof(prev));
++    }
++    else {
++        *(bool *)ptr = v;
++    }
++    _RET(value);
+ }
+ 
+ static PyObject *
+ bool_get(void *ptr, Py_ssize_t size)
+ {
+     assert(NUM_BITS(size) || (size == sizeof(bool)));
++    if (NUM_BITS(size)) {
++        uint8_t val;
++        memcpy(&val, ptr, sizeof(val));
++        GET_BITFIELD(val, size);
++        return PyBool_FromLong(val != 0);
++    }
+     return PyBool_FromLong((long)*(bool *)ptr);
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90914.bQ3oLk.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90914.bQ3oLk.rst
+new file mode 100644
+index 00000000000..6abe5b982b0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90914.bQ3oLk.rst
+@@ -0,0 +1,2 @@
++Fix :class:`ctypes.c_bool` bit fields: setting one field no longer changes
++other bit fields in the same storage unit.

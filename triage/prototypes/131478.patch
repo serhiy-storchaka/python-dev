@@ -1,0 +1,68 @@
+diff --git a/Lib/glob.py b/Lib/glob.py
+index 07b9d3eb952..a2504776001 100644
+--- a/Lib/glob.py
++++ b/Lib/glob.py
+@@ -312,14 +312,15 @@ def translate(pat, *, recursive=False, include_hidden=False, seps=None):
+     parts = re.split(any_sep, pat)
+     last_part_idx = len(parts) - 1
+     for idx, part in enumerate(parts):
+-        if part == '*':
+-            results.append(one_segment if idx < last_part_idx else one_last_segment)
+-        elif recursive and part == '**':
++        if recursive and part == '**':
+             if idx < last_part_idx:
+                 if parts[idx + 1] != '**':
+                     results.append(any_segments)
+             else:
+                 results.append(any_last_segments)
++        elif part and not part.strip('*'):
++            # A segment consisting only of '*' matches a non-empty name.
++            results.append(one_segment if idx < last_part_idx else one_last_segment)
+         else:
+             if part:
+                 if not include_hidden and part[0] in '*?':
+diff --git a/Lib/test/test_glob.py b/Lib/test/test_glob.py
+index 9e4e82b2542..8898f5d1cc7 100644
+--- a/Lib/test/test_glob.py
++++ b/Lib/test/test_glob.py
+@@ -438,12 +438,12 @@ def fn(pat):
+         self.assertEqual(fn('?aa'), r'(?s:(?!\.)[^/]aa)\z')
+         self.assertEqual(fn('aa?'), r'(?s:aa[^/])\z')
+         self.assertEqual(fn('aa[ab]'), r'(?s:aa[ab])\z')
+-        self.assertEqual(fn('**'), r'(?s:(?!\.)[^/]*)\z')
+-        self.assertEqual(fn('***'), r'(?s:(?!\.)[^/]*)\z')
++        self.assertEqual(fn('**'), r'(?s:[^/.][^/]*)\z')
++        self.assertEqual(fn('***'), r'(?s:[^/.][^/]*)\z')
+         self.assertEqual(fn('a**'), r'(?s:a[^/]*)\z')
+         self.assertEqual(fn('**b'), r'(?s:(?!\.)[^/]*b)\z')
+         self.assertEqual(fn('/**/*/*.*/**'),
+-                         r'(?s:/(?!\.)[^/]*/[^/.][^/]*/(?!\.)[^/]*\.[^/]*/(?!\.)[^/]*)\z')
++                         r'(?s:/[^/.][^/]*/[^/.][^/]*/(?!\.)[^/]*\.[^/]*/[^/.][^/]*)\z')
+ 
+     def test_translate_include_hidden(self):
+         def fn(pat):
+@@ -458,11 +458,11 @@ def fn(pat):
+         self.assertEqual(fn('?aa'), r'(?s:[^/]aa)\z')
+         self.assertEqual(fn('aa?'), r'(?s:aa[^/])\z')
+         self.assertEqual(fn('aa[ab]'), r'(?s:aa[ab])\z')
+-        self.assertEqual(fn('**'), r'(?s:[^/]*)\z')
+-        self.assertEqual(fn('***'), r'(?s:[^/]*)\z')
++        self.assertEqual(fn('**'), r'(?s:[^/]+)\z')
++        self.assertEqual(fn('***'), r'(?s:[^/]+)\z')
+         self.assertEqual(fn('a**'), r'(?s:a[^/]*)\z')
+         self.assertEqual(fn('**b'), r'(?s:[^/]*b)\z')
+-        self.assertEqual(fn('/**/*/*.*/**'), r'(?s:/[^/]*/[^/]+/[^/]*\.[^/]*/[^/]*)\z')
++        self.assertEqual(fn('/**/*/*.*/**'), r'(?s:/[^/]+/[^/]+/[^/]*\.[^/]*/[^/]+)\z')
+ 
+     def test_translate_recursive(self):
+         def fn(pat):
+@@ -471,7 +471,8 @@ def fn(pat):
+         self.assertEqual(fn('?'), r'(?s:[^/])\z')
+         self.assertEqual(fn('**'), r'(?s:.*)\z')
+         self.assertEqual(fn('**/**'), r'(?s:.*)\z')
+-        self.assertEqual(fn('***'), r'(?s:[^/]*)\z')
++        self.assertEqual(fn('***'), r'(?s:[^/]+)\z')
++        self.assertEqual(fn('***/a'), r'(?s:[^/]+/a)\z')
+         self.assertEqual(fn('a**'), r'(?s:a[^/]*)\z')
+         self.assertEqual(fn('**b'), r'(?s:[^/]*b)\z')
+         self.assertEqual(fn('/**/*/*.*/**'), r'(?s:/(?:.+/)?[^/]+/[^/]*\.[^/]*/.*)\z')

@@ -1,0 +1,52 @@
+diff --git a/Lib/email/utils.py b/Lib/email/utils.py
+index c8a6d0af375..3e1de444182 100644
+--- a/Lib/email/utils.py
++++ b/Lib/email/utils.py
+@@ -225,10 +225,15 @@ def _pre_parse_validation(email_header_fields):
+ def _post_parse_validation(parsed_email_header_tuples):
+     accepted_values = []
+     # The parser would have parsed a correctly formatted domain-literal
+-    # The existence of an [ after parsing indicates a parsing failure
++    # The existence of an [ after parsing (outside of a quoted local-part
++    # or a domain-literal) indicates a parsing failure
+     for v in parsed_email_header_tuples:
+-        if '[' in v[1]:
+-            v = ('', '')
++        addr = _strip_quoted_realnames(v[1])
++        if '[' in addr:
++            local, _, domain = addr.rpartition('@')
++            if ('[' in local or not domain.startswith('[')
++                    or not domain.endswith(']') or '[' in domain[1:]):
++                v = ('', '')
+         accepted_values.append(v)
+ 
+     return accepted_values
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..0cf967d0c30 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -3493,6 +3493,24 @@ def test_parsing_errors(self):
+         self.assertEqual(utils.parseaddr([address], strict=False),
+                          ('', address))
+ 
++        # Brackets in a quoted local-part and a domain-literal.
++        for address in (r'"very.(),:;<>[]\".VERY.\"very@\\ \"very\".unusual"'
++                        r'@strange.example.com',
++                        '"[alice]"@example.org',
++                        'alice@[127.0.0.1]',
++                        '"[alice]"@[IPv6:::1]'):
++            with self.subTest(address=address):
++                self.assertEqual(utils.getaddresses([address]),
++                                 [('', address)])
++                self.assertEqual(utils.parseaddr([address]), ('', address))
++                self.assertEqual(utils.parseaddr([f'Alice <{address}>']),
++                                 ('Alice', address))
++        for address in ('alice@[127.0.0.1][x]', 'alice[x]@example.org',
++                        '"alice"[x]@example.org', 'alice@x[127.0.0.1]'):
++            with self.subTest(address=address):
++                self.assertEqual(utils.getaddresses([address]), [empty])
++                self.assertEqual(utils.parseaddr([address]), empty)
++
+         # Test email.utils.supports_strict_parsing attribute
+         self.assertEqual(email.utils.supports_strict_parsing, True)
+ 

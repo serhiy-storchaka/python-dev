@@ -1,0 +1,103 @@
+diff --git a/Lib/test/test_dictviews.py b/Lib/test/test_dictviews.py
+index 3af0501765a..66a48b64d24 100644
+--- a/Lib/test/test_dictviews.py
++++ b/Lib/test/test_dictviews.py
+@@ -294,6 +294,34 @@ def test_copy(self):
+         self.assertRaises(TypeError, copy.copy, d.values())
+         self.assertRaises(TypeError, copy.copy, d.items())
+ 
++    def test_set_operations_not_implemented(self):
++        # gh-82719: set operations return NotImplemented for
++        # non-iterable operands, so reflected methods are tried.
++        class R:
++            def __ror__(self, other): return 'ror'
++            def __rand__(self, other): return 'rand'
++            def __rsub__(self, other): return 'rsub'
++            def __rxor__(self, other): return 'rxor'
++            def __or__(self, other): return 'or'
++            def __and__(self, other): return 'and'
++            def __sub__(self, other): return 'sub'
++            def __xor__(self, other): return 'xor'
++        d = {1: 2}
++        for view in d.keys(), d.items():
++            self.assertEqual(view | R(), 'ror')
++            self.assertEqual(view & R(), 'rand')
++            self.assertEqual(view - R(), 'rsub')
++            self.assertEqual(view ^ R(), 'rxor')
++            self.assertEqual(R() | view, 'or')
++            for op in '|', '&', '-', '^':
++                with self.assertRaisesRegex(TypeError, 'unsupported operand'):
++                    eval(f'view {op} 42')
++                with self.assertRaisesRegex(TypeError, 'unsupported operand'):
++                    eval(f'42 {op} view')
++        # Arbitrary iterables are still accepted.
++        self.assertEqual(d.keys() | [3], {1, 3})
++        self.assertEqual([3] - d.keys(), {3})
++
+     def test_compare_error(self):
+         class Exc(Exception):
+             pass
+diff --git a/Objects/dictobject.c b/Objects/dictobject.c
+index c9cc5d8c566..1175f85ee8b 100644
+--- a/Objects/dictobject.c
++++ b/Objects/dictobject.c
+@@ -6809,9 +6809,22 @@ dictviews_to_set(PyObject *self)
+     return PySet_New(left);
+ }
+ 
++// Return 1 if both operands of a set operation on dict views can be
++// iterated, 0 otherwise.  In the latter case the operation should return
++// NotImplemented, so that the other operand's reflected method is tried.
++static int
++dictviews_operands_iterable(PyObject *self, PyObject *other)
++{
++    return ((Py_TYPE(self)->tp_iter != NULL || PySequence_Check(self)) &&
++            (Py_TYPE(other)->tp_iter != NULL || PySequence_Check(other)));
++}
++
+ static PyObject*
+ dictviews_sub(PyObject *self, PyObject *other)
+ {
++    if (!dictviews_operands_iterable(self, other)) {
++        Py_RETURN_NOTIMPLEMENTED;
++    }
+     PyObject *result = dictviews_to_set(self);
+     if (result == NULL) {
+         return NULL;
+@@ -6841,6 +6854,9 @@ _PyDictView_Intersect(PyObject* self, PyObject *other)
+     int rv;
+     objobjproc dict_contains;
+ 
++    if (!dictviews_operands_iterable(self, other)) {
++        Py_RETURN_NOTIMPLEMENTED;
++    }
+     /* Python interpreter swaps parameters when dict view
+        is on right side of & */
+     if (!PyDictViewSet_Check(self)) {
+@@ -6919,6 +6935,9 @@ _PyDictView_Intersect(PyObject* self, PyObject *other)
+ static PyObject*
+ dictviews_or(PyObject* self, PyObject *other)
+ {
++    if (!dictviews_operands_iterable(self, other)) {
++        Py_RETURN_NOTIMPLEMENTED;
++    }
+     PyObject *result = dictviews_to_set(self);
+     if (result == NULL) {
+         return NULL;
+@@ -7036,6 +7055,9 @@ dictitems_xor(PyObject *self, PyObject *other)
+ static PyObject*
+ dictviews_xor(PyObject* self, PyObject *other)
+ {
++    if (!dictviews_operands_iterable(self, other)) {
++        Py_RETURN_NOTIMPLEMENTED;
++    }
+     if (PyDictItems_Check(self) && PyDictItems_Check(other)) {
+         return dictitems_xor(self, other);
+     }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-82719.DvNotI.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-82719.DvNotI.rst
+new file mode 100644
+index 00000000000..c11a4c4e5f4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-82719.DvNotI.rst
+@@ -0,0 +1 @@
++Set operations on dict views (``|``, ``&``, ``-``, ``^``) now return :data:`NotImplemented` for non-iterable operands, so the reflected method of the other operand is tried.

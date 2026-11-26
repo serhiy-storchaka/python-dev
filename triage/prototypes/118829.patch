@@ -1,0 +1,68 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..0a4bdbf78f6 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -1266,18 +1266,19 @@ def _dataclass_setstate(self, state):
+ 
+ 
+ def _get_slots(cls):
++    # `__dictoffset__` and `__weakrefoffset__` can tell us whether
++    # the base type has dict/weakref slots, in a way that works correctly
++    # for both Python classes and C extension types, whether or not
++    # they define `__slots__`.  Extension types don't use `__slots__`
++    # for slot creation, and `__slots__` can be changed after the class
++    # was created.
++    if getattr(cls, '__weakrefoffset__', -1) != 0:
++        yield '__weakref__'
++    if getattr(cls, '__dictoffset__', -1) != 0:
++        yield '__dict__'
+     match cls.__dict__.get('__slots__'):
+-        # `__dictoffset__` and `__weakrefoffset__` can tell us whether
+-        # the base type has dict/weakref slots, in a way that works correctly
+-        # for both Python classes and C extension types. Extension types
+-        # don't use `__slots__` for slot creation
+         case None:
+-            slots = []
+-            if getattr(cls, '__weakrefoffset__', -1) != 0:
+-                slots.append('__weakref__')
+-            if getattr(cls, '__dictoffset__', -1) != 0:
+-                slots.append('__dict__')
+-            yield from slots
++            pass
+         case str(slot):
+             yield slot
+         # Slots may be any iterable, but we cannot handle an iterator
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..36304fb8ae0 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -3960,6 +3960,22 @@ class A(Base):
+         a_ref = weakref.ref(a)
+         self.assertIs(a.__weakref__, a_ref)
+ 
++    def test_weakref_slot_base_with_stale_slots(self):
++        # gh-118829: __slots__ in the class dict does not always describe
++        # the real layout; __weakrefoffset__ and __dictoffset__ do.
++        class Base:
++            pass
++        Base.__slots__ = ('y',)
++
++        @dataclass(slots=True, weakref_slot=True)
++        class A(Base):
++            x: int
++
++        self.assertNotIn("__weakref__", A.__slots__)
++        a = A(1)
++        a_ref = weakref.ref(a)
++        self.assertIs(a.__weakref__, a_ref)
++
+     def test_weakref_slot_normal_base_weakref_slot(self):
+         class Base:
+             __slots__ = ('__weakref__',)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118829.Kq3dZp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118829.Kq3dZp.rst
+new file mode 100644
+index 00000000000..8d3d6ddc889
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118829.Kq3dZp.rst
+@@ -0,0 +1 @@
++:func:`dataclasses.dataclass` with ``slots=True`` now always uses ``__weakrefoffset__`` and ``__dictoffset__`` to detect inherited ``__weakref__`` and ``__dict__`` slots, even for base classes that define ``__slots__``.

@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..32034cdaf8d 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -2590,6 +2590,15 @@ def test_sha256_algorithm(self):
+         self.assertEqual(H("foo"), "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae")
+         self.assertEqual(KD("foo", "bar"), "a765a8beaa9d561d4c5cbed29d8f4e30870297fdfa9cb7d6e9848a95fec9f937")
+ 
++    @skip_libssl_fips_mode
++    def test_algorithm_case_insensitive(self):
++        for name in ('md5', 'Md5', 'sha', 'sha-256', 'Sha-256'):
++            with self.subTest(name=name):
++                H, KD = self.handler.get_algorithm_impls(name)
++                H2, KD2 = self.handler.get_algorithm_impls(name.upper())
++                self.assertEqual(H("foo"), H2("foo"))
++                self.assertEqual(KD("foo", "bar"), KD2("foo", "bar"))
++
+     def test_invalid_algorithm(self):
+         with self.assertRaises(ValueError) as exc:
+             self.handler.get_algorithm_impls('invalid')
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..6597374d79c 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -1280,11 +1280,13 @@ def get_authorization(self, req, chal):
+     def get_algorithm_impls(self, algorithm):
+         # algorithm names taken from RFC 7616 Section 6.1
+         # lambdas assume digest modules are imported at the top level
+-        if algorithm == 'MD5':
++        # algorithm names are case-insensitive
++        name = algorithm.upper()
++        if name == 'MD5':
+             H = lambda x: hashlib.md5(x.encode("ascii")).hexdigest()
+-        elif algorithm == 'SHA':  # non-standard, retained for compatibility.
++        elif name == 'SHA':  # non-standard, retained for compatibility.
+             H = lambda x: hashlib.sha1(x.encode("ascii")).hexdigest()
+-        elif algorithm == 'SHA-256':
++        elif name == 'SHA-256':
+             H = lambda x: hashlib.sha256(x.encode("ascii")).hexdigest()
+         # XXX MD5-sess
+         else:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86999.dGcI5a.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86999.dGcI5a.rst
+new file mode 100644
+index 00000000000..7dd2f06bb2d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-86999.dGcI5a.rst
+@@ -0,0 +1 @@
++Digest authentication algorithm names in :mod:`urllib.request` are now case-insensitive.

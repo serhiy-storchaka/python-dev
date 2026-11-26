@@ -1,0 +1,37 @@
+diff --git a/Lib/logging/__init__.py b/Lib/logging/__init__.py
+index 1070166fd5f..60d9a53f53a 100644
+--- a/Lib/logging/__init__.py
++++ b/Lib/logging/__init__.py
+@@ -2361,7 +2361,9 @@ def captureWarnings(capture):
+     """
+     global _warnings_showwarning
+     if capture:
+-        if _warnings_showwarning is None:
++        # warnings.showwarning can be restored behind our back, for example
++        # by warnings.catch_warnings().
++        if warnings.showwarning is not _showwarning:
+             _warnings_showwarning = warnings.showwarning
+             warnings.showwarning = _showwarning
+     else:
+diff --git a/Lib/test/test_logging.py b/Lib/test/test_logging.py
+index 4c61019fc4f..32f67ec8297 100644
+--- a/Lib/test/test_logging.py
++++ b/Lib/test/test_logging.py
+@@ -2435,6 +2435,17 @@ def test_warnings(self):
+             self.assertEqual(s,
+                 "dummy.py:42: UserWarning: Explicit\n  Dummy line\n")
+ 
++    def test_warnings_restored_externally(self):
++        # gh-139355: captureWarnings(True) works again after
++        # warnings.showwarning was restored by catch_warnings().
++        self.addCleanup(logging.captureWarnings, False)
++        with warnings.catch_warnings():
++            with warnings.catch_warnings():
++                logging.captureWarnings(True)
++            self.assertIsNot(warnings.showwarning, logging._showwarning)
++            logging.captureWarnings(True)
++            self.assertIs(warnings.showwarning, logging._showwarning)
++
+     def test_warnings_no_handlers(self):
+         with warnings.catch_warnings():
+             logging.captureWarnings(True)

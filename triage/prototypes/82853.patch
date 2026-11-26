@@ -1,0 +1,71 @@
+diff --git a/Lib/mimetypes.py b/Lib/mimetypes.py
+index 561b99a92c8..ef7d8875719 100644
+--- a/Lib/mimetypes.py
++++ b/Lib/mimetypes.py
+@@ -429,17 +429,22 @@ def init(files=None):
+         # Quick return if not supported
+         db.read_windows_registry()
+ 
+-        if files is None:
+-            files = knownfiles
+-        else:
+-            files = knownfiles + list(files)
++        default_files = knownfiles
+     else:
++        default_files = ()
+         db = _db
+ 
+     # Lazy import to improve module import time
+     import os
+ 
+-    for file in files:
++    for file in default_files:
++        if os.path.isfile(file):
++            try:
++                db.read(file)
++            except OSError:
++                # Ignore unreadable system files.
++                pass
++    for file in files or ():
+         if os.path.isfile(file):
+             db.read(file)
+     encodings_map = db.encodings_map
+diff --git a/Lib/test/test_mimetypes.py b/Lib/test/test_mimetypes.py
+index 8e39552dba8..8fa6e7fea36 100644
+--- a/Lib/test/test_mimetypes.py
++++ b/Lib/test/test_mimetypes.py
+@@ -271,6 +271,27 @@ def test_init_knownfiles(self):
+         mimetypes.init()
+         self.assertEqual(guess_file_type("file.test2")[0], "testing/test2")
+ 
++    def test_init_unreadable_knownfiles(self):
++        guess_file_type = mimetypes.guess_file_type
++        filename = support.findfile("mime.types2")
++        unreadable = os_helper.TESTFN
++        os_helper.create_empty_file(unreadable)
++        self.addCleanup(os_helper.unlink, unreadable)
++        mimetypes.knownfiles = [unreadable, filename]
++        self.addCleanup(mimetypes.knownfiles.clear)
++
++        orig_read = mimetypes.MimeTypes.read
++        def read(self, file, strict=True):
++            if file == unreadable:
++                raise PermissionError(13, 'Permission denied', file)
++            return orig_read(self, file, strict)
++
++        with unittest.mock.patch.object(mimetypes.MimeTypes, 'read', read):
++            mimetypes.init()
++            self.assertEqual(guess_file_type("file.test2")[0], "testing/test2")
++            # Errors for explicitly passed files are not ignored.
++            self.assertRaises(PermissionError, mimetypes.init, [unreadable])
++
+     @unittest.skipIf(sys.platform == "win32", "non-Windows only")
+     def test_default_knownfiles(self):
+         self.assertIn("/etc/mime.types", knownfiles)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82853.Kq7mZt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82853.Kq7mZt.rst
+new file mode 100644
+index 00000000000..690cf68bf3d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82853.Kq7mZt.rst
+@@ -0,0 +1 @@
++:func:`mimetypes.init` no longer fails if one of the default :data:`mimetypes.knownfiles` cannot be read.

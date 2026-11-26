@@ -1,0 +1,51 @@
+diff --git a/Lib/test/test_bytes.py b/Lib/test/test_bytes.py
+index 8a3b60dca42..5284a44b8ac 100644
+--- a/Lib/test/test_bytes.py
++++ b/Lib/test/test_bytes.py
+@@ -2077,6 +2077,14 @@ def test_iconcat(self):
+         self.assertIs(b, b1)
+         b += b"xyz"
+         self.assertEqual(b, b"abcdefxyz")
++        b = bytearray(b"ab")
++        b1 = b
++        b += b
++        self.assertEqual(b, b"abab")
++        self.assertIs(b, b1)
++        b = bytearray()
++        b += b
++        self.assertEqual(b, b"")
+         try:
+             b += ""
+         except TypeError:
+diff --git a/Objects/bytearrayobject.c b/Objects/bytearrayobject.c
+index b9d547575bd..46b3fc6736a 100644
+--- a/Objects/bytearrayobject.c
++++ b/Objects/bytearrayobject.c
+@@ -435,6 +435,20 @@ bytearray_iconcat_impl(PyByteArrayObject *self, PyObject *other)
+ {
+     _Py_CRITICAL_SECTION_ASSERT_OBJECT_LOCKED(self);
+ 
++    if (other == (PyObject *)self) {
++        /* Avoid exporting a buffer of self while resizing it. */
++        Py_ssize_t size = Py_SIZE(self);
++        if (size > PyByteArray_SIZE_MAX - size) {
++            return PyErr_NoMemory();
++        }
++        if (bytearray_resize_lock_held((PyObject *)self, 2 * size) < 0) {
++            return NULL;
++        }
++        memcpy(PyByteArray_AS_STRING(self) + size,
++               PyByteArray_AS_STRING(self), size);
++        return Py_NewRef(self);
++    }
++
+     Py_buffer vo;
+     if (PyObject_GetBuffer(other, &vo, PyBUF_SIMPLE) != 0) {
+         PyErr_Format(PyExc_TypeError, "can't concat %.100s to %.100s",
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-85269.Xq3bAr.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-85269.Xq3bAr.rst
+new file mode 100644
+index 00000000000..524ad904af4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-85269.Xq3bAr.rst
+@@ -0,0 +1 @@
++In-place concatenation of a :class:`bytearray` with itself (``b += b``) no longer raises :exc:`BufferError`.

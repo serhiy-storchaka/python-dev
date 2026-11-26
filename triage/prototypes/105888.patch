@@ -1,0 +1,91 @@
+diff --git a/Lib/test/test_descr.py b/Lib/test/test_descr.py
+index 2f5953ba096..66aac213964 100644
+--- a/Lib/test/test_descr.py
++++ b/Lib/test/test_descr.py
+@@ -1947,7 +1947,6 @@ class D(C):
+         self.assertEqual(b.foo, 3)
+         self.assertEqual(b.__class__, D)
+ 
+-    @unittest.expectedFailure
+     def test_bad_new(self):
+         self.assertRaises(TypeError, object.__new__)
+         self.assertRaises(TypeError, object.__new__, '')
+@@ -1994,7 +1993,6 @@ def __init__(self, foo):
+         object.__init__(A(3))
+         self.assertRaises(TypeError, object.__init__, A(3), 5)
+ 
+-    @unittest.expectedFailure
+     def test_restored_object_new(self):
+         class A(object):
+             def __new__(cls, *args, **kwargs):
+@@ -2018,6 +2016,30 @@ def __init__(self, foo):
+         self.assertEqual(b.foo, 3)
+         self.assertEqual(b.__class__, B)
+ 
++    def test_reassigned_object_new(self):
++        # gh-105888: Setting __new__ back to object.__new__.
++        class A:
++            def __init__(self, foo):
++                self.foo = foo
++        A.__new__ = object.__new__
++        self.assertEqual(A(1).foo, 1)
++        A.__new__ = 123
++        self.assertRaises(TypeError, A, 2)
++        A.__new__ = object.__new__
++        self.assertEqual(A(3).foo, 3)
++
++        # Unsafe __new__ is not used directly.
++        class B(int):
++            pass
++        B.__new__ = object.__new__
++        with self.assertRaisesRegex(TypeError, 'is not safe'):
++            B(5)
++        class C:
++            pass
++        C.__new__ = int.__new__
++        with self.assertRaisesRegex(TypeError, 'is not a subtype of int'):
++            C(5)
++
+     def test_altmro(self):
+         # Testing mro() and overriding it...
+         class A(object):
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..4c2d8c483b8 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -12210,12 +12210,21 @@ update_one_slot(PyTypeObject *type, pytype_slotdef *p, pytype_slotdef **next_p,
+                PyType_GenericNew), after performing various
+                sanity checks and constructing a new argument
+                list.  Cut all that nonsense short -- this speeds
+-               up instance creation tremendously. */
+-            specific = (void *)type->tp_new;
+-            /* XXX I'm not 100% sure that there isn't a hole
+-               in this reasoning that requires additional
+-               sanity checks.  I'll buy the first person to
+-               point out a bug in this reasoning a beer. */
++               up instance creation tremendously.
++               Use the slot only if tp_new_wrapper() would call
++               the same function. */
++            PyTypeObject *wrapped = (PyTypeObject *)PyCFunction_GET_SELF(descr);
++            PyTypeObject *staticbase = type;
++            while (staticbase && staticbase->tp_new == slot_tp_new) {
++                staticbase = staticbase->tp_base;
++            }
++            if (staticbase && staticbase->tp_new == wrapped->tp_new) {
++                specific = (void *)wrapped->tp_new;
++            }
++            else {
++                use_generic = 1;
++                generic = p->function;
++            }
+         }
+         else if (descr == Py_None &&
+                  ptr == (void**)&type->tp_hash) {
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-105888.Xq3vNe.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-105888.Xq3vNe.rst
+new file mode 100644
+index 00000000000..58832eeded0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-105888.Xq3vNe.rst
+@@ -0,0 +1,2 @@
++Fix setting the :meth:`~object.__new__` attribute of a class back to
++:meth:`object.__new__` after it was set to another value.

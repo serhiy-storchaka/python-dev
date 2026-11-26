@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_tokenize.py b/Lib/test/test_tokenize.py
+index 6d9f7f21f42..ed914109ca0 100644
+--- a/Lib/test/test_tokenize.py
++++ b/Lib/test/test_tokenize.py
+@@ -2183,6 +2183,14 @@ def test_backslash_continuation(self):
+         self.check_roundtrip("# Comment \\\n"
+                              "x = 0")
+ 
++    def test_form_feed_and_tab(self):
++        # Form feed and tab must be preserved, a form feed resets
++        # the indentation.
++        self.check_roundtrip("#\n\fpass#\n")
++        self.check_roundtrip("\fpass\n")
++        self.check_roundtrip("if x:\n    \fpass\n")
++        self.check_roundtrip("x =\t1\t# comment\n")
++
+     def test_string_concatenation(self):
+         # Two string literals on the same line
+         self.check_roundtrip("'' ''")
+diff --git a/Lib/tokenize.py b/Lib/tokenize.py
+index 3cde65d0a70..9d30ba2d695 100644
+--- a/Lib/tokenize.py
++++ b/Lib/tokenize.py
+@@ -174,7 +174,7 @@ def __init__(self):
+         self.prev_line = ""
+         self.encoding = None
+ 
+-    def add_whitespace(self, start):
++    def add_whitespace(self, start, line=None):
+         row, col = start
+         if row < self.prev_row or row == self.prev_row and col < self.prev_col:
+             raise ValueError("start ({},{}) precedes previous end ({},{})"
+@@ -182,7 +182,12 @@ def add_whitespace(self, start):
+         self.add_backslash_continuation(start)
+         col_offset = col - self.prev_col
+         if col_offset:
+-            self.tokens.append(" " * col_offset)
++            # Preserve the original whitespace (e.g. form feeds and tabs)
++            # if it is available.
++            ws = line[self.prev_col:col] if line else ''
++            if len(ws) != col_offset or not ws.isspace() or '\n' in ws:
++                ws = " " * col_offset
++            self.tokens.append(ws)
+ 
+     def add_backslash_continuation(self, start):
+         """Add backslash continuation characters if the row has increased
+@@ -261,7 +266,7 @@ def untokenize(self, iterable):
+                     extra_chars = last_line.count("{{") + last_line.count("}}")
+                     end = (end_line, end_col + extra_chars)
+ 
+-            self.add_whitespace(start)
++            self.add_whitespace(start, line)
+             self.tokens.append(token)
+             self.prev_row, self.prev_col = end
+             if tok_type in (NEWLINE, NL):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83134.FfTok5.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83134.FfTok5.rst
+new file mode 100644
+index 00000000000..d4061b4f978
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-83134.FfTok5.rst
+@@ -0,0 +1 @@
++Fix :func:`tokenize.untokenize` replacing form feeds and tabs between tokens with spaces, which could change the indentation of the following line.

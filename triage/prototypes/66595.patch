@@ -1,0 +1,82 @@
+diff --git a/Lib/argparse.py b/Lib/argparse.py
+index 2eececc54ae..5acba6d8327 100644
+--- a/Lib/argparse.py
++++ b/Lib/argparse.py
+@@ -1872,17 +1872,36 @@ def _handle_conflict_error(self, action, conflicting_actions):
+ 
+     def _handle_conflict_resolve(self, action, conflicting_actions):
+ 
+-        # remove all conflicting options
++        # collect the conflicting option strings of each action
++        removed = {}
+         for option_string, action in conflicting_actions:
+-
+-            # remove the conflicting option
+-            action.option_strings.remove(option_string)
++            removed.setdefault(action, []).append(option_string)
+             self._option_string_actions.pop(option_string, None)
+ 
++        for action, option_strings in removed.items():
++            container = action.container
++            option_strings = [option_string
++                              for option_string in action.option_strings
++                              if option_string not in option_strings]
+             # if the option now has no option string, remove it from the
+             # container holding it
+-            if not action.option_strings:
+-                action.container._remove_action(action)
++            if not option_strings:
++                container._remove_action(action)
++                continue
++
++            # otherwise replace it with a copy, since the action can be
++            # shared with a parent parser and must not be modified
++            new_action = copy.copy(action)
++            new_action.option_strings = option_strings
++            groups = [container, *self._mutually_exclusive_groups]
++            for actions in [self._actions,
++                            *[group._group_actions for group in groups
++                              if hasattr(group, '_group_actions')]]:
++                for i, a in enumerate(actions):
++                    if a is action:
++                        actions[i] = new_action
++            for option_string in option_strings:
++                self._option_string_actions[option_string] = new_action
+ 
+     def _check_help(self, action):
+         if action.help and hasattr(self, "_get_validation_formatter"):
+diff --git a/Lib/test/test_argparse.py b/Lib/test/test_argparse.py
+index bb6e5117a36..cd38870e440 100644
+--- a/Lib/test/test_argparse.py
++++ b/Lib/test/test_argparse.py
+@@ -6164,6 +6164,23 @@ def test_resolve_error(self):
+               --spam NEW_SPAM
+             '''))
+ 
++    def test_resolve_does_not_modify_parents(self):
++        parent1 = argparse.ArgumentParser(add_help=False)
++        parent1.add_argument('-c', '--config')
++        parent2 = argparse.ArgumentParser()
++        parent2.add_argument('--config')
++        parser = argparse.ArgumentParser(parents=[parent1, parent2],
++                                         conflict_handler='resolve')
++        self.assertEqual(parent1._actions[0].option_strings,
++                         ['-c', '--config'])
++        self.assertEqual(parent2._actions[0].option_strings,
++                         ['-h', '--help'])
++        self.assertEqual(parent1.parse_args(['--config', 'x']),
++                         NS(config='x'))
++        self.assertEqual(parser.parse_args(['-c', 'x']), NS(config='x'))
++        self.assertEqual(parser.parse_args(['--config', 'y']),
++                         NS(config='y'))
++
+     def test_subparser_conflict(self):
+         parser = argparse.ArgumentParser()
+         sp = parser.add_subparsers()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-66595.rSlvPa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-66595.rSlvPa.rst
+new file mode 100644
+index 00000000000..e866bcff462
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-66595.rSlvPa.rst
+@@ -0,0 +1 @@
++Fix the ``resolve`` conflict handler of :mod:`argparse` modifying the actions of parent parsers.

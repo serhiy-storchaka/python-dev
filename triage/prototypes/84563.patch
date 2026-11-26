@@ -1,0 +1,66 @@
+diff --git a/Lib/test/test_weakref.py b/Lib/test/test_weakref.py
+index 5b4ace36c46..6be79bfea48 100644
+--- a/Lib/test/test_weakref.py
++++ b/Lib/test/test_weakref.py
+@@ -161,6 +161,17 @@ def __name__(self):
+         )
+         self.assertRegex(repr(ref2), regex)
+ 
++    @support.cpython_only
++    def test_ref_subclass_repr(self):
++        class MyRef(weakref.ref):
++            pass
++        obj = C()
++        ref = MyRef(obj)
++        self.assertRegex(repr(ref), r"<MyRef at 0x[0-9a-fA-F]+; to '.*C' at ")
++        obj = None
++        gc_collect()
++        self.assertRegex(repr(ref), r'<MyRef at 0x[0-9a-fA-F]+; dead>')
++
+     def test_repr_failure_gh99184(self):
+         class MyConfig(dict):
+             def __getattr__(self, x):
+diff --git a/Objects/weakrefobject.c b/Objects/weakrefobject.c
+index 0156d0165b3..495f424beaf 100644
+--- a/Objects/weakrefobject.c
++++ b/Objects/weakrefobject.c
+@@ -218,9 +218,12 @@ weakref_hash_impl(PyWeakReference *self)
+ static PyObject *
+ weakref_repr(PyObject *self)
+ {
++    /* Use the actual type name for subclasses of weakref.ref. */
++    const char *tname = PyWeakref_CheckRefExact(self)
++                        ? "weakref" : Py_TYPE(self)->tp_name;
+     PyObject* obj = _PyWeakref_GET_REF(self);
+     if (obj == NULL) {
+-        return PyUnicode_FromFormat("<weakref at %p; dead>", self);
++        return PyUnicode_FromFormat("<%s at %p; dead>", tname, self);
+     }
+ 
+     PyObject *name = _PyObject_LookupSpecial(obj, &_Py_ID(__name__));
+@@ -231,13 +234,13 @@ weakref_repr(PyObject *self)
+     PyObject *repr;
+     if (name == NULL || !PyUnicode_Check(name)) {
+         repr = PyUnicode_FromFormat(
+-            "<weakref at %p; to '%T' at %p>",
+-            self, obj, obj);
++            "<%s at %p; to '%T' at %p>",
++            tname, self, obj, obj);
+     }
+     else {
+         repr = PyUnicode_FromFormat(
+-            "<weakref at %p; to '%T' at %p (%U)>",
+-            self, obj, obj, name);
++            "<%s at %p; to '%T' at %p (%U)>",
++            tname, self, obj, obj, name);
+     }
+     Py_DECREF(obj);
+     Py_XDECREF(name);
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84563.wKr3pR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84563.wKr3pR.rst
+new file mode 100644
+index 00000000000..8c4724136e7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84563.wKr3pR.rst
+@@ -0,0 +1,2 @@
++The :func:`repr` of instances of subclasses of :class:`weakref.ref` now
++contains the name of the subclass instead of ``weakref``.

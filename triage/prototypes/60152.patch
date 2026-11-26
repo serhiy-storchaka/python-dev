@@ -1,0 +1,29 @@
+diff --git a/Modules/_cursesmodule.c b/Modules/_cursesmodule.c
+index 94cad7f02e3..79dcdd67bc9 100644
+--- a/Modules/_cursesmodule.c
++++ b/Modules/_cursesmodule.c
+@@ -4637,7 +4637,11 @@ _curses_window_putwin_impl(PyCursesWindowObject *self, PyObject *file)
+     res = curses_window_check_err(self, putwin(self->win, fp), "putwin", NULL);
+     if (res == NULL)
+         goto exit;
+-    fseek(fp, 0, 0);
++    if (fseek(fp, 0, 0) != 0) {
++        Py_CLEAR(res);
++        PyErr_SetFromErrno(PyExc_OSError);
++        goto exit;
++    }
+     while (1) {
+         char buf[BUFSIZ];
+         Py_ssize_t n = fread(buf, 1, BUFSIZ, fp);
+@@ -6255,7 +6259,10 @@ _curses_getwin(PyObject *module, PyObject *file)
+     }
+     Py_DECREF(data);
+ 
+-    fseek(fp, 0, 0);
++    if (fseek(fp, 0, 0) != 0) {
++        PyErr_SetFromErrno(PyExc_OSError);
++        goto error;
++    }
+     win = getwin(fp);
+     if (win == NULL) {
+         curses_set_null_error(module, "getwin", NULL);

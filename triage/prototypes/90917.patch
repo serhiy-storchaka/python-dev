@@ -1,0 +1,50 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..24f93f4e77d 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -2492,7 +2492,8 @@ def _signature_from_callable(obj, *,
+         # Unwrap until we find an explicit signature or a MethodType (which will be
+         # handled explicitly below).
+         obj = unwrap(obj, stop=(lambda f: hasattr(f, "__signature__")
+-                                or isinstance(f, types.MethodType)))
++                                or isinstance(f, types.MethodType)
++                                or isinstance(f, functools.partial)))
+         if isinstance(obj, types.MethodType):
+             # If the unwrapped object is a *method*, we might want to
+             # skip its first parameter (self).
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..c99c3759b42 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -4031,6 +4031,24 @@ def foo(a=0, b=1, /, c=2, d=3):
+                            ('c', ..., ..., "positional_only")),
+                           ...))
+ 
++    def test_signature_on_wrapped_partial(self):
++        # gh-90917: update_wrapper() must not hide the partial signature
++        def foo(a: int, b: str, c: float):
++            pass
++        p = functools.update_wrapper(functools.partial(foo, 3), foo)
++        self.assertEqual(self.signature(p),
++                         ((('b', ..., str, "positional_or_keyword"),
++                           ('c', ..., float, "positional_or_keyword")),
++                          ...))
++        self.assertEqual(str(inspect.signature(p, follow_wrapped=False)),
++                         '(b: str, c: float)')
++
++        @functools.wraps(p)
++        def wrapper(*args, **kwargs):
++            return p(*args, **kwargs)
++        self.assertEqual(str(inspect.signature(wrapper)),
++                         '(b: str, c: float)')
++
+     def test_signature_on_partialmethod(self):
+         from functools import partialmethod
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90917.pW1sGn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90917.pW1sGn.rst
+new file mode 100644
+index 00000000000..9d3e62a4983
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-90917.pW1sGn.rst
+@@ -0,0 +1 @@
++Fix :func:`inspect.signature` for :class:`functools.partial` objects updated with :func:`functools.update_wrapper`: it now returns the signature of the partial object instead of the wrapped function.

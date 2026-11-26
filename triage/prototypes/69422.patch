@@ -1,0 +1,75 @@
+diff --git a/Lib/email/message.py b/Lib/email/message.py
+index 093b9012f31..ee42f5dfea7 100644
+--- a/Lib/email/message.py
++++ b/Lib/email/message.py
+@@ -1186,6 +1186,8 @@ def _add_multipart(self, _subtype, *args, _disp=None, **kw):
+             getattr(self, 'make_' + _subtype)()
+         part = type(self)(policy=self.policy)
+         part.set_content(*args, **kw)
++        # MIME-Version is only needed at the top level (RFC 2045, section 4).
++        del part['MIME-Version']
+         if _disp and 'content-disposition' not in part:
+             part['Content-Disposition'] = _disp
+         self.attach(part)
+@@ -1215,3 +1217,8 @@ def set_content(self, *args, **kw):
+         super().set_content(*args, **kw)
+         if 'MIME-Version' not in self:
+             self['MIME-Version'] = '1.0'
++
++    def _make_multipart(self, *args, **kw):
++        super()._make_multipart(*args, **kw)
++        if 'MIME-Version' not in self:
++            self['MIME-Version'] = '1.0'
+diff --git a/Lib/test/test_email/test_message.py b/Lib/test/test_email/test_message.py
+index 974b0ceaafb..e4588a2c7b0 100644
+--- a/Lib/test/test_email/test_message.py
++++ b/Lib/test/test_email/test_message.py
+@@ -610,6 +610,11 @@ def _check_make_multipart(self, m, msg_headers, payload):
+             if not name.lower().startswith('content-'):
+                 self.assertEqual(m[name], value)
+                 count += 1
++        if (isinstance(m, EmailMessage) and
++                not any(name.lower() == 'mime-version'
++                        for name, value in msg_headers)):
++            self.assertEqual(m['MIME-Version'], '1.0')
++            count += 1
+         self.assertEqual(len(m), count+1) # +1 for new Content-Type
+         part = next(m.iter_parts())
+         count = 0
+@@ -631,9 +636,10 @@ def subtype_as_make(self, method, subtype, outcome):
+         self.assertEqual(m.get_content_subtype(), method)
+         if subtype == 'no_content':
+             self.assertEqual(len(m.get_payload()), 0)
+-            self.assertEqual(m.items(),
+-                             msg_headers + [('Content-Type',
+-                                             'multipart/'+method)])
++            expected = msg_headers + [('Content-Type', 'multipart/'+method)]
++            if isinstance(m, EmailMessage):
++                expected.append(('MIME-Version', '1.0'))
++            self.assertEqual(m.items(), expected)
+         else:
+             self.assertEqual(len(m.get_payload()), 1)
+             self._check_make_multipart(m, msg_headers, payload)
+@@ -792,6 +798,22 @@ class _MIME_Version_adding_CM:
+         def set_content(self, msg, *args, **kw):
+             msg['MIME-Version'] = '1.0'
+ 
++    def test_MIME_Version_only_at_top_level(self):
++        # gh-69422
++        m = self.message()
++        m.set_content('text')
++        m.add_alternative('<p>text</p>', subtype='html')
++        m.add_attachment(b'data', 'application', 'octet-stream')
++        self.assertEqual(m.get_all('MIME-Version'), ['1.0'])
++        for part in m.walk():
++            if part is not m:
++                self.assertNotIn('MIME-Version', part)
++
++        m = self.message()
++        m.add_attachment(b'data', 'application', 'octet-stream')
++        self.assertEqual(m['MIME-Version'], '1.0')
++        self.assertNotIn('MIME-Version', m.get_payload(0))
++
+     def test_set_content_does_not_duplicate_MIME_Version(self):
+         m = self._str_msg('')
+         cm = self._MIME_Version_adding_CM()

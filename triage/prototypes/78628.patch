@@ -1,0 +1,46 @@
+diff --git a/Lib/test/test_ttk_textonly.py b/Lib/test/test_ttk_textonly.py
+index 7fecbb63054..90828788a79 100644
+--- a/Lib/test/test_ttk_textonly.py
++++ b/Lib/test/test_ttk_textonly.py
+@@ -442,8 +442,11 @@ def func(res, opt=None, val=None):
+ 
+     def test_convert_stringval(self):
+         tests = (
+-            (0, 0), ('09', 9), ('a', 'a'), ('áÚ', 'áÚ'), ([], '[]'),
+-            (None, 'None')
++            (0, 0), ('9', 9), ('-12', -12), ('a', 'a'), ('áÚ', 'áÚ'),
++            ([], '[]'), (None, 'None'),
++            # gh-78628: non-canonical integer strings are left unchanged.
++            ('09', '09'), ('007', '007'), (' 12', ' 12'), ('+5', '+5'),
++            ('123_456', '123_456'), ('-0', '-0'),
+         )
+         for orig, expected in tests:
+             self.assertEqual(ttk._convert_stringval(orig), expected)
+diff --git a/Lib/tkinter/ttk.py b/Lib/tkinter/ttk.py
+index 73d2b63ad44..59305baeb51 100644
+--- a/Lib/tkinter/ttk.py
++++ b/Lib/tkinter/ttk.py
+@@ -295,10 +295,13 @@ def _convert_stringval(value):
+     """Converts a value to, hopefully, a more appropriate Python object."""
+     value = str(value)
+     try:
+-        value = int(value)
++        intvalue = int(value)
+     except (ValueError, TypeError):
+-        pass
+-
++        return value
++    # Only convert strings in the canonical integer form, so that e.g.
++    # '007', ' 12' or '123_456' are returned unchanged.
++    if str(intvalue) == value:
++        return intvalue
+     return value
+ 
+ def _to_number(x):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78628.Vb4nQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78628.Vb4nQe.rst
+new file mode 100644
+index 00000000000..77c85d1a95b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78628.Vb4nQe.rst
+@@ -0,0 +1 @@
++:mod:`tkinter.ttk` no longer converts strings like ``"007"`` or ``"123_456"`` to integers in widget item and option values; only strings in canonical integer form are converted.

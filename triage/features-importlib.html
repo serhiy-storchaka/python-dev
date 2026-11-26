@@ -1,0 +1,603 @@
+<title>CPython Issue Triage: Open feature requests — importlib</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — importlib</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="importlib">importlib (25)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (21)</option><option value="meta">meta (2)</option><option value="performance">performance (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">25</span></h2><details class="t" id="gh-141081" data-s="#141081 add a .gitignore file to each __pycache__ folder type-feature stdlib topic-importlib  importlib feature rfe-open (implemented then reverted before 3.15.0a3; open design question about directories managed by installers (site-packages, venvs) and an opt-out; needs a new pr after that is settled)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141081</span><span class="yr">2025</span><span class="ti">Add a .gitignore file to each __pycache__ folder</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (implemented then reverted before 3.15.0a3; open design question about directories managed by installers (site-packages, venvs) and an opt-out; needs …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141081">Open issue #141081</a> · opened 2025-11-05 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (implemented then reverted before 3.15.0a3; open design question about directories managed by installers (site-packages, venvs) and an opt-out; needs a new PR after that is settled)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:SourceLoader._cache_bytecode / _write_atomic
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: importing a module creates <code>__pycache__/&lt;mod&gt;.cpython-316.pyc</code> only, no <code>.gitignore</code>
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141162">#141162</a> merged (<a class="h" href="https://github.com/python/cpython/commit/15c9d9027ef">15c9d9027e</a>) then reverted by <a class="h" href="https://github.com/python/cpython/issues/142758">#142758</a> (<a class="h" href="https://github.com/python/cpython/commit/b3b644b6b83">b3b644b6b8</a>) after test_venv/ensurepip buildbot failures; <a class="h" href="https://github.com/python/cpython/issues/142745">#142745</a> closed (don't create it in site-packages — unmerged alternative)
+</li>
+<li><span class="k">Prototype</span> none (feature, design still open)
+</li>
+<li><span class="k">Labels</span> +3.16 (no longer targeting 3.15)
+</li>
+<li><span class="k">Suggested action</span> The feature was reverted (<a class="h" href="https://github.com/python/cpython/issues/142758">gh-142758</a>), so neither 3.15 nor main creates the <code>.gitignore</code>. A re-landing needs an answer to how to skip installer-managed directories (the <a class="h" href="https://github.com/python/cpython/issues/142745">gh-142745</a> approach) and to the opt-out question; check that the 3.15 What's New no longer advertises it.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141162">PR #141162</a> merged: gh-141081: Add a `.gitignore` file to `__pycache__` folders</li><li><a href="https://github.com/python/cpython/pull/142745">PR #142745</a> closed: gh-141081: Don&#x27;t create .gitignore in site-packages</li><li><a href="https://github.com/python/cpython/pull/142758">PR #142758</a> merged: gh-141081: Revert &quot;Add a `.gitignore` file to `__pycache__` folders (#141162)&quot;</li></ul></div></details><details class="t" id="gh-134493" data-s="#134493 improve import error when extension module is an incompatible build type-feature interpreter-core topic-c-api topic-importlib  importlib feature rfe-open (still relevant; would need a directory scan for near-miss suffixes on failure, moderate change, worth a discourse thread)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134493</span><span class="yr">2025</span><span class="ti">Improve import error when extension module is an incompatible build</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant; would need a directory scan for near-miss suffixes on failure, moderate change, worth a Discourse thread)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134493">Open issue #134493</a> · opened 2025-05-22 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; would need a directory scan for near-miss suffixes on failure, moderate change, worth a Discourse thread)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:FileFinder / ModuleNotFoundError message
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> the finder only tries the exact EXTENSION_SUFFIXES; a module built for another version/ABI is silently skipped and the error is a plain "No module named ...".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, design needed)
+</li>
+<li><span class="k">Labels</span> +3.16 -topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. A cheap variant would be to add a note to ModuleNotFoundError when a file <code>&lt;name&gt;.*.so</code>/<code>.pyd</code> with a non-matching tag exists in the searched package directory; needs discussion about cost and false positives.
+</li></ul></div></details><details class="t" id="gh-134088" data-s="#134088 remove support for `__cached__` and `__package__` if missing corresponding `__spec__` attributes type-feature interpreter-core stdlib topic-importlib  importlib feature rfe-open (half done: `__cached__` is no longer set in 3.15 (af185727b2a, gh-142165, 3.15.0a3); the `__package__` fallback is still honoured on main and its removal was moved to 3.16 in doc/deprecations/pending-removal-in-3.16.rst (7a468a10126))" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134088</span><span class="yr">2025</span><span class="ti">Remove support for `__cached__` and `__package__` if missing corresponding `__spec__` attributes</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (half done: <code>__cached__</code> is no longer set in 3.15 (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>, 3.15.0a3); the <code>__package__</code> fallback is still honoured on main and its rem…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134088">Open issue #134088</a> · opened 2025-05-16 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (half done: <code>__cached__</code> is no longer set in 3.15 (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>, 3.15.0a3); the <code>__package__</code> fallback is still honoured on main and its removal was moved to 3.16 in Doc/deprecations/pending-removal-in-3.16.rst (<a class="h" href="https://github.com/python/cpython/commit/7a468a10126">7a468a1012</a>))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py:_calc___package__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>__package__</code> without <code>__spec__</code> still resolves relative imports without a DeprecationWarning; <code>json.__cached__</code> absent on main and 3.15
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (related: <a class="h" href="https://github.com/python/cpython/issues/142165">gh-142165</a> merged, removed <code>__cached__</code>)
+</li>
+<li><span class="k">Prototype</span> none (deprecation/removal work; the <code>__package__</code>-only path emits no DeprecationWarning when <code>__spec__</code> is None, see <a class="h" href="https://github.com/python/cpython/issues/122255">#122255</a>-style concerns about incomplete deprecation)
+</li>
+<li><span class="k">Labels</span> +3.16; retitle to cover only <code>__package__</code>
+</li>
+<li><span class="k">Suggested action</span> The <code>__cached__</code> part was done by <a class="h" href="https://github.com/python/cpython/issues/142165">gh-142165</a> in 3.15. The <code>__package__</code> part is now scheduled for 3.16, but <code>_calc___package__</code> uses <code>__package__</code> silently when <code>__spec__</code> is None, so the deprecation may need to be completed (warn in that case too) before removal.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-77458">#77458</a>, <a class="h" href="#gh-65961">#65961</a>, <a class="h" href="close-not-planned-importlib.html#gh-89703">#89703</a> (__package__/__loader__ removal)
+</li></ul></div></details><details class="t" id="gh-129307" data-s="#129307 improve importlib backports-upstream integration stdlib topic-importlib infra  importlib meta rfe-open (process discussion between the importlib maintainers; no decision recorded since 2025-02; needs the maintainers to pick an upstream model)" data-a="importlib" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129307</span><span class="yr">2025</span><span class="ti">Improve importlib backports-upstream integration</span><span class="bd"></span><span class="vd"><span class="ty">meta · importlib</span> RFE-OPEN (process discussion between the importlib maintainers; no decision recorded since 2025-02; needs the maintainers to pick an upstream model)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129307">Open issue #129307</a> · opened 2025-01-26 · <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span> <span class="lbl">infra</span></p><div class="lab">Verdict</div><p>RFE-OPEN (process discussion between the importlib maintainers; no decision recorded since 2025-02; needs the maintainers to pick an upstream model)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/metadata, Lib/importlib/resources (sync with importlib_metadata / importlib_resources)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (process issue)
+</li>
+<li><span class="k">Labels</span> -stdlib +type-feature (or keep infra only)
+</li>
+<li><span class="k">Suggested action</span> This is a workflow discussion for the importlib team (canonical upstream, attribution, CLA, docs). It remains relevant (e.g. <a class="h" href="bugs-importlib.html#gh-127337">#127337</a> and <a class="h" href="bugs-importlib.html#gh-128046">#128046</a> fall between the two repos); ping the maintainers for a decision, or close in favour of documenting the existing methodology in the devguide.
+</li></ul></div></details><details class="t" id="gh-126926" data-s="#126926 allow relative imports in the `__main__` module type-feature  importlib feature rfe-open (not implemented: `from . import spam` in a script run directly, even with `-p`, still raises &quot;attempted relative import with no known parent package&quot;; the semantics, especially for `-c`/stdin/repl with `-p`, should be agreed on discourse first)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126926</span><span class="yr">2024</span><span class="ti">Allow relative imports in the `__main__` module</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (not implemented: <code>from . import spam</code> in a script run directly, even with <code>-P</code>, still raises "attempted relative import with no known parent package"…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126926">Open issue #126926</a> · opened 2024-11-17 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: <code>from . import spam</code> in a script run directly, even with <code>-P</code>, still raises "attempted relative import with no known parent package"; the semantics, especially for <code>-c</code>/stdin/REPL with <code>-P</code>, should be agreed on Discourse first)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py, Modules/main.c (<code>__main__.__path__</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>python -P m.py</code> with <code>from . import spam</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design not settled)
+</li>
+<li><span class="k">Labels</span> +topic-importlib +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. The suggested approach (set <code>__main__.__path__</code> to <code>[sys.path[0]]</code> for scripts, also under <code>-P</code>, but not when the base would only be the CWD) changes import semantics and should be discussed on Discourse before a PR.
+</li></ul></div></details><details class="t" id="gh-121376" data-s="#121376 uses a higher granularity than seconds for `.pyc` file invalidation type-feature  importlib feature rfe-open (still relevant; the pyc header still stores a 32-bit seconds mtime; needs a pyc format change, i.e. discourse discussion / pep)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121376</span><span class="yr">2024</span><span class="ti">Uses a higher granularity than seconds for `.pyc` file invalidation</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant; the pyc header still stores a 32-bit seconds mtime; needs a pyc format change, i.e. Discourse discussion / PEP)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121376">Open issue #121376</a> · opened 2024-07-04 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; the pyc header still stores a 32-bit seconds mtime; needs a pyc format change, i.e. Discourse discussion / PEP)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:_code_to_timestamp_pyc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main still packs <code>_pack_uint32(mtime)</code>)
+</li>
+<li><span class="k">Cause</span> pyc header (PEP 552) holds the source mtime in whole seconds, so two edits within the same second with the same size reuse a stale pyc. Known for a long time; workaround: hash-based pycs (<code>--invalidation-mode checked-hash</code>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121502">#121502</a> closed (PoC, only makes the race narrower)
+</li>
+<li><span class="k">Prototype</span> none (requires pyc format change)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Keep open pending the Discourse discussion on changing the pyc format; meanwhile point to checked-hash pycs (PEP 552) as the workaround.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-importlib.html#gh-120932">#120932</a> (pyc mtime one-second granularity)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/121502">PR #121502</a> closed: gh-121376: Switch from ``stat.st_mtime`` to ``stat.mtime_ns`` to achieve more accuracy</li></ul></div></details><details class="t" id="gh-119402" data-s="#119402 add audit event at import completion 3.12 3.13 3.14  importlib feature rfe-open (still relevant: main has no `import/module` audit event; small, the open pr implements it)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#119402</span><span class="yr">2024</span><span class="ti">Add audit event at import completion</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant: main has no <code>import/module</code> audit event; small, the open PR implements it)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119402">Open issue #119402</a> · opened 2024-05-22 · <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: main has no <code>import/module</code> audit event; small, the open PR implements it)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Python/import.c / Lib/importlib/_bootstrap.py (audit events)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no <code>import/module</code> event in import.c, _bootstrap.py or audit_events docs)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/119122">#119122</a> open: still needed (would need rebasing; frozen importlib changes require regenerating frozen modules)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.12 -3.13 -3.14 +3.16 +type-feature +topic-importlib
+</li>
+<li><span class="k">Suggested action</span> Nothing equivalent has landed; <a class="h" href="https://github.com/python/cpython/issues/119122">#119122</a> is still the way forward for 3.16. Feature, so only the 3.16 label applies.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119122">PR #119122</a> open: gh-119402: Add import/module audit event</li></ul></div></details><details class="t" id="gh-103999" data-s="#103999 do we need to define importlib.abc.pathentryfinder.find_spec() stdlib  importlib feature rfe-open (neither abc defines `find_spec()` on main; the &quot;hasattr checks for backward compatibility&quot; rationale went away with the removal of `find_module`/`find_loader` in 3.12; small: a non-abstract `find_spec()` returning none, abstract would break `importlib.metadata.distributionfinder` subclasses)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103999</span><span class="yr">2023</span><span class="ti">Do we need to define importlib.abc.PathEntryFinder.find_spec()</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (neither ABC defines <code>find_spec()</code> on main; the "hasattr checks for backward compatibility" rationale went away with the removal of <code>find_module</code>/`fin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103999">Open issue #103999</a> · opened 2023-04-29 · <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (neither ABC defines <code>find_spec()</code> on main; the "hasattr checks for backward compatibility" rationale went away with the removal of <code>find_module</code>/<code>find_loader</code> in 3.12; small: a non-abstract <code>find_spec()</code> returning None, abstract would break <code>importlib.metadata.DistributionFinder</code> subclasses)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/abc.py:MetaPathFinder, PathEntryFinder
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>MetaPathFinder</code> still carries the comment "We don't define find_spec() here since that would break hasattr checks"; the PathEntryFinder comment was dropped by <a href="https://github.com/python/cpython/pull/98059">GH-98059</a> but no method was added. <code>_bootstrap._find_spec</code> uses <code>finder.find_spec</code> with AttributeError fallback and <code>pkgutil.extend_path</code> uses <code>hasattr(finder, 'find_spec')</code>, so a default returning None would be harmless.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: abstract vs default, classmethod vs instance method)
+</li>
+<li><span class="k">Labels</span> +topic-importlib +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> With <code>find_module()</code>/<code>find_loader()</code> gone since 3.12, there is no longer a reason to omit <code>find_spec()</code> from <code>MetaPathFinder</code>/<code>PathEntryFinder</code>. Adding a non-abstract default that returns None (matching the docs' failure value) would document the interface without breaking <code>DistributionFinder</code> subclasses; the stale comment in <code>MetaPathFinder</code> should go either way.
+</li></ul></div></details><details class="t" id="gh-102097" data-s="#102097 support `traversable` objects in the native loaders and finders type-feature topic-importlib  importlib feature rfe-open (not implemented: the native loaders still work only with string paths. large redesign; brett said putting non-strings on `sys.path` &quot;lurches into pep territory&quot;, and even the reduced scope (loaders accepting `traversable`) needs a design and discourse discussion. no activity since 2023-03)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102097</span><span class="yr">2023</span><span class="ti">Support `Traversable` objects in the native loaders and finders</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (not implemented: the native loaders still work only with string paths. Large redesign; Brett said putting non-strings on <code>sys.path</code> "lurches into PEP…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102097">Open issue #102097</a> · opened 2023-02-21 · <span class="lbl">type-feature</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: the native loaders still work only with string paths. Large redesign; Brett said putting non-strings on <code>sys.path</code> "lurches into PEP territory", and even the reduced scope (loaders accepting <code>Traversable</code>) needs a design and Discourse discussion. No activity since 2023-03)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py (FileLoader/SourceFileLoader/FileFinder use os.path strings)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (the linked-PR count refers to an external cross-reference)
+</li>
+<li><span class="k">Prototype</span> none (feature, large)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented, and it needs a design write-up, probably a PEP if <code>sys.path</code> semantics change. Unless the author plans to continue, suggest closing as not planned and moving it to Discourse.
+</li></ul></div></details><details class="t" id="gh-98326" data-s="#98326 permit import of .pyw under linux type-feature topic-importlib  importlib feature rfe-open (unchanged: `.pyw` is still appended to source_suffixes only when `_ms_windows`. no core dev has replied. this would need discussion on discourse and is likely not planned: `.pyw` is a windows &quot;no console&quot; convention, and making it importable everywhere changes which file wins when `x.py` and `x.pyw` coexist)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98326</span><span class="yr">2022</span><span class="ti">Permit import of .pyw under Linux</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (unchanged: <code>.pyw</code> is still appended to SOURCE_SUFFIXES only when <code>_MS_WINDOWS</code>. No core dev has replied. This would need discussion on Discourse and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98326">Open issue #98326</a> · opened 2022-10-16 · <span class="lbl">type-feature</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (unchanged: <code>.pyw</code> is still appended to SOURCE_SUFFIXES only when <code>_MS_WINDOWS</code>. No core dev has replied. This would need discussion on Discourse and is likely not planned: <code>.pyw</code> is a Windows "no console" convention, and making it importable everywhere changes which file wins when <code>x.py</code> and <code>x.pyw</code> coexist)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py (SOURCE_SUFFIXES gets <code>.pyw</code> only on Windows)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs a decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Importing <code>.pyw</code> is deliberately Windows-only. Users can already add it on other platforms by installing a <code>FileFinder</code> path hook with an extra suffix, or by appending to <code>importlib.machinery.SOURCE_SUFFIXES</code> early. If there's no Discourse support, suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-97850" data-s="#97850 meta issue for cleaning up import system cruft stdlib topic-importlib  importlib meta rfe-open (active meta issue; all the api removal/deprecation checkboxes are done (the latest is load_module removal in 3.15, gh-156418, 2026-09-04), and the remaining items are the unchecked docs tasks: pep 302 examples, a diagram, a module-attributes section, &quot;see also&quot; links from runpy/pkgutil, `__main__` initialisation details)" data-a="importlib" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#97850</span><span class="yr">2022</span><span class="ti">Meta issue for cleaning up import system cruft</span><span class="bd"></span><span class="vd"><span class="ty">meta · importlib</span> RFE-OPEN (active meta issue; all the API removal/deprecation checkboxes are done (the latest is load_module removal in 3.15, <a href="https://github.com/python/cpython/pull/156418">GH-156418</a>, 2026-09-04), and the re…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/97850">Open issue #97850</a> · opened 2022-10-04 · <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (active meta issue; all the API removal/deprecation checkboxes are done (the latest is load_module removal in 3.15, <a href="https://github.com/python/cpython/pull/156418">GH-156418</a>, 2026-09-04), and the remaining items are the unchecked docs tasks: PEP 302 examples, a diagram, a module-attributes section, "See also" links from runpy/pkgutil, <code>__main__</code> initialisation details)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> importlib · import system (Lib/importlib, Doc/reference/import.rst)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git log --grep <a class="h" href="#gh-97850">gh-97850</a>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/97876">#97876</a>, <a class="h" href="https://github.com/python/cpython/issues/97898">#97898</a>, <a class="h" href="https://github.com/python/cpython/issues/97935">#97935</a> merged: each completed its checklist item; many later <a class="h" href="#gh-97850">gh-97850</a> PRs merged (latest <a href="https://github.com/python/cpython/pull/156418">GH-156418</a>)
+</li>
+<li><span class="k">Prototype</span> none (meta)
+</li>
+<li><span class="k">Labels</span> ok (maybe +docs, since only docs tasks remain)
+</li>
+<li><span class="k">Suggested action</span> Every code removal/deprecation item on this list is done. The remaining items are docs only. Consider splitting them into separate docs issues (label <code>docs</code>/<code>easy</code> where possible) and closing this meta issue as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/97876">PR #97876</a> merged: gh-97850: Remove all known instances of module_repr()</li><li><a href="https://github.com/python/cpython/pull/97898">PR #97898</a> merged: gh-97850: Remove deprecated functions from `importlib.utils`</li><li><a href="https://github.com/python/cpython/pull/97935">PR #97935</a> merged: gh-97850: Remove the open issues section from the import reference</li><li><a href="https://github.com/python/cpython/pull/97994">PR #97994</a> merged: [3.11] gh-97850: Remove the open issues section from the import reference (GH-97935)</li><li><a href="https://github.com/python/cpython/pull/97995">PR #97995</a> merged: [3.10] gh-97850: Remove the open issues section from the import reference (GH-97935)</li><li><a href="https://github.com/python/cpython/pull/98520">PR #98520</a> merged: gh-97850: Deprecate `find_loader` and `get_loader` in `pkgutil`</li><li><a href="https://github.com/python/cpython/pull/104133">PR #104133</a> merged: GH-97850: Suppress cross-references to the removed ``module_repr`` method</li><li><a href="https://github.com/python/cpython/pull/104134">PR #104134</a> merged: GH-97850: Suppress cross-references to removed ``importlib.util`` functions</li><li><a href="https://github.com/python/cpython/pull/104147">PR #104147</a> merged: gh-104146: Remove unused &#x27;second_pass_replacements&#x27; from clinic.py</li><li><a href="https://github.com/python/cpython/pull/108719">PR #108719</a> merged: gh-97850: Note in py312 whatsnew that `importlib.util.set_loader` and `importlib.util.module_for_loader` have been removed</li><li><a href="https://github.com/python/cpython/pull/108723">PR #108723</a> merged: [3.12] gh-97850: Note in py312 whatsnew that `importlib.util.set_loader` and `importlib.util.module_for_loader` have been removed (GH-108719)</li><li><a href="https://github.com/python/cpython/pull/119656">PR #119656</a> merged: gh-97850: remove ``find_loader`` and ``get_loader`` from ``pkgutil``</li><li><a href="https://github.com/python/cpython/pull/128601">PR #128601</a> merged: gh-97850: Suggest `TraversableResources` as the alternative for `ResourceLoader`.</li><li><a href="https://github.com/python/cpython/pull/128602">PR #128602</a> merged: gh-97850: Remove the mention of removal from `ResourceReader` docs</li><li><a href="https://github.com/python/cpython/pull/128654">PR #128654</a> merged: [3.13] gh-97850: Remove the mention of removal from `ResourceReader` docs (GH-128602)</li><li><a href="https://github.com/python/cpython/pull/128655">PR #128655</a> merged: [3.12] gh-97850: Remove the mention of removal from `ResourceReader` docs (GH-128602)</li><li><a href="https://github.com/python/cpython/pull/128859">PR #128859</a> merged: gh-121604: fix ResourceLoader deprecation warning message</li><li><a href="https://github.com/python/cpython/pull/128895">PR #128895</a> merged: [3.13] gh-97850: Suggest `TraversableResources` as the alternative for `ResourceLoader` (GH-128601)</li><li><a href="https://github.com/python/cpython/pull/128896">PR #128896</a> merged: [3.12] gh-97850: Suggest `TraversableResources` as the alternative for `ResourceLoader` (GH-128601)</li><li><a href="https://github.com/python/cpython/pull/129855">PR #129855</a> merged: gh-97850: Update the deprecation warning of `importlib.abc.Loader.load_module`</li><li><a href="https://github.com/python/cpython/pull/130013">PR #130013</a> merged: [3.13] gh-97850: Update the deprecation warning of `importlib.abc.Loader.load_module` (GH-129855)</li><li><a href="https://github.com/python/cpython/pull/130017">PR #130017</a> merged: [3.12] gh-97850: Update the deprecation warning of `importlib.abc.Loader.load_module` (GH-129855)</li><li><a href="https://github.com/python/cpython/pull/131149">PR #131149</a> merged: gh-131152, pkgutil: Remove unused imports</li><li><a href="https://github.com/python/cpython/pull/142205">PR #142205</a> merged: GH-97850: Remove all uses and definitions of `load_module()` from importlib</li><li><a href="https://github.com/python/cpython/pull/150884">PR #150884</a> merged: gh-150886: Remove unused importlib._bootstrap._object_name</li><li><a href="https://github.com/python/cpython/pull/156418">PR #156418</a> merged: gh-97850: Add load_module() removal to 3.15 What&#x27;s New</li><li><a href="https://github.com/python/cpython/pull/156935">PR #156935</a> merged: [3.15] gh-97850: Add load_module() removal to 3.15 What&#x27;s New (GH-156418)</li></ul></div></details><details class="t" id="gh-91519" data-s="#91519 importlib does unnecessary os.stat calls checking for namespace __init__.py files performance stdlib topic-importlib 3.12  importlib performance rfe-open (still present; caching the `__init__` probes needs a cache key other than the parent dir mtime, so it needs a design, not a quick fix)" data-a="importlib" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91519</span><span class="yr">2022</span><span class="ti">importlib does unnecessary os.stat calls checking for namespace __init__.py files</span><span class="bd"></span><span class="vd"><span class="ty">performance · importlib</span> RFE-OPEN (still present; caching the <code>__init__</code> probes needs a cache key other than the parent dir mtime, so it needs a design, not a quick fix)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91519">Open issue #91519</a> · opened 2022-04-14 · <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still present; caching the <code>__init__</code> probes needs a cache key other than the parent dir mtime, so it needs a design, not a quick fix)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:FileFinder.find_spec
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (reporter's repro, counting <code>__init__*</code> stats: 54 on main, 36 on 3.14 — main probes more extension suffixes (<code>.abi3t*</code>), so each miss costs more)
+</li>
+<li><span class="k">Cause</span> When a namespace package's <code>_NamespacePath</code> is recomputed after a <code>sys.path</code> change, <code>FileFinder.find_spec</code> runs <code>_path_isfile</code> for <code>__init__</code> + every suffix in each portion directory. Only the parent directory listing is cached (keyed on its mtime), and that mtime does not change when files in subdirectories change (see the FFY00 comment).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs design: a per-subdirectory listing cache or reuse of cached child FileFinders)
+</li>
+<li><span class="k">Labels</span> -3.12 (EOL) +3.16 +type-feature
+</li>
+<li><span class="k">Suggested action</span> Still the case on main, where more ABI suffixes (<code>abi3t</code>) make every miss cost more stats. A possible approach is to check <code>__init__</code> candidates against a cached listing of the subdirectory (invalidated by that directory's mtime) rather than stat each suffix. Needs someone to own the design; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-90991" data-s="#90991 importerror: bad magic number in ... does not indicate where is that file located type-feature stdlib 3.11  importlib feature rfe-open (still relevant; small/easy — the path is already in `exc_details`/`importerror.path`, only the message lacks it)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90991</span><span class="yr">2022</span><span class="ti">ImportError: bad magic number in ... does not indicate where is that file located</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90991.patch">patch</a></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant; small/easy — the path is already in <code>exc_details</code>/<code>ImportError.path</code>, only the message lacks it)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90991">Open issue #90991</a> · opened 2022-02-23 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; small/easy — the path is already in <code>exc_details</code>/<code>ImportError.path</code>, only the message lacks it)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:_classify_pyc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>ImportError: bad magic number in 'copyx': b'xxxx'</code>, no path)
+</li>
+<li><span class="k">Cause</span> <code>_classify_pyc</code> formats the message with the module name only.
+</li>
+<li><span class="k">Linked PRs</span> bpo-era <a class="h" href="https://github.com/python/cpython/issues/31534">#31534</a> mentioned in the body (not in the cache, never merged; no commit for <a class="h" href="#gh-90991">gh-90991</a>/bpo-46835 on main)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90991.patch">90991.patch</a> (8 changed lines, test test_importlib.source.test_file_loader BadBytecodeTestPEP451.test_bad_magic etc.; includes NEWS); message becomes <code>bad magic number in 'six' (/usr/bin/six.pyc): b'...'</code>; needs <code>make</code> (frozen importlib)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16; +topic-importlib
+</li>
+<li><span class="k">Suggested action</span> The path is already available as <code>ImportError.path</code>; including it in the message is a one-line change in <code>_classify_pyc</code> (prototype attached). Ready for a PR on main.
+</li></ul></div></details><details class="t" id="gh-89822" data-s="#89822 add frozenimporter.get_filename(). type-feature stdlib 3.11 topic-importlib  importlib feature rfe-open (still missing on main; small, but `spec_from_loader()` treats any loader with `get_filename()` as file-based, so it must special-case frozenimporter to keep `origin=&#x27;frozen&#x27;`/`has_location=false`)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89822</span><span class="yr">2021</span><span class="ti">Add FrozenImporter.get_filename().</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still missing on main; small, but <code>spec_from_loader()</code> treats any loader with <code>get_filename()</code> as file-based, so it must special-case FrozenImporter …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89822">Open issue #89822</a> · opened 2021-10-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still missing on main; small, but <code>spec_from_loader()</code> treats any loader with <code>get_filename()</code> as file-based, so it must special-case FrozenImporter to keep <code>origin='frozen'</code>/<code>has_location=False</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py FrozenImporter
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>hasattr(FrozenImporter, 'get_filename')</code> → False
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; needs a decision on the spec_from_loader caveat)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet. It could return <code>spec.loader_state.filename</code> (already used to set <code>__file__</code>), with <code>spec_from_loader()</code> adjusted so frozen specs are not turned into file-location specs. Small change, needs an importlib maintainer to agree.
+</li></ul></div></details><details class="t" id="gh-89821" data-s="#89821 implement frozenimporter.get_source() type-feature stdlib 3.11  importlib feature rfe-open (still returns none on main; small/easy: read `spec.origin`/the `__file__` path computed by `_fix_up_module` with a decoding helper, but must be done without the io module inside _bootstrap)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89821</span><span class="yr">2021</span><span class="ti">Implement FrozenImporter.get_source()</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still returns None on main; small/easy: read <code>spec.origin</code>/the <code>__file__</code> path computed by <code>_fix_up_module</code> with a decoding helper, but must be done …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89821">Open issue #89821</a> · opened 2021-10-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still returns None on main; small/easy: read <code>spec.origin</code>/the <code>__file__</code> path computed by <code>_fix_up_module</code> with a decoding helper, but must be done without the io module inside _bootstrap)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py:FrozenImporter.get_source
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main with <code>-X frozen_modules=on</code>: <code>FrozenImporter.get_source('os')</code> → None, while <code>os.__file__</code> points to Lib/os.py and <code>inspect.getsource(os)</code> works through linecache
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on reading files from the frozen bootstrap and on stale sources vs. the frozen code)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented. <code>inspect</code>/<code>traceback</code> already find frozen stdlib sources via <code>__file__</code>, so the practical benefit is limited to <code>get_source()</code> callers (e.g. <code>runpy</code>, <code>pkgutil</code>-based tools); a small patch reading the <code>__file__</code> path when it exists would be reasonable.
+</li></ul></div></details><details class="t" id="gh-87985" data-s="#87985 extensionfileloader does not implement invalidate_caches type-feature stdlib 3.9 (eol)  importlib feature rfe-open (still no public way to drop cached extension modules; for multi-phase init (pep 489) modules a new spec already gives a fresh module, only single-phase modules come back from the cache, by design since they cannot be safely re-initialized; needs discussion with import maintainers, likely not planned)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87985</span><span class="yr">2021</span><span class="ti">ExtensionFileLoader Does Not Implement invalidate_caches</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still no public way to drop cached extension modules; for multi-phase init (PEP 489) modules a new spec already gives a fresh module, only single-pha…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87985">Open issue #87985</a> · opened 2021-04-12 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still no public way to drop cached extension modules; for multi-phase init (PEP 489) modules a new spec already gives a fresh module, only single-phase modules come back from the cache, by design since they cannot be safely re-initialized; needs discussion with import maintainers, likely not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py:ExtensionFileLoader, Python/import.c (extensions cache)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: executing <code>_testmultiphase</code> twice from fresh specs gives distinct modules; <code>_testsinglephase</code> returns the same cached module
+</li>
+<li><span class="k">Cause</span> Python/import.c keeps single-phase extension module defs/dicts in a global cache (only <code>_testinternalcapi.clear_extension()</code> clears it, for tests).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16 +topic-importlib
+</li>
+<li><span class="k">Suggested action</span> Since 3.5, multi-phase init extensions can be loaded again from a fresh spec and give a new module. Only legacy single-phase modules are cached, on purpose, because they cannot be safely re-initialized. Unless there is a concrete design for the single-phase case, suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-82963" data-s="#82963 convert importlib.abc to use typing.protocol stdlib topic-importlib type-refactor  importlib feature rfe-open (not implemented on main (no `finderlike`/`loaderlike` anywhere); the plan in the 2026-02 comments is new `*like` protocols for finders, loaders and path hooks, skipping the pep 302 abcs)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82963</span><span class="yr">2019</span><span class="ti">Convert importlib.abc to use typing.Protocol</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (not implemented on main (no <code>FinderLike</code>/<code>LoaderLike</code> anywhere); the plan in the 2026-02 comments is new <code>*Like</code> protocols for finders, loaders and p…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82963">Open issue #82963</a> · opened 2019-11-12 · <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span> <span class="lbl">type-refactor</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main (no <code>FinderLike</code>/<code>LoaderLike</code> anywhere); the plan in the 2026-02 comments is new <code>*Like</code> protocols for finders, loaders and path hooks, skipping the PEP 302 ABCs)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/abc.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/21245">#21245</a> closed (direct conversion of the ABCs, abandoned)
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> +type-feature (keep type-refactor or replace) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still open and actively planned (assigned); latest consensus is separate <code>FinderLike</code>/<code>LoaderLike</code> protocols rather than converting the ABCs. Keep open.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/21245">PR #21245</a> closed: bpo-38782: Use typing.Protocol in the importlib.abc module</li></ul></div></details><details class="t" id="gh-80020" data-s="#80020 suggestion: ignore sys.modules entries with no __spec__ attribute in find_spec type-feature stdlib topic-importlib  importlib feature rfe-open (still relevant: `importlib.util.find_spec()` raises `valueerror: x.__spec__ is not set` for a sys.modules entry without `__spec__`; small change, but semantics (fallback search + importwarning) need maintainer agreement)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80020</span><span class="yr">2019</span><span class="ti">Suggestion: Ignore sys.modules entries with no __spec__ attribute in find_spec</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant: <code>importlib.util.find_spec()</code> raises <code>ValueError: X.__spec__ is not set</code> for a sys.modules entry without <code>__spec__</code>; small change, but…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80020">Open issue #80020</a> · opened 2019-01-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>importlib.util.find_spec()</code> raises <code>ValueError: X.__spec__ is not set</code> for a sys.modules entry without <code>__spec__</code>; small change, but semantics (fallback search + ImportWarning) need maintainer agreement)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/util.py find_spec
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>sys.modules['json'] = SimpleNamespace(); find_spec('json')</code> → ValueError)
+</li>
+<li><span class="k">Cause</span> Lib/importlib/util.py: find_spec treats a sys.modules hit without <code>__spec__</code> as an error.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, behaviour change)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Unchanged on main: <code>find_spec()</code> raises ValueError when the sys.modules entry lacks <code>__spec__</code>. Falling back to a normal search (with ImportWarning) is a small change; it needs an importlib maintainer's go-ahead.
+</li></ul></div></details><details class="t" id="gh-77458" data-s="#77458 deprecate __loader__, __package__, and __cached__ on modules stdlib 3.11 topic-importlib  importlib feature rfe-open (mostly done: `__cached__` no longer set since 3.15 (af185727b2a, gh-142165); `__package__` (deprecated 3.13) and `__loader__` (deprecated 3.12) are documented as removed in 3.16, but main (3.16.0a2+) still sets both — the 3.16 removal step remains)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77458</span><span class="yr">2018</span><span class="ti">Deprecate __loader__, __package__, and __cached__ on modules</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (mostly done: <code>__cached__</code> no longer set since 3.15 (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>); <code>__package__</code> (deprecated 3.13) and <code>__loader__</code> (deprecated 3.12) are d…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77458">Open issue #77458</a> · opened 2018-04-13 · <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (mostly done: <code>__cached__</code> no longer set since 3.15 (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>); <code>__package__</code> (deprecated 3.13) and <code>__loader__</code> (deprecated 3.12) are documented as removed in 3.16, but main (3.16.0a2+) still sets both — the 3.16 removal step remains)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py, module attributes
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (<code>json.__cached__</code> absent; <code>__package__</code>/<code>__loader__</code> still set), 3.14 (<code>__cached__</code> set)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/29078">#29078</a> closed (proxy hack, abandoned)
+</li>
+<li><span class="k">Prototype</span> none (multi-release deprecation, not a small fix)
+</li>
+<li><span class="k">Labels</span> +type-feature -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>__cached__</code> is gone since 3.15 (<a href="https://github.com/python/cpython/pull/142165">GH-142165</a>) and the docs schedule <code>__package__</code>/<code>__loader__</code> for removal in 3.16, which hasn't happened on main yet. Keep open to track that removal (or retarget it, since <code>__main__</code> has <code>__spec__ = None</code>).
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-134088">#134088</a>, <a class="h" href="#gh-65961">#65961</a>, <a class="h" href="close-not-planned-importlib.html#gh-89703">#89703</a> (__package__/__loader__ removal)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/29078">PR #29078</a> closed: gh-77458: Hack to proxy module attributes through their spec</li></ul></div></details><details class="t" id="gh-75076" data-s="#75076 expose importlib._bootstrap._modulelockmanager in importlib.machinery type-feature stdlib topic-importlib  importlib feature rfe-open (still private on main; needs discussion — exposing the internal lock manager freezes an implementation detail, and the motivating race (bpo-30891) was fixed in e72b1359f81)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75076</span><span class="yr">2017</span><span class="ti">Expose importlib._bootstrap._ModuleLockManager in importlib.machinery</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still private on main; needs discussion — exposing the internal lock manager freezes an implementation detail, and the motivating race (<a href="https://bugs.python.org/issue30891">bpo-30891</a>) wa…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75076">Open issue #75076</a> · opened 2017-07-10 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still private on main; needs discussion — exposing the internal lock manager freezes an implementation detail, and the motivating race (<a href="https://bugs.python.org/issue30891">bpo-30891</a>) was fixed in <a class="h" href="https://github.com/python/cpython/commit/e72b1359f81">e72b1359f8</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py _ModuleLockManager
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_ModuleLockManager</code> still only in <code>_bootstrap</code>, not in <code>importlib.machinery</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_ModuleLockManager</code> is still private; the motivating race (<a href="https://bugs.python.org/issue30891">bpo-30891</a>) was fixed by <a class="h" href="https://github.com/python/cpython/commit/e72b1359f81">e72b1359f8</a>. Without a concrete use case from third-party importers this could be closed as not planned; otherwise it needs a design discussion on Discourse.
+</li></ul></div></details><details class="t" id="gh-74433" data-s="#74433 make importlib.machinery class handle os.pathlike path stdlib 3.7 (eol) topic-importlib  importlib feature rfe-open (still relevant: `filefinder(pathlib.path(...), ...)` raises attributeerror in `_path_isabs`; small (`_os.fspath()` in `filefinder.__init__`/`fileloader.__init__`), but the bpo discussion questioned whether it is wanted and suggested a parameter rename — needs a core-dev decision)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74433</span><span class="yr">2017</span><span class="ti">Make importlib.machinery class handle os.PathLike path</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still relevant: <code>FileFinder(pathlib.Path(...), ...)</code> raises AttributeError in <code>_path_isabs</code>; small (<code>_os.fspath()</code> in <code>FileFinder.__init__</code>/`FileLoad…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74433">Open issue #74433</a> · opened 2017-05-03 · <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>FileFinder(pathlib.Path(...), ...)</code> raises AttributeError in <code>_path_isabs</code>; small (<code>_os.fspath()</code> in <code>FileFinder.__init__</code>/<code>FileLoader.__init__</code>), but the bpo discussion questioned whether it is wanted and suggested a parameter rename — needs a core-dev decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py FileFinder/FileLoader
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>FileFinder(Path)</code> → <code>AttributeError: 'PosixPath' object has no attribute 'startswith'</code>)
+</li>
+<li><span class="k">Cause</span> Lib/importlib/_bootstrap_external.py: FileFinder.__init__ passes the path to <code>_path_abspath()</code> which assumes str; FileLoader stores the path as is.
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo <a href="https://github.com/python/cpython/pull/1422">PR <a class="h" href="https://github.com/python/cpython/issues/1422">#1422</a></a> was never merged)
+</li>
+<li><span class="k">Prototype</span> none (feature with unresolved design question)
+</li>
+<li><span class="k">Labels</span> +type-feature -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented on main: <code>FileFinder</code> with a <code>pathlib.Path</code> fails in <code>_path_isabs</code>. Calling <code>_os.fspath()</code> in <code>FileFinder.__init__</code> and <code>FileLoader.__init__</code> would be a cheap change; needs a decision from the importlib maintainers whether to accept it.
+</li></ul></div></details><details class="t" id="gh-72184" data-s="#72184 importerror should be raised consistently from import machinery. type-bug interpreter-core  importlib feature rfe-open (still vague: the inconsistent cases were never listed; e.g. corrupted .pyc data still raises valueerror/eoferror instead of importerror (see #72194); wrapping all errors would be backward-incompatible and needs discussion)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72184</span><span class="yr">2016</span><span class="ti">ImportError should be raised consistently from import machinery.</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (still vague: the inconsistent cases were never listed; e.g. corrupted .pyc data still raises ValueError/EOFError instead of ImportError (see <a class="h" href="bugs-importlib.html#gh-72194">#72194</a>);…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72184">Open issue #72184</a> · opened 2016-09-07 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still vague: the inconsistent cases were never listed; e.g. corrupted .pyc data still raises ValueError/EOFError instead of ImportError (see <a class="h" href="bugs-importlib.html#gh-72194">#72194</a>); wrapping all errors would be backward-incompatible and needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py, Lib/importlib/_bootstrap_external.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: import with corrupted marshal data in a .pyc → <code>ValueError: bad marshal data</code>
+</li>
+<li><span class="k">Cause</span> errors from finders/loaders/marshal propagate unwrapped.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs an inventory of cases and a design decision)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Without a list of the inconsistent cases this is hard to act on; the most visible one (bad .pyc data) is tracked in <a class="h" href="bugs-importlib.html#gh-72194">#72194</a>. Suggest listing the concrete cases or closing as not planned.
+</li></ul></div></details><details class="t" id="gh-69835" data-s="#69835 come up with a good way to handle module aliasing type-feature stdlib  importlib feature rfe-open (no stdlib aliasing helper; vague, with no concrete api proposed in 10 years; the usual tools now are a `sys.modules` assignment or a pep 562 module `__getattr__`; needs a concrete proposal on discourse, or close as not planned)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69835</span><span class="yr">2015</span><span class="ti">Come up with a good way to handle module aliasing</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (no stdlib aliasing helper; vague, with no concrete API proposed in 10 years; the usual tools now are a <code>sys.modules</code> assignment or a PEP 562 module `…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69835">Open issue #69835</a> · opened 2015-11-17 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no stdlib aliasing helper; vague, with no concrete API proposed in 10 years; the usual tools now are a <code>sys.modules</code> assignment or a PEP 562 module <code>__getattr__</code>; needs a concrete proposal on Discourse, or close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design)
+</li>
+<li><span class="k">Labels</span> +3.16, +topic-importlib
+</li>
+<li><span class="k">Suggested action</span> Nothing concrete was ever proposed, and PEP 562 (<code>__getattr__</code> on modules) plus <code>sys.modules</code> assignment now cover most renaming and deprecation needs. Suggest closing as not planned unless someone brings a concrete API to Discourse.
+</li></ul></div></details><details class="t" id="gh-65961" data-s="#65961 update the import machinery to only use __spec__ type-feature interpreter-core topic-importlib  importlib feature rfe-open (active, multi-release tracker: `__cached__` no longer set on 3.15/main (af185727b2a, gh-142165); `__package__` no longer set but still read as a fallback, removal moved to 3.16; `__loader__` removal under discussion pending a distlib fix)" data-a="importlib" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65961</span><span class="yr">2014</span><span class="ti">update the import machinery to only use __spec__</span><span class="bd"></span><span class="vd"><span class="ty">feature · importlib</span> RFE-OPEN (active, multi-release tracker: <code>__cached__</code> no longer set on 3.15/main (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>); <code>__package__</code> no longer set but still read as a fall…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65961">Open issue #65961</a> · opened 2014-06-14 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (active, multi-release tracker: <code>__cached__</code> no longer set on 3.15/main (<a class="h" href="https://github.com/python/cpython/commit/af185727b2a">af185727b2</a>, <a href="https://github.com/python/cpython/pull/142165">GH-142165</a>); <code>__package__</code> no longer set but still read as a fallback, removal moved to 3.16; <code>__loader__</code> removal under discussion pending a distlib fix)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap.py, Objects/moduleobject.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (json module has no <code>__cached__</code>), code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/97879">#97879</a>, <a class="h" href="https://github.com/python/cpython/issues/97990">#97990</a>, <a class="h" href="https://github.com/python/cpython/issues/124377">#124377</a>/#124380, <a class="h" href="https://github.com/python/cpython/issues/142165">#142165</a>, <a class="h" href="https://github.com/python/cpython/issues/156053">#156053</a>/#156123 merged (steps done); <a class="h" href="https://github.com/python/cpython/issues/142046">#142046</a>, <a class="h" href="https://github.com/python/cpython/issues/142055">#142055</a> closed (superseded by later work)
+</li>
+<li><span class="k">Prototype</span> none (ongoing design work)
+</li>
+<li><span class="k">Labels</span> ok (+3.16)
+</li>
+<li><span class="k">Suggested action</span> Keep open as the tracking issue; remaining steps are stopping the <code>__package__</code> fallback and <code>__loader__</code> in 3.16.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-77458">#77458</a>, <a class="h" href="#gh-134088">#134088</a>, <a class="h" href="close-not-planned-importlib.html#gh-89703">#89703</a> (__package__/__loader__ removal)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/97879">PR #97879</a> merged: gh-65961: Raise `DeprecationWarning` when `__package__` differs from `__spec__.parent`</li><li><a href="https://github.com/python/cpython/pull/97990">PR #97990</a> merged: gh-65961: Deprecate `__cached__`</li><li><a href="https://github.com/python/cpython/pull/124377">PR #124377</a> merged: GH-65961: Document the deprecation of `__package__` and `__cached__`</li><li><a href="https://github.com/python/cpython/pull/124380">PR #124380</a> merged: [3.13] GH-65961: Document the deprecation of `__package__` and `__cached__` (GH-124377)</li><li><a href="https://github.com/python/cpython/pull/142046">PR #142046</a> closed: GH-65961: Stop setting or using `__package__` on modules</li><li><a href="https://github.com/python/cpython/pull/142055">PR #142055</a> closed: GH-65961: Stop setting `__package__` on modules</li><li><a href="https://github.com/python/cpython/pull/142165">PR #142165</a> merged: GH-65961: Stop setting `__cached__` on modules</li><li><a href="https://github.com/python/cpython/pull/156053">PR #156053</a> merged: gh-65961: Document __cached__ removal in What&#x27;s New &amp; clarify references to it</li><li><a href="https://github.com/python/cpython/pull/156123">PR #156123</a> merged: [3.15] gh-65961: Document __cached__ removal in What&#x27;s New &amp; clarify references to it (GH-156053)</li></ul></div></details><details class="t" id="gh-58275" data-s="#58275 avoid more stat() calls in importlib performance stdlib topic-importlib  importlib performance rfe-open (still relevant: filefinder.find_spec still stats the directory on every lookup to check its mtime; throttling the freshness check changes semantics, needs discussion and an opt-in mechanism)" data-a="importlib" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58275</span><span class="yr">2012</span><span class="ti">Avoid more stat() calls in importlib</span><span class="bd"></span><span class="vd"><span class="ty">performance · importlib</span> RFE-OPEN (still relevant: FileFinder.find_spec still stats the directory on every lookup to check its mtime; throttling the freshness check changes semantics, …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58275">Open issue #58275</a> · opened 2012-02-20 · <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: FileFinder.find_spec still stats the directory on every lookup to check its mtime; throttling the freshness check changes semantics, needs discussion and an opt-in mechanism)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> importlib · Lib/importlib/_bootstrap_external.py FileFinder.find_spec
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> FileFinder.find_spec calls <code>_path_stat(self.path or _os.getcwd())</code> on every call to compare the directory mtime with the cached listing.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design change, not a small fix; the old proof-of-concept broke tests expecting new files to appear immediately)
+</li>
+<li><span class="k">Labels</span> +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> The original patch targeted the removed <code>find_module()</code>, but the same per-lookup directory <code>stat()</code> remains in <code>FileFinder.find_spec()</code>. Reducing it would need an opt-in (e.g. a flag to skip freshness checks during startup); keep open as a low-priority performance idea or close as not planned unless someone proposes a concrete design.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

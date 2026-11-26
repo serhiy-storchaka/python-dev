@@ -1,0 +1,93 @@
+diff --git a/Lib/_py_abc.py b/Lib/_py_abc.py
+index 2bfb9489a7a..d84bce63ba3 100644
+--- a/Lib/_py_abc.py
++++ b/Lib/_py_abc.py
+@@ -1,6 +1,10 @@
++from _thread import allocate_lock
+ from _weakrefset import WeakSet
+ 
+ 
++_invalidation_lock = allocate_lock()
++
++
+ def get_cache_token():
+     """Returns the current ABC cache token.
+ 
+@@ -66,7 +70,10 @@ def register(cls, subclass):
+             # This would create a cycle, which is bad for the algorithm below
+             raise RuntimeError("Refusing to create an inheritance cycle")
+         cls._abc_registry.add(subclass)
+-        ABCMeta._abc_invalidation_counter += 1  # Invalidate negative cache
++        # Invalidate negative cache.  Use a lock to not lose updates
++        # when classes are registered concurrently.
++        with _invalidation_lock:
++            ABCMeta._abc_invalidation_counter += 1
+         return subclass
+ 
+     def _dump_registry(cls, file=None):
+diff --git a/Lib/test/test_abc.py b/Lib/test/test_abc.py
+index a47af15e6a2..a43cf3668af 100644
+--- a/Lib/test/test_abc.py
++++ b/Lib/test/test_abc.py
+@@ -6,13 +6,14 @@
+ 
+ """Unit tests for abc.py."""
+ 
++import threading
+ import unittest
+ import weakref
+ 
+ import abc
+ import _py_abc
+ from inspect import isabstract
+-from test.support import gc_collect, warnings_helper
++from test.support import gc_collect, threading_helper, warnings_helper
+ 
+ def test_factory(abc_ABCMeta, abc_get_cache_token):
+     class TestLegacyAPI(unittest.TestCase):
+@@ -302,6 +303,26 @@ def x(self):
+             class C(metaclass=meta):
+                 pass
+ 
++        @threading_helper.requires_working_threading()
++        def test_registration_concurrent(self):
++            # gh-130095: concurrent registrations must not lose
++            # invalidations of the negative cache.
++            def run(barrier):
++                barrier.wait()
++                for _ in range(20):
++                    class A(metaclass=abc_ABCMeta):
++                        pass
++                    A.register(int)
++                    if not isinstance(42, A):
++                        failures.append(A)
++
++            failures = []
++            nthreads = 5
++            for _ in range(20):
++                barrier = threading.Barrier(nthreads)
++                threading_helper.run_concurrently(run, nthreads, args=(barrier,))
++            self.assertEqual(failures, [])
++
+         def test_registration_basics(self):
+             class A(metaclass=abc_ABCMeta):
+                 pass
+@@ -767,11 +788,5 @@ class B(A, metaclass=abc_ABCMeta, name="test"):
+ TestLegacyAPI_C, TestABC_C, TestABCWithInitSubclass_C = test_factory(abc.ABCMeta,
+                                                                      abc.get_cache_token)
+ 
+-# gh-130095: The _py_abc tests are not thread-safe when run with
+-# `--parallel-threads`
+-TestLegacyAPI_Py.__unittest_thread_unsafe__ = True
+-TestABC_Py.__unittest_thread_unsafe__ = True
+-TestABCWithInitSubclass_Py.__unittest_thread_unsafe__ = True
+-
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130095.pYaBc1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130095.pYaBc1.rst
+new file mode 100644
+index 00000000000..cd4f69f8a97
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-130095.pYaBc1.rst
+@@ -0,0 +1 @@
++Fix a race condition in the pure Python implementation of :class:`abc.ABCMeta` (:mod:`!_py_abc`) which could make concurrent :meth:`~abc.ABCMeta.register` calls lose the negative cache invalidation.

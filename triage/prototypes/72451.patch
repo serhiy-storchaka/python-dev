@@ -1,0 +1,61 @@
+diff --git a/Lib/test/test_turtle.py b/Lib/test/test_turtle.py
+index 88e18e7daa5..e4ace1bdeda 100644
+--- a/Lib/test/test_turtle.py
++++ b/Lib/test/test_turtle.py
+@@ -717,11 +717,23 @@ def test_nested_undo_sequence(self):
+     def test_stamp_without_undobuffer(self):
+         shape = turtle.Shape("polygon", ((0, 0), (5, 9), (-5, 9)))
+         self.turtle.screen._shapes = {self.turtle.shape(): shape}
++        self.turtle.turtle._item = self.turtle.screen._createpoly()
+         self.turtle.setundobuffer(None)
+         stamp = self.turtle.stamp()
+         self.turtle.clearstamp(stamp)
+         self.assertEqual(self.turtle.stampItems, [])
+ 
++    def test_stamp_keeps_turtle_on_top(self):
++        # gh-72451: the stamp must not cover the turtle.
++        shape = turtle.Shape("polygon", ((0, 0), (5, 9), (-5, 9)))
++        screen = self.turtle.screen
++        screen._shapes = {self.turtle.shape(): shape}
++        self.turtle.turtle._item = screen._createpoly()
++        screen.reset_mock()
++        self.turtle.stamp()
++        self.assertEqual(screen.method_calls[-1],
++                         unittest.mock.call._raise(self.turtle.turtle._item))
++
+ class TestModuleLevel(unittest.TestCase):
+     def test_all_signatures(self):
+         import inspect
+diff --git a/Lib/turtle.py b/Lib/turtle.py
+index a060d3aa651..210f88fc18e 100644
+--- a/Lib/turtle.py
++++ b/Lib/turtle.py
+@@ -427,6 +427,10 @@ def __init__(self, cv):
+         self.xscale = self.yscale = 1.0
+         self._updating = False
+ 
++    def _raise(self, item):
++        """Put item on top of the canvas' display list."""
++        self.cv.tag_raise(item)
++
+     def _createpoly(self):
+         """Create an invisible polygon item on canvas self.cv."""
+         return self.cv.create_polygon((0, 0, 0, 0, 0, 0), fill="", outline="")
+@@ -3182,6 +3186,10 @@ def stamp(self):
+                 screen._drawpoly(item, poly, fill=self._cc(fc),
+                                  outline=self._cc(oc), width=self._outlinewidth, top=True)
+         self.stampItems.append(stitem)
++        # Keep the turtle above its stamp, so that it still gets mouse events.
++        titem = self.turtle._item
++        for item in (titem if isinstance(titem, list) else [titem]):
++            screen._raise(item)
+         if self.undobuffer:
+             self.undobuffer.push(("stamp", stitem))
+         return stitem
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-72451.sTmPtT.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-72451.sTmPtT.rst
+new file mode 100644
+index 00000000000..10a1bd353dc
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-02.gh-issue-72451.sTmPtT.rst
+@@ -0,0 +1 @@
++:meth:`turtle.RawTurtle.stamp` no longer covers the turtle with the stamp, which blocked mouse events on the turtle.

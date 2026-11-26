@@ -1,0 +1,78 @@
+diff --git a/Lib/test/test_unittest/testmock/testpatch.py b/Lib/test/test_unittest/testmock/testpatch.py
+index bd2a7fb6d67..ae6b1fa0fbf 100644
+--- a/Lib/test/test_unittest/testmock/testpatch.py
++++ b/Lib/test/test_unittest/testmock/testpatch.py
+@@ -2,6 +2,7 @@
+ # E-mail: fuzzyman AT voidspace DOT org DOT uk
+ # http://www.voidspace.org.uk/python/mock/
+ 
++import inspect
+ import os
+ import sys
+ from collections import OrderedDict
+@@ -2101,6 +2102,28 @@ def test(_):
+ 
+         test()
+ 
++    def test_patch_generator_function(self):
++        @patch(f'{__name__}.something', sentinel.Patched1)
++        @patch(f'{__name__}.something_else')
++        def gen(arg, mock_something_else):
++            self.assertIs(something, sentinel.Patched1)
++            self.assertIsInstance(mock_something_else, MagicMock)
++            yield arg
++            self.assertIs(something, sentinel.Patched1)
++            yield something
++            return 42
++
++        self.assertTrue(inspect.isgeneratorfunction(gen))
++        g = gen(1)
++        self.assertIs(something, sentinel.Something)
++        self.assertEqual(next(g), 1)
++        self.assertEqual(next(g), sentinel.Patched1)
++        with self.assertRaises(StopIteration) as cm:
++            next(g)
++        self.assertEqual(cm.exception.value, 42)
++        self.assertIs(something, sentinel.Something)
++        self.assertIs(something_else, sentinel.SomethingElse)
++
+ 
+ class PatchLazyImportTest(unittest.TestCase):
+ 
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..c077fd503b5 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -1391,6 +1391,8 @@ def __call__(self, func):
+             return self.decorate_class(func)
+         if inspect.iscoroutinefunction(func):
+             return self.decorate_async_callable(func)
++        if inspect.isgeneratorfunction(func):
++            return self.decorate_generator_callable(func)
+         return self.decorate_callable(func)
+ 
+ 
+@@ -1457,6 +1459,23 @@ async def patched(*args, **keywargs):
+         return patched
+ 
+ 
++    def decorate_generator_callable(self, func):
++        # NB. Keep the method in sync with decorate_callable()
++        if hasattr(func, 'patchings'):
++            func.patchings.append(self)
++            return func
++
++        @wraps(func)
++        def patched(*args, **keywargs):
++            with self.decoration_helper(patched,
++                                        args,
++                                        keywargs) as (newargs, newkeywargs):
++                return (yield from func(*newargs, **newkeywargs))
++
++        patched.patchings = [self]
++        return patched
++
++
+     def get_original(self):
+         target = self.getter()
+         name = self.attribute

@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_unittest/testmock/testpatch.py b/Lib/test/test_unittest/testmock/testpatch.py
+index bd2a7fb6d67..651313f5a10 100644
+--- a/Lib/test/test_unittest/testmock/testpatch.py
++++ b/Lib/test/test_unittest/testmock/testpatch.py
+@@ -494,6 +494,28 @@ def not_test_method(other_self):
+                          "patch not restored")
+ 
+ 
++    def test_patch_class_decorator_subclass(self):
++        # gh-117507: decorating a subclass must not modify the methods
++        # inherited from the base class.
++        class Something(object):
++            attribute = sentinel.Original
++
++        @patch.object(Something, 'attribute', sentinel.Base)
++        class Base(object):
++            def test_method(other_self):
++                return Something.attribute
++
++        @patch.object(Something, 'attribute', sentinel.Derived)
++        class Derived(Base):
++            pass
++
++        self.assertEqual(Base().test_method(), sentinel.Base)
++        self.assertEqual(Derived().test_method(), sentinel.Derived)
++        self.assertEqual(len(Base.test_method.patchings), 1)
++        self.assertEqual(len(Derived.test_method.patchings), 2)
++        self.assertEqual(Something.attribute, sentinel.Original)
++
++
+     def test_patchobject_twice(self):
+         class Something(object):
+             attribute = sentinel.Original
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..7697f2004cf 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -1404,7 +1404,18 @@ def decorate_class(self, klass):
+                 continue
+ 
+             patcher = self.copy()
+-            setattr(klass, attr, patcher(attr_value))
++            if (attr not in klass.__dict__
++                    and inspect.isfunction(attr_value)
++                    and hasattr(attr_value, 'patchings')
++                    and hasattr(attr_value, '__wrapped__')
++                    and not hasattr(attr_value.__wrapped__, 'patchings')):
++                # gh-117507: Do not modify the method inherited from
++                # a base class, create a new patched function instead.
++                patched = patcher(attr_value.__wrapped__)
++                patched.patchings[:0] = attr_value.patchings
++            else:
++                patched = patcher(attr_value)
++            setattr(klass, attr, patched)
+         return klass
+ 
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117507.Rq3vZx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117507.Rq3vZx.rst
+new file mode 100644
+index 00000000000..d87e7751429
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117507.Rq3vZx.rst
+@@ -0,0 +1,2 @@
++Using :func:`unittest.mock.patch` as a class decorator on a subclass no longer
++modifies test methods inherited from a patched base class.

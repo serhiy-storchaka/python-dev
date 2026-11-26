@@ -1,0 +1,435 @@
+<title>CPython Issue Triage: Close as completed — subprocess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — subprocess</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">145</span> interpreter-core</a><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-extension-modules.html"><span class="n">32</span> extension-modules</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">260</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="subprocess">subprocess (15)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (7)</option><option value="docs">docs (6)</option><option value="feature">feature (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">15</span></h2><details class="t" id="gh-94033" data-s="#94033 [doc] clarify that popen.wait is only a busy-loop in certain cases docs  subprocess docs docs-fixed (3.13 / 3.12.1 / 3.11.8; 81ab0e8a4ad, gh-pr 98700, 2023-11-16)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94033</span><span class="yr">2022</span><span class="ti">[doc] Clarify that Popen.wait is only a busy-loop in certain cases</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.13 / 3.12.1 / 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/81ab0e8a4ad">81ab0e8a4a</a>, <a href="https://github.com/python/cpython/pull/98700">PR <a class="h" href="https://github.com/python/cpython/issues/98700">#98700</a></a>, 2023-11-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94033">Open issue #94033</a> · opened 2022-06-20 · <span class="lbl">docs</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.13 / 3.12.1 / 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/81ab0e8a4ad">81ab0e8a4a</a>, <a href="https://github.com/python/cpython/pull/98700">PR <a class="h" href="https://github.com/python/cpython/issues/98700">#98700</a></a>, 2023-11-16)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen.wait note)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (docs on main, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Cause</span> The note now says the busy loop is used only when *timeout* is not None, on POSIX (3.13/3.14). On 3.15+ it says more: since <a class="h" href="https://github.com/python/cpython/commit/9b154aba7d0">9b154aba7d</a> (<a class="h" href="https://github.com/python/cpython/issues/83069">gh-83069</a>, 3.15.0a6), pidfd/kqueue/WaitForSingleObject are used, with a busy loop only as a fallback.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> project Docs Status → Done
+</li>
+<li><span class="k">Suggested action</span> The note was corrected in <a href="https://github.com/python/cpython/pull/98700">GH-98700</a> (backported to 3.11/3.12): the busy loop is now documented as applying only when *timeout* is given, on POSIX. In 3.15, <a class="h" href="https://github.com/python/cpython/issues/83069">gh-83069</a> replaced it with event-driven waits on most platforms. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-90946" data-s="#90946 normalize handling of negative timeouts in subprocess.py stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol)  subprocess bug fixed (3.12.3, 3.13; 27cf3ed00cf, gh-pr 116989, 2024-03-19)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90946</span><span class="yr">2022</span><span class="ti">Normalize handling of negative timeouts in subprocess.py</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.12.3, 3.13; <a class="h" href="https://github.com/python/cpython/commit/27cf3ed00cf">27cf3ed00c</a>, <a href="https://github.com/python/cpython/pull/116989">PR <a class="h" href="https://github.com/python/cpython/issues/116989">#116989</a></a>, 2024-03-19)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90946">Open issue #90946</a> · opened 2022-02-18 · <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.12.3, 3.13; <a class="h" href="https://github.com/python/cpython/commit/27cf3ed00cf">27cf3ed00c</a>, <a href="https://github.com/python/cpython/pull/116989">PR <a class="h" href="https://github.com/python/cpython/issues/116989">#116989</a></a>, 2024-03-19)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen._wait (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (Windows <code>_wait()</code> now maps <code>timeout &lt;= 0</code> to 0 ms, matching POSIX; <code>communicate()</code> uses <code>Thread.join()</code> which treats negative as 0)
+</li>
+<li><span class="k">Cause</span> Popen._wait passed a negative millisecond value to WaitForSingleObject (interpreted as ~49 days).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 -3.11 (EOL) +OS-windows +type-bug
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/116989">gh-116989</a> (<a class="h" href="https://github.com/python/cpython/issues/90872">gh-90872</a>) in 3.12.3 and 3.13: negative timeouts now behave like 0 on Windows too, consistent with POSIX. Closing as completed; documenting that <code>timeout &lt;= 0</code> means "just check" could be a separate docs follow-up.
+</li></ul></div></details><details class="t" id="gh-83976" data-s="#83976 multiprocessing creates duplicates of .pyc files type-bug stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues subprocess bug fixed (3.15.0a8, 3.14.4, 3.13.16; 1efe441de7, gh-pr 146005, 2026-03-28)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83976</span><span class="yr">2020</span><span class="ti">multiprocessing creates duplicates of .pyc files</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.15.0a8, 3.14.4, 3.13.16; <a class="h" href="https://github.com/python/cpython/commit/1efe441de7">1efe441de7</a>, <a href="https://github.com/python/cpython/pull/146005">PR <a class="h" href="https://github.com/python/cpython/issues/146005">#146005</a></a>, 2026-03-28)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83976">Open issue #83976</a> · opened 2020-02-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>FIXED (3.15.0a8, 3.14.4, 3.13.16; <a class="h" href="https://github.com/python/cpython/commit/1efe441de7">1efe441de7</a>, <a href="https://github.com/python/cpython/pull/146005">PR <a class="h" href="https://github.com/python/cpython/issues/146005">#146005</a></a>, 2026-03-28)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:_args_from_interpreter_flags
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>-X pycache_prefix=/x</code> is propagated as <code>['-X', 'pycache_prefix=/x']</code>; 3.12 returns <code>[]</code>
+</li>
+<li><span class="k">Cause</span> <code>_args_from_interpreter_flags()</code> forwarded only a whitelist of <code>-X</code> options; <a class="h" href="https://github.com/python/cpython/issues/146004">gh-146004</a> now forwards all <code>sys._xoptions</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/146005">GH-146005</a> (<a class="h" href="https://github.com/python/cpython/issues/146004">gh-146004</a>), which forwards all <code>-X</code> options, including <code>pycache_prefix</code>, to multiprocessing child processes; in 3.15, 3.14.4 and 3.13.16. Close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/146004">gh-146004</a>).
+</li></ul></div></details><details class="t" id="gh-82851" data-s="#82851 can we accept os.pathlike objects within the subprocess args= list? type-feature stdlib 3.9 (eol) topic-subprocess  subprocess feature implemented (3.8; 9e3c4526394, gh-5914 (bpo-31961), 2019-05-28; posix since 3.6)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82851</span><span class="yr">2019</span><span class="ti">can we accept os.PathLike objects within the subprocess args= list?</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> IMPLEMENTED (3.8; <a class="h" href="https://github.com/python/cpython/commit/9e3c4526394">9e3c452639</a>, <a href="https://github.com/python/cpython/pull/5914">GH-5914</a> (<a href="https://bugs.python.org/issue31961">bpo-31961</a>), 2019-05-28; POSIX since 3.6)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82851">Open issue #82851</a> · opened 2019-11-03 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.8; <a class="h" href="https://github.com/python/cpython/commit/9e3c4526394">9e3c452639</a>, <a href="https://github.com/python/cpython/pull/5914">GH-5914</a> (<a href="https://bugs.python.org/issue31961">bpo-31961</a>), 2019-05-28; POSIX since 3.6)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:_execute_child, list2cmdline
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main on Linux (<code>run([Path('/bin/echo'), Path('a/b'), PureWindowsPath('c:/x')])</code> works; <code>list2cmdline([Path('a b')])</code> → <code>"a b"</code>); docs list the change in versionchanged 3.6 (POSIX) and 3.8 (Windows)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Path-like items in *args* are accepted on POSIX since 3.6 (os.fsencode) and on Windows since 3.8 (<a href="https://github.com/python/cpython/pull/5914">GH-5914</a>, os.fsdecode in list2cmdline), as documented under <code>Popen</code>. The open question about <code>PureWindowsPath</code> on POSIX is answered by fsencode: the path's string form is used. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-77550" data-s="#77550 removing popen log files in threads is racy on windows type-bug os-windows threading issues 🧵 subprocess bug fixed (3.7.0; b2a6083eb03, bpo-19764, `close_fds=true` default with `proc_thread_attribute_handle_list`)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77550</span><span class="yr">2018</span><span class="ti">Removing Popen log files in threads is racy on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a>, <code>close_fds=True</code> default with <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77550">Open issue #77550</a> · opened 2018-04-26 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a>, <code>close_fds=True</code> default with <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen._execute_child (Windows handle inheritance)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> Linux main (repro script runs clean, as expected); Windows repro <code>vm/Windows/77550.py</code> (8 threads × 15 Popen-to-file + <code>os.remove</code>)
+</li>
+<li><span class="k">Cause</span> reported on 2.7, where every inheritable handle (including another thread's log file handle) leaked into whichever child was created at the same time, keeping the file open after <code>wait()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -2.7 +pending (if the VM run does not reproduce)
+</li>
+<li><span class="k">Suggested action</span> The report is for Python 2.7. Since 3.7, <code>Popen</code> on Windows passes only the explicit std handles to the child (<code>close_fds=True</code> with a handle list, <a href="https://bugs.python.org/issue19764">bpo-19764</a>), which removes the cross-thread handle leak that kept the log files open. Close as completed unless it reproduces on a current version.
+</li></ul><div class="winrun"><div class="lab">Windows 4</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen._execute_child (Windows handle inheritance)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a>, <code>close_fds=True</code> default with <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code>)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (5 runs) and 3.13.14 (3 runs), 8 threads × 15 <code>Popen(stdout=f)</code> + <code>os.remove()</code>: no failures. With <code>close_fds=False</code> (the 2.7 behaviour) the race reproduces: 10–22 <code>PermissionError</code> [WinError 32] per run.
+</li>
+<li><span class="k">Cause</span> with <code>close_fds=False</code> every inheritable handle (including another thread's log file) leaks into a concurrently created child; the default since 3.7 passes only the std handles.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -2.7
+</li>
+<li><span class="k">Suggested action</span> Fixed since 3.7 by <a href="https://bugs.python.org/issue19764">bpo-19764</a>: <code>Popen</code> on Windows now passes only the explicit std handles to the child, so concurrent children no longer keep other threads' log files open. It still happens with <code>close_fds=False</code>, which is expected. Closing as completed.
+</li></ul></div></div></details><details class="t" id="gh-74605" data-s="#74605 [doc] subprocess module: clarify kwarg handing for convenience apis type-feature docs 3.7 (eol) topic-subprocess  subprocess docs docs-fixed (3.9; 46545000c2a, gh-20145 (bpo-39976), 2020-05-17)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74605</span><span class="yr">2017</span><span class="ti">[doc] subprocess module: Clarify kwarg handing for convenience APIs</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/46545000c2a">46545000c2</a>, <a href="https://github.com/python/cpython/pull/20145">GH-20145</a> (<a href="https://bugs.python.org/issue39976">bpo-39976</a>), 2020-05-17)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74605">Open issue #74605</a> · opened 2017-05-21 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/46545000c2a">46545000c2</a>, <a href="https://github.com/python/cpython/pull/20145">GH-20145</a> (<a href="https://bugs.python.org/issue39976">bpo-39976</a>), 2020-05-17)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (run, call, check_call, check_output)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/subprocess.rst on main)
+</li>
+<li><span class="k">Cause</span> The first half (listing *cwd*) was done by <a href="https://github.com/python/cpython/pull/1685">GH-1685</a>/GH-2253 in 2017; the remaining half (a trailing <code><strong>kwargs</code> in the nominal signatures) was done by <a href="https://bugs.python.org/issue39976">bpo-39976</a>, which added <code></strong>other_popen_kwargs</code> to the signatures of run(), call(), check_call() and check_output().
+</li>
+<li><span class="k">Linked PRs</span> none (bpo PRs <a class="h" href="https://github.com/python/cpython/issues/1685">#1685</a> and <a class="h" href="https://github.com/python/cpython/issues/2253">#2253</a> merged, covered the cwd part)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -type-feature -3.7 (EOL); project Docs Status → Done
+</li>
+<li><span class="k">Suggested action</span> All the proposed changes are now in the docs: *cwd* has been listed in the signatures since <a href="https://github.com/python/cpython/pull/1685">GH-1685</a>, and <code>**other_popen_kwargs</code> was added to the signatures of <code>run()</code>, <code>call()</code>, <code>check_call()</code> and <code>check_output()</code> in <a href="https://github.com/python/cpython/pull/20145">GH-20145</a> (3.9). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-70918" data-s="#70918 subprocess on windows leaks stdout/stderr handle to child process when stdout/stderr overridden type-bug os-windows topic-subprocess  subprocess bug fixed (3.7.0; b2a6083eb03, bpo-19764 / gh-1218, 2017-12-18)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70918</span><span class="yr">2016</span><span class="ti">subprocess on windows leaks stdout/stderr handle to child process when stdout/stderr overridden</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70918">Open issue #70918</a> · opened 2016-04-10 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen._execute_child (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (Lib/subprocess.py <code>_execute_child</code>: <code>close_fds</code> now defaults to True on Windows even with redirected std handles, and only the three std handles are inherited via <code>lpAttributeList["handle_list"]</code>)
+</li>
+<li><span class="k">Cause</span> in 2.7/≤3.6 CreateProcess ran with bInheritHandles=TRUE whenever a std handle was redirected (close_fds=True was rejected), so the grandchild inherited the child's own inheritable stdout pipe handle. The fix is exactly the one proposed in the report (close_fds=True plus a handle list).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.7 by <a href="https://bugs.python.org/issue19764">bpo-19764</a> (<a href="https://github.com/python/cpython/pull/1218">GH-1218</a>): on Windows <code>close_fds=True</code> is the default and now works with redirected std handles, using <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code>, so the grandchild no longer inherits the parent's pipe and <code>communicate()</code> returns when the child exits. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-69097" data-s="#69097 windows: subprocess.popen: race condition for leaking inheritable handles type-bug os-windows stdlib topic-subprocess  subprocess bug fixed (3.7.0; b2a6083eb03, bpo-19764 / gh-1218, 2017-12-18)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69097</span><span class="yr">2015</span><span class="ti">Windows: subprocess.Popen: race condition for leaking inheritable handles</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69097">Open issue #69097</a> · opened 2015-08-21 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen._execute_child (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (Lib/subprocess.py <code>_execute_child</code>: with std handles redirected and the default <code>close_fds=True</code>, the handles are passed via <code>STARTUPINFO.lpAttributeList["handle_list"]</code>, i.e. PROC_THREAD_ATTRIBUTE_HANDLE_LIST, as proposed in the discussion)
+</li>
+<li><span class="k">Cause</span> before 3.7, Popen made duplicated std handles inheritable and called CreateProcess with bInheritHandles=TRUE, so a concurrent Popen in another thread inherited them. <a href="https://bugs.python.org/issue19764">bpo-19764</a> added the handle list, and 3.7 changed the Windows default of close_fds to True when std handles are redirected, so only the listed handles are inherited.
+</li>
+<li><span class="k">Linked PRs</span> none printed by the cache; the fix is <a href="https://github.com/python/cpython/pull/1218">GH-1218</a> (merged)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.7 by <a href="https://bugs.python.org/issue19764">bpo-19764</a> (<a href="https://github.com/python/cpython/pull/1218">GH-1218</a>). With the default <code>close_fds=True</code>, Popen now passes the std handles through <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code>, so concurrent <code>Popen</code> calls no longer inherit each other's handles. (With an explicit <code>close_fds=False</code> the old behaviour is kept by design.) Closing as completed.
+</li></ul></div></details><details class="t" id="gh-65670" data-s="#65670 subprocess line-buffering only works in universal newlines mode type-bug stdlib topic-subprocess  subprocess docs docs-fixed (3.4.3/3.5; afe8d0646c9 / 6e311aa748b, bpo-21332, 2014-09-21)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65670</span><span class="yr">2014</span><span class="ti">subprocess line-buffering only works in universal newlines mode</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.4.3/3.5; <a class="h" href="https://github.com/python/cpython/commit/afe8d0646c9">afe8d0646c</a> / <a class="h" href="https://github.com/python/cpython/commit/6e311aa748b">6e311aa748</a>, <a href="https://bugs.python.org/issue21332">bpo-21332</a>, 2014-09-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65670">Open issue #65670</a> · opened 2014-05-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.4.3/3.5; <a class="h" href="https://github.com/python/cpython/commit/afe8d0646c9">afe8d0646c</a> / <a class="h" href="https://github.com/python/cpython/commit/6e311aa748b">6e311aa748</a>, <a href="https://bugs.python.org/issue21332">bpo-21332</a>, 2014-09-21)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Popen bufsize
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (binary-mode bufsize=1 emits RuntimeWarning), code reading of Doc/library/subprocess.rst
+</li>
+<li><span class="k">Cause</span> binary BufferedWriter has no line-buffering mode; <a href="https://bugs.python.org/issue21332">bpo-21332</a> documented "1 means line buffered (only usable if text=True or universal_newlines=True)", and since 3.8 (<a class="h" href="https://github.com/python/cpython/commit/a2670565d8f">a2670565d8</a>, <a href="https://bugs.python.org/issue32236">bpo-32236</a>) <code>open()</code> emits a RuntimeWarning when buffering=1 is used in binary mode, which Popen surfaces.
+</li>
+<li><span class="k">Linked PRs</span> the linked "<a href="https://github.com/python/cpython/pull/21471">GH-21471</a>" is an unrelated singledispatchmethod PR (number collision with <a href="https://bugs.python.org/issue21471">bpo-21471</a>) | none relevant
+</li>
+<li><span class="k">Prototype</span> none (docs and warning already in place)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-docs (or close)
+</li>
+<li><span class="k">Suggested action</span> The docs have stated since 3.4.3 that <code>bufsize=1</code> is only usable in text mode, and since 3.8 binary mode with <code>bufsize=1</code> emits a <code>RuntimeWarning</code>. Adding line buffering to <code>BufferedWriter</code> would be a separate feature request. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-63774" data-s="#63774 subprocess: on windows, unwanted file handles are inherited by child processes in a multithreaded application os-windows stdlib topic-io topic-subprocess threading issues 🧵 subprocess bug fixed (3.7.0; b2a6083eb03, bpo-19764 / gh-1218, 2017-12-18)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63774</span><span class="yr">2013</span><span class="ti">subprocess: on Windows, unwanted file handles are inherited by child processes in a multithreaded application</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63774">Open issue #63774</a> · opened 2013-11-13 · <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span> <span class="lbl">topic-subprocess</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>FIXED (3.7.0; <a class="h" href="https://github.com/python/cpython/commit/b2a6083eb03">b2a6083eb0</a>, <a href="https://bugs.python.org/issue19764">bpo-19764</a> / <a href="https://github.com/python/cpython/pull/1218">GH-1218</a>, 2017-12-18)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen._execute_child (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, Windows branch of <code>_execute_child</code>)
+</li>
+<li><span class="k">Cause</span> With redirected std handles, <code>CreateProcess(bInheritHandles=TRUE)</code> inherited *every* inheritable handle, including the temporarily-inheritable std handle duplicates made by another thread's concurrent Popen (the remaining PEP 446 corner case). Since 3.7, <code>close_fds=True</code> is the default on Windows also with redirection, and Popen passes <code>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</code> with only the child's own std handles, so concurrent Popen calls no longer leak handles to each other.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +type-bug; project Threading issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.7 by <a href="https://bugs.python.org/issue19764">bpo-19764</a>: on Windows, Popen now defaults to <code>close_fds=True</code> even with redirected std handles, and passes an explicit <code>STARTUPINFO.lpAttributeList["handle_list"]</code>, so a child only inherits its own stdin/stdout/stderr. Explicitly passing <code>close_fds=False</code> still inherits all inheritable handles, as documented. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-62269" data-s="#62269 subprocess searches special directories before path on windows type-bug docs os-windows stdlib topic-subprocess  subprocess docs docs-fixed (3.10; 5ab27cc518f, gh-22715 bpo-42041, 2020-10-20)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62269</span><span class="yr">2013</span><span class="ti">Subprocess searches special directories before PATH on Windows</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a> <a href="https://bugs.python.org/issue42041">bpo-42041</a>, 2020-10-20)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62269">Open issue #62269</a> · opened 2013-05-26 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a> <a href="https://bugs.python.org/issue42041">bpo-42041</a>, 2020-10-20)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst, Popen args/executable
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (current docs on main)
+</li>
+<li><span class="k">Cause</span> The search order is that of WinAPI <code>CreateProcess</code> (application directory, then the current directory, before PATH); by design.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (docs already fixed)
+</li>
+<li><span class="k">Labels</span> project +Docs
+</li>
+<li><span class="k">Suggested action</span> Since 3.10 the docs warn that executable resolution is platform dependent, point to the <code>CreateProcess</code> documentation for Windows, and recommend <code>shutil.which()</code> or a full path. The behaviour itself comes from <code>CreateProcess</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-60389" data-s="#60389 include path in subprocess.popen() file not found error messages on windows type-feature stdlib topic-subprocess  subprocess feature implemented (3.16; 40edefa348a, gh-157713 for gh-119646, 2026-09-23)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60389</span><span class="yr">2012</span><span class="ti">include path in subprocess.Popen() file not found error messages on Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> IMPLEMENTED (3.16; <a class="h" href="https://github.com/python/cpython/commit/40edefa348a">40edefa348</a>, <a class="h" href="https://github.com/python/cpython/issues/157713">gh-157713</a> for <a class="h" href="https://github.com/python/cpython/issues/119646">gh-119646</a>, 2026-09-23)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60389">Open issue #60389</a> · opened 2012-10-10 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.16; <a class="h" href="https://github.com/python/cpython/commit/40edefa348a">40edefa348</a>, <a class="h" href="https://github.com/python/cpython/issues/157713">gh-157713</a> for <a class="h" href="https://github.com/python/cpython/issues/119646">gh-119646</a>, 2026-09-23)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Popen._execute_child (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main's Windows <code>_execute_child</code> re-raises the <code>CreateProcess</code> OSError with the executable or cwd as <code>filename</code>; not on 3.15/3.14)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Implemented in 3.16 by <a class="h" href="https://github.com/python/cpython/issues/119646">gh-119646</a> (<a href="https://github.com/python/cpython/pull/157713">GH-157713</a>): on Windows the OSError from <code>CreateProcess</code> now carries the attempted path (or *cwd* for ERROR_DIRECTORY) as <code>filename</code>. Close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/119646">gh-119646</a>).
+</li></ul></div></details><details class="t" id="gh-59738" data-s="#59738 subprocess.popen(cwd) documentation: posix vs windows type-bug docs os-windows stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-subprocess  subprocess docs docs-fixed (3.10; 5ab27cc518f, gh-22715 bpo-42041, 2020-10-20; ea39f82b97e gh-25426)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59738</span><span class="yr">2012</span><span class="ti">subprocess.Popen(cwd) documentation: Posix vs Windows</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a> <a href="https://bugs.python.org/issue42041">bpo-42041</a>, 2020-10-20; <a class="h" href="https://github.com/python/cpython/commit/ea39f82b97e">ea39f82b97</a> <a href="https://github.com/python/cpython/pull/25426">GH-25426</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59738">Open issue #59738</a> · opened 2012-08-02 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a> <a href="https://bugs.python.org/issue42041">bpo-42041</a>, 2020-10-20; <a class="h" href="https://github.com/python/cpython/commit/ea39f82b97e">ea39f82b97</a> <a href="https://github.com/python/cpython/pull/25426">GH-25426</a>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst, Popen cwd/args
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (current docs on main)
+</li>
+<li><span class="k">Cause</span> The *args* warning now explains that on Windows *cwd* does not affect executable resolution, and the *cwd* paragraph says the cwd-relative lookup applies "On POSIX".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -3.9 (EOL) -3.10 (EOL); project +Docs
+</li>
+<li><span class="k">Suggested action</span> The POSIX vs Windows difference is documented since 3.10 (<a href="https://bugs.python.org/issue42041">bpo-42041</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a>). A minor follow-up remains: the *cwd* paragraph says "relative path", while only paths that contain a directory component are resolved against *cwd* (bare names are searched on PATH). Close as completed (or keep only for that wording tweak).
+</li></ul></div></details><details class="t" id="gh-56832" data-s="#56832 &quot;universal newlines&quot; subprocess support broken with select- and poll-based communicate() type-bug tests stdlib topic-subprocess  subprocess bug fixed (3.3; 31aa7dd1419, no pr (hg era), 2011-03-14; also b3f194d1095 bpo-16903 in 3.2.4)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56832</span><span class="yr">2011</span><span class="ti">&quot;universal newlines&quot; subprocess support broken with select- and poll-based communicate()</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> FIXED (3.3; <a class="h" href="https://github.com/python/cpython/commit/31aa7dd1419">31aa7dd141</a>, no PR (hg era), 2011-03-14; also <a class="h" href="https://github.com/python/cpython/commit/b3f194d1095">b3f194d109</a> <a href="https://bugs.python.org/issue16903">bpo-16903</a> in 3.2.4)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56832">Open issue #56832</a> · opened 2011-07-23 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>FIXED (3.3; <a class="h" href="https://github.com/python/cpython/commit/31aa7dd1419">31aa7dd141</a>, no PR (hg era), 2011-03-14; also <a class="h" href="https://github.com/python/cpython/commit/b3f194d1095">b3f194d109</a> <a href="https://bugs.python.org/issue16903">bpo-16903</a> in 3.2.4)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen._communicate (POSIX)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (communicate() with text input and stdin+stdout+stderr pipes: text is encoded and round-trips)
+</li>
+<li><span class="k">Cause</span> <code>_save_input</code> now encodes text input with the stdin encoding; newline translation is moot because the selector implementation is only used on POSIX where <code>os.linesep == "\n"</code> (as analysed in the last comment).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -tests
+</li>
+<li><span class="k">Suggested action</span> Input is encoded for the selector-based <code>communicate()</code> since 3.3 (timeout rework) and <a href="https://bugs.python.org/issue16903">bpo-16903</a>; newline translation does not apply on POSIX. Closing as completed (bpo resolution was already "out of date").
+</li></ul></div></details><details class="t" id="gh-52803" data-s="#52803 subprocess path semantics and portability type-feature docs topic-subprocess docs issues (todo) subprocess docs docs-fixed (3.10; 5ab27cc518f, bpo-42041 / gh-22715, 2020-10-20)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52803</span><span class="yr">2010</span><span class="ti">subprocess PATH semantics and portability</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://bugs.python.org/issue42041">bpo-42041</a> / <a href="https://github.com/python/cpython/pull/22715">GH-22715</a>, 2020-10-20)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52803">Open issue #52803</a> · opened 2010-04-28 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">topic-subprocess</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.10; <a class="h" href="https://github.com/python/cpython/commit/5ab27cc518f">5ab27cc518</a>, <a href="https://bugs.python.org/issue42041">bpo-42041</a> / <a href="https://github.com/python/cpython/pull/22715">GH-22715</a>, 2020-10-20)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen *args*/*executable* warning)
+</li>
+<li><span class="k">Platform</span> generic (OS-windows behaviour difference)
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/subprocess.rst on main)
+</li>
+<li><span class="k">Cause</span> The Popen docs now contain a warning that says how executable lookup works on each platform. On POSIX, see <code>os.execvpe</code>: *cwd* and *env* <code>PATH</code> take part in the lookup. On Windows, see <code>CreateProcess</code> <code>lpApplicationName</code>/<code>lpCommandLine</code>: with <code>shell=False</code>, *cwd* and *env* do not affect the search. It recommends a full path or <code>shutil.which()</code>. This is what the issue asked to be documented; making the behaviour the same everywhere is not possible, because it is defined by the OS calls.
+</li>
+<li><span class="k">Linked PRs</span> #39, #95, <a class="h" href="https://github.com/python/cpython/issues/418">#418</a>, <a class="h" href="https://github.com/python/cpython/issues/2978">#2978</a> listed as merged look like cross-references from third-party repositories (titles unrelated to CPython); none are CPython fixes
+</li>
+<li><span class="k">Prototype</span> none (already documented)
+</li>
+<li><span class="k">Labels</span> -type-feature; project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Since 3.10 (<a href="https://bugs.python.org/issue42041">bpo-42041</a>, <a href="https://github.com/python/cpython/pull/22715">GH-22715</a>) the <code>Popen</code> docs explain that executable resolution is platform dependent, that on POSIX *env*'s <code>PATH</code> and *cwd* take part in the search while on Windows with <code>shell=False</code> they do not, and recommend <code>shutil.which()</code> or a full path. The behaviour itself comes from <code>execvpe</code>/<code>CreateProcess</code> and cannot be unified. Close as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,68 @@
+diff --git a/Doc/library/statistics.rst b/Doc/library/statistics.rst
+index 9ff30211ebc..72aeb1d593e 100644
+--- a/Doc/library/statistics.rst
++++ b/Doc/library/statistics.rst
+@@ -183,7 +183,11 @@ However, for reading convenience, most of the examples show sorted sequences.
+       87.6
+ 
+    If *weights* is supplied, it must be the same length as the *data* or
+-   a :exc:`ValueError` will be raised.
++   a :exc:`ValueError` will be raised.  The weights are not converted to
++   floats: each data element is multiplied by its weight, so their types
++   must be compatible.  For example, :class:`~decimal.Decimal` data
++   requires :class:`int` or :class:`~decimal.Decimal` weights rather than
++   :class:`float` weights.
+ 
+    .. versionadded:: 3.8
+ 
+diff --git a/Lib/statistics.py b/Lib/statistics.py
+index aaf3799716d..f8838fe19bb 100644
+--- a/Lib/statistics.py
++++ b/Lib/statistics.py
+@@ -189,6 +189,11 @@ def fmean(data, weights=None):
+     >>> fmean([3.5, 4.0, 5.25])
+     4.25
+ 
++    If *weights* are given, they must have the same length as the data,
++    and their type must be compatible with the data type for
++    multiplication.  For example, Decimal data cannot be mixed with
++    float weights.
++
+     """
+     if weights is None:
+ 
+@@ -211,7 +216,7 @@ def fmean(data, weights=None):
+         weights = list(weights)
+ 
+     try:
+-        num = sumprod(data, weights)
++        num = float(sumprod(data, weights))
+     except ValueError:
+         raise StatisticsError('data and weights must be the same length')
+ 
+diff --git a/Lib/test/test_statistics.py b/Lib/test/test_statistics.py
+index 266d92828fe..8f3c04ebb4a 100644
+--- a/Lib/test/test_statistics.py
++++ b/Lib/test/test_statistics.py
+@@ -1932,6 +1932,21 @@ def test_weights(self):
+         with self.assertRaises(StatisticsError):
+             fmean(iter([10, 20]), iter([-1, 1]))    # sum of weights is zero
+ 
++    def test_weights_exact_types(self):
++        fmean = statistics.fmean
++        for data, weights in [
++            ([Decimal(85), Decimal(92)], [Decimal(1), Decimal(3)]),
++            ([Decimal(85), Decimal(92)], [1, 3]),
++            ([85, 92], [Decimal(1), Decimal(3)]),
++            ([Fraction(85), Fraction(92)], [Fraction(1), Fraction(3)]),
++        ]:
++            with self.subTest(data=data, weights=weights):
++                result = fmean(data, weights)
++                self.assertIs(type(result), float)
++                self.assertEqual(result, 90.25)
++        with self.assertRaises(TypeError):
++            fmean([Decimal(85), Decimal(92)], [0.25, 0.75])
++
+ 
+ # === Tests for variances and standard deviations ===
+ 

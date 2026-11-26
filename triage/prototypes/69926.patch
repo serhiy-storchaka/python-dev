@@ -1,0 +1,46 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..1986ac164c8 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -1004,13 +1004,15 @@ def _get_hostport(self, host, port):
+             i = host.rfind(':')
+             j = host.rfind(']')         # ipv6 addresses have [...]
+             if i > j:
+-                try:
+-                    port = int(host[i+1:])
+-                except ValueError:
+-                    if host[i+1:] == "": # http://foo.com:/ == http://foo.com/
+-                        port = self.default_port
+-                    else:
+-                        raise InvalidURL("nonnumeric port: '%s'" % host[i+1:])
++                port = host[i+1:]
++                if port == "": # http://foo.com:/ == http://foo.com/
++                    port = self.default_port
++                elif port.isascii() and port.isdigit():
++                    port = int(port)
++                    if port > 65535:
++                        raise InvalidURL("port out of range: '%s'" % port)
++                else:
++                    raise InvalidURL("nonnumeric port: '%s'" % port)
+                 host = host[:i]
+             else:
+                 port = self.default_port
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..1d9f3cab6d3 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -1094,8 +1094,12 @@ def test_partial_readintos_incomplete_body(self):
+     def test_host_port(self):
+         # Check invalid host_port
+ 
+-        for hp in ("www.python.org:abc", "user:password@www.python.org"):
+-            self.assertRaises(client.InvalidURL, client.HTTPConnection, hp)
++        for hp in ("www.python.org:abc", "user:password@www.python.org",
++                   "www.python.org:-1", "www.python.org:+80",
++                   "www.python.org: 80", "www.python.org:1_0",
++                   "www.python.org:\u0668\u0660", "www.python.org:65536"):
++            with self.subTest(hp=hp):
++                self.assertRaises(client.InvalidURL, client.HTTPConnection, hp)
+ 
+         for hp, h, p in (("[fe80::207:e9ff:fe9b]:8000",
+                           "fe80::207:e9ff:fe9b", 8000),

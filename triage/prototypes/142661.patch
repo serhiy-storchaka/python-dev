@@ -1,0 +1,49 @@
+diff --git a/Lib/test/test_compile.py b/Lib/test/test_compile.py
+index b17626252fb..a46190ca298 100644
+--- a/Lib/test/test_compile.py
++++ b/Lib/test/test_compile.py
+@@ -3840,6 +3840,19 @@ def test_nested(self):
+         self.compare_instructions(seq, [('LOAD_CONST', 1, 1, 0, 0, 0)])
+         self.compare_instructions(seq.get_nested()[0], [('LOAD_CONST', 2, 2, 0, 0, 0)])
+ 
++    def test_addop_invalid_arguments(self):
++        # gh-142661: invalid arguments raise ValueError instead of crashing.
++        seq = _testinternalcapi.new_instruction_sequence()
++        with self.assertRaises(ValueError):
++            seq.addop(opcode.opmap['TO_BOOL'], 256, 1, -1, -1, -1)
++        with self.assertRaises(ValueError):
++            seq.addop(opcode.opmap['LOAD_CONST'], -1, 1, -1, -1, -1)
++        with self.assertRaises(ValueError):
++            seq.addop(-1, 0, 1, -1, -1, -1)
++        with self.assertRaises(ValueError):
++            seq.addop(100000, 0, 1, -1, -1, -1)
++        self.assertEqual(seq.get_instructions(), [])
++
+     def test_static_attributes_are_sorted(self):
+         code = (
+             'class T:\n'
+diff --git a/Python/instruction_sequence.c b/Python/instruction_sequence.c
+index 42cb148ac97..2dc9f5d9d20 100644
+--- a/Python/instruction_sequence.c
++++ b/Python/instruction_sequence.c
+@@ -291,6 +291,20 @@ InstructionSequenceType_addop_impl(_PyInstructionSequence *self, int opcode,
+                                    int end_lineno, int end_col_offset)
+ /*[clinic end generated code: output=af0cc22c048dfbf3 input=012762ac88198713]*/
+ {
++    if (!IS_WITHIN_OPCODE_RANGE(opcode)) {
++        PyErr_Format(PyExc_ValueError, "invalid opcode: %d", opcode);
++        return NULL;
++    }
++    if (oparg < 0 || oparg >= (1 << 30)) {
++        PyErr_Format(PyExc_ValueError, "oparg out of range: %d", oparg);
++        return NULL;
++    }
++    if (!OPCODE_HAS_ARG(opcode) && !HAS_TARGET(opcode) && oparg != 0) {
++        PyErr_Format(PyExc_ValueError,
++                     "opcode %d does not take an argument (got oparg %d)",
++                     opcode, oparg);
++        return NULL;
++    }
+     _Py_SourceLocation loc = {lineno, col_offset, end_lineno, end_col_offset};
+     if (_PyInstructionSequence_Addop(self, opcode, oparg, loc) < 0) {
+         return NULL;

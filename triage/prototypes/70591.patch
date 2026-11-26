@@ -1,0 +1,59 @@
+diff --git a/Lib/socketserver.py b/Lib/socketserver.py
+index ec389457ef5..3e527a1876f 100644
+--- a/Lib/socketserver.py
++++ b/Lib/socketserver.py
+@@ -857,7 +857,12 @@ def setup(self):
+         self.wfile = BytesIO()
+ 
+     def finish(self):
+-        self.socket.sendto(self.wfile.getvalue(), self.client_address)
++        try:
++            self.socket.sendto(self.wfile.getvalue(), self.client_address)
++        except (FileNotFoundError, ConnectionRefusedError):
++            # The client of a Unix datagram socket has gone away
++            # (its socket file was removed or closed).
++            pass
+ 
+ 
+ def __getattr__(name):
+diff --git a/Lib/test/test_socketserver.py b/Lib/test/test_socketserver.py
+index 4f2ed7140a7..37fdfb41eba 100644
+--- a/Lib/test/test_socketserver.py
++++ b/Lib/test/test_socketserver.py
+@@ -514,6 +514,29 @@ class MyServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+         self.assertLess(len(server._threads), 10)
+         server.server_close()
+ 
++    @requires_unix_sockets
++    def test_unix_datagram_client_gone(self):
++        # gh-70591: errors sending the reply to a Unix datagram client
++        # which has gone away are ignored.
++        class MyServer(socketserver.UnixDatagramServer):
++            def handle_error(self, request, client_address):
++                raise
++
++        server_addr = socket_helper.create_unix_domain_name()
++        self.addCleanup(os_helper.unlink, server_addr)
++        client_addr = socket_helper.create_unix_domain_name()
++        self.addCleanup(os_helper.unlink, client_addr)
++        server = MyServer(server_addr, socketserver.DatagramRequestHandler)
++        self.addCleanup(server.server_close)
++        for remove in (True, False):
++            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
++                s.bind(client_addr)
++                s.sendto(TEST_STR, server_addr)
++            if remove:
++                os.unlink(client_addr)
++            server.handle_request()
++            os_helper.unlink(client_addr)
++
+ 
+ class TestModule(unittest.TestCase):
+     def test_deprecated_module_attributes(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-70591.dGrAm1.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-70591.dGrAm1.rst
+new file mode 100644
+index 00000000000..02e2336d14f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-70591.dGrAm1.rst
+@@ -0,0 +1 @@
++:class:`socketserver.DatagramRequestHandler` now ignores errors sending the reply to a Unix datagram client which has gone away.

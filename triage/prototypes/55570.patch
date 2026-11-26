@@ -1,0 +1,49 @@
+diff --git a/Lib/test/test_os/test_windows.py b/Lib/test/test_os/test_windows.py
+index b9659267af5..f4c7b2d31e4 100644
+--- a/Lib/test/test_os/test_windows.py
++++ b/Lib/test/test_os/test_windows.py
+@@ -121,25 +121,10 @@ def _kill_with_event(self, event, name):
+                 proc.kill()
+                 self.fail("subprocess did not stop on {}".format(name))
+ 
+-    @unittest.skip("subprocesses aren't inheriting Ctrl+C property")
+     @support.requires_subprocess()
+     def test_CTRL_C_EVENT(self):
+-        from ctypes import wintypes
+-        import ctypes
+-
+-        # Make a NULL value by creating a pointer with no argument.
+-        NULL = ctypes.POINTER(ctypes.c_int)()
+-
+-        @ctypes.util.wrap_dll_function(ctypes.windll.kernel32)
+-        def SetConsoleCtrlHandler(HandlerRoutine: ctypes.POINTER(ctypes.c_int),
+-                                  Add: wintypes.BOOL) -> wintypes.BOOL:
+-            pass
+-
+-        # Calling this with NULL and FALSE causes the calling process to
+-        # handle Ctrl+C, rather than ignore it. This property is inherited
+-        # by subprocesses.
+-        SetConsoleCtrlHandler(NULL, 0)
+-
++        # win_console_handler.py re-enables Ctrl+C, which is disabled
++        # in a process created with CREATE_NEW_PROCESS_GROUP.
+         self._kill_with_event(signal.CTRL_C_EVENT, "CTRL_C_EVENT")
+ 
+     @support.requires_subprocess()
+diff --git a/Lib/test/win_console_handler.py b/Lib/test/win_console_handler.py
+index a1c7c42c109..53a785d5542 100644
+--- a/Lib/test/win_console_handler.py
++++ b/Lib/test/win_console_handler.py
+@@ -36,6 +36,12 @@ def SetConsoleCtrlHandler(HandlerRoutine: HANDLER_ROUTINE,
+     pass
+ 
+ if __name__ == "__main__":
++    # A process created with CREATE_NEW_PROCESS_GROUP starts with Ctrl+C
++    # disabled; calling this with NULL and FALSE enables it again.
++    if not SetConsoleCtrlHandler(None, 0):
++        print("Unable to enable Ctrl+C")
++        exit(-1)
++
+     # Add our console control handling function with value 1
+     if not SetConsoleCtrlHandler(ctrl_handler, 1):
+         print("Unable to add SetConsoleCtrlHandler")

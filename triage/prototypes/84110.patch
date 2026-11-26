@@ -1,0 +1,71 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..db303bce3c9 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -1574,9 +1574,11 @@ def _asdict_inner(obj, dict_factory):
+             for k, v in obj.items():
+                 result[_asdict_inner(k, dict_factory)] = _asdict_inner(v, dict_factory)
+             return result
+-        return obj_type((_asdict_inner(k, dict_factory),
+-                         _asdict_inner(v, dict_factory))
+-                        for k, v in obj.items())
++        # Pass a dict rather than an iterable of pairs: some subclasses
++        # (like Counter) interpret an iterable differently.
++        return obj_type({_asdict_inner(k, dict_factory):
++                         _asdict_inner(v, dict_factory)
++                         for k, v in obj.items()})
+     elif issubclass(obj_type, list):
+         # Assume we can create an object of this type by passing in a
+         # generator
+@@ -1640,8 +1642,9 @@ def _astuple_inner(obj, tuple_factory):
+             for k, v in obj.items():
+                 result[_astuple_inner(k, tuple_factory)] = _astuple_inner(v, tuple_factory)
+             return result
+-        return obj_type((_astuple_inner(k, tuple_factory), _astuple_inner(v, tuple_factory))
+-                          for k, v in obj.items())
++        return obj_type({_astuple_inner(k, tuple_factory):
++                         _astuple_inner(v, tuple_factory)
++                         for k, v in obj.items()})
+     else:
+         return copy.deepcopy(obj)
+ 
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..99a4822d064 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -19,7 +19,7 @@
+ from unittest.mock import Mock
+ from typing import ClassVar, Any, List, Union, Tuple, Dict, Generic, TypeVar, Optional, Protocol, DefaultDict
+ from typing import get_type_hints
+-from collections import deque, OrderedDict, namedtuple, defaultdict
++from collections import deque, OrderedDict, namedtuple, defaultdict, Counter
+ from copy import deepcopy
+ from functools import total_ordering, wraps
+ 
+@@ -1827,6 +1827,19 @@ class C:
+         self.assertEqual(d, {"mp": {"x": [12]}})
+         self.assertTrue(d["mp"] is not c.mp)  # make sure defaultdict is copied
+ 
++    def test_helper_asdict_counter(self):
++        # gh-84110: Counter must not be rebuilt from its items() pairs.
++        @dataclass
++        class C:
++            c: Counter
++
++        c = C(Counter(a=2, b=1))
++        d = asdict(c)
++        self.assertEqual(d, {'c': Counter(a=2, b=1)})
++        self.assertIs(type(d['c']), Counter)
++        self.assertIsNot(d['c'], c.c)
++        self.assertEqual(astuple(c), (Counter(a=2, b=1),))
++
+     def test_helper_astuple(self):
+         # Basic tests for astuple(), it should return a new tuple.
+         @dataclass
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84110.cNtR4a.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84110.cNtR4a.rst
+new file mode 100644
+index 00000000000..0ddcfd47639
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84110.cNtR4a.rst
+@@ -0,0 +1 @@
++Fix :func:`dataclasses.asdict` and :func:`dataclasses.astuple` mangling :class:`collections.Counter` field values.

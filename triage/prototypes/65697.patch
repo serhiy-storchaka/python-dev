@@ -1,0 +1,96 @@
+diff --git a/Lib/configparser.py b/Lib/configparser.py
+index b7a0b0b5689..837333e4d6e 100644
+--- a/Lib/configparser.py
++++ b/Lib/configparser.py
+@@ -1081,6 +1081,11 @@ def write(self, fp, space_around_delimiters=True):
+     def _write_section(self, fp, section_name, section_items, delimiter, unnamed=False):
+         """Write a single section to the specified 'fp'."""
+         if not unnamed:
++            if '\n' in section_name or '\r' in section_name:
++                raise InvalidWriteError(
++                    f"Cannot write section {section_name!r}; "
++                    f"contains a line break"
++                )
+             fp.write(f"[{section_name}]\n")
+         for key, value in section_items:
+             self._validate_key_contents(key)
+@@ -1326,11 +1331,20 @@ def _convert_to_boolean(self, value):
+ 
+     def _validate_key_contents(self, key):
+         """Raises an InvalidWriteError for any keys containing
+-        delimiters or that begins with the section header pattern"""
++        delimiters or line breaks, or that begins with the section header
++        pattern or a comment prefix"""
+         if re.match(self.SECTCRE, key):
+             raise InvalidWriteError(
+                 f"Cannot write key {key}; begins with section pattern"
+             )
++        if '\n' in key or '\r' in key:
++            raise InvalidWriteError(
++                f"Cannot write key {key!r}; contains a line break"
++            )
++        if self._comments.strip(key.strip()) != key.strip():
++            raise InvalidWriteError(
++                f"Cannot write key {key}; would be parsed as a comment"
++            )
+         for delim in self._delimiters:
+             if delim in key:
+                 raise InvalidWriteError(
+diff --git a/Lib/test/test_configparser.py b/Lib/test/test_configparser.py
+index 61b8d1c527d..ff1867ed6b3 100644
+--- a/Lib/test/test_configparser.py
++++ b/Lib/test/test_configparser.py
+@@ -2498,6 +2498,46 @@ def test_section_bracket_in_key(self):
+             cfg.write(output)
+         output.close()
+ 
++    def test_comment_prefix_in_key(self):
++        for key in ';foo', '#foo', '  ;foo':
++            with self.subTest(key=key):
++                cfg = configparser.ConfigParser()
++                cfg.read_dict({'section1': {key: 'bar'}})
++                with self.assertRaises(configparser.InvalidWriteError):
++                    cfg.write(io.StringIO())
++        cfg = configparser.ConfigParser(comment_prefixes=('//',),
++                                        inline_comment_prefixes=('!',))
++        cfg.read_dict({'section1': {'//foo': 'bar'}})
++        with self.assertRaises(configparser.InvalidWriteError):
++            cfg.write(io.StringIO())
++        cfg = configparser.ConfigParser(comment_prefixes=('//',),
++                                        inline_comment_prefixes=('!',))
++        cfg.read_dict({'section1': {'a !b': 'bar'}})
++        with self.assertRaises(configparser.InvalidWriteError):
++            cfg.write(io.StringIO())
++        # Comment prefixes inside the key are fine.
++        cfg = configparser.ConfigParser()
++        cfg.read_dict({'section1': {'a;b#c': 'd'}})
++        output = io.StringIO()
++        cfg.write(output)
++        cfg2 = configparser.ConfigParser()
++        cfg2.read_string(output.getvalue())
++        self.assertEqual(cfg2['section1']['a;b#c'], 'd')
++
++    def test_line_break_in_key(self):
++        for key in 'a\nb', 'a\rb', 'a\n[b]':
++            with self.subTest(key=key):
++                cfg = configparser.ConfigParser()
++                cfg.read_dict({'section1': {key: 'bar'}})
++                with self.assertRaises(configparser.InvalidWriteError):
++                    cfg.write(io.StringIO())
++
++    def test_line_break_in_section_name(self):
++        cfg = configparser.ConfigParser()
++        cfg.read_dict({'a\n[b]': {'key': 'bar'}})
++        with self.assertRaises(configparser.InvalidWriteError):
++            cfg.write(io.StringIO())
++
+ 
+ class ReDoSTestCase(unittest.TestCase):
+     """Regression tests for quadratic regex backtracking (gh-146333)."""
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65697.cPkey1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65697.cPkey1.rst
+new file mode 100644
+index 00000000000..f3bb12f210b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-65697.cPkey1.rst
+@@ -0,0 +1 @@
++:meth:`configparser.ConfigParser.write` now raises :exc:`configparser.InvalidWriteError` for keys that would be read back as comments and for keys and section names containing line breaks.

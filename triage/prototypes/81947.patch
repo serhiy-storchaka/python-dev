@@ -1,0 +1,59 @@
+diff --git a/Lib/idlelib/autocomplete.py b/Lib/idlelib/autocomplete.py
+index 9cb809bc7d4..c5ed1d1685f 100644
+--- a/Lib/idlelib/autocomplete.py
++++ b/Lib/idlelib/autocomplete.py
+@@ -190,7 +190,8 @@ def fetch_completions(self, what, mode):
+                     bigl.extend(completion_kwds)
+                     bigl.sort()
+                     if "__all__" in bigl:
+-                        smalll = sorted(eval("__all__", namespace))
++                        smalll = sorted(s for s in eval("__all__", namespace)
++                                        if isinstance(s, str))
+                     else:
+                         smalll = [s for s in bigl if s[:1] != '_']
+                 else:
+@@ -199,7 +200,8 @@ def fetch_completions(self, what, mode):
+                         bigl = dir(entity)
+                         bigl.sort()
+                         if "__all__" in bigl:
+-                            smalll = sorted(entity.__all__)
++                            smalll = sorted(s for s in entity.__all__
++                                            if isinstance(s, str))
+                         else:
+                             smalll = [s for s in bigl if s[:1] != '_']
+                     except:
+diff --git a/Lib/idlelib/idle_test/test_autocomplete.py b/Lib/idlelib/idle_test/test_autocomplete.py
+index cd4664d2172..1c7eea5f6d9 100644
+--- a/Lib/idlelib/idle_test/test_autocomplete.py
++++ b/Lib/idlelib/idle_test/test_autocomplete.py
+@@ -5,6 +5,7 @@
+ from test.support import requires
+ from tkinter import Tk, Text
+ import os
++import sys
+ import __main__
+ 
+ import idlelib.autocomplete as ac
+@@ -255,6 +256,15 @@ def test_fetch_completions(self):
+             pos = b.index('False')        # Test False not included twice.
+             self.assertNotEqual(b[pos+1], 'False')
+ 
++        # Non-string items in __all__ are ignored (gh-81947).
++        with patch.dict('__main__.__dict__', {'__all__': ['b', sys, 1, 'a']}):
++            s, b = acp.fetch_completions('', ac.ATTRS)
++            self.assertEqual(s, ['a', 'b'])
++        mod = Mock(__all__=['y', os, 'x'])
++        with patch.dict('__main__.__dict__', {'mod': mod}):
++            s, b = acp.fetch_completions('mod', ac.ATTRS)
++            self.assertEqual(s, ['x', 'y'])
++
+         # Test attributes with name entity.
+         mock = Mock()
+         mock._private = Mock()
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-81947.aC7mQ2.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-81947.aC7mQ2.rst
+new file mode 100644
+index 00000000000..a87a6daa7e7
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-81947.aC7mQ2.rst
+@@ -0,0 +1 @@
++Fix IDLE completions crash when ``__all__`` contains non-string items.

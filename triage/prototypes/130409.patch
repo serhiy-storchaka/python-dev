@@ -1,0 +1,55 @@
+diff --git a/Objects/memoryobject.c b/Objects/memoryobject.c
+index d695d8cac2f..9951a63e336 100644
+--- a/Objects/memoryobject.c
++++ b/Objects/memoryobject.c
+@@ -80,7 +80,8 @@ mbuf_alloc(void)
+     mbuf->flags = 0;
+     mbuf->exports = 0;
+     mbuf->master.obj = NULL;
+-    _PyObject_GC_TRACK(mbuf);
++    /* The caller tracks the object after filling in mbuf->master, so that
++       the GC never visits a partially initialized Py_buffer. */
+ 
+     return mbuf;
+ }
+@@ -99,6 +100,7 @@ _PyManagedBuffer_FromObject(PyObject *base, int flags)
+         Py_DECREF(mbuf);
+         return NULL;
+     }
++    _PyObject_GC_TRACK(mbuf);
+ 
+     return (PyObject *)mbuf;
+ }
+@@ -162,7 +164,7 @@ mbuf_release(_PyManagedBufferObject *self)
+     }
+ 
+     /* PyBuffer_Release() decrements master->obj and sets it to NULL. */
+-    _PyObject_GC_UNTRACK(self);
++    PyObject_GC_UnTrack(self);
+     PyBuffer_Release(&self->master);
+ }
+ 
+@@ -872,6 +874,7 @@ PyMemoryView_FromMemory(char *mem, Py_ssize_t size, int flags)
+     readonly = (flags == PyBUF_WRITE) ? 0 : 1;
+     (void)PyBuffer_FillInfo(&mbuf->master, NULL, mem, size, readonly,
+                             PyBUF_FULL_RO);
++    _PyObject_GC_TRACK(mbuf);
+ 
+     mv = mbuf_add_view(mbuf, NULL);
+     Py_DECREF(mbuf);
+@@ -904,6 +907,7 @@ PyMemoryView_FromBuffer(const Py_buffer *info)
+        should not be decremented in PyBuffer_Release(). */
+     mbuf->master = *info;
+     mbuf->master.obj = NULL;
++    _PyObject_GC_TRACK(mbuf);
+ 
+     mv = mbuf_add_view(mbuf, NULL);
+     Py_DECREF(mbuf);
+@@ -970,6 +974,7 @@ _PyMemoryView_FromBufferProc(PyObject *v, int flags, getbufferproc bufferproc)
+         Py_DECREF(mbuf);
+         return NULL;
+     }
++    _PyObject_GC_TRACK(mbuf);
+ 
+     PyObject *ret = mbuf_add_view(mbuf, NULL);
+     Py_DECREF(mbuf);

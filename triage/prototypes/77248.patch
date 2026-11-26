@@ -1,0 +1,48 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..1a1b60c0df3 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -1186,6 +1186,13 @@ def _send_output(self, message_body=None, encode_chunked=False,
+         self._buffer.extend((b"", b""))
+         msg = b"\r\n".join(self._buffer)
+         del self._buffer[:]
++        # Send a small body together with the headers.  Some simple servers
++        # expect the whole request to arrive in a single TCP segment.
++        if (isinstance(message_body, (bytes, bytearray))
++                and not encode_chunked and not expect_continue
++                and len(message_body) <= self.blocksize):
++            msg += message_body
++            message_body = None
+         self.send(msg)
+ 
+         if message_body is not None:
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..04d8b1e7f93 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -1239,6 +1239,25 @@ def test_blocksize_request(self):
+         body = sock.data.split(b"\r\n\r\n", 1)[1]
+         self.assertEqual(body, expected)
+ 
++    def test_small_body_sent_with_headers(self):
++        # gh-77248: a small body is sent in the same send() call as
++        # the headers.
++        for body in (b"spam", bytearray(b"spam"), "spam"):
++            with self.subTest(body=body):
++                conn = client.HTTPConnection('example.com')
++                sock = FakeSocket(None)
++                conn.sock = sock
++                conn.request("POST", "/", body)
++                self.assertEqual(sock.sendall_calls, 1)
++                self.assertEndsWith(sock.data, b"\r\n\r\nspam")
++
++        conn = client.HTTPConnection('example.com', blocksize=8)
++        sock = FakeSocket(None)
++        conn.sock = sock
++        conn.request("POST", "/", b"a" * 9)
++        self.assertEqual(sock.sendall_calls, 2)
++        self.assertEndsWith(sock.data, b"\r\n\r\n" + b"a" * 9)
++
+     def test_blocksize_send(self):
+         """Check that send() respects the configured block size."""
+         blocksize = 8  # For easy debugging.

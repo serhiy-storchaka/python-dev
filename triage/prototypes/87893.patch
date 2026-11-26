@@ -1,0 +1,53 @@
+diff --git a/Lib/concurrent/futures/process.py b/Lib/concurrent/futures/process.py
+index 5d267481041..85da2de0b4d 100644
+--- a/Lib/concurrent/futures/process.py
++++ b/Lib/concurrent/futures/process.py
+@@ -635,7 +635,9 @@ def flag_executor_shutting_down(self):
+                 # to only have futures that are currently running.
+                 new_pending_work_items = {}
+                 for work_id, work_item in self.pending_work_items.items():
+-                    if not work_item.future.cancel():
++                    if work_item.future.cancel():
++                        work_item.future.set_running_or_notify_cancel()
++                    else:
+                         new_pending_work_items[work_id] = work_item
+                 self.pending_work_items = new_pending_work_items
+                 # Drain work_ids_queue since we no longer need to
+diff --git a/Lib/concurrent/futures/thread.py b/Lib/concurrent/futures/thread.py
+index ae187be2eb2..721cbf20731 100644
+--- a/Lib/concurrent/futures/thread.py
++++ b/Lib/concurrent/futures/thread.py
+@@ -264,7 +264,8 @@ def shutdown(self, wait=True, *, cancel_futures=False):
+                     except queue.Empty:
+                         break
+                     if work_item is not None:
+-                        work_item.future.cancel()
++                        if work_item.future.cancel():
++                            work_item.future.set_running_or_notify_cancel()
+ 
+             # Send a wake-up to prevent threads calling
+             # _work_queue.get(block=True) from permanently blocking.
+diff --git a/Lib/test/test_concurrent_futures/test_shutdown.py b/Lib/test/test_concurrent_futures/test_shutdown.py
+index 129b5cb5057..73d55779ccd 100644
+--- a/Lib/test/test_concurrent_futures/test_shutdown.py
++++ b/Lib/test/test_concurrent_futures/test_shutdown.py
+@@ -96,6 +96,12 @@ def test_cancel_futures(self):
+         # the submitted futures should have been cancelled.
+         cancelled = [fut for fut in fs if fut.cancelled()]
+         self.assertGreater(len(cancelled), 20)
++        # gh-87893: cancelled futures must be seen by wait() and
++        # as_completed().
++        done, not_done = futures.wait(fs, timeout=support.SHORT_TIMEOUT)
++        self.assertEqual(not_done, set())
++        self.assertEqual(len(list(futures.as_completed(fs, timeout=0))),
++                         len(fs))
+ 
+         # Ensure the other futures were able to finish.
+         # Use "not fut.cancelled()" instead of "fut.done()" to include futures
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87893.cFsWt1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87893.cFsWt1.rst
+new file mode 100644
+index 00000000000..94a71528f60
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87893.cFsWt1.rst
+@@ -0,0 +1 @@
++Futures cancelled by :meth:`concurrent.futures.Executor.shutdown` with *cancel_futures* set to true are now reported by :func:`concurrent.futures.wait` and :func:`concurrent.futures.as_completed`.

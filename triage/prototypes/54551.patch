@@ -1,0 +1,124 @@
+diff --git a/Lib/test/test_trace.py b/Lib/test/test_trace.py
+index 241e841d732..6bb7b18c8bd 100644
+--- a/Lib/test/test_trace.py
++++ b/Lib/test/test_trace.py
+@@ -403,6 +403,36 @@ def test_coverage_ignore(self):
+             files = os.listdir(TESTFN)
+             self.assertEqual(files, ['_importlib.cover'])  # Ignore __import__
+ 
++    def test_coverage_zipped_module(self):
++        # gh-54551: source files can be in a zip archive.
++        import zipfile
++        os.mkdir(TESTFN)
++        zipname = os.path.join(TESTFN, 'testtrace.zip')
++        with zipfile.ZipFile(zipname, 'w') as zf:
++            zf.writestr('zipmod.py', textwrap.dedent("""\
++                def traced(flag):
++                    if flag:
++                        return 1
++                    else:
++                        return 2
++            """))
++        sys.path.insert(0, zipname)
++        self.addCleanup(sys.path.remove, zipname)
++        self.addCleanup(sys.modules.pop, 'zipmod', None)
++        import zipmod
++        tracer = trace.Trace(trace=0, count=1)
++        tracer.runfunc(zipmod.traced, False)
++        coverdir = os.path.join(TESTFN, 'cover')
++        with captured_stdout():
++            tracer.results().write_results(show_missing=True,
++                                           coverdir=coverdir)
++        with open(os.path.join(coverdir, 'zipmod.cover'),
++                  encoding='utf-8') as f:
++            cover = f.read()
++        self.assertIn('    1:     if flag:\n', cover)
++        self.assertIn('>>>>>>         return 1\n', cover)
++        self.assertIn('    1:         return 2\n', cover)
++
+     def test_issue9936(self):
+         tracer = trace.Trace(trace=0, count=1)
+         modname = 'test.tracedmodules.testmod'
+diff --git a/Lib/trace.py b/Lib/trace.py
+index 66471f45e1c..38185ab5d5f 100644
+--- a/Lib/trace.py
++++ b/Lib/trace.py
+@@ -274,8 +274,14 @@ def write_results(self, show_missing=True, summary=False, coverdir=None, *,
+                 lnotab = {}
+             source = linecache.getlines(filename)
+             coverpath = os.path.join(dir, modulename + ".cover")
+-            with open(filename, 'rb') as fp:
+-                encoding, _ = tokenize.detect_encoding(fp.readline)
++            if not source:
++                continue
++            try:
++                with open(filename, 'rb') as fp:
++                    encoding, _ = tokenize.detect_encoding(fp.readline)
++            except OSError:
++                # The source was provided by a loader (e.g. zipimport).
++                encoding = 'utf-8'
+             n_hits, n_lines = self.write_results_file(coverpath, source,
+                                                       lnotab, count, encoding)
+             if summary and n_lines:
+@@ -360,20 +366,23 @@ def _find_strings(filename, encoding=None):
+     line that contains only a string or a part of a triple-quoted
+     string.
+     """
++    with open(filename, encoding=encoding) as f:
++        return _find_strings_stream(f)
++
++def _find_strings_stream(f):
+     d = {}
+     # If the first token is a string, then it's the module docstring.
+     # Add this special case so that the test in the loop passes.
+     prev_ttype = token.INDENT
+-    with open(filename, encoding=encoding) as f:
+-        tok = tokenize.generate_tokens(f.readline)
+-        for ttype, tstr, start, end, line in tok:
+-            if ttype == token.STRING:
+-                if prev_ttype == token.INDENT:
+-                    sline, scol = start
+-                    eline, ecol = end
+-                    for i in range(sline, eline + 1):
+-                        d[i] = 1
+-            prev_ttype = ttype
++    tok = tokenize.generate_tokens(f.readline)
++    for ttype, tstr, start, end, line in tok:
++        if ttype == token.STRING:
++            if prev_ttype == token.INDENT:
++                sline, scol = start
++                eline, ecol = end
++                for i in range(sline, eline + 1):
++                    d[i] = 1
++        prev_ttype = ttype
+     return d
+ 
+ def _find_executable_linenos(filename):
+@@ -381,13 +390,15 @@ def _find_executable_linenos(filename):
+     try:
+         with tokenize.open(filename) as f:
+             prog = f.read()
+-            encoding = f.encoding
+     except OSError as err:
+-        print(("Not printing coverage data for %r: %s"
+-                              % (filename, err)), file=sys.stderr)
+-        return {}
++        # The source can come from a loader, e.g. for a zip archive.
++        prog = ''.join(linecache.getlines(filename))
++        if not prog:
++            print(("Not printing coverage data for %r: %s"
++                                  % (filename, err)), file=sys.stderr)
++            return {}
+     code = compile(prog, filename, "exec")
+-    strs = _find_strings(filename, encoding)
++    strs = _find_strings_stream(io.StringIO(prog))
+     return _find_lines(code, strs)
+ 
+ class Trace:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-54551.zIpTrc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-54551.zIpTrc.rst
+new file mode 100644
+index 00000000000..641c90a335e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-54551.zIpTrc.rst
+@@ -0,0 +1 @@
++The :mod:`trace` module can now write coverage reports for modules loaded from zip archives or by other loaders.

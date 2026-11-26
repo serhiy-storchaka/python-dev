@@ -1,0 +1,119 @@
+diff --git a/Lib/test/test_ordered_dict.py b/Lib/test/test_ordered_dict.py
+index ac24110cf63..52d7a5f569a 100644
+--- a/Lib/test/test_ordered_dict.py
++++ b/Lib/test/test_ordered_dict.py
+@@ -812,6 +812,45 @@ class CPythonBuiltinDictTests(unittest.TestCase):
+ 
+ class CPythonOrderedDictSideEffects:
+ 
++    def test_mutate_during_lookup(self):
++        # gh-142637: a re-entrant __eq__() which mutates the OrderedDict
++        # during the key lookup must not use stale internal tables.
++        class Key:
++            def __hash__(self):
++                return 1
++
++        def check(op, mutate):
++            class Trigger:
++                done = False
++                def __hash__(self):
++                    return 1
++                def __eq__(self, other):
++                    if not self.done:
++                        self.done = True
++                        mutate(od)
++                    return NotImplemented
++
++            od = self.OrderedDict()
++            od[Key()] = None
++            try:
++                op(od, Trigger())
++            except KeyError:
++                pass
++            self.assertNotIn(Key(), od)
++
++        def refill(od):
++            od.clear()
++            od.update(dict.fromkeys(range(2, 22)))
++
++        ops = [operator.delitem,
++               lambda od, key: od.pop(key),
++               lambda od, key: od.move_to_end(key),
++               lambda od, key: od.__setitem__(key, 1)]
++        for op in ops:
++            for mutate in (self.OrderedDict.clear, refill):
++                with self.subTest(op=op, mutate=mutate):
++                    check(op, mutate)
++
+     def check_runtime_error_issue119004(self, dict1, dict2):
+         msg = re.escape("OrderedDict mutated during iteration")
+         self.assertRaisesRegex(RuntimeError, msg, operator.eq, dict1, dict2)
+diff --git a/Objects/odictobject.c b/Objects/odictobject.c
+index 4b3b3237e82..6b36027d8c2 100644
+--- a/Objects/odictobject.c
++++ b/Objects/odictobject.c
+@@ -538,7 +538,6 @@ _odict_get_index_raw(PyODictObject *od, PyObject *key, Py_hash_t hash)
+ {
+     _Py_CRITICAL_SECTION_ASSERT_OBJECT_LOCKED(od);
+     PyObject *value = NULL;
+-    PyDictKeysObject *keys = ((PyDictObject *)od)->ma_keys;
+     Py_ssize_t ix;
+ #ifdef Py_GIL_DISABLED
+     ix = _Py_dict_lookup_threadsafe((PyDictObject *)od, key, hash, &value);
+@@ -547,7 +546,8 @@ _odict_get_index_raw(PyODictObject *od, PyObject *key, Py_hash_t hash)
+     ix = _Py_dict_lookup((PyDictObject *)od, key, hash, &value);
+ #endif
+     if (ix == DKIX_EMPTY) {
+-        return keys->dk_nentries;  /* index of new entry */
++        /* The lookup can mutate the dict, so read ma_keys after it. */
++        return ((PyDictObject *)od)->ma_keys->dk_nentries;  /* index of new entry */
+     }
+     if (ix < 0)
+         return -1;
+@@ -602,17 +602,31 @@ _odict_get_index(PyODictObject *od, PyObject *key, Py_hash_t hash)
+     PyDictKeysObject *keys;
+ 
+     assert(key != NULL);
+-    keys = ((PyDictObject *)od)->ma_keys;
++    for (;;) {
++        keys = ((PyDictObject *)od)->ma_keys;
++
++        /* Ensure od_fast_nodes and dk_entries are in sync. */
++        if (od->od_resize_sentinel != keys ||
++            od->od_fast_nodes_size != (ONE << (keys->dk_log2_size))) {
++            int resize_res = _odict_resize(od);
++            if (resize_res < 0)
++                return -1;
++        }
+ 
+-    /* Ensure od_fast_nodes and dk_entries are in sync. */
+-    if (od->od_resize_sentinel != keys ||
+-        od->od_fast_nodes_size != (ONE << (keys->dk_log2_size))) {
+-        int resize_res = _odict_resize(od);
+-        if (resize_res < 0)
++        Py_ssize_t ix = _odict_get_index_raw(od, key, hash);
++        if (ix < 0) {
+             return -1;
++        }
++        /* A re-entrant __eq__() can mutate the dict during the lookup
++           (gh-142637).  If od_fast_nodes is no longer in sync, the
++           index is not valid for it: repeat the lookup. */
++        keys = ((PyDictObject *)od)->ma_keys;
++        if (od->od_resize_sentinel == keys &&
++            od->od_fast_nodes_size == (ONE << (keys->dk_log2_size)))
++        {
++            return ix;
++        }
+     }
+-
+-    return _odict_get_index_raw(od, key, hash);
+ }
+ 
+ /* Returns NULL if there was some error or the key was not found. */
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-142637.odLkUp.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-142637.odLkUp.rst
+new file mode 100644
+index 00000000000..48df24dbc6c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-142637.odLkUp.rst
+@@ -0,0 +1 @@
++Fix use-after-free in :class:`collections.OrderedDict` operations (``del``, :meth:`~collections.OrderedDict.pop`, :meth:`~collections.OrderedDict.move_to_end` and others) when the ``__eq__()`` method of a key mutates the dictionary during the lookup.

@@ -1,0 +1,90 @@
+diff --git a/Lib/compileall.py b/Lib/compileall.py
+index 812a496611e..ecb0416fa9d 100644
+--- a/Lib/compileall.py
++++ b/Lib/compileall.py
+@@ -235,12 +235,27 @@ def compile_file(fullname, ddir=None, force=False, rx=None, quiet=0,
+         if tail == '.py':
+             if not force:
+                 try:
+-                    mtime = int(os.stat(fullname).st_mtime)
+-                    expect = struct.pack('<4sLL', importlib.util.MAGIC_NUMBER,
+-                                         0, mtime & 0xFFFF_FFFF)
++                    mode = invalidation_mode
++                    if mode is None:
++                        mode = py_compile._get_default_invalidation_mode()
++                    if mode == py_compile.PycInvalidationMode.TIMESTAMP:
++                        mtime = int(os.stat(fullname).st_mtime)
++                        expect = struct.pack('<4sLL',
++                                             importlib.util.MAGIC_NUMBER,
++                                             0, mtime & 0xFFFF_FFFF)
++                    else:
++                        with open(fullname, 'rb') as fhandle:
++                            source_hash = importlib.util.source_hash(
++                                fhandle.read())
++                        checked = (mode ==
++                                   py_compile.PycInvalidationMode.CHECKED_HASH)
++                        expect = struct.pack('<4sL8s',
++                                             importlib.util.MAGIC_NUMBER,
++                                             0b1 | (checked << 1),
++                                             source_hash)
+                     for cfile in opt_cfiles.values():
+                         with open(cfile, 'rb') as chandle:
+-                            actual = chandle.read(12)
++                            actual = chandle.read(len(expect))
+                         if expect != actual:
+                             break
+                     else:
+diff --git a/Lib/test/test_compileall.py b/Lib/test/test_compileall.py
+index 9a6ca2be162..a03254c9939 100644
+--- a/Lib/test/test_compileall.py
++++ b/Lib/test/test_compileall.py
+@@ -131,6 +131,42 @@ def test_magic_number(self):
+         # Test a change in mtime leads to a new .pyc.
+         self.recreation_check(b'\0\0\0\0')
+ 
++    def test_invalidation_mode_recompile(self):
++        # gh-117204, gh-121577: compileall skips only up-to-date pycs
++        # which use the requested invalidation mode.
++        modes = py_compile.PycInvalidationMode
++        for old, new in [(modes.TIMESTAMP, modes.CHECKED_HASH),
++                         (modes.TIMESTAMP, modes.UNCHECKED_HASH),
++                         (modes.CHECKED_HASH, modes.UNCHECKED_HASH),
++                         (modes.CHECKED_HASH, modes.TIMESTAMP)]:
++            with self.subTest(old=old, new=new):
++                py_compile.compile(self.source_path, invalidation_mode=old)
++                with open(self.bc_path, 'rb') as f:
++                    old_flags = f.read(8)[4:]
++                compileall.compile_file(self.source_path, quiet=True,
++                                        invalidation_mode=new)
++                with open(self.bc_path, 'rb') as f:
++                    new_flags = f.read(8)[4:]
++                self.assertNotEqual(new_flags, old_flags)
++
++    def test_hash_based_pyc_up_to_date(self):
++        for mode in (py_compile.PycInvalidationMode.CHECKED_HASH,
++                     py_compile.PycInvalidationMode.UNCHECKED_HASH):
++            with self.subTest(mode=mode):
++                self.assertTrue(compileall.compile_file(
++                    self.source_path, quiet=True, invalidation_mode=mode))
++                with mock.patch('py_compile.compile') as compile_mock:
++                    self.assertTrue(compileall.compile_file(
++                        self.source_path, quiet=True,
++                        invalidation_mode=mode))
++                compile_mock.assert_not_called()
++                with open(self.source_path, 'a', encoding='utf-8') as f:
++                    f.write('y = 1\n')
++                with mock.patch('py_compile.compile') as compile_mock:
++                    compileall.compile_file(self.source_path, quiet=True,
++                                            invalidation_mode=mode)
++                compile_mock.assert_called()
++
+     def test_compile_files(self):
+         # Test compiling a single file, and complete directory
+         for fn in (self.bc_path, self.bc_path2):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117204.Cmp1lA.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117204.Cmp1lA.rst
+new file mode 100644
+index 00000000000..bc7ee9374dd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-117204.Cmp1lA.rst
+@@ -0,0 +1 @@
++:mod:`compileall` now recompiles a ``.pyc`` file if it uses a different invalidation mode than requested, and no longer recompiles up-to-date hash-based ``.pyc`` files.

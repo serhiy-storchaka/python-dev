@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_code_module.py b/Lib/test/test_code_module.py
+index 944e0e5655e..1b37060a815 100644
+--- a/Lib/test/test_code_module.py
++++ b/Lib/test/test_code_module.py
+@@ -125,6 +125,7 @@ def test_indentation_error(self):
+         self.assertEqual(output.splitlines()[1:], [
+             '  File "<console>", line 1',
+             '    1',
++            '    ^',
+             'IndentationError: unexpected indent'])
+         self.assertIs(self.sysmod.last_type, IndentationError)
+         self.assertIs(type(self.sysmod.last_value), IndentationError)
+@@ -219,6 +220,7 @@ def test_sysexcepthook_indentation_error(self):
+         self.assertEqual(traceback.format_exception(self.sysmod.last_exc), [
+             '  File "<console>", line 1\n',
+             '    1\n',
++            '    ^\n',
+             'IndentationError: unexpected indent\n'])
+ 
+     def test_sysexcepthook_crashing_doesnt_close_repl(self):
+diff --git a/Lib/test/test_syntax.py b/Lib/test/test_syntax.py
+index 04c759310d3..6a1ee85f5c3 100644
+--- a/Lib/test/test_syntax.py
++++ b/Lib/test/test_syntax.py
+@@ -3245,7 +3245,9 @@ def test_continue_outside_loop(self):
+ 
+     def test_unexpected_indent(self):
+         self._check_error("foo()\n bar()\n", "unexpected indent",
+-                          subclass=IndentationError)
++                          subclass=IndentationError, lineno=2, offset=2)
++        self._check_error("if 1:\n  foo()\n    bar()\n", "unexpected indent",
++                          subclass=IndentationError, lineno=3, offset=5)
+ 
+     def test_no_indent(self):
+         self._check_error("if 1:\nfoo()", "expected an indented block",
+diff --git a/Lib/test/test_traceback.py b/Lib/test/test_traceback.py
+index 40663e7d887..1faf43e1b8f 100644
+--- a/Lib/test/test_traceback.py
++++ b/Lib/test/test_traceback.py
+@@ -231,11 +231,12 @@ def test_bad_indentation(self):
+         self.assertIn("^", err[2])
+         self.assertEqual(err[1].find(")") + 1, err[2].find("^"))
+ 
+-        # No caret for "unexpected indent"
++        # The caret for "unexpected indent" points to the first character
+         err = self.get_exception_format(self.syntax_error_bad_indentation2,
+                                         IndentationError)
+-        self.assertEqual(len(err), 3)
++        self.assertEqual(len(err), 4)
+         self.assertEqual(err[1].strip(), "print(2)")
++        self.assertEqual(err[1].find("p"), err[2].find("^"))
+ 
+     def test_base_exception(self):
+         # Test that exceptions derived from BaseException are formatted right
+diff --git a/Parser/pegen_errors.c b/Parser/pegen_errors.c
+index f5dce5ded18..56cba19f22e 100644
+--- a/Parser/pegen_errors.c
++++ b/Parser/pegen_errors.c
+@@ -249,6 +249,10 @@ _PyPegen_raise_error(Parser *p, PyObject *errtype, int use_mark, const char *err
+         } else {
+             col_offset = Py_SAFE_DOWNCAST(
+                 info.cursor - info.line_span.start, intptr_t, int);
++            if (t->type == INDENT) {
++                // Point to the first character after the indentation.
++                col_offset++;
++            }
+         }
+     } else {
+         col_offset = t->col_offset + 1;

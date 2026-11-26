@@ -1,0 +1,83 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..4db20a37f79 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -139,6 +139,19 @@ def _determine_linux_fastcopy_blocksize(infd):
+         blocksize = min(blocksize, 2 ** 30)
+     return blocksize
+ 
++def _copy_remainder(fsrc, fdst, infd, offset):
++    """Copy the rest of the file with read() and write() if a zero-copy
++    syscall stopped before the end of the file.
++    """
++    try:
++        size = os.fstat(infd).st_size
++    except OSError:
++        return
++    if offset < size:
++        fsrc.seek(offset)
++        fdst.seek(offset)
++        copyfileobj(fsrc, fdst)
++
+ def _fastcopy_copy_file_range(fsrc, fdst):
+     """Copy data from one regular mmap-like fd to another by using
+     a high-performance copy_file_range(2) syscall that gives filesystems
+@@ -177,6 +190,8 @@ def _fastcopy_copy_file_range(fsrc, fdst):
+                 # https://lore.kernel.org/linux-fsdevel/20210126233840.GG4626@dread.disaster.area/#m05753578c7f7882f6e9ffe01f981bc223edef2b0
+                 if offset == 0:
+                     raise _GiveupOnFastCopy()
++                # It can also return 0 before the end of the file.
++                _copy_remainder(fsrc, fdst, infd, offset)
+                 break
+             offset += n_copied
+ 
+@@ -228,7 +243,10 @@ def _fastcopy_sendfile(fsrc, fdst):
+             raise err
+         else:
+             if sent == 0:
+-                break  # EOF
++                # EOF, but sendfile() can also return 0 before the end
++                # of the file on some filesystems (e.g. Lustre).
++                _copy_remainder(fsrc, fdst, infd, offset)
++                break
+             offset += sent
+ 
+ def _copyfileobj_readinto(fsrc, fdst, length=COPY_BUFSIZE):
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..8ebd9b4e39a 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -3595,6 +3595,26 @@ def test_filesystem_full(self):
+ class _ZeroCopyFileLinuxTest(_ZeroCopyFileTest):
+     BLOCKSIZE_INDEX = None
+ 
++    def test_premature_zero_return(self):
++        # gh-87554: the zero-copy syscall can return 0 before the end
++        # of the file; the rest must still be copied.
++        orig = unittest.mock.patch(self.PATCHPOINT).get_original()[0]
++        calls = 0
++        def fake(*args, **kwargs):
++            nonlocal calls
++            calls += 1
++            if calls == 3:
++                return 0
++            return orig(*args, **kwargs)
++        with unittest.mock.patch.object(
++                shutil, '_determine_linux_fastcopy_blocksize',
++                return_value=1000):
++            with unittest.mock.patch(self.PATCHPOINT, fake):
++                with self.get_files() as (src, dst):
++                    self.zerocopy_fun(src, dst)
++        self.assertEqual(calls, 3)
++        self.assertEqual(read_file(TESTFN2, binary=True), self.FILEDATA)
++
+     def test_non_regular_file_src(self):
+         with io.BytesIO(self.FILEDATA) as src:
+             with open(TESTFN2, "wb") as dst:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-87554.Lu5trE.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-87554.Lu5trE.rst
+new file mode 100644
+index 00000000000..20332451c66
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-87554.Lu5trE.rst
+@@ -0,0 +1 @@
++Fix :func:`shutil.copyfile` truncating the copy when :func:`os.sendfile` or :func:`os.copy_file_range` returns 0 before the end of the file (seen on Lustre).

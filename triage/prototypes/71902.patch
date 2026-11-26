@@ -1,0 +1,88 @@
+diff --git a/Lib/test/test_unittest/testmock/testhelpers.py b/Lib/test/test_unittest/testmock/testhelpers.py
+index 476e9105063..11bff7d3e0d 100644
+--- a/Lib/test/test_unittest/testmock/testhelpers.py
++++ b/Lib/test/test_unittest/testmock/testhelpers.py
+@@ -975,6 +975,17 @@ def class_method(cls, a, b=10, *, c): pass
+         self.assertEqual(inspect.signature(Foo.class_method), inspect.signature(mock))
+ 
+ 
++    def test_autospec_instance_call_signature(self):
++        class Foo:
++            def __call__(self, x): pass
++
++        mock = create_autospec(Foo, instance=True)
++        mock(7)
++        mock.assert_called_once_with(7)
++        mock.assert_called_once_with(x=7)
++        self.assertRaises(TypeError, mock, 1, 2)
++
++
+     def test_spec_inspect_signature(self):
+ 
+         def myfunc(x, y): pass
+diff --git a/Lib/test/test_unittest/testmock/testpatch.py b/Lib/test/test_unittest/testmock/testpatch.py
+index bd2a7fb6d67..78d3f6433bb 100644
+--- a/Lib/test/test_unittest/testmock/testpatch.py
++++ b/Lib/test/test_unittest/testmock/testpatch.py
+@@ -281,6 +281,21 @@ def test(MockAttribute):
+         test()
+ 
+ 
++    def test_patchobject_method_with_spec_true(self):
++        class Foo:
++            def bar(self, x): pass
++            @staticmethod
++            def sm(x): pass
++
++        for name in 'bar', 'sm':
++            for kwargs in dict(spec=True), dict(spec_set=True):
++                with self.subTest(name=name, **kwargs):
++                    with patch.object(Foo, name, **kwargs) as mock_method:
++                        getattr(Foo(), name)(7)
++                    mock_method.assert_called_once_with(7)
++                    mock_method.assert_called_once_with(x=7)
++
++
+     def test_patch_with_spec_as_list(self):
+         @patch('%s.SomeClass' % __name__, spec=['wibble'])
+         def test(MockSomeClass):
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..6f3cb5184ee 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -110,6 +110,10 @@ def _get_signature_object(func, as_instance, eat_self):
+     elif not isinstance(func, FunctionTypes):
+         # If we really want to model an instance of the passed type,
+         # __call__ should be looked up, not __init__.
++        if isinstance(func, type):
++            # __call__ looked up on the type is not bound, skip `self`.
++            eat_self = isinstance(inspect.getattr_static(func, '__call__', None),
++                                  FunctionTypes)
+         try:
+             func = func.__call__
+         except AttributeError:
+@@ -1560,6 +1564,15 @@ def __enter__(self):
+                 _kwargs['spec'] = spec
+             if spec_set is not None:
+                 _kwargs['spec_set'] = spec_set
++            if (isinstance(original, FunctionTypes) and
++                (spec is original or spec_set is original) and
++                isinstance(self.target, type) and
++                isinstance(Klass, type) and
++                issubclass(Klass, NonCallableMock)):
++                # A method patched on a class is called on instances without
++                # `self` (the mock is not a descriptor), so skip it.
++                _kwargs['_eat_self'] = _must_skip(self.target,
++                                                  self.attribute, True)
+ 
+             # add a name to mocks
+             if (isinstance(Klass, type) and
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-71902.mOcKsP.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-71902.mOcKsP.rst
+new file mode 100644
+index 00000000000..fe9d083e7f9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-71902.mOcKsP.rst
+@@ -0,0 +1,3 @@
++Fix :mod:`unittest.mock` call matching for methods patched on a class with
++``spec=True`` and for :func:`~unittest.mock.create_autospec` of a callable
++class with ``instance=True``: the ``self`` argument is now skipped.

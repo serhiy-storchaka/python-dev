@@ -1,0 +1,115 @@
+diff --git a/Lib/test/test_tkinter/test_misc.py b/Lib/test/test_tkinter/test_misc.py
+index 706c680d3d1..5ae728c7765 100644
+--- a/Lib/test/test_tkinter/test_misc.py
++++ b/Lib/test/test_tkinter/test_misc.py
+@@ -465,6 +465,21 @@ def test_createcommand_no_leak(self):
+         support.gc_collect()
+         self.assertIsNone(ref())
+ 
++    def test_no_command_leak_on_error(self):
++        # gh-43687: commands registered for options are deleted if
++        # the widget creation or configuration fails.
++        def callback():
++            pass
++        ncommands = len(_info_commands(self.root))
++        b = tkinter.Button(self.root)
++        for i in range(3):
++            with self.assertRaises(TclError):
++                b.configure(command=callback, spam=1)
++            with self.assertRaises(TclError):
++                tkinter.Button(self.root, command=callback, spam=1)
++        self.assertEqual(len(_info_commands(self.root)), ncommands + 1)
++        self.assertEqual(b._tclCommands, [])
++
+     def test_gc_protocol(self):
+         # gh-116946: _tkinter objects implement the GC protocol.
+         self.assertTrue(gc.is_tracked(self.root))
+@@ -1188,6 +1203,21 @@ def test_winfo_interps(self):
+ 
+ class WmTest(AbstractTkTest, unittest.TestCase):
+ 
++    def test_wm_protocol_replace(self):
++        # gh-43687: replacing a protocol handler deletes the old command.
++        w = tkinter.Toplevel(self.root)
++        self.addCleanup(w.destroy)
++        callback = lambda: None
++        w.wm_protocol('WM_DELETE_WINDOW', callback)
++        name = w.wm_protocol('WM_DELETE_WINDOW')
++        for i in range(3):
++            w.wm_protocol('WM_DELETE_WINDOW', callback)
++        self.assertEqual(len(w._tclCommands), 1)
++        self.assertNotIn(name, _info_commands(w))
++        self.assertIn(w.wm_protocol('WM_DELETE_WINDOW'), _info_commands(w))
++        w.wm_protocol('WM_DELETE_WINDOW', '')
++        self.assertEqual(w._tclCommands, [])
++
+     def test_wm_attribute(self):
+         w = self.root
+         attributes = w.wm_attributes(return_python_dict=True)
+diff --git a/Lib/tkinter/__init__.py b/Lib/tkinter/__init__.py
+index 8147b289813..24f21aca375 100644
+--- a/Lib/tkinter/__init__.py
++++ b/Lib/tkinter/__init__.py
+@@ -1975,7 +1975,21 @@ def _configure(self, cmd, cnf, kw):
+             return self._getconfigure(_flatten((self._w, cmd)))
+         if isinstance(cnf, str):
+             return self._getconfigure1(_flatten((self._w, cmd, '-'+cnf)))
+-        self.tk.call(_flatten((self._w, cmd)) + self._options(cnf))
++        ncommands = len(self._tclCommands or ())
++        try:
++            self.tk.call(_flatten((self._w, cmd)) + self._options(cnf))
++        except BaseException:
++            self._delete_new_commands(ncommands)
++            raise
++
++    def _delete_new_commands(self, ncommands):
++        """Internal function.
++
++        Delete Tcl commands registered after the first NCOMMANDS ones."""
++        if self._tclCommands is not None:
++            for name in self._tclCommands[ncommands:]:
++                self.tk.deletecommand(name)
++            del self._tclCommands[ncommands:]
+     # These used to be defined in Widget:
+ 
+     def configure(self, cnf=None, **kw):
+@@ -2676,8 +2690,15 @@ def wm_protocol(self, name=None, func=None):
+             command = self._register(func)
+         else:
+             command = func
+-        return self.tk.call(
++        oldcommand = None
++        if command is not None and name is not None:
++            oldcommand = self.tk.call('wm', 'protocol', self._w, name)
++        res = self.tk.call(
+             'wm', 'protocol', self._w, name, command)
++        if (oldcommand and oldcommand != command and
++                self._tclCommands and oldcommand in self._tclCommands):
++            self.deletecommand(oldcommand)
++        return res
+ 
+     protocol = wm_protocol
+ 
+@@ -3098,8 +3119,13 @@ def __init__(self, master, widgetName, cnf={}, kw={}, extra=()):
+         classes = [(k, v) for k, v in cnf.items() if isinstance(k, type)]
+         for k, v in classes:
+             del cnf[k]
+-        self.tk.call(
+-            (widgetName, self._w) + extra + self._options(cnf))
++        ncommands = len(self._tclCommands)
++        try:
++            self.tk.call(
++                (widgetName, self._w) + extra + self._options(cnf))
++        except BaseException:
++            self._delete_new_commands(ncommands)
++            raise
+         for k, v in classes:
+             k.configure(self, v)
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43687.Tq3LkW.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43687.Tq3LkW.rst
+new file mode 100644
+index 00000000000..eb553d636e8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-43687.Tq3LkW.rst
+@@ -0,0 +1 @@
++Fix leaks of Tcl commands in :mod:`tkinter` when creating or configuring a widget fails and when replacing a window manager protocol handler.

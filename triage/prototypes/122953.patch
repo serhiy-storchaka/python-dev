@@ -1,0 +1,39 @@
+diff --git a/Lib/imaplib.py b/Lib/imaplib.py
+index d9ec48cbc21..3767e5389ae 100644
+--- a/Lib/imaplib.py
++++ b/Lib/imaplib.py
+@@ -40,7 +40,7 @@
+ Debug = 0
+ IMAP4_PORT = 143
+ IMAP4_SSL_PORT = 993
+-AllowedVersions = ('IMAP4REV1', 'IMAP4')        # Most recent first
++AllowedVersions = ('IMAP4REV1', 'IMAP4', 'IMAP4REV2')
+ 
+ # Maximal line length when calling readline(). This is to prevent
+ # reading arbitrary length lines. RFC 3501 (IMAP 4rev1)
+diff --git a/Lib/test/test_imaplib.py b/Lib/test/test_imaplib.py
+index 906c78f07d9..32b7300c315 100644
+--- a/Lib/test/test_imaplib.py
++++ b/Lib/test/test_imaplib.py
+@@ -353,6 +353,21 @@ def test_substitute_errors(self):
+         self.assertRaises(ValueError, sub, '?s', [[(1,)]])       # not a range pair
+         self.assertRaises(ValueError, sub, '?s', [[(1, 2, 3)]])  # not a range pair
+ 
++    def test_protocol_version(self):
++        # gh-122953: accept a server that only advertises IMAP4rev2
++        for caps, version in ((b'IMAP4rev1', 'IMAP4REV1'),
++                              (b'IMAP4rev2 IMAP4rev1', 'IMAP4REV1'),
++                              (b'IMAP4rev2', 'IMAP4REV2')):
++            with self.subTest(caps=caps):
++                sock = mock.Mock(spec=socket.socket)
++                sock.recv.return_value = (
++                    b'* OK [CAPABILITY ' + caps + b'] ready\r\n')
++                with mock.patch.object(imaplib.IMAP4, '_create_socket',
++                                       return_value=sock):
++                    client = imaplib.IMAP4('localhost')
++                self.addCleanup(client.shutdown)
++                self.assertEqual(client.PROTOCOL_VERSION, version)
++
+     @unittest.skipUnless(ssl, "SSL not available")
+     def test_starttls_rejects_buffered_plaintext(self):
+         sock = mock.Mock(spec=socket.socket)

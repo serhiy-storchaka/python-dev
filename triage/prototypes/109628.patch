@@ -1,0 +1,66 @@
+diff --git a/Lib/test/test_io/test_fileio.py b/Lib/test/test_io/test_fileio.py
+index b89a381439b..291dbb11683 100644
+--- a/Lib/test/test_io/test_fileio.py
++++ b/Lib/test/test_io/test_fileio.py
+@@ -11,7 +11,7 @@
+ 
+ from test.support import (
+     cpython_only, swap_attr, gc_collect, is_wasi,
+-    infinite_recursion, strace_helper
++    infinite_recursion, strace_helper, catch_unraisable_exception,
+ )
+ from test.support.os_helper import (
+     TESTFN, TESTFN_ASCII, TESTFN_UNICODE, make_bad_fd,
+@@ -523,6 +523,17 @@ def testFinalizing(self):
+         # closing a file which is being finalized emits a ResourceWarning
+         self.f._finalizing = False
+ 
++    def testDeallocWarnError(self):
++        # gh-109628: an error raised while emitting the ResourceWarning
++        # (e.g. by a signal handler) must not be silently lost.
++        class BadRepr:
++            def __repr__(self):
++                raise ZeroDivisionError
++        with catch_unraisable_exception() as cm:
++            self.assertIsNone(self.f._dealloc_warn(BadRepr()))
++            self.assertIsNotNone(cm.unraisable)
++            self.assertIs(type(cm.unraisable.exc_value), ZeroDivisionError)
++
+ 
+ class PyAutoFileTests(AutoFileTests, unittest.TestCase):
+     FileIO = _pyio.FileIO
+diff --git a/Modules/_io/fileio.c b/Modules/_io/fileio.c
+index a954bc5cd40..42bd00a8c59 100644
+--- a/Modules/_io/fileio.c
++++ b/Modules/_io/fileio.c
+@@ -4,6 +4,8 @@
+ #include "pycore_abstract.h"      // _PyIndex_Check()
+ #include "pycore_fileutils.h"     // _Py_BEGIN_SUPPRESS_IPH
+ #include "pycore_object.h"        // _PyObject_GC_UNTRACK()
++#include "pycore_pylifecycle.h"   // _Py_IsInterpreterFinalizing()
++#include "pycore_pystate.h"       // _PyInterpreterState_GET()
+ #include "pycore_pyerrors.h"      // _PyErr_ChainExceptions1()
+ 
+ #include <stdbool.h>              // bool
+@@ -111,8 +113,12 @@ _io_FileIO__dealloc_warn_impl(fileio *self, PyObject *source)
+     if (self->fd >= 0 && self->closefd) {
+         PyObject *exc = PyErr_GetRaisedException();
+         if (PyErr_ResourceWarning(source, 1, "unclosed file %R", source)) {
+-            /* Spurious errors can appear at shutdown */
+-            if (PyErr_ExceptionMatches(PyExc_Warning)) {
++            /* Spurious errors can appear at shutdown.  Other errors (for
++               example raised by a signal handler while formatting the
++               message) must not be silently lost. */
++            if (PyErr_ExceptionMatches(PyExc_Warning)
++                || !_Py_IsInterpreterFinalizing(_PyInterpreterState_GET()))
++            {
+                 PyErr_FormatUnraisable("Exception ignored "
+                                        "while finalizing file %R", self);
+             }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-109628.dWarn1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-109628.dWarn1.rst
+new file mode 100644
+index 00000000000..db6c4042326
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-109628.dWarn1.rst
+@@ -0,0 +1 @@
++Errors other than warnings raised while emitting the :exc:`ResourceWarning` for an unclosed :class:`io.FileIO` (for example an exception raised by a signal handler) are no longer silently ignored, but reported as unraisable.

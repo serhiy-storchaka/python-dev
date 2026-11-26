@@ -1,0 +1,68 @@
+diff --git a/Lib/test/test_xmlrpc.py b/Lib/test/test_xmlrpc.py
+index 78dbb5459cf..800652d1877 100644
+--- a/Lib/test/test_xmlrpc.py
++++ b/Lib/test/test_xmlrpc.py
+@@ -20,6 +20,10 @@
+ from test.support import threading_helper
+ from test.support import ALWAYS_EQ, LARGEST, SMALLEST
+ 
++try:
++    import ssl
++except ImportError:
++    ssl = None
+ try:
+     import gzip
+ except ImportError:
+@@ -1351,6 +1355,21 @@ def test_transport(self):
+         p = xmlrpclib.ServerProxy(self.url, transport=t)
+         self.assertEqual(p('transport'), t)
+ 
++    @unittest.skipIf(ssl is None, 'requires ssl')
++    def test_retry_on_ssl_eof(self):
++        # gh-121624: a cached HTTPS connection closed by the server
++        # can be reported as SSLEOFError.
++        calls = []
++        class Transport(xmlrpclib.SafeTransport):
++            def single_request(self, *args, **kwargs):
++                calls.append(args)
++                if len(calls) == 1:
++                    raise ssl.SSLEOFError(8, 'EOF occurred')
++                return ('ok',)
++        t = Transport()
++        self.assertEqual(t.request('fake.localhost', '/RPC2', b''), ('ok',))
++        self.assertEqual(len(calls), 2)
++
+ 
+ # This is a contrived way to make a failure occur on the server side
+ # in order to test the _send_traceback_header flag on the server
+diff --git a/Lib/xmlrpc/client.py b/Lib/xmlrpc/client.py
+index 0d26ad03c51..969c81bb033 100644
+--- a/Lib/xmlrpc/client.py
++++ b/Lib/xmlrpc/client.py
+@@ -138,6 +138,10 @@
+ from xml.parsers import expat
+ import errno
+ from io import BytesIO
++try:
++    from ssl import SSLEOFError as _SSLEOFError
++except ImportError:
++    _SSLEOFError = ()
+ try:
+     import gzip
+ except ImportError:
+@@ -1140,7 +1144,7 @@ def request(self, host, handler, request_body, verbose=False):
+         for i in (0, 1):
+             try:
+                 return self.single_request(host, handler, request_body, verbose)
+-            except http.client.RemoteDisconnected:
++            except (http.client.RemoteDisconnected, _SSLEOFError):
+                 if i:
+                     raise
+             except OSError as e:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-121624.SsLeoF.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-121624.SsLeoF.rst
+new file mode 100644
+index 00000000000..4e874176e90
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-121624.SsLeoF.rst
+@@ -0,0 +1 @@
++:class:`xmlrpc.client.Transport` now retries a request once when a cached HTTPS connection fails with :exc:`ssl.SSLEOFError`.

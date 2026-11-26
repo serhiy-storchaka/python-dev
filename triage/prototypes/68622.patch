@@ -1,0 +1,43 @@
+diff --git a/Lib/_collections_abc.py b/Lib/_collections_abc.py
+index 24d08605429..ca1f65d5aaa 100644
+--- a/Lib/_collections_abc.py
++++ b/Lib/_collections_abc.py
+@@ -869,6 +869,8 @@ def _from_iterable(cls, it):
+         return set(it)
+ 
+     def __contains__(self, item):
++        if not isinstance(item, tuple) or len(item) != 2:
++            return False
+         key, value = item
+         try:
+             v = self._mapping[key]
+diff --git a/Lib/test/test_collections.py b/Lib/test/test_collections.py
+index 8bd5cf478f4..8b03cb70c50 100644
+--- a/Lib/test/test_collections.py
++++ b/Lib/test/test_collections.py
+@@ -1652,6 +1652,18 @@ def __len__(self):
+         self.assertEqual(seq.count(nan), 2)
+         self.assertEqual(seq.count(obj), 1)
+ 
++    def test_ItemsView_contains_non_pair(self):
++        # gh-68622: mimic dict_items.__contains__
++        d = {'a': 1, (1, 2): 3}
++        view = ItemsView(d)
++        self.assertIn(('a', 1), view)
++        self.assertIn(((1, 2), 3), view)
++        for item in [['a', 1], 1, (1, 2, 3), ('a',), (), 'ab', {'a': 1},
++                     iter(['a', 1])]:
++            with self.subTest(item=item):
++                self.assertNotIn(item, view)
++                self.assertNotIn(item, d.items())
++
+     def assertSameSet(self, s1, s2):
+         # coerce both to a real set then check equality
+         self.assertSetEqual(set(s1), set(s2))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-68622.Ab1Cd2.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-68622.Ab1Cd2.rst
+new file mode 100644
+index 00000000000..2aed20f7e09
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-68622.Ab1Cd2.rst
+@@ -0,0 +1 @@
++:meth:`collections.abc.ItemsView.__contains__` now returns ``False`` for non-tuples and tuples whose length is not 2, as :class:`dict` items views do.

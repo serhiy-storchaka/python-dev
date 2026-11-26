@@ -1,0 +1,67 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..05602794cb7 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -1356,13 +1356,13 @@ def get_message(self, key):
+         self._file.readline()   # Skip b'1,' line specifying labels.
+         original_headers = io.BytesIO()
+         while True:
+-            line = self._file.readline()
++            line = self._file.readline(max(stop - self._file.tell(), 0))
+             if line == b'*** EOOH ***' + linesep or not line:
+                 break
+             original_headers.write(line.replace(linesep, b'\n'))
+         visible_headers = io.BytesIO()
+         while True:
+-            line = self._file.readline()
++            line = self._file.readline(max(stop - self._file.tell(), 0))
+             if line == linesep or not line:
+                 break
+             visible_headers.write(line.replace(linesep, b'\n'))
+@@ -1384,12 +1384,12 @@ def get_bytes(self, key):
+         self._file.readline()   # Skip b'1,' line specifying labels.
+         original_headers = io.BytesIO()
+         while True:
+-            line = self._file.readline()
++            line = self._file.readline(max(stop - self._file.tell(), 0))
+             if line == b'*** EOOH ***' + linesep or not line:
+                 break
+             original_headers.write(line.replace(linesep, b'\n'))
+         while True:
+-            line = self._file.readline()
++            line = self._file.readline(max(stop - self._file.tell(), 0))
+             if line == linesep or not line:
+                 break
+         headers = original_headers.getvalue()
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..17a370ec696 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1546,6 +1546,27 @@ def test_no_visible_headers(self):
+         self.assertEqual(self._box.get_bytes(key),
+                          (self._template % 0).encode('ascii'))
+ 
++    def test_header_only_message(self):
++        # gh-114580: a message can have no body and no separator line
++        self._box.close()
++        for tail in '', '\n':
++            with self.subTest(tail=tail):
++                with open(self._path, 'w', newline='') as f:
++                    f.write('BABYL OPTIONS:\nVersion: 5\nLabels:\n\x1f'
++                            '\x0c\n1,,\nFrom: foo\n*** EOOH ***\n'
++                            'From: foo' + tail + '\n\x1f'
++                            '\x0c\n1,,\nFrom: bar\n*** EOOH ***\n'
++                            'From: bar\n\nbody\n\x1f')
++                self._box = self._factory(self._path)
++                msg0, msg1 = self._box.values()
++                self.assertEqual(msg0['from'], 'foo')
++                self.assertEqual(msg0.get_payload(), '')
++                self.assertEqual(msg0.get_visible().items(), [('From', 'foo')])
++                self.assertEqual(self._box.get_bytes(0), b'From: foo\n')
++                self.assertEqual(msg1['from'], 'bar')
++                self.assertEqual(msg1.get_payload(), 'body')
++                self._box.close()
++
+ 
+ class FakeFileLikeObject:
+ 

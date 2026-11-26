@@ -1,0 +1,59 @@
+diff --git a/Lib/platform.py b/Lib/platform.py
+index c87bf2fca37..ca1705261fc 100644
+--- a/Lib/platform.py
++++ b/Lib/platform.py
+@@ -168,7 +168,8 @@ def libc_ver(executable=None, lib='', version='', chunksize=16384):
+         The file is read and scanned in chunks of chunksize bytes.
+ 
+     """
+-    if not executable:
++    default_executable = not executable
++    if default_executable:
+         if sys.platform == "emscripten":
+             # Emscripten's os.confstr reports that it is glibc, so special case
+             # it.
+@@ -205,7 +206,14 @@ def libc_ver(executable=None, lib='', version='', chunksize=16384):
+     # able to open symlinks for reading
+     executable = os.path.realpath(executable)
+     ver = None
+-    with open(executable, 'rb') as f:
++    try:
++        f = open(executable, 'rb')
++    except OSError:
++        if not default_executable:
++            raise
++        # sys.executable does not exist or is not readable.
++        return lib, version
++    with f:
+         binary = f.read(chunksize)
+         pos = 0
+         while pos < len(binary):
+diff --git a/Lib/test/test_platform.py b/Lib/test/test_platform.py
+index cf3ca9021ee..bf41b6de75e 100644
+--- a/Lib/test/test_platform.py
++++ b/Lib/test/test_platform.py
+@@ -581,6 +581,16 @@ def test_libc_ver(self):
+         filename = os_helper.TESTFN
+         self.addCleanup(os_helper.unlink, filename)
+ 
++        # gh-90496: sys.executable is empty or does not exist
++        with mock.patch('os.confstr', create=True, side_effect=ValueError):
++            for executable in ('', os.path.abspath(filename)):
++                with mock.patch('sys.executable', executable):
++                    self.assertEqual(platform.libc_ver(), ('', ''))
++                    self.assertEqual(platform.libc_ver(lib='x', version='1'),
++                                     ('x', '1'))
++            self.assertRaises(FileNotFoundError, platform.libc_ver,
++                              os.path.abspath(filename))
++
+         with mock.patch('os.confstr', create=True, return_value='mock 1.0'):
+             # test os.confstr() code path
+             self.assertEqual(platform.libc_ver(), ('mock', '1.0'))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90496.lIbCvR.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90496.lIbCvR.rst
+new file mode 100644
+index 00000000000..6696b10e58e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90496.lIbCvR.rst
+@@ -0,0 +1,2 @@
++:func:`platform.libc_ver` and :func:`platform.platform` no longer raise
++:exc:`OSError` if :data:`sys.executable` does not exist.

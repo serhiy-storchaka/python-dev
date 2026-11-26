@@ -1,0 +1,72 @@
+diff --git a/Lib/test/test_unittest/test_discovery.py b/Lib/test/test_unittest/test_discovery.py
+index da184bd12be..2093e80028f 100644
+--- a/Lib/test/test_unittest/test_discovery.py
++++ b/Lib/test/test_unittest/test_discovery.py
+@@ -6,7 +6,7 @@
+ import pickle
+ from importlib._bootstrap_external import NamespaceLoader
+ from test import support
+-from test.support import import_helper
++from test.support import import_helper, os_helper
+ 
+ import unittest
+ import unittest.mock
+@@ -14,6 +14,14 @@
+ from test.test_importlib import util as test_util
+ 
+ 
++def _iter_tests(suite):
++    for test in suite:
++        if isinstance(test, unittest.TestSuite):
++            yield from _iter_tests(test)
++        else:
++            yield test
++
++
+ class TestableTestProgram(unittest.TestProgram):
+     module = None
+     exit = True
+@@ -898,6 +906,29 @@ def test_discovery_start_dir_is_namespace(self):
+             {'namespace_test_pkg.test_foo', 'namespace_test_pkg.bar.test_bar'},
+         )
+ 
++    def test_discovery_does_not_load_init_as_module(self):
++        # gh-69706: __init__.py matching the pattern must not be loaded
++        # a second time as the "pkg.__init__" module.
++        with os_helper.temp_dir() as top:
++            pkg = os.path.join(top, 'pkg69706')
++            os.mkdir(pkg)
++            with open(os.path.join(pkg, '__init__.py'), 'w') as f:
++                f.write('import unittest\n'
++                        'class T(unittest.TestCase):\n'
++                        '    def test_init(self): pass\n')
++            with open(os.path.join(pkg, 'test_a.py'), 'w') as f:
++                f.write('import unittest\n'
++                        'class T(unittest.TestCase):\n'
++                        '    def test_a(self): pass\n')
++            loader = unittest.TestLoader()
++            with (import_helper.DirsOnSysPath(),
++                  test_util.uncache('pkg69706', 'pkg69706.__init__',
++                                    'pkg69706.test_a')):
++                suite = loader.discover(top, pattern='*.py', top_level_dir=top)
++                ids = sorted(t.id() for t in _iter_tests(suite))
++        self.assertEqual(ids, ['pkg69706.T.test_init',
++                               'pkg69706.test_a.T.test_a'])
++
+     def test_discovery_failed_discovery(self):
+         from test.test_importlib import util
+ 
+diff --git a/Lib/unittest/loader.py b/Lib/unittest/loader.py
+index 697520246f0..0ee69fc5de0 100644
+--- a/Lib/unittest/loader.py
++++ b/Lib/unittest/loader.py
+@@ -425,6 +425,9 @@ def _find_test_path(self, full_path, pattern, namespace=False):
+             if not VALID_MODULE_NAME.match(basename):
+                 # valid Python identifiers only
+                 return None, False
++            if basename == '__init__.py':
++                # packages are loaded when their directory is visited
++                return None, False
+             if not self._match_path(basename, full_path, pattern):
+                 return None, False
+             # if the test file matches, load it

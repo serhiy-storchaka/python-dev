@@ -1,0 +1,190 @@
+diff --git a/Lib/idlelib/idle_test/test_runscript.py b/Lib/idlelib/idle_test/test_runscript.py
+index 69d253b8f2c..16b449cafa6 100644
+--- a/Lib/idlelib/idle_test/test_runscript.py
++++ b/Lib/idlelib/idle_test/test_runscript.py
+@@ -42,6 +42,42 @@ def test_checksyntax_compile_error(self):
+         sb.errorbox.assert_called_once_with('MemoryError', '<no detail available>')
+         ew._close()
+ 
++    def test_checksyntax_warnings(self):
++        # gh-79038: compile warnings are collected and shown later.
++        ew = EditorWindow(root=self.root)
++        sb = runscript.ScriptBinding(ew)
++        sb.flist = mock.Mock()
++        shell = sb.flist.open_shell.return_value
++        with mock.patch('idlelib.runscript.open',
++                        mock.mock_open(read_data=b'x = 0 is 0\n')):
++            self.assertTrue(sb.checksyntax('test.py'))
++        shell.stderr.write.assert_not_called()
++        self.assertEqual(len(sb.syntax_warnings), 1)
++        sb.show_syntax_warnings(prompt=False)
++        self.assertEqual(sb.syntax_warnings, [])
++        written = ''.join(c.args[0] for c in shell.stderr.write.call_args_list)
++        self.assertIn('SyntaxWarning', written)
++        self.assertNotIn('>>> ', written)
++        ew._close()
++
++    def test_run_module_event_warnings_after_restart(self):
++        # gh-79038: compile warnings are shown after the RESTART line.
++        ew = EditorWindow(root=self.root)
++        sb = runscript.ScriptBinding(ew)
++        sb.getfilename = mock.Mock(return_value='test.py')
++        sb.checksyntax = mock.Mock(return_value='code')
++        sb.tabnanny = mock.Mock(return_value=True)
++        sb.shell = shell = mock.Mock()
++        shell.executing = False
++        manager = mock.Mock()
++        manager.attach_mock(shell.interp.restart_subprocess, 'restart')
++        sb.show_syntax_warnings = manager.show
++        with mock.patch.object(runscript.pyshell, 'use_subprocess', True):
++            sb.run_module_event(None)
++        self.assertEqual([c[0] for c in manager.mock_calls],
++                         ['restart', 'show'])
++        ew._close()
++
+     def test_run_module_event_shell_busy_no_restart(self):
+         # gh-82183: running without restarting the busy shell aborts.
+         ew = EditorWindow(root=self.root)
+diff --git a/Lib/idlelib/pyshell.py b/Lib/idlelib/pyshell.py
+index 1aeabba0a72..ee14df94e9d 100755
+--- a/Lib/idlelib/pyshell.py
++++ b/Lib/idlelib/pyshell.py
+@@ -63,13 +63,13 @@
+     pass
+ 
+ # Override warnings module to write to warning_stream.  Initialize to send IDLE
+-# internal warnings to the console.  ScriptBinding.check_syntax() will
+-# temporarily redirect the stream to the shell window to display warnings when
+-# checking user's code.
++# internal warnings to the console.  ScriptBinding.checksyntax() collects
++# warnings when checking user's code and writes them to the shell window.
+ warning_stream = sys.__stderr__  # None, at least on Windows, if no console.
+ 
+ def idle_showwarning(
+-        message, category, filename, lineno, file=None, line=None):
++        message, category, filename, lineno, file=None, line=None,
++        prompt=True):
+     """Show Idle-format warning (after replacing warnings.showwarning).
+ 
+     The differences are the formatter called, the file=None replacement,
+@@ -81,7 +81,8 @@ def idle_showwarning(
+     try:
+         file.write(idle_formatwarning(
+                 message, category, filename, lineno, line=line))
+-        file.write(">>> ")
++        if prompt:
++            file.write(">>> ")
+     except (AttributeError, OSError):
+         pass  # if file (probably __stderr__) is invalid, skip warning.
+ 
+diff --git a/Lib/idlelib/runscript.py b/Lib/idlelib/runscript.py
+index af3581ce0ce..bdfc2a6e736 100644
+--- a/Lib/idlelib/runscript.py
++++ b/Lib/idlelib/runscript.py
+@@ -13,6 +13,7 @@
+ import tabnanny
+ import time
+ import tokenize
++import warnings
+ 
+ from tkinter import messagebox
+ 
+@@ -43,6 +44,7 @@ def __init__(self, editwin):
+         self.root = self.editwin.root
+         # cli_args is list of strings that extends sys.argv
+         self.cli_args = []
++        self.syntax_warnings = []  # Collected by checksyntax().
+         self.perf = 0.0    # Workaround for macOS 11 Uni2; see bpo-42508.
+ 
+     def check_module_event(self, event):
+@@ -53,7 +55,9 @@ def check_module_event(self, event):
+         if not filename:
+             return 'break'
+         if not self.checksyntax(filename):
++            self.show_syntax_warnings()
+             return 'break'
++        self.show_syntax_warnings()
+         if not self.tabnanny(filename):
+             return 'break'
+         return "break"
+@@ -77,9 +81,8 @@ def tabnanny(self, filename):
+         return True
+ 
+     def checksyntax(self, filename):
+-        self.shell = shell = self.flist.open_shell()
+-        saved_stream = shell.get_warning_stream()
+-        shell.set_warning_stream(shell.stderr)
++        self.shell = self.flist.open_shell()
++        self.syntax_warnings = []
+         with open(filename, 'rb') as f:
+             source = f.read()
+         if b'\r' in source:
+@@ -91,8 +94,10 @@ def checksyntax(self, filename):
+         text = editwin.text
+         text.tag_remove("ERROR", "1.0", "end")
+         try:
+-            # If successful, return the compiled code
+-            return compile(source, filename, "exec")
++            # If successful, return the compiled code.  Warnings are
++            # collected and shown later, after a possible restart.
++            with warnings.catch_warnings(record=True) as self.syntax_warnings:
++                return compile(source, filename, "exec")
+         except SyntaxError as value:
+             msg = value.msg or "<no detail available>"
+             lineno = value.lineno or 1
+@@ -107,8 +112,14 @@ def checksyntax(self, filename):
+             msg = str(value) or "<no detail available>"
+             self.errorbox(type(value).__name__, msg)
+             return False
+-        finally:
+-            shell.set_warning_stream(saved_stream)
++
++    def show_syntax_warnings(self, prompt=True):
++        "Write warnings collected by checksyntax() to the shell."
++        for w in self.syntax_warnings:
++            pyshell.idle_showwarning(w.message, w.category, w.filename,
++                                     w.lineno, file=self.shell.stderr,
++                                     line=w.line, prompt=prompt)
++        self.syntax_warnings = []
+ 
+     def run_custom_event(self, event):
+         return self.run_module_event(event, customize=True)
+@@ -132,24 +143,30 @@ def run_module_event(self, event, *, customize=False):
+             return 'break'
+         code = self.checksyntax(filename)
+         if not code:
++            self.show_syntax_warnings()
+             return 'break'
+         if not self.tabnanny(filename):
++            self.show_syntax_warnings()
+             return 'break'
+         if customize:
+             title = f"Customize {self.editwin.short_title()} Run"
+             run_args = CustomRun(self.shell.text, title,
+                                  cli_args=self.cli_args).result
+             if not run_args:  # User cancelled.
++                self.show_syntax_warnings()
+                 return 'break'
+         self.cli_args, restart = run_args if customize else ([], True)
+         interp = self.shell.interp
+         if self.shell.executing and not restart:
+             # Cannot run without restarting the busy shell (gh-82183).
+             interp.display_executing_dialog()
++            self.show_syntax_warnings()
+             return 'break'
+         if pyshell.use_subprocess and restart:
+             interp.restart_subprocess(
+                     with_cwd=False, filename=filename)
++        # Show compile warnings after the RESTART line (gh-79038).
++        self.show_syntax_warnings(prompt=False)
+         dirname = os.path.dirname(filename)
+         argv = [filename]
+         if self.cli_args:
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-79038.Wq7nTb.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-79038.Wq7nTb.rst
+new file mode 100644
+index 00000000000..0d3022d23a3
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-79038.Wq7nTb.rst
+@@ -0,0 +1,2 @@
++Show warnings emitted when compiling a module for Run Module after the
++Shell RESTART line instead of before it.

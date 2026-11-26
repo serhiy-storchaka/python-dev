@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_embed.py b/Lib/test/test_embed.py
+index 773b97f631f..23e84a018d0 100644
+--- a/Lib/test/test_embed.py
++++ b/Lib/test/test_embed.py
+@@ -327,6 +327,13 @@ def test_inittab_submodule_singlephase(self):
+                          "Hello from sub-module\n"
+                          )
+ 
++    def test_eval_get_no_frame(self):
++        # gh-91360: PyEval_GetGlobals() must not set an exception and
++        # PyImport_ImportModule() must work when no frame is executing.
++        out, err = self.run_embedded_interpreter("test_eval_get_no_frame")
++        self.assertEqual(out.rstrip(), "ok")
++        self.assertEqual(err, "")
++
+     def test_forced_io_encoding(self):
+         # Checks forced configuration of embedded interpreter IO streams
+         env = {'PYTHONIOENCODING': 'utf-8:surrogateescape'}
+diff --git a/Programs/_testembed.c b/Programs/_testembed.c
+index 6431bfda53c..d5a77998f47 100644
+--- a/Programs/_testembed.c
++++ b/Programs/_testembed.c
+@@ -303,6 +303,38 @@ static int test_repeated_simple_init(void)
+ }
+ 
+ 
++// gh-91360: Check frame-related C API when no Python frame is executing
++static int test_eval_get_no_frame(void)
++{
++    _testembed_initialize();
++
++    if (PyEval_GetFrame() != NULL) {
++        error("PyEval_GetFrame() returned non-NULL");
++        return 1;
++    }
++    if (PyEval_GetGlobals() != NULL || PyErr_Occurred()) {
++        error("PyEval_GetGlobals() returned non-NULL or set an exception");
++        return 1;
++    }
++    if (PyEval_GetLocals() != NULL
++        || !PyErr_ExceptionMatches(PyExc_SystemError))
++    {
++        error("PyEval_GetLocals() did not raise SystemError");
++        return 1;
++    }
++    PyErr_Clear();
++    PyObject *mod = PyImport_ImportModule("json");
++    if (mod == NULL) {
++        PyErr_Print();
++        return 1;
++    }
++    Py_DECREF(mod);
++    Py_Finalize();
++    printf("ok\n");
++    return 0;
++}
++
++
+ /*****************************************************
+  * Test forcing a particular IO encoding
+  *****************************************************/
+@@ -3248,6 +3280,7 @@ static struct TestCase TestCases[] = {
+     {"test_repeated_init_exec", test_repeated_init_exec},
+     {"test_interpreter_clear_and_delete", test_interpreter_clear_and_delete},
+     {"test_repeated_simple_init", test_repeated_simple_init},
++    {"test_eval_get_no_frame", test_eval_get_no_frame},
+     {"test_forced_io_encoding", test_forced_io_encoding},
+     {"test_import_in_subinterpreters", test_import_in_subinterpreters},
+     {"test_repeated_init_and_subinterpreters", test_repeated_init_and_subinterpreters},

@@ -1,0 +1,106 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..2222fb46bda 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -163,6 +163,7 @@ def __init__(self, registry, address, authkey, serializer):
+         self.id_to_obj = {'0': (None, ())}
+         self.id_to_refcount = {}
+         self.id_to_local_proxy_obj = {}
++        self.id_to_local_proxy_refcount = {}
+         self.mutex = threading.Lock()
+ 
+     def serve_forever(self):
+@@ -441,6 +442,24 @@ def incref(self, c, ident):
+                 else:
+                     raise ke
+ 
++    def _incref_local_proxy(self, ident):
++        with self.mutex:
++            if ident not in self.id_to_local_proxy_obj:
++                self.id_to_local_proxy_obj[ident] = self.id_to_obj[ident]
++            self.id_to_local_proxy_refcount[ident] = \
++                self.id_to_local_proxy_refcount.get(ident, 0) + 1
++
++    def _decref_local_proxy(self, ident):
++        obj = None
++        with self.mutex:
++            self.id_to_local_proxy_refcount[ident] -= 1
++            if self.id_to_local_proxy_refcount[ident] == 0:
++                del self.id_to_local_proxy_refcount[ident]
++                # Release the object outside of the mutex, since it can
++                # contain other proxies whose finalizers acquire it.
++                obj = self.id_to_local_proxy_obj.pop(ident)
++        del obj
++
+     def decref(self, c, ident):
+         if ident not in self.id_to_refcount and \
+             ident in self.id_to_local_proxy_obj:
+@@ -949,9 +968,14 @@ def RebuildProxy(func, token, serializer, kwds):
+     if server and server.address == token.address:
+         util.debug('Rebuild a proxy owned by manager, token=%r', token)
+         kwds['manager_owned'] = True
+-        if token.id not in server.id_to_local_proxy_obj:
+-            server.id_to_local_proxy_obj[token.id] = \
+-                server.id_to_obj[token.id]
++        server._incref_local_proxy(token.id)
++        try:
++            proxy = func(token, serializer, incref=False, **kwds)
++        except:
++            server._decref_local_proxy(token.id)
++            raise
++        util.Finalize(proxy, server._decref_local_proxy, args=(token.id,))
++        return proxy
+     incref = (
+         kwds.pop('incref', True) and
+         not getattr(process.current_process(), '_inheriting', False)
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..06f3e93ff47 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3808,6 +3808,39 @@ def common(self, manager):
+         self.assertEqual(list(baz), [i*i for i in range(10)])
+ 
+ 
++class _LocalProxyProbe:
++    def count(self):
++        server = multiprocessing.current_process()._manager_server
++        return len(server.id_to_local_proxy_obj)
++
++class ProbeManager(multiprocessing.managers.SyncManager):
++    pass
++
++ProbeManager.register('Probe', callable=_LocalProxyProbe)
++
++
++class _TestManagerLocalProxies(BaseTestCase):
++
++    ALLOWED_TYPES = ('manager',)
++
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @support.skip_if_sanitizer('TSan: leaks threads', thread=True)
++    def test_nested_proxy_released(self):
++        # gh-103136: proxies stored in managed objects must not leak
++        with ProbeManager(shutdown_timeout=SHUTDOWN_TIMEOUT) as manager:
++            probe = manager.Probe()
++            shared_list = manager.list()
++            for i in range(5):
++                shared_list.append(manager.Lock())
++                shared_list.append(shared_list[-1])
++            self.assertEqual(probe.count(), 5)
++            del shared_list[::2]
++            self.assertEqual(probe.count(), 5)
++            self.assertIsInstance(shared_list[0], type(manager.Lock()))
++            del shared_list[:]
++            self.assertEqual(probe.count(), 0)
++
++
+ #
+ # Test of connecting to a remote server and using xmlrpclib for serialization
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-103136.LkPrx0.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-103136.LkPrx0.rst
+new file mode 100644
+index 00000000000..a1ae4c2892d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-103136.LkPrx0.rst
+@@ -0,0 +1 @@
++Fix a memory leak in :mod:`multiprocessing.managers`: proxies stored inside managed objects kept their referents alive in the manager process after being removed.

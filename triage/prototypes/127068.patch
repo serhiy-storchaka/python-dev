@@ -1,0 +1,57 @@
+diff -ru -x __pycache__ a/Lib/_pyrepl/reader.py b/Lib/_pyrepl/reader.py
+--- a/Lib/_pyrepl/reader.py
++++ b/Lib/_pyrepl/reader.py
+@@ -258,6 +258,15 @@
+                 num_common_lines -= 1
+             else:
+                 offset = 0
++            # Lines of a multi-line prompt do not advance the offset.
++            # Do not keep them without the line that follows them, because
++            # the prompt is regenerated with all its lines.
++            while num_common_lines > 0:
++                prev = (self.line_end_offsets[num_common_lines - 2]
++                        if num_common_lines > 1 else 0)
++                if self.line_end_offsets[num_common_lines - 1] != prev:
++                    break
++                num_common_lines -= 1
+             return offset, num_common_lines
+ 
+     last_refresh_cache: RefreshCache = field(default_factory=RefreshCache)
+diff -ru -x __pycache__ a/Lib/test/test_pyrepl/test_reader.py b/Lib/test/test_pyrepl/test_reader.py
+--- a/Lib/test/test_pyrepl/test_reader.py
++++ b/Lib/test/test_pyrepl/test_reader.py
+@@ -92,6 +92,34 @@
+         )
+         # fmt: on
+ 
++    def test_calc_screen_multiline_prompt(self):
++        # gh-127068: lines of a multi-line prompt were repeated on each key.
++        def prepare_reader_multiline_prompt(*args, **kwargs):
++            reader = prepare_reader(*args, **kwargs)
++            del reader.get_prompt
++            reader.ps1 = "word\n>>> "
++            reader.ps2 = "word\n>>> "
++            reader.ps3 = "line\n... "
++            reader.ps4 = ""
++            reader.can_colorize = False
++            reader.paste_mode = False
++            return reader
++
++        events = code_to_events("hello")
++        reader, _ = handle_all_events(
++            events,
++            prepare_reader=prepare_reader_multiline_prompt,
++        )
++        self.assert_screen_equal(reader, "word\n>>> hello")
++
++        events = code_to_events("if x:\npass")
++        reader, _ = handle_all_events(
++            events,
++            prepare_reader=prepare_reader_multiline_prompt,
++        )
++        self.assert_screen_equal(
++            reader, "word\n>>> if x:\nline\n...     pass")
++
+     def test_calc_screen_backspace(self):
+         events = itertools.chain(
+             code_to_events("aaa"),

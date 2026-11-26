@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_wave.py b/Lib/test/test_wave.py
+index c482de12f78..78646b7eb59 100644
+--- a/Lib/test/test_wave.py
++++ b/Lib/test/test_wave.py
+@@ -491,6 +491,21 @@ def test_open_invalid_mode(self):
+         with self.assertRaisesRegex(wave.Error, "mode must be"):
+             wave.open(io.BytesIO(), 'xb')
+ 
++    def test_write_context_manager_preserves_exception(self):
++        # gh-85918: an error raised in the with block must not be
++        # replaced by an error about missing parameters.
++        f = io.BytesIO()
++        with self.assertRaisesRegex(ValueError, 'spam'):
++            with wave.open(f, 'wb') as w:
++                raise ValueError('spam')
++        self.assertIsNone(w._file)
++        self.assertFalse(f.closed)
++
++        # Without an exception in the with block, the error is still raised.
++        with self.assertRaisesRegex(wave.Error, '# channels not specified'):
++            with wave.open(io.BytesIO(), 'wb') as w:
++                pass
++
+ 
+ class WaveReadErrorTest(unittest.TestCase):
+     """Cover error and edge paths of Wave_read, and wave.open()."""
+diff --git a/Lib/wave.py b/Lib/wave.py
+index c4e1a493a7e..09f482fb077 100644
+--- a/Lib/wave.py
++++ b/Lib/wave.py
+@@ -485,8 +485,16 @@ def __del__(self):
+     def __enter__(self):
+         return self
+ 
+-    def __exit__(self, *args):
+-        self.close()
++    def __exit__(self, exc_type, exc_value, traceback):
++        if exc_type is None:
++            self.close()
++        else:
++            # gh-85918: do not hide the original exception if the header
++            # cannot be written, e.g. because parameters were not set yet.
++            try:
++                self.close()
++            except Error:
++                pass
+ 
+     #
+     # User visible methods.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85918.wAvExc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85918.wAvExc.rst
+new file mode 100644
+index 00000000000..b31b35410e4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-85918.wAvExc.rst
+@@ -0,0 +1,3 @@
++:class:`!wave.Wave_write` used as a context manager no longer replaces an
++exception raised in the :keyword:`with` block by an error about missing
++parameters.

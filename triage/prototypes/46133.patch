@@ -1,0 +1,64 @@
+diff --git a/Lib/test/test_ctypes/test_callbacks.py b/Lib/test/test_ctypes/test_callbacks.py
+index 7d746749130..ae6f8d4082d 100644
+--- a/Lib/test/test_ctypes/test_callbacks.py
++++ b/Lib/test/test_ctypes/test_callbacks.py
+@@ -198,6 +198,34 @@ def cmp_func(a, b):
+         libc.qsort(array, len(array), sizeof(c_int), cmp_func)
+         self.assertEqual(array[:], [1, 5, 7, 33, 99])
+ 
++    def test_array_argument(self):
++        # gh-46133: an array argument is passed as a pointer, like in C.
++        A = c_int * 2
++        got = []
++
++        @CFUNCTYPE(None, A)
++        def func(a):
++            got.append(a[:])
++            a[1] = 7
++
++        arr = A(42, 5)
++        func(arr)
++        self.assertEqual(got, [[42, 5]])
++        self.assertEqual(arr[:], [42, 7])
++
++        libc_path = find_library("c")
++        if not libc_path:
++            return
++        libc = CDLL(libc_path)
++
++        @CFUNCTYPE(c_int, c_int * 1, c_int * 1)
++        def cmp_func(a, b):
++            return a[0] - b[0]
++
++        array = (c_int * 5)(5, 1, 99, 7, 33)
++        libc.qsort(array, len(array), sizeof(c_int), cmp_func)
++        self.assertEqual(array[:], [1, 5, 7, 33, 99])
++
+     @unittest.skipUnless(hasattr(ctypes, 'WINFUNCTYPE'),
+                          'ctypes.WINFUNCTYPE is required')
+     def test_issue_8959_b(self):
+diff --git a/Modules/_ctypes/callbacks.c b/Modules/_ctypes/callbacks.c
+index e54111b8a4f..15afec3e6c4 100644
+--- a/Modules/_ctypes/callbacks.c
++++ b/Modules/_ctypes/callbacks.c
+@@ -165,6 +165,20 @@ static void _CallPythonObject(ctypes_state *st,
+                BTW, the same problem occurs when they are pushed as parameters
+             */
+         }
++        else if (info && PyCArrayTypeObject_Check(st, cnv)) {
++            /* Array arguments are passed as pointers to their first item,
++               like in C.  The array refers to the caller's memory. */
++            void *ptr = *(void **)*pArgs;
++            if (ptr == NULL) {
++                args[i] = Py_NewRef(Py_None);
++            }
++            else {
++                args[i] = PyCData_AtAddress(st, cnv, ptr);
++                if (!args[i]) {
++                    goto Error;
++                }
++            }
++        }
+         else if (info) {
+             /* Hm, shouldn't we use PyCData_AtAddress() or something like that instead? */
+             CDataObject *obj = (CDataObject *)_PyObject_CallNoArgs(cnv);

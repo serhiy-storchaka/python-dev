@@ -1,0 +1,41 @@
+diff --git a/Lib/test/test_compile.py b/Lib/test/test_compile.py
+index b17626252fb..dc6621d3225 100644
+--- a/Lib/test/test_compile.py
++++ b/Lib/test/test_compile.py
+@@ -1604,6 +1604,15 @@ def f():
+ 
+         self.check_line_numbers(f.__code__, 'JUMP_BACKWARD')
+ 
++    def test_lineno_of_jump_in_conditional_expression(self):
++        # gh-136190: The jump at the end of the true branch of
++        # a conditional expression can have several predecessors.
++        def f(x, y):
++            for size in (x or ()) if y else ():
++                pass
++
++        self.check_line_numbers(f.__code__, 'JUMP_FORWARD')
++
+     def test_backward_jump_conditional_in_loop_in_try(self):
+         # gh-130279: The jumps in a loop body, including the backward jump
+         # for the untaken branch of a conditional at the end of the body,
+diff --git a/Python/codegen.c b/Python/codegen.c
+index ae60caf195f..9085f799576 100644
+--- a/Python/codegen.c
++++ b/Python/codegen.c
+@@ -2077,7 +2077,7 @@ codegen_ifexp(compiler *c, expr_ty e)
+         codegen_jump_if(c, LOC(e), e->v.IfExp.test, next, 0));
+ 
+     VISIT(c, expr, e->v.IfExp.body);
+-    ADDOP_JUMP(c, NO_LOCATION, JUMP_NO_INTERRUPT, end);
++    ADDOP_JUMP(c, LOC(e), JUMP_NO_INTERRUPT, end);
+ 
+     USE_LABEL(c, next);
+     VISIT(c, expr, e->v.IfExp.orelse);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136190.Kq3zLp.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136190.Kq3zLp.rst
+new file mode 100644
+index 00000000000..1a1642d26fa
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136190.Kq3zLp.rst
+@@ -0,0 +1,2 @@
++Fix missing line number for the jump at the end of the true branch of a
++conditional expression.

@@ -1,0 +1,53 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..af4fabb4b95 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -1354,10 +1354,12 @@ def _unpack_zipfile(filename, extract_dir):
+     """
+     import zipfile  # late import for breaking circular dependency
+ 
+-    if not zipfile.is_zipfile(filename):
++    try:
++        zip = zipfile.ZipFile(filename)
++    except zipfile.BadZipFile:
+         raise ReadError("%s is not a zip file" % filename)
+ 
+-    with zipfile.ZipFile(filename) as zip:
++    with zip:
+         zip._ignore_invalid_names = True
+         zip.extractall(extract_dir)
+ 
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..e59a74a7669 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -2418,6 +2418,21 @@ def test_unpack_archive_zip(self):
+         with self.assertRaises(TypeError):
+             self.check_unpack_archive('zip', filter='data')
+ 
++    @support.requires_zlib()
++    def test_unpack_archive_missing_file(self):
++        # gh-98758: OS errors are not reported as ReadError.
++        tmpdir = self.mkdtemp()
++        for name, format in [('missing.zip', None), ('missing', 'zip'),
++                             ('missing.tar', None), ('missing', 'tar')]:
++            with self.subTest(name=name, format=format):
++                filename = os.path.join(tmpdir, name)
++                with self.assertRaises(FileNotFoundError):
++                    unpack_archive(filename, tmpdir, format=format)
++        filename = os.path.join(tmpdir, 'bad.zip')
++        create_file(filename, b'not a zip file')
++        with self.assertRaises(shutil.ReadError):
++            unpack_archive(filename, tmpdir)
++
+     @support.requires_zlib()
+     def test_unpack_archive_whl(self):
+         self.check_unpack_archive('whl', make_format='zip', extension='.whl')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-98758.Zp4mWq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-98758.Zp4mWq.rst
+new file mode 100644
+index 00000000000..ef8cc3de446
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-98758.Zp4mWq.rst
+@@ -0,0 +1,2 @@
++:func:`shutil.unpack_archive` no longer reports a missing or unreadable zip
++file as :exc:`shutil.ReadError`; the original :exc:`OSError` is raised.

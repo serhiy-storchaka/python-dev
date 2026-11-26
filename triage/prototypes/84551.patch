@@ -1,0 +1,72 @@
+diff --git a/Lib/logging/__init__.py b/Lib/logging/__init__.py
+index 1070166fd5f..1db5f666a2b 100644
+--- a/Lib/logging/__init__.py
++++ b/Lib/logging/__init__.py
+@@ -891,13 +891,16 @@ def _removeHandlerRef(wr):
+     # set to None. It can also be called from another thread. So we need to
+     # pre-emptively grab the necessary globals and check if they're None,
+     # to prevent race conditions and failures during interpreter shutdown.
+-    handlers, lock = _handlerList, _lock
+-    if lock and handlers:
+-        with lock:
+-            try:
+-                handlers.remove(wr)
+-            except ValueError:
+-                pass
++    # Do not take the module lock here: this is called from the garbage
++    # collector, possibly while the import lock is held, and a thread holding
++    # the module lock can be waiting for the import lock (gh-84551).
++    # list.remove() is atomic, and shutdown() iterates over a copy.
++    handlers = _handlerList
++    if handlers:
++        try:
++            handlers.remove(wr)
++        except ValueError:
++            pass
+ 
+ def _addHandlerRef(handler):
+     """
+diff --git a/Lib/test/test_logging.py b/Lib/test/test_logging.py
+index 4c61019fc4f..461e0e770e1 100644
+--- a/Lib/test/test_logging.py
++++ b/Lib/test/test_logging.py
+@@ -741,6 +741,32 @@ def remove_loop(fname, tries):
+                 if os.path.exists(fn):
+                     os.unlink(fn)
+ 
++    @threading_helper.requires_working_threading()
++    def test_handler_collected_while_lock_held(self):
++        # gh-84551: collecting a handler must not wait for the module lock,
++        # or it can deadlock with a thread holding the lock and importing.
++        handlers = [logging.Handler()]
++        locked = threading.Event()
++        done = threading.Event()
++        def hold_lock():
++            with logging._lock:
++                locked.set()
++                done.wait(support.SHORT_TIMEOUT * 2)
++        t = threading.Thread(target=hold_lock)
++        t.start()
++        try:
++            locked.wait()
++            def collect():
++                handlers.clear()
++                done.set()
++            c = threading.Thread(target=collect)
++            c.start()
++            self.assertTrue(done.wait(support.SHORT_TIMEOUT))
++            c.join()
++        finally:
++            done.set()
++            t.join()
++
+     # The implementation relies on os.register_at_fork existing, but we test
+     # based on os.fork existing because that is what users and this test use.
+     # This helps ensure that when fork exists (the important concept) that the
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84551.Lk4dPx.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84551.Lk4dPx.rst
+new file mode 100644
+index 00000000000..d7e5ba7c5a6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84551.Lk4dPx.rst
+@@ -0,0 +1 @@
++Fix a possible deadlock between the import lock and the :mod:`logging` module lock when a handler is garbage collected.

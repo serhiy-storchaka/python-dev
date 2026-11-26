@@ -1,0 +1,71 @@
+diff --git a/Lib/idlelib/idle_test/test_runscript.py b/Lib/idlelib/idle_test/test_runscript.py
+index 69d253b8f2c..4beb8241921 100644
+--- a/Lib/idlelib/idle_test/test_runscript.py
++++ b/Lib/idlelib/idle_test/test_runscript.py
+@@ -42,6 +42,33 @@ def test_checksyntax_compile_error(self):
+         sb.errorbox.assert_called_once_with('MemoryError', '<no detail available>')
+         ew._close()
+ 
++    def check_syntax_error_hint(self, source, hint):
++        ew = EditorWindow(root=self.root)
++        sb = runscript.ScriptBinding(ew)
++        sb.flist = mock.Mock()
++        sb.errorbox = mock.Mock()
++        with mock.patch('idlelib.runscript.open',
++                        mock.mock_open(read_data=source)):
++            self.assertFalse(sb.checksyntax('test.py'))
++        sb.errorbox.assert_called_once()
++        title, msg = sb.errorbox.call_args.args
++        self.assertEqual(title, 'SyntaxError')
++        if hint:
++            self.assertEndsWith(msg, hint)
++        else:
++            self.assertNotIn('?', msg)
++        ew._close()
++
++    def test_checksyntax_hint(self):
++        # gh-85606: hint when the file is likely not Python code.
++        self.check_syntax_error_hint(
++            b'Python 3.14.0 (main, Oct  7 2025, 12:00:00) [GCC 14.2.0] on linux\n'
++            b'>>> 1 + 1\n2\n',
++            'Is this a saved Shell session?  It cannot be run.')
++        self.check_syntax_error_hint(b'Hello, world!\n',
++                                     'Is this really Python code?')
++        self.check_syntax_error_hint(b'x = 1\nx = = 2\n', None)
++
+     def test_run_module_event_shell_busy_no_restart(self):
+         # gh-82183: running without restarting the busy shell aborts.
+         ew = EditorWindow(root=self.root)
+diff --git a/Lib/idlelib/runscript.py b/Lib/idlelib/runscript.py
+index af3581ce0ce..1f036661c10 100644
+--- a/Lib/idlelib/runscript.py
++++ b/Lib/idlelib/runscript.py
+@@ -10,6 +10,7 @@
+ TODO: Specify command line arguments in a dialog box.
+ """
+ import os
++import re
+ import tabnanny
+ import time
+ import tokenize
+@@ -95,6 +96,13 @@ def checksyntax(self, filename):
+             return compile(source, filename, "exec")
+         except SyntaxError as value:
+             msg = value.msg or "<no detail available>"
++            if value.lineno == 1:
++                # The file may be not Python code at all.
++                if re.match(rb'Python 3\.[0-9]{1,2}\.[0-9]{1,2}', source):
++                    msg += ("\n\nIs this a saved Shell session?"
++                            "  It cannot be run.")
++                else:
++                    msg += "\n\nIs this really Python code?"
+             lineno = value.lineno or 1
+             offset = value.offset or 0
+             if offset == 0:
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-85606.Hk2mWd.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-85606.Hk2mWd.rst
+new file mode 100644
+index 00000000000..068105a6212
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-85606.Hk2mWd.rst
+@@ -0,0 +1 @@
++When running a module with a syntax error on the first line, IDLE now asks whether the file is really Python code or a saved Shell session.

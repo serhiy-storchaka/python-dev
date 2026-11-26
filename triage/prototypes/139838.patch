@@ -1,0 +1,65 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..9e91b109c07 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -1038,6 +1038,15 @@ def findsource(object):
+         lnum = object.co_firstlineno - 1
+         if lnum >= len(lines):
+             raise OSError('lineno is out of bounds')
++        if not object.co_name.startswith('<'):
++            # co_firstlineno of a decorated function or class is the line
++            # of the first decorator expression, which can start on a line
++            # after the "@" (e.g. "@(" or "@\\" on a line of its own).
++            while lnum > 0:
++                line = lines[lnum - 1].strip()
++                if line[:1] != '@' or line[1:].rstrip('\\').strip(' \t(['):
++                    break
++                lnum -= 1
+         return lines, lnum
+     raise OSError('could not find code object')
+ 
+diff --git a/Lib/test/test_inspect/inspect_fodder2.py b/Lib/test/test_inspect/inspect_fodder2.py
+index 157e12167b5..4dbc2e37bcf 100644
+--- a/Lib/test/test_inspect/inspect_fodder2.py
++++ b/Lib/test/test_inspect/inspect_fodder2.py
+@@ -400,4 +400,17 @@ def func394():
+ def func400():
+     return 401
+ 
++# line 403
++@(
++    decorator
++)
++def func407():
++    return 408
++
++# line 410
++@\
++decorator
++def func413():
++    return 414
++
+ pass # end of file
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..73f5e29d076 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -1384,6 +1384,10 @@ def test_comment_or_empty_line_after_decorator(self):
+         self.assertSourceEqual(mod2.func394, 392, 395)
+         self.assertSourceEqual(mod2.func400, 398, 401)
+ 
++    def test_decorator_expression_on_next_line(self):
++        self.assertSourceEqual(mod2.func407, 404, 408)
++        self.assertSourceEqual(mod2.func413, 411, 414)
++
+ 
+ class TestNoEOL(GetSourceBase):
+     def setUp(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139838.dEcOr8.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139838.dEcOr8.rst
+new file mode 100644
+index 00000000000..ff1f796d890
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139838.dEcOr8.rst
+@@ -0,0 +1,2 @@
++Fix :func:`inspect.getsource` for a decorated function whose first decorator
++expression starts on a line after the ``@``.

@@ -1,0 +1,42 @@
+diff --git a/Lib/test/test_pyrepl/test_pyrepl.py b/Lib/test/test_pyrepl/test_pyrepl.py
+index c11c759f559..a8a6d6c1cd7 100644
+--- a/Lib/test/test_pyrepl/test_pyrepl.py
++++ b/Lib/test/test_pyrepl/test_pyrepl.py
+@@ -118,6 +118,9 @@ def _run_repl(
+         cmd = [sys.executable, "-i", "-u"]
+         if env is None:
+             cmd.append("-I")
++            # -I ignores PYTHON_HISTORY: redirect the default history file
++            # (~/.python_history) out of the user's home directory.
++            env = dict(os.environ, HOME=cwd, USERPROFILE=cwd)
+         elif "PYTHON_HISTORY" not in env:
+             env["PYTHON_HISTORY"] = os.path.join(cwd, ".regrtest_history")
+         if cmdline_args is not None:
+diff --git a/Lib/test/test_repl.py b/Lib/test/test_repl.py
+index 3525dee8449..da22c959d5d 100644
+--- a/Lib/test/test_repl.py
++++ b/Lib/test/test_repl.py
+@@ -386,8 +386,9 @@ def test_asyncio_repl_respects_isolated_mode(self):
+             with open(script, "w") as f:
+                 f.write("print('should not print')\n")
+             env = os.environ.copy()
+-            env["PYTHON_HISTORY"] = os.path.join(tmpdir, ".asyncio_history")
+             env["PYTHONSTARTUP"] = script
++            # PYTHON_HISTORY is ignored in isolated mode.
++            env["HOME"] = env["USERPROFILE"] = tmpdir
+             p = spawn_asyncio_repl(isolated=True, env=env)
+             output = kill_python(p)
+             self.assertEqual(p.returncode, 0)
+@@ -395,9 +396,12 @@ def test_asyncio_repl_respects_isolated_mode(self):
+ 
+     @unittest.skipUnless(pty, "requires pty")
+     def test_asyncio_repl_is_ok(self):
++        tmpdir = self.enterContext(os_helper.temp_dir())
+         m, s = pty.openpty()
+         cmd = [sys.executable, "-I", "-m", "asyncio"]
+         env = os.environ.copy()
++        # PYTHON_HISTORY is ignored in isolated mode.
++        env["HOME"] = tmpdir
+         proc = subprocess.Popen(
+             cmd,
+             stdin=s,

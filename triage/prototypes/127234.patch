@@ -1,0 +1,44 @@
+diff --git a/Lib/test/test_interpreters/test_channels.py b/Lib/test/test_interpreters/test_channels.py
+index cd53a4f61be..8842926ed80 100644
+--- a/Lib/test/test_interpreters/test_channels.py
++++ b/Lib/test/test_interpreters/test_channels.py
+@@ -34,6 +34,18 @@ def test_highlevel_reloaded(self):
+             importlib.reload(channels)
+             """));
+ 
++    @force_not_colorized
++    def test_register_end_types_already_registered(self):
++        # gh-127234: registering a class which is already registered
++        # with a different handler must not crash.
++        code = """if True:
++        import _interpchannels
++        _interpchannels._register_end_types(int, int)
++        """
++        out, err = self.assert_python_failure("-c", code)
++        self.assertIn("ValueError: class <class 'int'> is already registered",
++                      err)
++
+     @force_not_colorized
+     def test_channel_id_types(self):
+         # See https://github.com/python/cpython/issues/143376.
+diff --git a/Python/crossinterp_data_lookup.h b/Python/crossinterp_data_lookup.h
+index 54422ad2335..9914a952594 100644
+--- a/Python/crossinterp_data_lookup.h
++++ b/Python/crossinterp_data_lookup.h
+@@ -335,8 +335,14 @@ _PyXIData_RegisterClass(PyThreadState *tstate,
+ 
+     dlregitem_t *matched = _xidregistry_find_type(xidregistry, cls);
+     if (matched != NULL) {
+-        assert(matched->getdata.basic == getdata.basic);
+-        assert(matched->getdata.fallback == getdata.fallback);
++        if (matched->getdata.basic != getdata.basic
++            || matched->getdata.fallback != getdata.fallback)
++        {
++            PyErr_Format(PyExc_ValueError,
++                         "class %R is already registered", cls);
++            res = -1;
++            goto finally;
++        }
+         matched->refcount += 1;
+         goto finally;
+     }

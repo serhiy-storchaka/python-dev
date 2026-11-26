@@ -1,0 +1,58 @@
+diff --git a/Lib/multiprocessing/connection.py b/Lib/multiprocessing/connection.py
+index e33d1ed800f..3190b218b0e 100644
+--- a/Lib/multiprocessing/connection.py
++++ b/Lib/multiprocessing/connection.py
+@@ -214,7 +214,10 @@ def send(self, obj):
+         """Send a (picklable) object"""
+         self._check_closed()
+         self._check_writable()
+-        self._send_bytes(_ForkingPickler.dumps(obj))
++        buf = _ForkingPickler.dumps(obj)
++        # The connection can be closed while the object is being pickled.
++        self._check_closed()
++        self._send_bytes(buf)
+ 
+     def recv_bytes(self, maxlength=None):
+         """
+@@ -400,9 +403,12 @@ def _close(self, _close=os.close):
+         _read = os.read
+ 
+     def _send(self, buf, write=_write):
++        handle = self._handle
++        if handle is None:
++            raise OSError("handle is closed")
+         remaining = len(buf)
+         while True:
+-            n = write(self._handle, buf)
++            n = write(handle, buf)
+             remaining -= n
+             if remaining == 0:
+                 break
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..5923b2ca0c1 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -4137,6 +4137,23 @@ def test_sendbytes(self):
+ 
+         self.assertRaises(ValueError, a.send_bytes, msg, 4, -1)
+ 
++    def test_send_closed_during_pickling(self):
++        # gh-84582: closing the connection while the object is pickled
++        # must raise OSError, not TypeError.
++        if self.TYPE != 'processes':
++            self.skipTest('test not appropriate for {}'.format(self.TYPE))
++
++        a, b = self.Pipe()
++        self.addCleanup(b.close)
++
++        class Closer:
++            def __reduce__(self):
++                a.close()
++                return (int, ())
++
++        with self.assertRaisesRegex(OSError, 'handle is closed'):
++            a.send(Closer())
++
+     @classmethod
+     def _is_fd_assigned(cls, fd):
+         try:

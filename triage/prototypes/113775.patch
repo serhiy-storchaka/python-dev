@@ -1,0 +1,61 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..7cd2aa3603a 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -2137,7 +2137,8 @@ def save(self, filename=None, ignore_discard=False, ignore_expires=False):
+                 else:
+                     name = cookie.name
+                     value = cookie.value
+-                if cookie.has_nonstandard_attr(HTTPONLY_ATTR):
++                # Attribute names are case-insensitive (RFC 6265).
++                if any(k.lower() == "httponly" for k in cookie._rest):
+                     domain = HTTPONLY_PREFIX + domain
+                 f.write(
+                     "\t".join([domain, initial_dot, cookie.path,
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..d51bc3e4e4c 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -2003,6 +2003,33 @@ def save_and_restore(cj, ignore_discard):
+         self.assertEqual(len(new_c), 4)  # 2 of them discarded on save
+         self.assertIn("name='foo1', value='bar'", repr(new_c))
+ 
++    def test_mozilla_httponly(self):
++        # gh-113775: the HttpOnly attribute received in a Set-Cookie
++        # header is saved with the "#HttpOnly_" prefix in any case.
++        filename = os_helper.TESTFN
++        self.addCleanup(os_helper.unlink, filename)
++        year_plus_one = time.localtime()[0] + 1
++        expires = "expires=09-Nov-%d 23:12:40 GMT" % (year_plus_one,)
++        c = MozillaCookieJar(filename)
++        for name, attr in [("a", "HttpOnly"), ("b", "httponly"),
++                           ("c", "HTTPOnly")]:
++            interact_netscape(c, "http://www.acme.com/",
++                              "%s=1; %s; %s" % (name, expires, attr))
++        interact_netscape(c, "http://www.acme.com/", "d=1; %s" % expires)
++        c.save()
++        with open(filename) as f:
++            lines = [line for line in f if "www.acme.com" in line]
++        self.assertEqual(len(lines), 4)
++        for line in lines:
++            name = line.split("\t")[5]
++            self.assertEqual(line.startswith("#HttpOnly_"), name != "d",
++                             line)
++        new_c = MozillaCookieJar(filename)
++        new_c.load()
++        self.assertEqual(sorted(cookie.name for cookie in new_c
++                                if cookie.has_nonstandard_attr("HTTPOnly")),
++                         ["a", "b", "c"])
++
+     def test_netscape_misc(self):
+         # Some additional Netscape cookies tests.
+         c = CookieJar()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-113775.Hx3pLq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-113775.Hx3pLq.rst
+new file mode 100644
+index 00000000000..7680bb7c786
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-113775.Hx3pLq.rst
+@@ -0,0 +1,3 @@
++:meth:`http.cookiejar.MozillaCookieJar.save` now writes the ``#HttpOnly_``
++prefix for cookies whose ``HttpOnly`` attribute was received in any letter
++case.

@@ -1,0 +1,73 @@
+diff --git a/Lib/ipaddress.py b/Lib/ipaddress.py
+index 3421c9f40ce..84abaebac8a 100644
+--- a/Lib/ipaddress.py
++++ b/Lib/ipaddress.py
+@@ -1501,6 +1501,16 @@ def __init__(self, address):
+     def hostmask(self):
+         return self.network.hostmask
+ 
++    def __add__(self, other):
++        if not isinstance(other, int):
++            return NotImplemented
++        return self.__class__((int(self) + other, self._prefixlen))
++
++    def __sub__(self, other):
++        if not isinstance(other, int):
++            return NotImplemented
++        return self.__class__((int(self) - other, self._prefixlen))
++
+     def __str__(self):
+         return '%s/%d' % (self._string_from_ip_int(self._ip),
+                           self._prefixlen)
+@@ -2306,6 +2316,16 @@ def __init__(self, address):
+     def hostmask(self):
+         return self.network.hostmask
+ 
++    def __add__(self, other):
++        if not isinstance(other, int):
++            return NotImplemented
++        return self.__class__((int(self) + other, self._prefixlen))
++
++    def __sub__(self, other):
++        if not isinstance(other, int):
++            return NotImplemented
++        return self.__class__((int(self) - other, self._prefixlen))
++
+     def __str__(self):
+         return '%s/%d' % (super().__str__(),
+                           self._prefixlen)
+diff --git a/Lib/test/test_ipaddress.py b/Lib/test/test_ipaddress.py
+index 4b398c1f41e..84eb89ab965 100644
+--- a/Lib/test/test_ipaddress.py
++++ b/Lib/test/test_ipaddress.py
+@@ -1261,6 +1261,23 @@ def testAddressIntMath(self):
+         self.assertNotEqual(ipaddress.IPv6Address('::ffff%scope') - (2**16 - 2),
+                             ipaddress.IPv6Address('::1%scope'))
+ 
++    def testInterfaceIntMath(self):
++        # gh-67130: arithmetic keeps the prefix length
++        self.assertEqual(ipaddress.IPv4Interface('10.0.0.1/8') + 1,
++                         ipaddress.IPv4Interface('10.0.0.2/8'))
++        self.assertEqual(ipaddress.IPv4Interface('10.0.0.1/24') - 2,
++                         ipaddress.IPv4Interface('9.255.255.255/24'))
++        self.assertEqual(ipaddress.IPv4Interface('10.0.0.255/24') + 1,
++                         ipaddress.IPv4Interface('10.0.1.0/24'))
++        self.assertEqual(ipaddress.IPv6Interface('fd00::1/64') + 1,
++                         ipaddress.IPv6Interface('fd00::2/64'))
++        self.assertEqual(ipaddress.IPv6Interface('fd00::5/64') - 2,
++                         ipaddress.IPv6Interface('fd00::3/64'))
++        with self.assertRaises(ipaddress.AddressValueError):
++            ipaddress.IPv4Interface('255.255.255.255/24') + 1
++        with self.assertRaises(ipaddress.AddressValueError):
++            ipaddress.IPv6Interface('::/64') - 1
++
+     def testInvalidIntToBytes(self):
+         self.assertRaises(ValueError, ipaddress.v4_int_to_packed, -1)
+         self.assertRaises(ValueError, ipaddress.v4_int_to_packed,
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-67130.Ifc4rT.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-67130.Ifc4rT.rst
+new file mode 100644
+index 00000000000..a58ad6da150
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-67130.Ifc4rT.rst
+@@ -0,0 +1 @@
++Adding or subtracting an integer to an :class:`ipaddress.IPv4Interface` or :class:`ipaddress.IPv6Interface` now keeps the prefix length instead of resetting it to the maximum.

@@ -1,0 +1,73 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..41293010020 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -323,6 +323,33 @@ def test_buildpath_posix(self):
+         actual = getpath(ns, expected)
+         self.assertEqual(expected, actual)
+ 
++    def test_buildpath_posix_empty_prefix(self):
++        """Test an in-build-tree layout with an empty configured prefix."""
++        ns = MockPosixNamespace(
++            argv0=r"/home/cpython/python",
++            PREFIX="",
++        )
++        ns.add_known_xfile("/home/cpython/python")
++        ns.add_known_file("/home/cpython/pybuilddir.txt", ["build/lib.linux-x86_64-9.8"])
++        ns.add_known_file("/home/cpython/Lib/os.py")
++        ns.add_known_dir("/home/cpython/lib-dynload")
++        expected = dict(
++            executable="/home/cpython/python",
++            prefix="/",
++            exec_prefix="/",
++            base_executable="/home/cpython/python",
++            build_prefix="/home/cpython",
++            _is_python_build=1,
++            module_search_paths_set=1,
++            module_search_paths=[
++                "/lib/python98.zip",
++                "/home/cpython/Lib",
++                "/home/cpython/build/lib.linux-x86_64-9.8",
++            ],
++        )
++        actual = getpath(ns, expected)
++        self.assertEqual(expected, actual)
++
+     def test_venv_posix(self):
+         "Test a venv layout on *nix."
+         ns = MockPosixNamespace(
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..f16a094f44e 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -809,7 +809,7 @@ def check(script_copy, option, expected):
+         # configured with special characters in its prefix by substituting
+         # them into a copy of the script.
+         fake_prefixes = [None]
+-        if configured_prefix != '/':
++        if configured_prefix not in ('', '/'):
+             fake_prefixes.append('/conf#with&special\\chars')
+         for name, fake_prefix in itertools.product(names, fake_prefixes):
+             with (self.subTest(name=name, configured_prefix=fake_prefix),
+diff --git a/Modules/getpath.py b/Modules/getpath.py
+index 6afbe4c6898..c5a7a54cc0e 100644
+--- a/Modules/getpath.py
++++ b/Modules/getpath.py
+@@ -185,6 +185,9 @@
+     ZIP_LANDMARK = f'{platlibdir}/python{VERSION_MAJOR}{VERSION_MINOR}{ABI_THREAD}.zip'
+     DELIM = ':'
+     SEP = '/'
++    # gh-101668: An empty configure prefix means the root directory.
++    PREFIX = PREFIX or '/'
++    EXEC_PREFIX = EXEC_PREFIX or PREFIX
+ 
+ elif os_name == 'nt':
+     BUILDDIR_TXT = 'pybuilddir.txt'
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-12-00-00.gh-issue-101668.Emp7yP.rst b/Misc/NEWS.d/next/Build/2026-11-26-12-00-00.gh-issue-101668.Emp7yP.rst
+new file mode 100644
+index 00000000000..52214ff06ad
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-12-00-00.gh-issue-101668.Emp7yP.rst
+@@ -0,0 +1,2 @@
++Fix building and running Python configured with an empty ``--prefix``:
++:data:`sys.prefix` and :data:`sys.exec_prefix` are now set to ``/``.

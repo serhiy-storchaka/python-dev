@@ -1,0 +1,105 @@
+diff --git a/Lib/test/test_iter.py b/Lib/test/test_iter.py
+index 6ebde4848a5..0cdf771a025 100644
+--- a/Lib/test/test_iter.py
++++ b/Lib/test/test_iter.py
+@@ -489,6 +489,16 @@ def test_calliter_reduce(self):
+         self.assertEqual(iter(c, 10, stop_exception=IndexError).__reduce__(),
+                          (iter, (c, None), ((10,), IndexError)))
+ 
++    def test_setstate_exhausted(self):
++        # gh-129139: __setstate__() must not revive an exhausted iterator.
++        for seq in [1, 2], (1, 2):
++            for it in iter(seq), reversed(seq):
++                with self.subTest(it=it):
++                    self.assertEqual(len(list(it)), 2)
++                    it.__setstate__(0)
++                    self.assertEqual(list(it), [])
++                    self.assertEqual(it.__length_hint__(), 0)
++
+     def test_calliter_setstate(self):
+         c = CallableIterClass()
+         it = iter(c, stop_exception=IndexError)
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-129139.Xk3p9Q.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-129139.Xk3p9Q.rst
+new file mode 100644
+index 00000000000..2af7cefaf46
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-129139.Xk3p9Q.rst
+@@ -0,0 +1 @@
++Fix :meth:`~object.__setstate__` reviving an exhausted :class:`list` or :class:`tuple` iterator or :func:`reversed` list iterator.
+diff --git a/Objects/listobject.c b/Objects/listobject.c
+index c5fe704df0e..3babbd514d9 100644
+--- a/Objects/listobject.c
++++ b/Objects/listobject.c
+@@ -4196,7 +4196,8 @@ listiter_setstate(PyObject *self, PyObject *state)
+     Py_ssize_t index = PyLong_AsSsize_t(state);
+     if (index == -1 && PyErr_Occurred())
+         return NULL;
+-    if (it->it_seq != NULL) {
++    /* Do not revive an exhausted iterator (it_index is -1). */
++    if (it->it_seq != NULL && FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index) >= 0) {
+         if (index < -1)
+             index = -1;
+         else if (index > PyList_GET_SIZE(it->it_seq))
+@@ -4348,7 +4349,8 @@ listreviter_setstate(PyObject *self, PyObject *state)
+     Py_ssize_t index = PyLong_AsSsize_t(state);
+     if (index == -1 && PyErr_Occurred())
+         return NULL;
+-    if (it->it_seq != NULL) {
++    /* Do not revive an exhausted iterator (it_index is -1). */
++    if (it->it_seq != NULL && FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index) >= 0) {
+         if (index < -1)
+             index = -1;
+         else if (index > PyList_GET_SIZE(it->it_seq) - 1)
+diff --git a/Objects/tupleobject.c b/Objects/tupleobject.c
+index 4b096d209fd..9054e991826 100644
+--- a/Objects/tupleobject.c
++++ b/Objects/tupleobject.c
+@@ -1148,13 +1148,16 @@ tupleiter_next(PyObject *self)
+     assert(PyTuple_Check(seq));
+ 
+     Py_ssize_t index = FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index);
+-    if (index < PyTuple_GET_SIZE(seq)) {
++    if (index >= 0 && index < PyTuple_GET_SIZE(seq)) {
+         FT_ATOMIC_STORE_SSIZE_RELAXED(it->it_index, index + 1);
+         item = PyTuple_GET_ITEM(seq, index);
+         return Py_NewRef(item);
+     }
+ 
+-#ifndef Py_GIL_DISABLED
++#ifdef Py_GIL_DISABLED
++    /* Mark the iterator as exhausted. */
++    FT_ATOMIC_STORE_SSIZE_RELAXED(it->it_index, -1);
++#else
+     it->it_seq = NULL;
+     Py_DECREF(seq);
+ #endif
+@@ -1169,7 +1172,7 @@ tupleiter_len(PyObject *self, PyObject *Py_UNUSED(ignored))
+ #ifdef Py_GIL_DISABLED
+     Py_ssize_t idx = FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index);
+     Py_ssize_t seq_len = PyTuple_GET_SIZE(it->it_seq);
+-    if (idx < seq_len)
++    if (idx >= 0 && idx < seq_len)
+         len = seq_len - idx;
+ #else
+     if (it->it_seq)
+@@ -1192,7 +1195,7 @@ tupleiter_reduce(PyObject *self, PyObject *Py_UNUSED(ignored))
+ 
+ #ifdef Py_GIL_DISABLED
+     Py_ssize_t idx = FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index);
+-    if (idx < PyTuple_GET_SIZE(it->it_seq))
++    if (idx >= 0 && idx < PyTuple_GET_SIZE(it->it_seq))
+         return Py_BuildValue("N(O)n", iter, it->it_seq, idx);
+ #else
+     if (it->it_seq)
+@@ -1208,7 +1211,11 @@ tupleiter_setstate(PyObject *self, PyObject *state)
+     Py_ssize_t index = PyLong_AsSsize_t(state);
+     if (index == -1 && PyErr_Occurred())
+         return NULL;
++#ifdef Py_GIL_DISABLED
++    if (FT_ATOMIC_LOAD_SSIZE_RELAXED(it->it_index) >= 0) {
++#else
+     if (it->it_seq != NULL) {
++#endif
+         if (index < 0)
+             index = 0;
+         else if (index > PyTuple_GET_SIZE(it->it_seq))

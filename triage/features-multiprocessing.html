@@ -1,0 +1,883 @@
+<title>CPython Issue Triage: Open feature requests — multiprocessing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — multiprocessing</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="multiprocessing">multiprocessing (41)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (1)</option><option value="feature">feature (39)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">41</span></h2><details class="t" id="gh-140970" data-s="#140970 allow passing creationflags to `multiprocessing` process implementations to be used to set process creation flags on windows type-feature os-windows stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented: `createprocess` is still called with flags 0 on main; small change, but adding a windows-only process parameter needs a maintainer&#x27;s agreement on the api)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140970</span><span class="yr">2025</span><span class="ti">Allow passing creationflags to `multiprocessing` Process implementations to be used to set process creation flags on Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented: <code>CreateProcess</code> is still called with flags 0 on main; small change, but adding a Windows-only Process parameter needs a maintainer's…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140970">Open issue #140970</a> · opened 2025-11-03 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: <code>CreateProcess</code> is still called with flags 0 on main; small change, but adding a Windows-only Process parameter needs a maintainer's agreement on the API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_spawn_win32.py:Popen, Lib/multiprocessing/process.py:BaseProcess
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. The change itself is small (store the flags on the Process object and pass them to <code>_winapi.CreateProcess</code>); a multiprocessing maintainer should decide whether to add a Windows-only <code>creationflags</code> keyword (and how it interacts with the fork/forkserver contexts).
+</li></ul></div></details><details class="t" id="gh-134634" data-s="#134634 some multiprocessing apis should be possible to import or use even when multiprocessing itself isn&#x27;t available type-feature os-ios os-android  multiprocessing feature rfe-open (still relevant: threadpool still uses `self._ctx.simplequeue()` for `_change_notifier`, and `multiprocessing.synchronize` still raises importerror without sem_open; moderate change, a lightweight threading-based notifier for threadpool is needed)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134634</span><span class="yr">2025</span><span class="ti">Some multiprocessing APIs should be possible to import or use even when multiprocessing itself isn&#x27;t available</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: ThreadPool still uses <code>self._ctx.SimpleQueue()</code> for <code>_change_notifier</code>, and <code>multiprocessing.synchronize</code> still raises ImportError wi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134634">Open issue #134634</a> · opened 2025-05-24 · <span class="lbl">type-feature</span> <span class="lbl">OS-ios</span> <span class="lbl">OS-android</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: ThreadPool still uses <code>self._ctx.SimpleQueue()</code> for <code>_change_notifier</code>, and <code>multiprocessing.synchronize</code> still raises ImportError without sem_open; moderate change, a lightweight threading-based notifier for ThreadPool is needed)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py:ThreadPool, Lib/multiprocessing/synchronize.py
+</li>
+<li><span class="k">Platform</span> OS-android, OS-ios
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Pool.__init__ creates the change notifier from the multiprocessing context even for ThreadPool; synchronize.py raises ImportError at import time.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/148050">#148050</a> closed (pipe-based notifier; considered too heavyweight in review)
+</li>
+<li><span class="k">Prototype</span> none (design choice needed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main. A ThreadPool-specific notifier based on <code>threading</code> primitives (rather than a pipe or SemLock) and a lazy failure in <code>multiprocessing.synchronize</code> would address both points.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/148050">PR #148050</a> closed: gh-134634: Use a pipe instead of a queue for Pool&#x27;s change notifier</li></ul></div></details><details class="t" id="gh-118918" data-s="#118918 persistent resource tracker after shutdown of processpoolexecutor type-bug  multiprocessing feature rfe-open (works as designed: the resource tracker, and with the default &quot;forkserver&quot; context since 3.14 also the fork server, is a per-parent-process singleton shared by all multiprocessing users and lives until the parent exits; there is no public api to stop it, only the private `resource_tracker._resource_tracker._stop()`; needs discussion)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118918</span><span class="yr">2024</span><span class="ti">Persistent resource tracker after shutdown of ProcessPoolExecutor</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (works as designed: the resource tracker, and with the default "forkserver" context since 3.14 also the fork server, is a per-parent-process singleton…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118918">Open issue #118918</a> · opened 2024-05-10 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>RFE-OPEN (works as designed: the resource tracker, and with the default "forkserver" context since 3.14 also the fork server, is a per-parent-process singleton shared by all multiprocessing users and lives until the parent exits; there is no public API to stop it, only the private <code>resource_tracker._resource_tracker._stop()</code>; needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/resource_tracker.py (ResourceTracker._stop), concurrent.futures.ProcessPoolExecutor.shutdown
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> 3.14, 3.13 (after <code>with ProcessPoolExecutor(mp_context=spawn/forkserver)</code> the resource tracker (and fork server) child remains); main same code path
+</li>
+<li><span class="k">Cause</span> ProcessPoolExecutor does not own the tracker; ResourceTracker is started lazily by semaphores/SemLock and is only stopped at interpreter exit (or when the object is deleted, <a class="h" href="https://github.com/python/cpython/issues/88887">gh-88887</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; stopping a shared tracker from one executor would break other users)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +topic-multiprocessing +3.16
+</li>
+<li><span class="k">Suggested action</span> The tracker is intentionally shared by all users of multiprocessing in the process, so <code>ProcessPoolExecutor.shutdown()</code> should not stop it. A public way to stop the resource tracker and the fork server (e.g. making <code>resource_tracker._stop()</code> public) could be discussed instead; changing to an RFE.
+</li></ul></div></details><details class="t" id="gh-118231" data-s="#118231 allow `multiprocessing` servers to return non-callables type-feature topic-multiprocessing  multiprocessing feature rfe-open (not implemented; small but questionable: a proxy method name that resolves to a non-callable is ambiguous with calling it, and the existing way is to expose `__getattribute__` and call it, as namespaceproxy does)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118231</span><span class="yr">2024</span><span class="ti">Allow `multiprocessing` Servers to return non-callables</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented; small but questionable: a proxy method name that resolves to a non-callable is ambiguous with calling it, and the existing way is to…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118231">Open issue #118231</a> · opened 2024-04-24 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; small but questionable: a proxy method name that resolves to a non-callable is ambiguous with calling it, and the existing way is to expose <code>__getattribute__</code> and call it, as NamespaceProxy does)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py Server.serve_client
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>function = getattr(obj, methodname)</code> then always called)
+</li>
+<li><span class="k">Cause</span> Server.serve_client always calls the looked-up attribute; a non-callable gives TypeError returned as #ERROR.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> +3.16 +stdlib
+</li>
+<li><span class="k">Suggested action</span> Attribute access through a manager proxy is already possible by exposing <code>__getattribute__</code> (see <code>NamespaceProxy</code>, which uses <code>_callmethod('__getattribute__', (name,))</code>). Implicitly returning non-callables would make <code>proxy.attr()</code> semantics inconsistent; suggest closing as not planned unless a core dev wants it.
+</li></ul></div></details><details class="t" id="gh-114443" data-s="#114443 multiprocessing.connection.connection does not support configurable byte order type-feature stdlib topic-multiprocessing  multiprocessing feature rfe-open (still not configurable; low value: the length-prefix framing (&quot;!i&quot;/&quot;!q&quot; network order) is a private wire protocol of connection, and interop with foreign framing is better done with raw os.read/write or socket; likely close as not planned)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#114443</span><span class="yr">2024</span><span class="ti">multiprocessing.connection.Connection does not support configurable byte order</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not configurable; low value: the length-prefix framing ("!i"/"!Q" network order) is a private wire protocol of Connection, and interop with for…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/114443">Open issue #114443</a> · opened 2024-01-22 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not configurable; low value: the length-prefix framing ("!i"/"!Q" network order) is a private wire protocol of Connection, and interop with foreign framing is better done with raw os.read/write or socket; likely close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/connection.py Connection._send_bytes/_recv_bytes
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Connection._send_bytes uses struct.pack("!i", n) / "!Q" for the header, fixed network byte order by design.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The length header is part of <code>Connection</code>'s own framing protocol and is intentionally fixed to network byte order so that both ends always agree; it is not meant as a general-purpose framing for other libraries. For a foreign protocol, read/write the pipe directly (or subclass and override <code>_send_bytes</code>/<code>_recv_bytes</code>). Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-109978" data-s="#109978 allow multiprocessing finalizers to run on a separate thread type-feature topic-multiprocessing  multiprocessing feature rfe-open (not implemented; the motivating reentrancy bug gh-109593 was fixed differently in 0eb98837b60 (gh-pr 109629); the author&#x27;s own attempt gh-110510 was closed because threads and fork() interact badly — needs a new design, low priority)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109978</span><span class="yr">2023</span><span class="ti">Allow multiprocessing finalizers to run on a separate thread</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented; the motivating reentrancy bug <a class="h" href="https://github.com/python/cpython/issues/109593">gh-109593</a> was fixed differently in <a class="h" href="https://github.com/python/cpython/commit/0eb98837b60">0eb98837b6</a> (<a href="https://github.com/python/cpython/pull/109629">PR <a class="h" href="https://github.com/python/cpython/issues/109629">#109629</a></a>); the author's own attempt <a class="h" href="https://github.com/python/cpython/issues/110510">gh-110510</a> was …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109978">Open issue #109978</a> · opened 2023-09-27 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; the motivating reentrancy bug <a class="h" href="https://github.com/python/cpython/issues/109593">gh-109593</a> was fixed differently in <a class="h" href="https://github.com/python/cpython/commit/0eb98837b60">0eb98837b6</a> (<a href="https://github.com/python/cpython/pull/109629">PR <a class="h" href="https://github.com/python/cpython/issues/109629">#109629</a></a>); the author's own attempt <a class="h" href="https://github.com/python/cpython/issues/110510">gh-110510</a> was closed because threads and fork() interact badly — needs a new design, low priority)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/util.py: Finalize
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/110510">#110510</a> closed (abandoned)
+</li>
+<li><span class="k">Prototype</span> none (design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The concrete problem (<a class="h" href="https://github.com/python/cpython/issues/109593">gh-109593</a>) was solved with a reentrancy-safe resource tracker, and the threaded-finalizer attempt (<a class="h" href="https://github.com/python/cpython/issues/110510">gh-110510</a>) was abandoned because of fork(). Consider closing as not planned unless someone has a fork-safe design.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/110510">PR #110510</a> closed: GH-109978: Allow multiprocessing finalizers to run on a separate thread</li></ul></div></details><details class="t" id="gh-108645" data-s="#108645 multiprocessing termination behavior can result in errors or hangs. type-bug topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (unchanged on main: daemonic children get sigterm before non-daemonic children are joined, there is no sigkill fallback, and `join()` has no timeout. this matches the documented &quot;attempts to terminate all of its daemonic child processes&quot; behaviour; changing the order or adding escalation needs a design discussion)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108645</span><span class="yr">2023</span><span class="ti">Multiprocessing termination behavior can result in errors or hangs.</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (unchanged on main: daemonic children get SIGTERM before non-daemonic children are joined, there is no SIGKILL fallback, and <code>join()</code> has no timeout. …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108645">Open issue #108645</a> · opened 2023-08-29 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (unchanged on main: daemonic children get SIGTERM before non-daemonic children are joined, there is no SIGKILL fallback, and <code>join()</code> has no timeout. This matches the documented "attempts to terminate all of its daemonic child processes" behaviour; changing the order or adding escalation needs a design discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/util.py:_exit_function
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>_exit_function</code> calls <code>p._popen.terminate()</code> on daemonic children, then <code>p.join()</code> on all children with no timeout.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +stdlib +3.16
+</li>
+<li><span class="k">Suggested action</span> The current order (terminate daemons, then join everything) is long-standing documented behaviour. Joining non-daemonic children first and escalating to <code>kill()</code> after a timeout are reasonable ideas, but they change shutdown semantics, so this needs discussion (Discourse) before a PR.
+</li></ul></div></details><details class="t" id="gh-107616" data-s="#107616 multiprocessing.dummy.pool not joining threads on shutdown type-bug stdlib multiprocessing issues multiprocessing feature rfe-open (still behaves as reported on main and 3.13: `__exit__` calls `terminate()`, which skips terminating and joining workers that have no `terminate()`, i.e. threads, so a running task outlives the `with` block. joining there would make `terminate()`/`__exit__` block until running tasks finish, a behaviour change that needs a decision; documenting it is easy)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107616</span><span class="yr">2023</span><span class="ti">multiprocessing.dummy.Pool not joining threads on shutdown</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still behaves as reported on main and 3.13: <code>__exit__</code> calls <code>terminate()</code>, which skips terminating and joining workers that have no <code>terminate()</code>, i…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107616">Open issue #107616</a> · opened 2023-08-04 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still behaves as reported on main and 3.13: <code>__exit__</code> calls <code>terminate()</code>, which skips terminating and joining workers that have no <code>terminate()</code>, i.e. threads, so a running task outlives the <code>with</code> block. Joining there would make <code>terminate()</code>/<code>__exit__</code> block until running tasks finish, a behaviour change that needs a decision; documenting it is easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py:Pool._terminate_pool
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (reporter's script, both <code>multiprocessing.dummy.Pool</code> and <code>multiprocessing.pool.ThreadPool</code>)
+</li>
+<li><span class="k">Cause</span> <code>_terminate_pool</code> guards both the terminate and the join loops with <code>hasattr(pool[0], 'terminate')</code>; <code>DummyProcess</code> threads cannot be terminated. The threads still exit after their current task, so nothing leaks.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (semantics decision)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +topic-multiprocessing +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>terminate()</code> (and the context manager) does not wait for running tasks because threads cannot be killed. The threads exit after their current task. Joining them in <code>terminate()</code> would change the semantics, so the alternatives are to document this for <code>ThreadPool</code> or to use <code>close()</code> + <code>join()</code>. Needs a maintainer decision.
+</li></ul></div></details><details class="t" id="gh-105383" data-s="#105383 `sharedmemory`: implicitly prepending `/` to name only on posix is inconvenient type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant: the &quot;/&quot; is still prepended silently on posix and the docs do not mention it; changing it is backward incompatible, so it needs discussion. documenting the current behaviour is easy)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105383</span><span class="yr">2023</span><span class="ti">`SharedMemory`: Implicitly prepending `/` to name only on POSIX is inconvenient</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: the "/" is still prepended silently on POSIX and the docs do not mention it; changing it is backward incompatible, so it needs discus…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105383">Open issue #105383</a> · opened 2023-06-06 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: the "/" is still prepended silently on POSIX and the docs do not mention it; changing it is backward incompatible, so it needs discussion. Documenting the current behaviour is easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/shared_memory.py:SharedMemory.__init__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>_prepend_leading_slash</code> is True on POSIX; <code>.name</code> strips it again.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> +3.16; consider +docs for the documentation part
+</li>
+<li><span class="k">Suggested action</span> The implicit leading "/" on POSIX is still undocumented. At minimum, the docs should say that on POSIX the name is passed to <code>shm_open()</code> with a "/" prepended. Rejecting names that already start with "/" would also fix <a class="h" href="bugs-multiprocessing.html#gh-105380">#105380</a>. Keep open.
+</li></ul></div></details><details class="t" id="gh-101320" data-s="#101320 sharing instance of proxy object across processes results in pickle errors type-bug topic-multiprocessing multiprocessing issues multiprocessing bug rfe-open (works as designed only when processes are created by multiprocessing. with a bare `os.fork()`, the parent and child share the proxy&#x27;s cached manager connection, which corrupts or hangs; making multiprocessing&#x27;s after-fork hooks run on `os.fork` via `os.register_at_fork` would need discussion)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101320</span><span class="yr">2023</span><span class="ti">Sharing instance of proxy object across processes results in pickle errors</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> RFE-OPEN (works as designed only when processes are created by multiprocessing. With a bare <code>os.fork()</code>, the parent and child share the proxy's cached manager …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101320">Open issue #101320</a> · opened 2023-01-25 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (works as designed only when processes are created by multiprocessing. With a bare <code>os.fork()</code>, the parent and child share the proxy's cached manager connection, which corrupts or hangs; making multiprocessing's after-fork hooks run on <code>os.fork</code> via <code>os.register_at_fork</code> would need discussion)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/util.py:ForkAwareLocal, managers.py:BaseProxy._callmethod
+</li>
+<li><span class="k">Platform</span> OS-linux (any POSIX with os.fork)
+</li>
+<li><span class="k">Tested</span> main (bounded version of the reporter's dict repro with <code>os.fork()</code>: hangs within 60 s)
+</li>
+<li><span class="k">Cause</span> <code>BaseProxy</code> caches the connection in a <code>ForkAwareLocal</code>, which is cleared only by <code>util._run_after_forkers()</code>. That runs only in <code>Process._bootstrap</code>, not after <code>os.fork()</code>, so both processes interleave messages on one socket. When the proxy is passed through <code>multiprocessing.Process</code> instead, it works. The workaround is calling <code>proxy._connect()</code> in the child.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour/design change: registering <code>os.register_at_fork(after_in_child=util._run_after_forkers)</code> affects all multiprocessing after-fork hooks)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16 (or keep type-bug and add +docs)
+</li>
+<li><span class="k">Suggested action</span> Proxies are only fork-safe when the child is created by <code>multiprocessing</code> (or the proxy is passed to it). After a bare <code>os.fork()</code> the cached connection is shared. Either document this and the <code>_connect()</code> workaround, or consider running the after-fork hooks via <code>os.register_at_fork</code>.
+</li></ul></div></details><details class="t" id="gh-101014" data-s="#101014 multiprocessing.managers. sharedmemorymanager should let you name the created object type-feature topic-multiprocessing 3.13 multiprocessing issues multiprocessing feature rfe-open (still not implemented: `sharedmemory(self, size)` and `shareablelist(self, sequence)` take no *name*; small, easy addition)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101014</span><span class="yr">2023</span><span class="ti">multiprocessing.managers. SharedMemoryManager should let you name the created object</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not implemented: <code>SharedMemory(self, size)</code> and <code>ShareableList(self, sequence)</code> take no *name*; small, easy addition)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101014">Open issue #101014</a> · opened 2023-01-13 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: <code>SharedMemory(self, size)</code> and <code>ShareableList(self, sequence)</code> take no *name*; small, easy addition)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py:SharedMemoryManager.SharedMemory/ShareableList
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/102170">#102170</a> closed; <a class="h" href="https://github.com/python/cpython/issues/102171">#102171</a> open: still relevant (adds *name* to both methods)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still missing on main. <a class="h" href="https://github.com/python/cpython/issues/102171">#102171</a> implements the requested *name* parameter. It needs review, a versionchanged note and tests for name collisions (the manager still unlinks the segment at shutdown).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/102170">PR #102170</a> closed: gh-101014: support named SharedMemory and ShareableList in SharedMemo…</li><li><a href="https://github.com/python/cpython/pull/102171">PR #102171</a> open: gh-101014: support named SharedMemory and ShareableList in SharedMemo…</li></ul></div></details><details class="t" id="gh-96471" data-s="#96471 queue shutdown type-feature stdlib topic-multiprocessing  multiprocessing feature rfe-open (queue.queue.shutdown() and asyncio.queue.shutdown() are implemented in 3.13 (b2d9d134dcb gh-pr 104750; gh-pr 104228); only multiprocessing.queue.shutdown() remains, with open prs)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96471</span><span class="yr">2022</span><span class="ti">Queue shutdown</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (queue.Queue.shutdown() and asyncio.Queue.shutdown() are IMPLEMENTED in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/b2d9d134dcb">b2d9d134dc</a> <a href="https://github.com/python/cpython/pull/104750">PR <a class="h" href="https://github.com/python/cpython/issues/104750">#104750</a></a>; <a href="https://github.com/python/cpython/pull/104228">PR <a class="h" href="https://github.com/python/cpython/issues/104228">#104228</a></a>); only multiprocessing.Queue.shut…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96471">Open issue #96471</a> · opened 2022-09-01 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>RFE-OPEN (queue.Queue.shutdown() and asyncio.Queue.shutdown() are IMPLEMENTED in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/b2d9d134dcb">b2d9d134dc</a> <a href="https://github.com/python/cpython/pull/104750">PR <a class="h" href="https://github.com/python/cpython/issues/104750">#104750</a></a>; <a href="https://github.com/python/cpython/pull/104228">PR <a class="h" href="https://github.com/python/cpython/issues/104228">#104228</a></a>); only multiprocessing.Queue.shutdown() remains, with open PRs)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py (queue, asyncio parts done)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>multiprocessing.Queue().shutdown</code> does not exist
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/104228">#104228</a>, <a class="h" href="https://github.com/python/cpython/issues/104750">#104750</a>, <a class="h" href="https://github.com/python/cpython/issues/115838">#115838</a>, <a class="h" href="https://github.com/python/cpython/issues/116699">#116699</a>, <a class="h" href="https://github.com/python/cpython/issues/117621">#117621</a> merged: implemented the threading/asyncio parts; <a class="h" href="https://github.com/python/cpython/issues/104230">#104230</a> open: superseded by <a class="h" href="https://github.com/python/cpython/issues/138828">#138828</a> open: still needed (multiprocessing part)
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>queue.Queue</code> and <code>asyncio.Queue</code> gained <code>shutdown()</code> in 3.13; the remaining piece is <code>multiprocessing.Queue.shutdown()</code> (<a class="h" href="https://github.com/python/cpython/issues/138828">gh-138828</a>). Close the older <a class="h" href="https://github.com/python/cpython/issues/104230">gh-104230</a> in favour of <a class="h" href="https://github.com/python/cpython/issues/138828">gh-138828</a>, or retitle this issue to the multiprocessing part.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/96474">PR #96474</a> closed: gh-96471: Add queue shutdown</li><li><a href="https://github.com/python/cpython/pull/102499">PR #102499</a> closed: gh-96471: Add queue shutdown, next step.</li><li><a href="https://github.com/python/cpython/pull/104225">PR #104225</a> closed: gh-96471: Add threading queue shutdown</li><li><a href="https://github.com/python/cpython/pull/104228">PR #104228</a> merged: gh-96471: Add asyncio queue shutdown</li><li><a href="https://github.com/python/cpython/pull/104230">PR #104230</a> open: gh-96471: Add multiprocessing queue shutdown</li><li><a href="https://github.com/python/cpython/pull/104750">PR #104750</a> merged: gh-96471: Add threading queue shutdown</li><li><a href="https://github.com/python/cpython/pull/115265">PR #115265</a> closed: Revert &quot;gh-96471: Add shutdown() method to queue.Queue (#104750)&quot;</li><li><a href="https://github.com/python/cpython/pull/115838">PR #115838</a> merged: gh-96471: Correct docs for queue shutdown raises</li><li><a href="https://github.com/python/cpython/pull/115940">PR #115940</a> merged: gh-115258: Fix failed tests on threading queue shutdown</li><li><a href="https://github.com/python/cpython/pull/116699">PR #116699</a> merged: gh-96471: Add ShutDown to threading module &#x27;__all__&#x27;</li><li><a href="https://github.com/python/cpython/pull/117621">PR #117621</a> merged: gh-96471: Correct documentation for asyncio queue shutdown</li><li><a href="https://github.com/python/cpython/pull/138828">PR #138828</a> open: gh-96471: Add multiprocessing.Queue.shutdown()</li></ul></div></details><details class="t" id="gh-96215" data-s="#96215 add `name` parameter to a `sharedmemorymanager.shareablelist` method type-feature stdlib  multiprocessing feature rfe-open (still not implemented; small/easy: pass `name` through to `shared_memory.shareablelist`, and the same for `sharedmemorymanager.sharedmemory`)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96215</span><span class="yr">2022</span><span class="ti">Add `name` parameter to a `SharedMemoryManager.ShareableList` method</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not implemented; small/easy: pass <code>name</code> through to <code>shared_memory.ShareableList</code>, and the same for <code>SharedMemoryManager.SharedMemory</code>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96215">Open issue #96215</a> · opened 2022-08-23 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; small/easy: pass <code>name</code> through to <code>shared_memory.ShareableList</code>, and the same for <code>SharedMemoryManager.SharedMemory</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · <code>multiprocessing.managers.SharedMemoryManager.ShareableList</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>Lib/multiprocessing/managers.py</code>: <code>ShareableList(self, sequence)</code>, <code>SharedMemory(self, size)</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +topic-multiprocessing
+</li>
+<li><span class="k">Suggested action</span> Adding an optional <code>name</code> parameter to <code>SharedMemoryManager.ShareableList()</code> (and <code>SharedMemory()</code>) is a small, reasonable addition; the manager would still track and unlink the named segment at shutdown, which should be documented. PR welcome for 3.16.
+</li></ul></div></details><details class="t" id="gh-96059" data-s="#96059 avoid extraneous copy when `_recv`ing bytes through pipes in multiprocessing &quot;connections&quot; performance stdlib  multiprocessing performance rfe-open (still relevant: _recv still reads chunks with os.read and copies them into a bytesio; now easy to implement with os.readinto(), new in 3.14, but needs a benchmark showing a gain — an earlier try was slower on macos — and must not preallocate an untrusted huge size up front)" data-a="multiprocessing" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96059</span><span class="yr">2022</span><span class="ti">Avoid extraneous copy when `_recv`ing bytes through pipes in multiprocessing &quot;connections&quot;</span><span class="bd"></span><span class="vd"><span class="ty">performance · multiprocessing</span> RFE-OPEN (still relevant: _recv still reads chunks with os.read and copies them into a BytesIO; now easy to implement with os.readinto(), new in 3.14, but need…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96059">Open issue #96059</a> · opened 2022-08-17 · <span class="lbl">performance</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: _recv still reads chunks with os.read and copies them into a BytesIO; now easy to implement with os.readinto(), new in 3.14, but needs a benchmark showing a gain — an earlier try was slower on macOS — and must not preallocate an untrusted huge size up front)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/connection.py:Connection._recv
+</li>
+<li><span class="k">Platform</span> OS-linux (POSIX <code>Connection</code>; Windows <code>PipeConnection</code> uses overlapped reads)
+</li>
+<li><span class="k">Tested</span> code reading (main); os.readinto present on 3.14+
+</li>
+<li><span class="k">Cause</span> <code>_recv()</code> does <code>chunk = read(handle, min(BUFSIZE, remaining)); buf.write(chunk)</code> (BUFSIZE 64 KiB since <a class="h" href="https://github.com/python/cpython/issues/121313">gh-121313</a>, <a class="h" href="https://github.com/python/cpython/commit/13f61bf7f1f">13f61bf7f1</a>), i.e. one extra copy per chunk.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (performance change needing measurements on an optimized build; not a bug)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 <code>os.readinto()</code> makes this straightforward: read directly into a growing/preallocated <code>bytearray</code> via a memoryview. A PR would need pyperformance/micro-benchmark numbers for small and large messages, and should grow the buffer incrementally rather than trusting the size header for a single large allocation.
+</li></ul></div></details><details class="t" id="gh-94661" data-s="#94661 multiprocessing.process cannot be closed if the process is reaped elsewhere type-bug topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (treat `childprocesserror` from `waitpid()` of an already started child as &quot;terminated, exit status unknown&quot;, as asyncio&#x27;s child watchers did, instead of &quot;not yet created&quot;; small change, but the exit code to report (none? 255?) needs a decision)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94661</span><span class="yr">2022</span><span class="ti">multiprocessing.Process cannot be closed if the process is reaped elsewhere</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (treat <code>ChildProcessError</code> from <code>waitpid()</code> of an already started child as "terminated, exit status unknown", as asyncio's child watchers did, instead…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94661">Open issue #94661</a> · opened 2022-07-07 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (treat <code>ChildProcessError</code> from <code>waitpid()</code> of an already started child as "terminated, exit status unknown", as asyncio's child watchers did, instead of "not yet created"; small change, but the exit code to report (None? 255?) needs a decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_fork.py (Popen.poll), Lib/multiprocessing/process.py (close)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (spawn context): after <code>os.waitpid(proc.pid, 0)</code>, <code>proc.close()</code> raises "Cannot close a process while it is still running"
+</li>
+<li><span class="k">Cause</span> <code>Popen.poll()</code> returns None on <code>OSError</code> (comment refers to an ancient "child not yet created" case that cannot happen, since <code>self.pid</code> is only set after <code>fork()</code> returned), so <code>Process.close()</code> thinks the child is alive.
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (the counted link is an external cross-reference)
+</li>
+<li><span class="k">Prototype</span> none (semantics of the unknown exit code need agreement first)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16; same root cause as <a class="h" href="close-not-planned-multiprocessing.html#gh-92881">#92881</a>
+</li>
+<li><span class="k">Suggested action</span> The child was reaped outside multiprocessing, so its exit status is lost; <code>poll()</code> currently reports it as still running. Mapping <code>ChildProcessError</code> to a terminated state (with an unknown/sentinel exit code) would let <code>close()</code>/<code>is_alive()</code> behave sanely; <a class="h" href="close-not-planned-multiprocessing.html#gh-92881">#92881</a> could be closed in favour of this issue.
+</li></ul></div></details><details class="t" id="gh-90556" data-s="#90556 multiprocessing: add sharedmemory.rename() -- shm_rename() freebsd support type-feature extension-modules os-freebsd topic-multiprocessing  multiprocessing feature rfe-open (no `shm_rename` wrapper or `sharedmemory.rename()` on main; small but freebsd-only (13+) api, needs a core dev decision on whether a platform-specific method is acceptable)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90556</span><span class="yr">2022</span><span class="ti">multiprocessing: add SharedMemory.rename() -- shm_rename() FreeBSD support</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (no <code>shm_rename</code> wrapper or <code>SharedMemory.rename()</code> on main; small but FreeBSD-only (13+) API, needs a core dev decision on whether a platform-specifi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90556">Open issue #90556</a> · opened 2022-01-16 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">OS-freebsd</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no <code>shm_rename</code> wrapper or <code>SharedMemory.rename()</code> on main; small but FreeBSD-only (13+) API, needs a core dev decision on whether a platform-specific method is acceptable)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/shared_memory.py, Modules/_multiprocessing/posixshmem.c
+</li>
+<li><span class="k">Platform</span> OS-freebsd
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132130">#132130</a> open: still needed if the feature is accepted (original <a href="https://github.com/python/cpython/pull/30621">PR <a class="h" href="https://github.com/python/cpython/issues/30621">#30621</a></a> from bpo was superseded by it)
+</li>
+<li><span class="k">Prototype</span> none (feature, platform-specific)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>shm_rename()</code> is still not exposed. Ask the multiprocessing maintainers whether a FreeBSD-only <code>SharedMemory.rename()</code> is wanted; if so, review <a class="h" href="https://github.com/python/cpython/issues/132130">gh-132130</a>, otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132130">PR #132130</a> open: gh-90556: add SharedMemory.rename on multiprocessing.shared_memory</li></ul></div></details><details class="t" id="gh-89467" data-s="#89467 supporting out-of-band buffers (pickle protocol 5) in multiprocessing type-feature performance stdlib topic-io topic-multiprocessing 3.13 multiprocessing issues pickle and copy issues 🥒 multiprocessing feature rfe-open (still relevant: multiprocessing and concurrent.futures never pass `buffer_callback`/`buffers`; needs a wire-format change of connection messages, medium-size design)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89467</span><span class="yr">2021</span><span class="ti">Supporting out-of-band buffers (pickle protocol 5) in multiprocessing</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: multiprocessing and concurrent.futures never pass <code>buffer_callback</code>/<code>buffers</code>; needs a wire-format change of Connection messages, med…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89467">Open issue #89467</a> · opened 2021-09-27 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> · projects: Multiprocessing issues, Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: multiprocessing and concurrent.futures never pass <code>buffer_callback</code>/<code>buffers</code>; needs a wire-format change of Connection messages, medium-size design)</p><ul>
+<li><span class="k">Type</span> feature (performance)
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/reduction.py ForkingPickler, connection.py, queues.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no use of buffer_callback/PickleBuffer in Lib/multiprocessing or Lib/concurrent/futures)
+</li>
+<li><span class="k">Cause</span> messages are pickled into one bytes object (<code>_ForkingPickler.dumps</code>) and sent with <code>send_bytes</code>; out-of-band buffers would need a framed multi-part send/recv.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/119340">#119340</a> merged (<a class="h" href="https://github.com/python/cpython/issues/118830">gh-118830</a>, DEFAULT_PROTOCOL → 5 in 3.14): related only; protocol 5 is used, but buffers stay in-band, so it does not fix this
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.13; see also <a class="h" href="features-other-areas.html#gh-84895">#84895</a>
+</li>
+<li><span class="k">Suggested action</span> Protocol 5 is now the default pickle protocol (<a class="h" href="https://github.com/python/cpython/issues/118830">gh-118830</a>, 3.14), but multiprocessing still serializes everything in-band. Supporting out-of-band buffers needs a framed message format in <code>Connection</code>; a PR with a design would be welcome.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119340">PR #119340</a> merged: gh-118830: Bump DEFAULT_PROTOCOL to 5 (#118830)</li></ul></div></details><details class="t" id="gh-87063" data-s="#87063 expose a way to determine if a process has been closed or not type-feature topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented on main; tiny change, but a core dev questioned whether it is worth a new api)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87063</span><span class="yr">2021</span><span class="ti">Expose a way to determine if a process has been closed or not</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented on main; tiny change, but a core dev questioned whether it is worth a new API)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87063">Open issue #87063</a> · opened 2021-01-11 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; tiny change, but a core dev questioned whether it is worth a new API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/process.py:BaseProcess.close
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main has only the private <code>_closed</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/125838">#125838</a> open: adds a read-only <code>closed</code> property; still applicable, waiting on a decision
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>Process</code> still exposes only the private <code>_closed</code>. <a class="h" href="https://github.com/python/cpython/issues/125838">#125838</a> adds a <code>closed</code> property, which matches <code>Connection.closed</code>; a multiprocessing maintainer needs to decide whether to accept it or close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/125838">PR #125838</a> open: gh-87063: Add `closed` attribute to multiprocessing.Process</li></ul></div></details><details class="t" id="gh-84665" data-s="#84665 provide an abstraction for a select-able event type-feature stdlib 3.10 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (`os.eventfd()` exists since 3.10, but no selectable event abstraction was added; linux-only building block, needs a cross-platform design and discussion on discourse)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84665</span><span class="yr">2020</span><span class="ti">Provide an abstraction for a select-able Event</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (<code>os.eventfd()</code> exists since 3.10, but no selectable Event abstraction was added; Linux-only building block, needs a cross-platform design and discuss…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84665">Open issue #84665</a> · opened 2020-05-03 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (<code>os.eventfd()</code> exists since 3.10, but no selectable Event abstraction was added; Linux-only building block, needs a cross-platform design and discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing / threading · Event
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>multiprocessing.Event</code>/<code>threading.Event</code> still have no <code>fileno()</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>os.eventfd()</code>/<code>eventfd_read()</code>/<code>eventfd_write()</code> (3.10) make a select-able event a few lines of user code on Linux, but a stdlib API would need a portable design (pipe/socketpair fallback, Windows). Suggest taking it to Discourse (Ideas) first; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-83543" data-s="#83543 add option to make chunksize adaptive for multiprocessing.pool methods type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented; no discussion or core-dev interest in 6 years; an adaptive heuristic is non-trivial and debatable, needs discussion on discourse)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83543</span><span class="yr">2020</span><span class="ti">add option to make chunksize adaptive for multiprocessing.pool methods</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented; no discussion or core-dev interest in 6 years; an adaptive heuristic is non-trivial and debatable, needs discussion on Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83543">Open issue #83543</a> · opened 2020-01-16 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; no discussion or core-dev interest in 6 years; an adaptive heuristic is non-trivial and debatable, needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py:Pool._map_async / imap
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main still has a fixed <code>chunksize</code>, computed once in <code>_map_async</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Nothing like this has been implemented. A throughput-driven adaptive chunksize is a heuristic that is hard to make robust across workloads; it would need a concrete design and benchmarks discussed on Discourse first, otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-82440" data-s="#82440 having a priorityqueue in multiprocessing.queue module like in queue module would be a plus type-feature 3.11 topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented; as noted in the discussion, a heap in front of the fifo pipe cannot give real priority ordering across processes, so a correct version needs a different design, e.g. manager-based; `syncmanager` + `queue.priorityqueue` already works; needs discussion on discourse)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82440</span><span class="yr">2019</span><span class="ti">having a PriorityQueue in multiprocessing.queue module like in queue module would be a plus</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented; as noted in the discussion, a heap in front of the FIFO pipe cannot give real priority ordering across processes, so a correct versi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82440">Open issue #82440</a> · opened 2019-09-23 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; as noted in the discussion, a heap in front of the FIFO pipe cannot give real priority ordering across processes, so a correct version needs a different design, e.g. manager-based; <code>SyncManager</code> + <code>queue.PriorityQueue</code> already works; needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no PriorityQueue/LifoQueue in multiprocessing)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available. Because <code>multiprocessing.Queue</code> sends items through a pipe in FIFO order, a heap-buffered queue would only give approximate priority; the existing workaround is a manager-registered <code>queue.PriorityQueue</code>. Unless someone proposes a design on Discourse, this could be closed as not planned, perhaps with a docs note pointing to the manager approach.
+</li></ul></div></details><details class="t" id="gh-82216" data-s="#82216 shared_semaphores cannot be shared across unrelated processes type-feature stdlib 3.9 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still not implemented: semlock always uses sem_open(o_creat|o_excl) with a random name, only the private `_rebuild` reopens by name; needs an api design and discourse discussion, windows named semaphores differ)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82216</span><span class="yr">2019</span><span class="ti">shared_semaphores cannot be shared across unrelated processes</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not implemented: SemLock always uses sem_open(O_CREAT|O_EXCL) with a random name, only the private <code>_rebuild</code> reopens by name; needs an API des…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82216">Open issue #82216</a> · opened 2019-09-05 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: SemLock always uses sem_open(O_CREAT|O_EXCL) with a random name, only the private <code>_rebuild</code> reopens by name; needs an API design and Discourse discussion, Windows named semaphores differ)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/synchronize.py SemLock, Modules/_multiprocessing/semaphore.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported. A public API for named, attachable semaphores (paired with <code>shared_memory</code>) would need a design discussed on Discourse (Ideas), covering lifetime/resource-tracker semantics on POSIX and Windows.
+</li></ul></div></details><details class="t" id="gh-81366" data-s="#81366 use  os.memfd_create in multiprocessing.shared_memory? type-feature performance topic-multiprocessing 3.13 multiprocessing issues multiprocessing feature rfe-open (unlikely: memfd segments are anonymous, so attaching by name from unrelated processes (the core sharedmemory api) is impossible, and it is linux-only; the resource-tracking pain is partly addressed by `track=false` in 3.13 (81ee0260912, gh-82300))" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81366</span><span class="yr">2019</span><span class="ti">use  os.memfd_create in multiprocessing.shared_memory?</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (unlikely: memfd segments are anonymous, so attaching by name from unrelated processes (the core SharedMemory API) is impossible, and it is Linux-only…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81366">Open issue #81366</a> · opened 2019-06-06 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (unlikely: memfd segments are anonymous, so attaching by name from unrelated processes (the core SharedMemory API) is impossible, and it is Linux-only; the resource-tracking pain is partly addressed by <code>track=False</code> in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/81ee0260912">81ee026091</a>, <a class="h" href="bugs-multiprocessing.html#gh-82300">gh-82300</a>))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/shared_memory.py SharedMemory
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design question)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16 (or close)
+</li>
+<li><span class="k">Suggested action</span> Switching <code>SharedMemory</code> to <code>memfd_create</code> would break name-based attaching, as noted in the discussion; 3.13 added <code>track=False</code> for the resource-tracker problem. Suggest closing as not planned unless someone proposes a separate fd-based API.
+</li></ul></div></details><details class="t" id="gh-81158" data-s="#81158 sharedmemorymanager should relase its resources when its parent process dies stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still valid: the manager server never watches its parent; small/medium change using `parent_process().sentinel`, but it changes behaviour for all basemanager servers)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81158</span><span class="yr">2019</span><span class="ti">SharedMemoryManager should relase its resources when its parent process dies</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still valid: the manager server never watches its parent; small/medium change using <code>parent_process().sentinel</code>, but it changes behaviour for all Bas…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81158">Open issue #81158</a> · opened 2019-05-20 · <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still valid: the manager server never watches its parent; small/medium change using <code>parent_process().sentinel</code>, but it changes behaviour for all BaseManager servers)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py Server.serve_forever / SharedMemoryManager
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: after SIGKILL of the process that started a SharedMemoryManager, the manager process stays alive and the segment stays in /dev/shm (until the manager is killed)
+</li>
+<li><span class="k">Cause</span> <code>Server.serve_forever</code> only waits on <code>stop_event</code>; nothing checks the parent sentinel.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/13451">#13451</a> closed (unmerged); the idea is still not implemented on main
+</li>
+<li><span class="k">Prototype</span> none (behaviour change for every manager type, needs a decision on whether managers should exit with their parent)
+</li>
+<li><span class="k">Labels</span> +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applicable: the manager process and its shared memory segments outlive a killed parent. Making <code>Server.serve_forever</code> also wait on <code>process.parent_process().sentinel</code> (when the manager was started via <code>start()</code>) would fix it; a new PR based on the closed <a class="h" href="https://github.com/python/cpython/issues/13451">#13451</a> would be welcome.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/13451">PR #13451</a> closed: gh-81158: Make SharedMemoryManager release its resources if its parent process dies</li></ul></div></details><details class="t" id="gh-79177" data-s="#79177 add name to process and thread pool type-feature stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues threading issues 🧵 multiprocessing feature rfe-open (still not implemented on main; small and reasonable, mirrors `threadpoolexecutor(thread_name_prefix=)`; core dev support in the discussion)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79177</span><span class="yr">2018</span><span class="ti">Add name to process and thread pool</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not implemented on main; small and reasonable, mirrors <code>ThreadPoolExecutor(thread_name_prefix=)</code>; core dev support in the discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79177">Open issue #79177</a> · opened 2018-10-16 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented on main; small and reasonable, mirrors <code>ThreadPoolExecutor(thread_name_prefix=)</code>; core dev support in the discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool.__init__ / ThreadPool
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>Pool</code>/<code>ThreadPool</code> have no name parameter; workers are only renamed <code>...PoolWorker-N</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/110804">#110804</a> open: still relevant, needs review (naming scheme to settle; consider <code>name_prefix</code> for consistency with concurrent.futures)
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. <a class="h" href="https://github.com/python/cpython/issues/110804">#110804</a> adds a name parameter to <code>Pool</code>/<code>ThreadPool</code>; it could be reviewed, ideally aligning the parameter with <code>ThreadPoolExecutor(thread_name_prefix=...)</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/110804">PR #110804</a> open: gh-79177: Add name parameter to multiprocessing</li></ul></div></details><details class="t" id="gh-79018" data-s="#79018 multiprocessing.pool api extension - pass data to workers w/o globals type-feature stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still not implemented; `expect_initret`/`initret` kwarg injection is an unusual api, and the need is met by `initializer` setting a module global or by `functools.partial`; needs discussion on discourse, probably not planned)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79018</span><span class="yr">2018</span><span class="ti">Multiprocessing.pool API Extension - Pass Data to Workers w/o Globals</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still not implemented; <code>expect_initret</code>/<code>initret</code> kwarg injection is an unusual API, and the need is met by <code>initializer</code> setting a module global or …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79018">Open issue #79018</a> · opened 2018-09-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; <code>expect_initret</code>/<code>initret</code> kwarg injection is an unusual API, and the need is met by <code>initializer</code> setting a module global or by <code>functools.partial</code>; needs discussion on Discourse, probably not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool(initializer=)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/9627">#9627</a> closed (never reviewed beyond version note): would need a new PR after design agreement
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> No progress since 2018 and the linked PR was closed. The proposed API (injecting an <code>initret</code> keyword into every task call) would need agreement on Discourse; the existing pattern of an <code>initializer</code> storing per-worker state in a global covers the use case. Suggest closing as not planned unless someone champions it on Discourse.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/9627">PR #9627</a> closed: gh-79018: Multiprocessing.Pool API Extension - Pass Data to Workers w/o Globals</li></ul></div></details><details class="t" id="gh-78279" data-s="#78279 multiprocessing.server swallows original exception traceback type-feature stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant; small and easy: reuse `pool.exceptionwithtraceback` as `pool` already does)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78279</span><span class="yr">2018</span><span class="ti">multiprocessing.Server swallows original exception traceback</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78279.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant; small and easy: reuse <code>pool.ExceptionWithTraceback</code> as <code>Pool</code> already does)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78279">Open issue #78279</a> · opened 2018-07-11 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; small and easy: reuse <code>pool.ExceptionWithTraceback</code> as <code>Pool</code> already does)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py:Server.serve_client
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (reporter's script: <code>ValueError()</code> with <code>__cause__</code> None)
+</li>
+<li><span class="k">Cause</span> <code>Server.serve_client()</code> sends <code>('#ERROR', e)</code>; the traceback is lost when pickling. <code>multiprocessing.pool</code> already wraps worker exceptions in <code>ExceptionWithTraceback</code> so they arrive with a <code>RemoteTraceback</code> cause.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/8254">#8254</a> open: the same approach, still needed (main has no equivalent change); probably needs a rebase and a NEWS entry
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78279.patch">78279.patch</a> (13 changed lines, test _TestMyManager.common (test_mymanager*)) — wraps the exception in <code>pool.ExceptionWithTraceback</code>; NEWS entry included
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case on main. The fix is a one-line change in <code>Server.serve_client()</code> to send <code>pool.ExceptionWithTraceback(e, e.__traceback__)</code>, which gives the exception a <code>RemoteTraceback</code> cause as for <code>Pool</code>. <a class="h" href="https://github.com/python/cpython/issues/8254">#8254</a> does this and could be revived (a draft patch with a test is also available).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/8254">PR #8254</a> open: gh-78279: multiprocessing.Server now uses ExceptionWithTraceback</li></ul></div></details><details class="t" id="gh-76425" data-s="#76425 multiprocessing: multiprocessing.connection.listener.accept() should accept a timeout type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant; `accept()` has no timeout on main; small for sockets via `settimeout`/`wait()`, more work for windows named pipes — reasonable small enhancement)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76425</span><span class="yr">2017</span><span class="ti">Multiprocessing: multiprocessing.connection.Listener.accept() should accept a timeout</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant; <code>accept()</code> has no timeout on main; small for sockets via <code>settimeout</code>/<code>wait()</code>, more work for Windows named pipes — reasonable small …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76425">Open issue #76425</a> · opened 2017-12-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; <code>accept()</code> has no timeout on main; small for sockets via <code>settimeout</code>/<code>wait()</code>, more work for Windows named pipes — reasonable small enhancement)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/connection.py:Listener.accept
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>SocketListener.accept()</code> and <code>PipeListener.accept()</code> block with no timeout parameter; <code>Connection.recv()</code> can already be bounded with <code>poll(timeout)</code>, so only the accept part remains.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/96626">#96626</a> closed (cancel accept() on close; not merged)
+</li>
+<li><span class="k">Prototype</span> none (feature, needs API decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. A <code>timeout=None</code> parameter for <code>Listener.accept()</code> (socket: <code>wait([sock], timeout)</code> before <code>accept()</code>; Windows: <code>WaitForMultipleObjects</code> with a timeout in <code>PipeListener.accept()</code>) seems a reasonable small enhancement; <code>Connection.recv()</code> can already be bounded with <code>poll(timeout)</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/96626">PR #96626</a> closed: gh-76425: Cancel Listener.accept() after Listener is closed</li></ul></div></details><details class="t" id="gh-76044" data-s="#76044 inconsistent exitcode for terminated child processes on windows type-bug os-windows stdlib 3.10 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (behaviour unchanged: subprocess terminate() → 1, os.kill(sigterm) → 15, multiprocessing terminate() → -15 via the 0x10000 sentinel; no consensus in the discussion, changing it is a compatibility break)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76044</span><span class="yr">2017</span><span class="ti">Inconsistent exitcode for terminated child processes on Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (behaviour unchanged: subprocess terminate() → 1, os.kill(SIGTERM) → 15, multiprocessing terminate() → -15 via the 0x10000 sentinel; no consensus in t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76044">Open issue #76044</a> · opened 2017-10-24 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (behaviour unchanged: subprocess terminate() → 1, os.kill(SIGTERM) → 15, multiprocessing terminate() → -15 via the 0x10000 sentinel; no consensus in the discussion, changing it is a compatibility break)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_spawn_win32.py:Popen.terminate/wait; Lib/subprocess.py:Popen.terminate
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading of main (behaviour is fully determined by the constants in the code)
+</li>
+<li><span class="k">Cause</span> each API picks its own exit code for <code>TerminateProcess()</code>; multiprocessing emulates POSIX <code>-SIGTERM</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Unchanged on main. The discussion did not converge (Windows experts preferred keeping platform conventions); unless someone wants to propose a concrete design, consider documenting the Windows exit codes of <code>Popen.terminate()</code>/<code>Process.terminate()</code> and closing as not planned.
+</li></ul></div></details><details class="t" id="gh-76040" data-s="#76040 sharedctypes.rawarray initialization type-feature stdlib  multiprocessing feature rfe-open (still relevant and small/easy: `rawarray`/`array` accept only exact `int` sizes, so objects with `__index__` such as numpy integers fall into the initializer path and fail with &quot;has no len()&quot;; ctypes array types themselves already accept `__index__`)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76040</span><span class="yr">2017</span><span class="ti">sharedctypes.RawArray initialization</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76040.patch">patch</a></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant and small/easy: <code>RawArray</code>/<code>Array</code> accept only exact <code>int</code> sizes, so objects with <code>__index__</code> such as NumPy integers fall into the ini…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76040">Open issue #76040</a> · opened 2017-10-24 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant and small/easy: <code>RawArray</code>/<code>Array</code> accept only exact <code>int</code> sizes, so objects with <code>__index__</code> such as NumPy integers fall into the initializer path and fail with "has no len()"; ctypes array types themselves already accept <code>__index__</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/sharedctypes.py RawArray
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (object with <code>__index__</code>: <code>TypeError: object of type 'I' has no len()</code>)
+</li>
+<li><span class="k">Cause</span> <code>RawArray</code> tests <code>isinstance(size_or_initializer, int)</code> instead of using <code>operator.index()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76040.patch">76040.patch</a> (19 changed lines, test <code>_TestArray.test_array_from_index</code>)
+</li>
+<li><span class="k">Labels</span> +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>RawArray()</code> checks <code>isinstance(size, int)</code>, so NumPy integers and other <code>__index__</code> types are treated as initializers. Using <code>operator.index()</code> is a simple fix (prototype available); it would be a 3.16 enhancement.
+</li></ul></div></details><details class="t" id="gh-75963" data-s="#75963 add a timeout to multiprocessing&#x27;s pool.join type-feature stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still no timeout in main; small-to-moderate change, but the semantics of a partially joined pool — return vs. raise, keeping the remaining time across the handler threads and workers — need agreement first)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75963</span><span class="yr">2017</span><span class="ti">Add a timeout to multiprocessing&#x27;s Pool.join</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still no timeout in main; small-to-moderate change, but the semantics of a partially joined pool — return vs. raise, keeping the remaining time acros…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75963">Open issue #75963</a> · opened 2017-10-13 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still no timeout in main; small-to-moderate change, but the semantics of a partially joined pool — return vs. raise, keeping the remaining time across the handler threads and workers — need agreement first)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py:Pool.join
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main
+</li>
+<li><span class="k">Cause</span> <code>Pool.join()</code> joins the three handler threads and every worker without timeouts.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant: <code>Pool.join()</code> takes no timeout in 3.16. A PR should spread one deadline over all joins and document what state the pool is in after a timeout; <code>concurrent.futures</code> (<code>wait()</code> with a timeout) may already cover the use case.
+</li></ul></div></details><details class="t" id="gh-75910" data-s="#75910 multiprocesssing.pool.asyncresult undocumented field type-feature stdlib  multiprocessing feature rfe-open (still relevant: `mapresult._number_left` is still private and undocumented; small, but counts chunks rather than items, so a public api needs a little design; low priority since `imap_unordered` or callbacks already allow progress tracking)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75910</span><span class="yr">2017</span><span class="ti">multiprocesssing.pool.AsyncResult undocumented field</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: <code>MapResult._number_left</code> is still private and undocumented; small, but counts chunks rather than items, so a public API needs a littl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75910">Open issue #75910</a> · opened 2017-10-08 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>MapResult._number_left</code> is still private and undocumented; small, but counts chunks rather than items, so a public API needs a little design; low priority since <code>imap_unordered</code> or callbacks already allow progress tracking)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py MapResult
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Progress can already be tracked with <code>imap</code>/<code>imap_unordered</code> or with the <code>callback</code> argument. A public counter would have to count chunks, not items. Keep open as a low-priority enhancement, or close as not planned.
+</li></ul></div></details><details class="t" id="gh-72240" data-s="#72240 parameterize what serialization is used in multiprocessing type-feature stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (the 2016 refactoring added the `context.reducer` property and `abstractreducer`, but they are still undocumented and untested. as pitrou noted, setting the reducer does not affect connection/queues, which import `reduction` directly. needs work and a review.)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72240</span><span class="yr">2016</span><span class="ti">parameterize what serialization is used in multiprocessing</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (the 2016 refactoring added the <code>context.reducer</code> property and <code>AbstractReducer</code>, but they are still undocumented and untested. As pitrou noted, setti…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72240">Open issue #72240</a> · opened 2016-09-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (the 2016 refactoring added the <code>context.reducer</code> property and <code>AbstractReducer</code>, but they are still undocumented and untested. As pitrou noted, setting the reducer does not affect connection/queues, which import <code>reduction</code> directly. Needs work and a review.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/context.py:BaseContext.reducer, reduction.py:AbstractReducer
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no "reducer" in Doc/library/multiprocessing.rst; only context.py uses it)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/15058">#15058</a> open (2019, "Allow custom reducer"): still relevant, probably stale and needs a rebase and a review; <a class="h" href="https://github.com/python/cpython/issues/9959">#9959</a> (bpo) not listed in the cache
+</li>
+<li><span class="k">Prototype</span> none (feature/design)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>reducer</code> hook exists only half-way: it is undocumented, and connections and queues don't honour it. Either finish this work (<a href="https://github.com/python/cpython/pull/15058">PR <a class="h" href="https://github.com/python/cpython/issues/15058">#15058</a></a>) with docs and tests, or remove/deprecate the half-wired property. A core dev familiar with multiprocessing has to decide.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/15058">PR #15058</a> open: gh-72240: Allow custom reducer when using multiprocessing</li></ul></div></details><details class="t" id="gh-63384" data-s="#63384 allow multiprocessing pool initializer to return values type-feature topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented; the proposed semantics, passing the initializer&#x27;s return value as the first argument of every task, is backward incompatible, e.g. `initializer=os.nice`, as noted by the multiprocessing maintainer; would need an opt-in flag and discourse discussion; weak case, globals/class attributes are the documented pattern)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63384</span><span class="yr">2013</span><span class="ti">Allow multiprocessing Pool initializer to return values</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented; the proposed semantics, passing the initializer's return value as the first argument of every task, is backward incompatible, e.g. `…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63384">Open issue #63384</a> · opened 2013-10-06 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; the proposed semantics, passing the initializer's return value as the first argument of every task, is backward incompatible, e.g. <code>initializer=os.nice</code>, as noted by the multiprocessing maintainer; would need an opt-in flag and Discourse discussion; weak case, globals/class attributes are the documented pattern)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py: worker()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>worker()</code> ignores the initializer result)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented, and the proposed behaviour would break existing initializers that return a value. Unless someone wants to propose an opt-in API on Discourse, suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-61329" data-s="#61329 multiprocessing.dummy.pool does not accept maxtasksperchild argument type-bug stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still true: `dummy.pool`/`threadpool` take only `processes, initializer, initargs`. small, but simply passing `maxtasksperchild` to `pool.__init__` hangs in a quick test, so it needs some work.)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61329</span><span class="yr">2013</span><span class="ti">multiprocessing.dummy.Pool does not accept maxtasksperchild argument</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still true: <code>dummy.Pool</code>/<code>ThreadPool</code> take only <code>processes, initializer, initargs</code>. Small, but simply passing <code>maxtasksperchild</code> to <code>Pool.__init__</code> h…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61329">Open issue #61329</a> · opened 2013-02-04 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still true: <code>dummy.Pool</code>/<code>ThreadPool</code> take only <code>processes, initializer, initargs</code>. Small, but simply passing <code>maxtasksperchild</code> to <code>Pool.__init__</code> hangs in a quick test, so it needs some work.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/dummy/__init__.py Pool, pool.ThreadPool
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (signature, plus a quick passthrough experiment that hung)
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/pool.py:ThreadPool.__init__ and dummy.Pool do not forward <code>maxtasksperchild</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API extension; a naive passthrough deadlocks and needs investigation)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still missing on main. Recycling threads brings little benefit, so the cheapest consistent fix is to accept <code>maxtasksperchild</code> and ignore it, or support it properly. The second option needs work: forwarding the argument to <code>Pool.__init__</code> as-is hangs.
+</li></ul></div></details><details class="t" id="gh-60187" data-s="#60187 multiprocessing joinablequeue&#x27;s join function with timeout type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still no `timeout` on `joinablequeue.join()`, and none on `queue.queue.join()` either; should be decided for both together, needs discourse discussion)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60187</span><span class="yr">2012</span><span class="ti">multiprocessing JoinableQueue&#x27;s join function with timeout</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still no <code>timeout</code> on <code>JoinableQueue.join()</code>, and none on <code>queue.Queue.join()</code> either; should be decided for both together, needs Discourse discussio…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60187">Open issue #60187</a> · opened 2012-09-20 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still no <code>timeout</code> on <code>JoinableQueue.join()</code>, and none on <code>queue.Queue.join()</code> either; should be decided for both together, needs Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py JoinableQueue.join
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/queues.py:JoinableQueue.join calls <code>self._cond.wait()</code> with no timeout.
+</li>
+<li><span class="k">Linked PRs</span> none listed (<a href="https://github.com/python/cpython/pull/92017">PR <a class="h" href="https://github.com/python/cpython/issues/92017">#92017</a></a> is mentioned in a comment; it is not in the cache and nothing was merged)
+</li>
+<li><span class="k">Prototype</span> none (feature, API consistency with <code>queue.Queue</code> needed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented on main. Since <code>queue.Queue.join()</code> has no timeout either, a change should cover both APIs, and it needs a way to tell a timeout from completion (return a bool, like <code>Event.wait()</code>). Suggest a Discourse discussion first.
+</li></ul></div></details><details class="t" id="gh-58356" data-s="#58356 option to kill &quot;stuck&quot; workers in a multiprocessing pool type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (not implemented for `multiprocessing.pool`. `concurrent.futures.processpoolexecutor` now covers part of the need with `brokenprocesspool`, `max_tasks_per_child` and `terminate_workers()`/`kill_workers()` (3.14, gh-128041), but none of them kills a single stuck task. needs design.)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58356</span><span class="yr">2012</span><span class="ti">Option to kill &quot;stuck&quot; workers in a multiprocessing pool</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (not implemented for <code>multiprocessing.Pool</code>. <code>concurrent.futures.ProcessPoolExecutor</code> now covers part of the need with <code>BrokenProcessPool</code>, `max_tasks…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58356">Open issue #58356</a> · opened 2012-02-28 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented for <code>multiprocessing.Pool</code>. <code>concurrent.futures.ProcessPoolExecutor</code> now covers part of the need with <code>BrokenProcessPool</code>, <code>max_tasks_per_child</code> and <code>terminate_workers()</code>/<code>kill_workers()</code> (3.14, <a class="h" href="https://github.com/python/cpython/issues/128041">gh-128041</a>), but none of them kills a single stuck task. Needs design.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool / AsyncResult.get
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a. As noted in the discussion, killing a worker that holds pool queue locks can leave the pool inconsistent.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Per-task kill-on-timeout is still not available. The closest stdlib option is <code>ProcessPoolExecutor</code> (3.14 adds <code>terminate_workers()</code>/<code>kill_workers()</code>), which kills the whole pool. Keep open as a low-priority enhancement, or close as not planned in favour of <code>concurrent.futures</code>.
+</li></ul></div></details><details class="t" id="gh-56503" data-s="#56503 multiprocessing.pool: need a way to find out if work are finished. type-feature stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still no non-blocking `is_alive()`/pending-task count on `pool`. the usual idiom is `asyncresult.ready()` on the submitted results, so the value is modest; small/easy if wanted.)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56503</span><span class="yr">2011</span><span class="ti">multiprocessing.Pool: Need a way to find out if work are finished.</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still no non-blocking <code>is_alive()</code>/pending-task count on <code>Pool</code>. The usual idiom is <code>AsyncResult.ready()</code> on the submitted results, so the value is m…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56503">Open issue #56503</a> · opened 2011-06-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still no non-blocking <code>is_alive()</code>/pending-task count on <code>Pool</code>. The usual idiom is <code>AsyncResult.ready()</code> on the submitted results, so the value is modest; small/easy if wanted.)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: only the private <code>_state</code>/<code>_cache</code>; <code>__repr__</code> shows the state)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (the 2012 bpo patch adding <code>Pool.is_alive()</code> was never reviewed)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available. <code>AsyncResult.ready()</code> on the results of <code>apply_async</code>/<code>map_async</code> already tells whether work is finished without blocking. Unless someone wants to revive the <code>is_alive()</code> idea, close as not planned.
+</li></ul></div></details><details class="t" id="gh-52936" data-s="#52936 multiprocessing.dummy.queue does not expose same interface as multiprocessing.queue type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant: `multiprocessing.dummy.queue` is plain `queue.queue`, lacking `close`, `join_thread`, `cancel_join_thread`; small/easy)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52936</span><span class="yr">2010</span><span class="ti">multiprocessing.dummy.Queue does not expose same interface as multiprocessing.Queue</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: <code>multiprocessing.dummy.Queue</code> is plain <code>queue.Queue</code>, lacking <code>close</code>, <code>join_thread</code>, <code>cancel_join_thread</code>; small/easy)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52936">Open issue #52936</a> · opened 2010-05-11 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>multiprocessing.dummy.Queue</code> is plain <code>queue.Queue</code>, lacking <code>close</code>, <code>join_thread</code>, <code>cancel_join_thread</code>; small/easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/dummy/__init__.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (checked attributes)
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/dummy/__init__.py does <code>from queue import Queue</code>; <code>JoinableQueue = Queue</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; small but needs a decision between no-op methods and a subclass)
+</li>
+<li><span class="k">Labels</span> +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Still true on main. A small subclass of <code>queue.Queue</code> adding no-op <code>close()</code>, <code>join_thread()</code> and <code>cancel_join_thread()</code> would match the documented "replicates the API" promise; the Pool part of the 2014 comment no longer applies (<code>dummy.Pool</code> returns a full <code>ThreadPool</code>).
+</li></ul></div></details><details class="t" id="gh-50656" data-s="#50656 multiprocessing pool should allow custom task queue type-feature stdlib topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant: `pool.__init__` still sets `self._taskqueue = queue.simplequeue()` after `_setup_queues()`, so it cannot be bounded/customised; small change but touches private api)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#50656</span><span class="yr">2009</span><span class="ti">multiprocessing Pool should allow custom task queue</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: <code>Pool.__init__</code> still sets <code>self._taskqueue = queue.SimpleQueue()</code> after <code>_setup_queues()</code>, so it cannot be bounded/customised; small…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/50656">Open issue #50656</a> · opened 2009-07-03 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>Pool.__init__</code> still sets <code>self._taskqueue = queue.SimpleQueue()</code> after <code>_setup_queues()</code>, so it cannot be bounded/customised; small change but touches private API)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool.__init__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/pool.py:Pool.__init__ hardcodes an unbounded <code>queue.SimpleQueue</code> task queue; the context trick mentioned in 2021 only replaces <code>_inqueue</code>/<code>_outqueue</code>, not <code>_taskqueue</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; the real need — bounding submitted work / backpressure — needs design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The context-based workaround does not cover the task queue (it is a <code>queue.SimpleQueue</code> created in <code>Pool.__init__</code>). The underlying request is backpressure for <code>apply_async</code>/<code>imap</code>; a documented option (e.g. a bound on pending tasks) would be better than making <code>_setup_queues</code> overridable. Needs discussion; not a docs-only change.
+</li></ul></div></details><details class="t" id="gh-48081" data-s="#48081 multiprocessing: expose underlying pipe in queues type-feature extension-modules topic-multiprocessing multiprocessing issues multiprocessing feature rfe-open (still relevant: queue only has private `_reader`/`_writer`; a public `fileno()`/sentinel usable with `multiprocessing.connection.wait()` would be small, but semantics with the feeder thread and partial messages need discussion)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#48081</span><span class="yr">2008</span><span class="ti">Multiprocessing: Expose underlying pipe in queues</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> RFE-OPEN (still relevant: Queue only has private <code>_reader</code>/<code>_writer</code>; a public <code>fileno()</code>/sentinel usable with <code>multiprocessing.connection.wait()</code> would be sma…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/48081">Open issue #48081</a> · opened 2008-09-11 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: Queue only has private <code>_reader</code>/<code>_writer</code>; a public <code>fileno()</code>/sentinel usable with <code>multiprocessing.connection.wait()</code> would be small, but semantics with the feeder thread and partial messages need discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py Queue
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/queues.py: no public accessor for the reader pipe.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, API design needed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not exposed on main. A minimal design would be a read-only <code>Queue.sentinel</code>/<code>reader</code> usable with <code>multiprocessing.connection.wait()</code>; needs a short Discourse discussion before a PR.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

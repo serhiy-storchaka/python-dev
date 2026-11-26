@@ -1,0 +1,48 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..4d9dcf1efa5 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -825,7 +825,12 @@ def _get_field(cls, a_name, a_type, default_kw_only):
+ 
+     # If the default value isn't derived from Field, then it's only a
+     # normal default value.  Convert it to a Field().
+-    default = getattr(cls, a_name, MISSING)
++    # Only look in the class and its bases, not in the metaclass (a field
++    # named "mro" must not get type.mro as its default value).
++    if any(a_name in base.__dict__ for base in cls.__mro__):
++        default = getattr(cls, a_name, MISSING)
++    else:
++        default = MISSING
+     if isinstance(default, Field):
+         f = default
+     else:
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..52e0894f5e4 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -259,6 +259,18 @@ class C1(Base):
+         o = C1(x=5)
+         self.assertEqual(repr(o), 'TestCase.test_overwrite_fields_in_derived_class.<locals>.C1(x=5, y=0, z=10)')
+ 
++    def test_field_named_like_metaclass_attribute(self):
++        # gh-89694: attributes of the metaclass (e.g. type.mro) are not
++        # default values.
++        @dataclass
++        class C:
++            mro: object
++            x: object
++        c = C(1, 2)
++        self.assertEqual((c.mro, c.x), (1, 2))
++        with self.assertRaises(TypeError):
++            C()
++
+     def test_field_named_self(self):
+         @dataclass
+         class C:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-89694.mR0dfl.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-89694.mR0dfl.rst
+new file mode 100644
+index 00000000000..d072dd9d1d7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-89694.mR0dfl.rst
+@@ -0,0 +1 @@
++:mod:`dataclasses` no longer takes attributes of the metaclass, such as :meth:`type.mro`, as default values of fields with the same name.

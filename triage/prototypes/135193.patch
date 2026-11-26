@@ -1,0 +1,91 @@
+diff --git a/Lib/test/test_generated_cases.py b/Lib/test/test_generated_cases.py
+index 8ce5370e922..a4c574a7243 100644
+--- a/Lib/test/test_generated_cases.py
++++ b/Lib/test/test_generated_cases.py
+@@ -1604,6 +1604,20 @@ def test_instruction_size_macro(self):
+         with self.assertRaisesRegex(SyntaxError, "All instructions containing a uop"):
+             self.run_cases_test(input, output)
+ 
++    def test_escaping_call_in_condition(self):
++        for stmt in ("if", "while"):
++            with self.subTest(stmt=stmt):
++                input = f"""
++                inst(OP, (--)) {{
++                    {stmt} (escaping_call()) {{
++                        foo();
++                    }}
++                }}
++                """
++                with self.assertRaisesRegex(SyntaxError,
++                        "Escaping call 'escaping_call' in condition"):
++                    self.run_cases_test(input, "")
++
+     def test_escaping_call_next_to_cmacro(self):
+         input = """
+         inst(OP, (--)) {
+diff --git a/Python/optimizer_cases.c.h b/Python/optimizer_cases.c.h
+index c86121fcfc0..405b1b2bda6 100644
+--- a/Python/optimizer_cases.c.h
++++ b/Python/optimizer_cases.c.h
+@@ -2715,9 +2715,9 @@
+                 PyModuleObject *mod = (PyModuleObject *)sym_get_const(ctx, owner);
+                 if (PyModule_CheckExact(mod)) {
+                     PyObject *dict = mod->md_dict;
+-                    stack_pointer[-1] = attr;
+                     uint64_t watched_mutations = get_mutations(dict);
+                     if (watched_mutations < _Py_MAX_ALLOWED_GLOBALS_MODIFICATIONS) {
++                        stack_pointer[-1] = attr;
+                         PyDict_Watch(GLOBALS_WATCHER_ID, dict);
+                         _Py_BloomFilter_Add(dependencies, dict);
+                         PyObject *res = convert_global_to_const(this_instr, dict);
+diff --git a/Tools/cases_generator/analyzer.py b/Tools/cases_generator/analyzer.py
+index c3e0b0dbff2..e0663447b75 100644
+--- a/Tools/cases_generator/analyzer.py
++++ b/Tools/cases_generator/analyzer.py
+@@ -675,6 +675,13 @@ def has_error_without_pop(op: parser.CodeDef) -> bool:
+     "_PyStolenTuple_Free",
+     "PyObject_GC_UnTrack",
+     "_PyErr_ExceptionMatches",
++    "_PyJit_EnterExecutorShouldStopTracing",
++    "_PyType_HasSlotTpIternext",
++    "PyType_IsSubtype",
++    # Helpers in Python/optimizer_bytecodes.c
++    "frame_pop",
++    "get_mutations",
++    "incorrect_keys",
+ )
+ 
+ 
+@@ -685,9 +692,12 @@ def check_escaping_calls(instr: parser.CodeDef, escapes: dict[SimpleStmt, Escapi
+     def visit(stmt: Stmt) -> None:
+         nonlocal error
+         if isinstance(stmt, IfStmt) or isinstance(stmt, WhileStmt):
+-            for tkn in stmt.condition:
+-                if tkn in calls:
+-                    error = tkn
++            # Calls in conditions are not part of any SimpleStmt,
++            # so they must be searched for separately.
++            cond_escapes: dict[SimpleStmt, EscapingCall] = {}
++            escaping_call_in_simple_stmt(SimpleStmt(stmt.condition), cond_escapes)
++            for escape in cond_escapes.values():
++                error = escape.call
+         elif isinstance(stmt, SimpleStmt):
+             in_if = 0
+             tkn_iter = iter(stmt.contents)
+@@ -707,7 +717,7 @@ def visit(stmt: Stmt) -> None:
+ 
+     instr.block.accept(visit)
+     if error is not None:
+-        raise analysis_error(f"Escaping call '{error.text} in condition", error)
++        raise analysis_error(f"Escaping call '{error.text}' in condition", error)
+ 
+ def escaping_call_in_simple_stmt(stmt: SimpleStmt, result: dict[SimpleStmt, EscapingCall]) -> None:
+     tokens = stmt.contents
+diff --git a/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-135193.Cg5eQx.rst b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-135193.Cg5eQx.rst
+new file mode 100644
+index 00000000000..04eba5789fa
+--- /dev/null
++++ b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-135193.Cg5eQx.rst
+@@ -0,0 +1,2 @@
++The cases generator now again reports an error for escaping calls in the
++conditions of ``if`` and ``while`` statements in instruction definitions.

@@ -1,0 +1,72 @@
+diff --git a/Lib/multiprocessing/shared_memory.py b/Lib/multiprocessing/shared_memory.py
+index de74a0cbbba..91a07fe13bb 100644
+--- a/Lib/multiprocessing/shared_memory.py
++++ b/Lib/multiprocessing/shared_memory.py
+@@ -114,9 +114,14 @@ def __init__(self, name=None, create=False, size=0, *, track=True):
+                     os.ftruncate(self._fd, size)
+                 stats = os.fstat(self._fd)
+                 size = stats.st_size
+-                self._mmap = mmap.mmap(self._fd, size)
+-            except OSError:
+-                self.unlink()
++                # An existing zero-size block cannot be mmapped, but it is
++                # valid: give it an empty buffer so that it can be unlinked.
++                if size:
++                    self._mmap = mmap.mmap(self._fd, size)
++            except BaseException:
++                self._closefd()
++                if create:
++                    _posixshmem.shm_unlink(self._name)
+                 raise
+             if self._track:
+                 resource_tracker.register(self._name, "shared_memory")
+@@ -182,7 +187,10 @@ def __init__(self, name=None, create=False, size=0, *, track=True):
+                 self._mmap = mmap.mmap(-1, size, tagname=name)
+ 
+         self._size = size
+-        self._buf = memoryview(self._mmap)
++        if self._mmap is not None:
++            self._buf = memoryview(self._mmap)
++        else:
++            self._buf = memoryview(b'')
+ 
+     def __del__(self):
+         try:
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..11b6b1c73e7 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -4809,6 +4809,26 @@ def test_shared_memory_name_with_embedded_null(self):
+             finally:
+                 sms._name = orig_name
+ 
++    def test_shared_memory_attach_empty(self):
++        # gh-92408: an existing zero-size block can be attached and unlinked.
++        if not shared_memory._USE_POSIX:
++            self.skipTest("POSIX only")
++        name = self._new_shm_name('/test_empty')
++        fd = shared_memory._posixshmem.shm_open(
++            name, os.O_RDWR | os.O_CREAT | os.O_EXCL, mode=0o600)
++        os.close(fd)
++        try:
++            shm = shared_memory.SharedMemory(name[1:], track=False)
++        except BaseException:
++            shared_memory._posixshmem.shm_unlink(name)
++            raise
++        self.assertEqual(shm.size, 0)
++        self.assertEqual(len(shm.buf), 0)
++        shm.close()
++        shm.unlink()
++        with self.assertRaises(FileNotFoundError):
++            shared_memory.SharedMemory(name[1:])
++
+     def test_shared_memory_basics(self):
+         name_tsmb = self._new_shm_name('test01_tsmb')
+         sms = shared_memory.SharedMemory(name_tsmb, create=True, size=512)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-92408.Zs0hMm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-92408.Zs0hMm.rst
+new file mode 100644
+index 00000000000..fbd4fa88854
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-92408.Zs0hMm.rst
+@@ -0,0 +1 @@
++Allow attaching to an existing zero-size POSIX shared memory block with :class:`multiprocessing.shared_memory.SharedMemory`, and no longer unlink a pre-existing block or leak a file descriptor when attaching fails.

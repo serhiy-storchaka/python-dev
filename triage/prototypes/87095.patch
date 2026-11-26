@@ -1,0 +1,118 @@
+diff --git a/Doc/library/shutil.rst b/Doc/library/shutil.rst
+index db484beaf4b..7b0dd7a1ece 100644
+--- a/Doc/library/shutil.rst
++++ b/Doc/library/shutil.rst
+@@ -401,10 +401,10 @@ Directory and files operations
+    not already exist.
+ 
+    If *dst* already exists but is not a directory, it may be overwritten
+-   depending on :func:`os.rename` semantics.
++   depending on :func:`os.replace` semantics.
+ 
+-   :func:`os.rename` is preferably used internally when *src* and the destination are on
+-   the same filesystem. In case :func:`os.rename` fails due to :exc:`OSError`
++   :func:`os.replace` is preferably used internally when *src* and the destination are on
++   the same filesystem. In case :func:`os.replace` fails due to :exc:`OSError`
+    (e.g. the user has write permission to the destination file but not to its parent
+    directory), this method falls back to using *copy_function*, in which case
+    *src* is copied to the destination using *copy_function* and then removed.
+@@ -414,7 +414,7 @@ Directory and files operations
+ 
+    If *copy_function* is given, it must be a callable that takes two arguments,
+    *src* and the destination, and will be used to copy *src* to the destination
+-   if :func:`os.rename` cannot be used.  If the source is a directory,
++   if :func:`os.replace` cannot be used.  If the source is a directory,
+    :func:`copytree` is called, passing it the *copy_function*. The
+    default *copy_function* is :func:`copy2`.  Using :func:`~shutil.copy` as the
+    *copy_function* allows the move to succeed when it is not possible to also
+@@ -438,6 +438,10 @@ Directory and files operations
+    .. versionchanged:: 3.9
+       Accepts a :term:`path-like object` for both *src* and *dst*.
+ 
++   .. versionchanged:: next
++      Use :func:`os.replace` instead of :func:`os.rename`, so that an
++      existing destination file is replaced atomically on Windows too.
++
+ .. function:: disk_usage(path)
+ 
+    Return disk usage statistics about the given path as a :term:`named tuple`
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..ed34cd5e4ec 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -918,16 +918,16 @@ def move(src, dst, copy_function=copy2):
+     not already exist.
+ 
+     If dst already exists but is not a directory, it may be overwritten
+-    depending on os.rename() semantics.
++    depending on os.replace() semantics.
+ 
+-    os.rename() is preferably used if the source and destination are on the
+-    same filesystem. In case os.rename() fails due to OSError (e.g. the user
++    os.replace() is preferably used if the source and destination are on the
++    same filesystem. In case os.replace() fails due to OSError (e.g. the user
+     has write permission to *dst* file but not to its parent directory),
+     this method falls back to using *copy_function* silently.
+-    Symlinks are also recreated under the new name if os.rename() fails
++    Symlinks are also recreated under the new name if os.replace() fails
+     because of cross filesystem renames.
+ 
+-    It's recommended to use os.rename() if atomic move is strictly required.
++    It's recommended to use os.replace() if atomic move is strictly required.
+ 
+     The optional `copy_function` argument is a callable that will be used
+     to copy the source or it will be delegated to `copytree`.
+@@ -954,7 +954,7 @@ def move(src, dst, copy_function=copy2):
+         if os.path.exists(real_dst):
+             raise Error("Destination path '%s' already exists" % real_dst)
+     try:
+-        os.rename(src, real_dst)
++        os.replace(src, real_dst)
+     except OSError:
+         if os.path.islink(src):
+             linkto = os.readlink(src)
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..82f9c89a9a7 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -64,10 +64,13 @@ def mock_rename(func):
+     def wrap(*args, **kwargs):
+         try:
+             builtin_rename = os.rename
++            builtin_replace = os.replace
+             os.rename = _fake_rename
++            os.replace = _fake_rename
+             return func(*args, **kwargs)
+         finally:
+             os.rename = builtin_rename
++            os.replace = builtin_replace
+     return wrap
+ 
+ def create_file(path, content=b''):
+@@ -3069,6 +3072,19 @@ def test_move_file(self):
+         # Move a file to another location on the same filesystem.
+         self._check_move_file(self.src_file, self.dst_file, self.dst_file)
+ 
++    def test_move_file_over_existing_file(self):
++        # gh-87095: an existing destination file is replaced atomically
++        # on all platforms, without falling back to copying.
++        create_file(self.dst_file, 'old')
++        def copy_function(src, dst):
++            self.fail('copy_function should not be called')
++        with open(self.src_file, 'rb') as f:
++            contents = f.read()
++        shutil.move(self.src_file, self.dst_file, copy_function=copy_function)
++        with open(self.dst_file, 'rb') as f:
++            self.assertEqual(f.read(), contents)
++        self.assertFalse(os.path.exists(self.src_file))
++
+     def test_move_file_to_dir(self):
+         # Move a file inside an existing dir on the same filesystem.
+         self._check_move_file(self.src_file, self.dst_dir, self.dst_file)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87095.Rp5Lmv.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87095.Rp5Lmv.rst
+new file mode 100644
+index 00000000000..9881e6eac18
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87095.Rp5Lmv.rst
+@@ -0,0 +1 @@
++:func:`shutil.move` now uses :func:`os.replace` instead of :func:`os.rename`, so an existing destination file is replaced atomically on Windows instead of being overwritten by copying.

@@ -1,0 +1,51 @@
+diff --git a/Lib/email/generator.py b/Lib/email/generator.py
+index ba11d63fba6..5f62a1efe58 100644
+--- a/Lib/email/generator.py
++++ b/Lib/email/generator.py
+@@ -276,7 +276,7 @@ def _handle_multipart(self, msg):
+             subparts = []
+         elif isinstance(subparts, str):
+             # e.g. a non-strict parse of a message with no starting boundary.
+-            self.write(subparts)
++            self._handle_text(msg)
+             return
+         elif not isinstance(subparts, list):
+             # Scalar payload
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..35b9070b592 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -4542,6 +4542,26 @@ def test_8bit_multipart(self):
+         g.flatten(msg)
+         self.assertEqual(s.getvalue(), source)
+ 
++    def test_8bit_multipart_no_start_boundary(self):
++        # gh-87984: A defective multipart with 8bit data is kept as a
++        # string payload, which should be flattened back unchanged.
++        source = textwrap.dedent("""\
++            MIME-Version: 1.0
++            Content-Type: multipart/mixed; boundary=BOUNDARY
++
++            --NOTBOUNDARY
++            Content-Type: text/plain; charset="utf-8"
++            Content-Transfer-Encoding: 8bit
++
++            Guten Tag, mit großer Betroffenheit
++            --NOTBOUNDARY--
++            """).encode('utf-8')
++        for policy in (email.policy.compat32, email.policy.default):
++            with self.subTest(policy=policy):
++                msg = email.message_from_bytes(source, policy=policy)
++                self.assertFalse(msg.is_multipart())
++                self.assertEqual(msg.as_bytes(), source)
++
+     def test_bytes_generator_b_encoding_linesep(self):
+         # Issue 14062: b encoding was tacking on an extra \n.
+         m = Message()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87984.Lw3eRb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87984.Lw3eRb.rst
+new file mode 100644
+index 00000000000..b082c17d80d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87984.Lw3eRb.rst
+@@ -0,0 +1 @@
++Fix :class:`email.generator.BytesGenerator` failing with :exc:`UnicodeEncodeError` when flattening a defective multipart message with 8bit data parsed from bytes.

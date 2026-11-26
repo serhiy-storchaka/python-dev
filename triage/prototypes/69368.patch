@@ -1,0 +1,105 @@
+diff --git a/Lib/test/test_import/__init__.py b/Lib/test/test_import/__init__.py
+index 2ab61827e69..38977a6f840 100644
+--- a/Lib/test/test_import/__init__.py
++++ b/Lib/test/test_import/__init__.py
+@@ -1287,6 +1287,25 @@ class Spec2:
+             _imp.create_dynamic(Spec2())
+ 
+ 
++    @unittest.skipUnless(os_helper.TESTFN_UNDECODABLE,
++                         'requires an undecodable file name')
++    def test_create_dynamic_undecodable_path(self):
++        # gh-69368: Extension modules can be loaded from an undecodable path.
++        mod = import_module('_testmultiphase')
++        src = getattr(mod, '__file__', None)
++        if not src:
++            self.skipTest('requires a shared extension module')
++        with os_helper.temp_dir() as tmp:
++            dirname = os.path.join(os.fsencode(tmp),
++                                   os_helper.TESTFN_UNDECODABLE)
++            os.mkdir(dirname)
++            dst = os.fsdecode(os.path.join(dirname,
++                                           os.fsencode(os.path.basename(src))))
++            shutil.copyfile(src, dst)
++            spec = importlib.util.spec_from_file_location(mod.__name__, dst)
++            module = importlib.util.module_from_spec(spec)
++            self.assertEqual(module.__file__, dst)
++
+     def test_create_dynamic_no_origin(self):
+         with self.assertRaisesRegex(AttributeError, "no attribute 'origin'"):
+             class Spec:
+diff --git a/Python/import.c b/Python/import.c
+index 0f01815c71e..c74bd695e2f 100644
+--- a/Python/import.c
++++ b/Python/import.c
+@@ -1300,16 +1300,36 @@ del_extensions_cache_value(void *raw)
+     }
+ }
+ 
++static PyObject *
++encode_key_string(PyObject *str)
++{
++    // Use "surrogatepass" to support undecodable file names (gh-69368).
++    PyObject *bytes = PyUnicode_AsEncodedString(str, "utf-8", "surrogatepass");
++    if (bytes == NULL) {
++        return NULL;
++    }
++    if (strlen(PyBytes_AS_STRING(bytes)) != (size_t)PyBytes_GET_SIZE(bytes)) {
++        PyErr_SetString(PyExc_ValueError, "embedded null character");
++        Py_DECREF(bytes);
++        return NULL;
++    }
++    return bytes;
++}
++
+ static void *
+ hashtable_key_from_2_strings(PyObject *str1, PyObject *str2, const char sep)
+ {
+-    const char *str1_data = _PyUnicode_AsUTF8NoNUL(str1);
+-    const char *str2_data = _PyUnicode_AsUTF8NoNUL(str2);
+-    if (str1_data == NULL || str2_data == NULL) {
++    PyObject *bytes1 = encode_key_string(str1);
++    if (bytes1 == NULL) {
++        return NULL;
++    }
++    PyObject *bytes2 = encode_key_string(str2);
++    if (bytes2 == NULL) {
++        Py_DECREF(bytes1);
+         return NULL;
+     }
+-    Py_ssize_t str1_len = strlen(str1_data);
+-    Py_ssize_t str2_len = strlen(str2_data);
++    Py_ssize_t str1_len = PyBytes_GET_SIZE(bytes1);
++    Py_ssize_t str2_len = PyBytes_GET_SIZE(bytes2);
+ 
+     /* Make sure sep and the NULL byte won't cause an overflow. */
+     assert(SIZE_MAX - str1_len - str2_len > 2);
+@@ -1318,15 +1338,19 @@ hashtable_key_from_2_strings(PyObject *str1, PyObject *str2, const char sep)
+     // XXX Use a buffer if it's a temp value (every case but "set").
+     char *key = PyMem_RawMalloc(size);
+     if (key == NULL) {
++        Py_DECREF(bytes1);
++        Py_DECREF(bytes2);
+         PyErr_NoMemory();
+         return NULL;
+     }
+ 
+-    memcpy(key, str1_data, str1_len);
++    memcpy(key, PyBytes_AS_STRING(bytes1), str1_len);
+     key[str1_len] = sep;
+-    memcpy(key + str1_len + 1, str2_data, str2_len);
++    memcpy(key + str1_len + 1, PyBytes_AS_STRING(bytes2), str2_len);
+     key[size - 1] = '\0';
+     assert(strlen(key) == size - 1);
++    Py_DECREF(bytes1);
++    Py_DECREF(bytes2);
+     return key;
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69368.Xq3vLk.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69368.Xq3vLk.rst
+new file mode 100644
+index 00000000000..04cea55fe38
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69368.Xq3vLk.rst
+@@ -0,0 +1 @@
++Fix loading extension modules from a path containing undecodable characters. It failed with :exc:`UnicodeEncodeError` since Python 3.12.

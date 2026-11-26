@@ -1,0 +1,39 @@
+diff --git a/Lib/test/test_str.py b/Lib/test/test_str.py
+index 5e553094cac..8b7db6e5e02 100644
+--- a/Lib/test/test_str.py
++++ b/Lib/test/test_str.py
+@@ -1368,6 +1368,11 @@ def __repr__(self):
+         self.assertRaises(ValueError, "{0..foo}".format, 0)
+         self.assertRaises(ValueError, "{0[0}".format, 0)
+         self.assertRaises(ValueError, "{0[0:foo}".format, 0)
++        for fmt in "{[}", "{0[}", "{0[0}", "{0[0:foo}", "{0.a[}":
++            with self.subTest(fmt=fmt):
++                with self.assertRaisesRegex(ValueError,
++                        r"expected '\]' before end of string"):
++                    fmt.format([0])
+         self.assertRaises(KeyError,   "{c]}".format)
+         self.assertRaises(ValueError, "{{ {{{0}}".format, 0)
+         self.assertRaises(ValueError, "{0}}".format, 0)
+diff --git a/Objects/stringlib/unicode_format.h b/Objects/stringlib/unicode_format.h
+index c9c46283840..c38ecb02e62 100644
+--- a/Objects/stringlib/unicode_format.h
++++ b/Objects/stringlib/unicode_format.h
+@@ -578,6 +578,11 @@ parse_field(SubString *str, SubString *field_name, SubString *format_spec,
+             for (; str->start < str->end; str->start++)
+                 if (PyUnicode_READ_CHAR(str->str, str->start) == ']')
+                     break;
++            if (str->start >= str->end) {
++                PyErr_SetString(PyExc_ValueError,
++                                "expected ']' before end of string");
++                return 0;
++            }
+             continue;
+         case '}':
+         case ':':
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-106402.uFb3kq.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-106402.uFb3kq.rst
+new file mode 100644
+index 00000000000..0206af3d528
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-106402.uFb3kq.rst
+@@ -0,0 +1 @@
++Improve the error message for an unclosed [ in a replacement field in :meth:`str.format` and :class:`string.Formatter`.

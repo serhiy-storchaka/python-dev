@@ -1,0 +1,44 @@
+diff --git a/Lib/dis.py b/Lib/dis.py
+index 318729091fa..9fd8763b5e6 100644
+--- a/Lib/dis.py
++++ b/Lib/dis.py
+@@ -27,7 +27,9 @@
+ del _opcodes_all
+ 
+ _have_code = (types.MethodType, types.FunctionType, types.CodeType,
+-              classmethod, staticmethod, type)
++              classmethod, staticmethod, type,
++              types.GeneratorType, types.CoroutineType,
++              types.AsyncGeneratorType)
+ 
+ CONVERT_VALUE = opmap['CONVERT_VALUE']
+ 
+diff --git a/Lib/test/test_dis.py b/Lib/test/test_dis.py
+index 2c3972c7394..c5d4f04d710 100644
+--- a/Lib/test/test_dis.py
++++ b/Lib/test/test_dis.py
+@@ -1229,6 +1229,17 @@ def test_disassemble_coroutine(self):
+         coro_disas = self.get_disassembly(coro)
+         self.assertEqual(coro_disas, coro_func_disas)
+ 
++    def test_disassemble_namespace_compiled_objects(self):
++        # gh-75380: generator, async generator and coroutine objects
++        # in a namespace are disassembled too.
++        coro = _co(1)
++        self.addCleanup(coro.close)
++        ns = types.SimpleNamespace(gen=_g(1), agen=_ag(1), coro=coro)
++        disas = self.get_disassembly(ns)
++        for name, func in [('agen', _ag), ('coro', _co), ('gen', _g)]:
++            self.assertIn(f'Disassembly of {name}:\n', disas)
++            self.assertIn(self.get_disassembly(func), disas)
++
+     def test_disassemble_fstring(self):
+         self.do_disassembly_test(_fstring, dis_fstring)
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-50-00.gh-issue-75380.Rw8tNa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-50-00.gh-issue-75380.Rw8tNa.rst
+new file mode 100644
+index 00000000000..fef148e3a70
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-50-00.gh-issue-75380.Rw8tNa.rst
+@@ -0,0 +1 @@
++:func:`dis.dis` now also disassembles generator, coroutine and asynchronous generator objects found in the namespace of a class, module or other object.

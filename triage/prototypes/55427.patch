@@ -1,0 +1,54 @@
+diff --git a/Doc/library/unittest.rst b/Doc/library/unittest.rst
+index 37480fa25e3..d72af1851b4 100644
+--- a/Doc/library/unittest.rst
++++ b/Doc/library/unittest.rst
+@@ -2027,6 +2027,9 @@ Loading and running tests
+       .. versionchanged:: 3.14
+          *start_dir* can once again be a :term:`namespace package`.
+ 
++      .. versionchanged:: next
++         *pattern* can be ``None``, which means the default pattern.
++
+    The following attributes of a :class:`TestLoader` can be configured either by
+    subclassing or assignment on an instance:
+ 
+diff --git a/Lib/test/test_unittest/test_discovery.py b/Lib/test/test_unittest/test_discovery.py
+index da184bd12be..6925d8cd7d9 100644
+--- a/Lib/test/test_unittest/test_discovery.py
++++ b/Lib/test/test_unittest/test_discovery.py
+@@ -412,6 +412,12 @@ def _find_tests(start_dir, pattern, namespace=None):
+         self.assertEqual(_find_tests_args, [(start_dir, 'pattern')])
+         self.assertIn(top_level_dir, sys.path)
+ 
++        # pattern=None (as passed to load_tests() by loadTestsFromModule())
++        # means the default pattern.
++        _find_tests_args.clear()
++        loader.discover('/foo/bar/baz', None, '/foo/bar')
++        self.assertEqual(_find_tests_args, [(start_dir, 'test*.py')])
++
+     def test_discover_should_not_persist_top_level_dir_between_calls(self):
+         original_isfile = os.path.isfile
+         original_isdir = os.path.isdir
+diff --git a/Lib/unittest/loader.py b/Lib/unittest/loader.py
+index 697520246f0..f5bd1f7de50 100644
+--- a/Lib/unittest/loader.py
++++ b/Lib/unittest/loader.py
+@@ -260,7 +260,11 @@ def discover(self, start_dir, pattern='test*.py', top_level_dir=None):
+ 
+         Paths are sorted before being imported to ensure reproducible execution
+         order even on filesystems with non-alphabetical ordering like ext3/4.
++
++        If pattern is None, the default pattern 'test*.py' is used.
+         """
++        if pattern is None:
++            pattern = 'test*.py'
+         original_top_level_dir = self._top_level_dir
+         set_implicit_top = False
+         if top_level_dir is None and self._top_level_dir is not None:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55427.Xq3vPd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55427.Xq3vPd.rst
+new file mode 100644
+index 00000000000..eb4d08507a8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-55427.Xq3vPd.rst
+@@ -0,0 +1 @@
++:meth:`unittest.TestLoader.discover` now accepts ``None`` as *pattern*, meaning the default pattern, so the ``load_tests`` example from the documentation works when the module is run with :func:`unittest.main`.

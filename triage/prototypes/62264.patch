@@ -1,0 +1,116 @@
+diff --git a/Lib/idlelib/editor.py b/Lib/idlelib/editor.py
+index 95ae8f450fa..992a2618c02 100644
+--- a/Lib/idlelib/editor.py
++++ b/Lib/idlelib/editor.py
+@@ -710,11 +710,13 @@ def open_module(self):
+             name = self.text.get("sel.first", "sel.last").strip()
+         except TclError:
+             name = ''
++        filename = self.io.filename if self.io else None
++        dirname = os.path.dirname(os.path.abspath(filename)) if filename else None
+         file_path = query.ModuleName(
+                 self.text, "Open Module",
+                 "Enter the name of a Python module\n"
+                 "to search on sys.path and open:",
+-                name).result
++                name, dirname).result
+         if file_path is not None:
+             if self.flist:
+                 self.flist.open(file_path)
+diff --git a/Lib/idlelib/idle_test/test_query.py b/Lib/idlelib/idle_test/test_query.py
+index 3b0a3388f64..a48dddfe233 100644
+--- a/Lib/idlelib/idle_test/test_query.py
++++ b/Lib/idlelib/idle_test/test_query.py
+@@ -11,9 +11,10 @@
+ """
+ from idlelib import query
+ import unittest
+-from test.support import requires
++from test.support import requires, os_helper
+ from tkinter import Tk, END
+ 
++import os
+ import sys
+ from unittest import mock
+ from idlelib.idle_test.mock_tk import Var
+@@ -111,8 +112,9 @@ class ModuleNameTest(unittest.TestCase):
+     class Dummy_ModuleName:
+         entry_ok = query.ModuleName.entry_ok  # Function being tested.
+         text0 = ''
+-        def __init__(self, dummy_entry):
++        def __init__(self, dummy_entry, dirname=None):
+             self.entry = Var(value=dummy_entry)
++            self.dirname = dirname
+             self.entry_error = {'text': ''}
+         def showerror(self, message):
+             self.entry_error['text'] = message
+@@ -140,6 +142,20 @@ def test_good_module_name(self):
+         self.assertEndsWith(dialog.entry_ok(), 'idle.py')
+         self.assertEqual(dialog.entry_error['text'], '')
+ 
++    def test_module_in_dirname(self):
++        with os_helper.temp_dir() as dirname:
++            path = os.path.join(dirname, 'idle_test_query_mod.py')
++            with open(path, 'w') as f:
++                f.write('x = 1\n')
++            dialog = self.Dummy_ModuleName('idle_test_query_mod')
++            self.assertEqual(dialog.entry_ok(), None)
++            dialog = self.Dummy_ModuleName('idle_test_query_mod', dirname)
++            self.assertEqual(dialog.entry_ok(), path)
++            self.assertEqual(dialog.entry_error['text'], '')
++            # Modules on sys.path are still found.
++            dialog = self.Dummy_ModuleName('idlelib.idle', dirname)
++            self.assertEndsWith(dialog.entry_ok(), 'idle.py')
++
+ 
+ class GotoTest(unittest.TestCase):
+     "Test Goto subclass of Query."
+diff --git a/Lib/idlelib/query.py b/Lib/idlelib/query.py
+index 6217b8123de..74334424eba 100644
+--- a/Lib/idlelib/query.py
++++ b/Lib/idlelib/query.py
+@@ -19,7 +19,7 @@
+ # HelpSource was extracted from configHelpSourceEdit.py (temporarily
+ # config_help.py), with darwin code moved from ok to path_ok.
+ 
+-import importlib.util, importlib.abc
++import importlib.util, importlib.abc, importlib.machinery
+ import os
+ from sys import executable, platform  # Platform is set for one test.
+ 
+@@ -189,8 +189,10 @@ class ModuleName(Query):
+     "Get a module name for Open Module menu entry."
+     # Used in open_module (editor.EditorWindow until move to iobinding).
+ 
+-    def __init__(self, parent, title, message, text0,
++    def __init__(self, parent, title, message, text0, dirname=None,
+                  *, _htest=False, _utest=False):
++        # Directory searched before sys.path, usually that of the edited file.
++        self.dirname = dirname
+         super().__init__(parent, title, message, text0=text0,
+                        _htest=_htest, _utest=_utest)
+ 
+@@ -200,9 +202,13 @@ def entry_ok(self):
+         if not name:
+             self.showerror('no name specified.')
+             return None
+-        # XXX Ought to insert current file's directory in front of path.
+         try:
+-            spec = importlib.util.find_spec(name)
++            spec = None
++            if self.dirname and '.' not in name:
++                spec = importlib.machinery.PathFinder.find_spec(
++                        name, [self.dirname])
++            if spec is None:
++                spec = importlib.util.find_spec(name)
+         except (ValueError, ImportError) as msg:
+             self.showerror(str(msg))
+             return None
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-01.gh-issue-62264.qT4mZa.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-01.gh-issue-62264.qT4mZa.rst
+new file mode 100644
+index 00000000000..5af36678707
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-00-00-01.gh-issue-62264.qT4mZa.rst
+@@ -0,0 +1,2 @@
++File > Open Module now also looks for a module in the directory of the
++edited file, as an import run from that file would.

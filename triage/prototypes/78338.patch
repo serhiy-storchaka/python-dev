@@ -1,0 +1,49 @@
+diff --git a/Lib/tempfile.py b/Lib/tempfile.py
+index 53fea2873d2..a3b3713ec71 100644
+--- a/Lib/tempfile.py
++++ b/Lib/tempfile.py
+@@ -686,7 +686,10 @@ def opener(*args):
+     except:
+         if name is not None and not (
+             _os.name == 'nt' and delete and delete_on_close):
+-            _os.unlink(name)
++            try:
++                _os.unlink(name)
++            except FileNotFoundError:
++                pass
+         raise
+ 
+ if _os.name != 'posix' or _sys.platform == 'cygwin':
+diff --git a/Lib/test/test_tempfile.py b/Lib/test/test_tempfile.py
+index 3e87ccfc436..885e8673850 100644
+--- a/Lib/test/test_tempfile.py
++++ b/Lib/test/test_tempfile.py
+@@ -1206,6 +1206,21 @@ def test_unexpected_error(self):
+         mock_open().close.assert_called()
+         self.assertEqual(os.listdir(dir), [])
+ 
++    def test_interrupted_after_cleanup(self):
++        # gh-78338: If the wrapper (or its closer) was already created and
++        # removed the file when the exception occurred, the original
++        # exception must not be replaced by FileNotFoundError.
++        dir = tempfile.mkdtemp()
++        self.addCleanup(os_helper.rmtree, dir)
++        def wrapper(file, name, *args):
++            file.close()
++            os.unlink(name)
++            raise KeyboardInterrupt
++        with mock.patch('tempfile.TemporaryFileWrapper', wrapper):
++            with self.assertRaises(KeyboardInterrupt):
++                tempfile.NamedTemporaryFile(dir=dir)
++        self.assertEqual(os.listdir(dir), [])
++
+     # How to test the mode and bufsize parameters?
+ 
+ class TestSpooledTemporaryFile(BaseTestCase):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78338.Kb3xQ1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78338.Kb3xQ1.rst
+new file mode 100644
+index 00000000000..38e53c59d28
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78338.Kb3xQ1.rst
+@@ -0,0 +1 @@
++Fix :func:`tempfile.NamedTemporaryFile` replacing the original exception (for example :exc:`KeyboardInterrupt`) with :exc:`FileNotFoundError` if the file was already removed during error handling.

@@ -1,0 +1,74 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index d87e9a90ecf..a98deb3be7c 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -2057,8 +2057,12 @@ def _really_load(self, f, filename, ignore_discard, ignore_expires):
+                     line.strip() == ""):
+                     continue
+ 
++                fields = line.split("\t")
++                if len(fields) != 7:
++                    raise LoadError("invalid Netscape format cookies file "
++                                    "%r: %r" % (filename, line))
+                 domain, domain_specified, path, secure, expires, name, value = \
+-                        line.split("\t")
++                        fields
+                 secure = (secure == "TRUE")
+                 domain_specified = (domain_specified == "TRUE")
+                 if name == "":
+@@ -2069,7 +2073,9 @@ def _really_load(self, f, filename, ignore_discard, ignore_expires):
+                     value = None
+ 
+                 initial_dot = domain.startswith(".")
+-                assert domain_specified == initial_dot
++                if domain_specified != initial_dot:
++                    raise LoadError("invalid Netscape format cookies file "
++                                    "%r: %r" % (filename, line))
+ 
+                 discard = False
+                 # curl and Wget set expires to 0 for session cookies.
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index d53e8c6b614..300beebee3c 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -8,6 +8,7 @@
+ from test.support import os_helper
+ from test.support import warnings_helper
+ import time
++import warnings
+ import unittest
+ import urllib.request
+ 
+@@ -459,6 +460,22 @@ def test_bad_magic(self):
+         finally:
+             os_helper.unlink(filename)
+ 
++    def test_invalid_mozilla_entry(self):
++        # gh-99453: malformed entries raise LoadError without warning.
++        filename = os_helper.TESTFN
++        self.addCleanup(os_helper.unlink, filename)
++        for line in ("%3D",
++                     "example.com\tTRUE\t/\tFALSE\t0\tname",
++                     "example.com\tTRUE\t/\tFALSE\t0\tname\tvalue\textra",
++                     "example.com\tTRUE\t/\tFALSE\t0\tname\tvalue"):
++            with self.subTest(line=line):
++                with open(filename, "w") as f:
++                    f.write("# Netscape HTTP Cookie File\n" + line + "\n")
++                with warnings.catch_warnings():
++                    warnings.simplefilter("error")
++                    self.assertRaises(LoadError, MozillaCookieJar().load,
++                                      filename)
++
+     def test_magic_ignores_case(self):
+         filename = os_helper.TESTFN
+         self.addCleanup(os_helper.unlink, filename)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99453.Mz7kQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99453.Mz7kQa.rst
+new file mode 100644
+index 00000000000..5bc0477b5d9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99453.Mz7kQa.rst
+@@ -0,0 +1,4 @@
++Loading a malformed entry from a Netscape format cookies file with
++:class:`http.cookiejar.MozillaCookieJar` now raises
++:exc:`~http.cookiejar.LoadError` without emitting a spurious
++"http.cookiejar bug!" warning.

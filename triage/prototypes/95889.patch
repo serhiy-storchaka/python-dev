@@ -1,0 +1,99 @@
+diff --git a/Lib/argparse.py b/Lib/argparse.py
+index 2eececc54ae..8b6f18b4890 100644
+--- a/Lib/argparse.py
++++ b/Lib/argparse.py
+@@ -585,9 +585,10 @@ def _format_action(self, action):
+         action_width = help_position - self._current_indent - 2
+         action_header = self._format_action_invocation(action)
+         action_header_no_color = self._decolor(action_header)
++        help_string = self._get_help_string(action)
+ 
+         # no help; start on same line and add a final newline
+-        if not action.help:
++        if not help_string:
+             tup = self._current_indent, '', action_header
+             action_header = '%*s%s\n' % tup
+ 
+@@ -613,7 +614,7 @@ def _format_action(self, action):
+         parts = [action_header]
+ 
+         # if there was help for the action, add lines of help text
+-        if action.help and action.help.strip():
++        if help_string and help_string.strip():
+             help_text = self._expand_help(action)
+             if help_text:
+                 help_lines = self._split_lines(help_text, help_width)
+diff --git a/Lib/test/test_argparse.py b/Lib/test/test_argparse.py
+index bb6e5117a36..dcdc70026b6 100644
+--- a/Lib/test/test_argparse.py
++++ b/Lib/test/test_argparse.py
+@@ -5688,6 +5688,35 @@ class TestHelpArgumentDefaults(HelpTestCase):
+         '''
+     version = ''
+ 
++class TestHelpArgumentDefaultsNoHelp(HelpTestCase):
++    """Test the ArgumentDefaultsHelpFormatter with arguments without help"""
++
++    parser_signature = Sig(
++        prog='PROG', formatter_class=argparse.ArgumentDefaultsHelpFormatter)
++
++    argument_signatures = [
++        Sig('-a', default=1),
++        Sig('-b', default=argparse.SUPPRESS),
++        Sig('foo'),
++        Sig('bar', nargs='*', default=[2]),
++    ]
++    argument_group_signatures = []
++    usage = '''\
++        usage: PROG [-h] [-a A] [-b B] foo [bar ...]
++        '''
++    help = usage + '''\
++
++        positional arguments:
++          foo
++          bar         (default: [2])
++
++        options:
++          -h, --help  show this help message and exit
++          -a A        (default: 1)
++          -b B
++        '''
++    version = ''
++
+ class TestHelpVersionAction(HelpTestCase):
+     """Test the default help for the version action"""
+ 
+@@ -7650,20 +7679,20 @@ def test_argparse_color(self):
+                   {short_b}-h{reset}, {long_b}--help{reset}            show this help message and exit
+                   {short_b}-v{reset}, {long_b}--verbose{reset}         more spam {default}(default: {reset}{interp}False{reset}{default}){reset}
+                   {short_b}-q{reset}, {long_b}--quiet{reset}           less spam {default}(default: {reset}{interp}False{reset}{default}){reset}
+-                  {short_b}-o{reset}, {long_b}--optional1{reset}
++                  {short_b}-o{reset}, {long_b}--optional1{reset}       {default}(default: {reset}{interp}False{reset}{default}){reset}
+                   {long_b}--optional2{reset} {label_b}OPTIONAL2{reset}
+                                         pick one {default}(default: {reset}{interp}None{reset}{default}){reset}
+-                  {long_b}--optional3{reset} {label_b}{{X,Y,Z}}{reset}
++                  {long_b}--optional3{reset} {label_b}{{X,Y,Z}}{reset}   {default}(default: {reset}{interp}None{reset}{default}){reset}
+                   {long_b}--optional4{reset} {label_b}{{X,Y,Z}}{reset}   pick one {default}(default: {reset}{interp}None{reset}{default}){reset}
+                   {long_b}--optional5{reset} {label_b}{{X,Y,Z}}{reset}   pick one {default}(default: {reset}{interp}None{reset}{default}){reset}
+                   {long_b}--optional6{reset} {label_b}{{X,Y,Z}}{reset}   pick one {default}(default: {reset}{interp}None{reset}{default}){reset}
+                   {short_b}-p{reset}, {long_b}--optional7{reset} {label_b}{{Aaaaa,Bbbbb,Ccccc,Ddddd}}{reset}
+                                         pick one {default}(default: {reset}{interp}None{reset}{default}){reset}
+                   {long_b}--optional8{reset} {label_b}X{reset}         among {interp}A, B, C{reset}, default is {interp}A{reset}
+-                  {short_b}+f{reset} {label_b}F{reset}
+-                  {long_b}++bar{reset} {label_b}BAR{reset}
+-                  {long_b}-+baz{reset} {label_b}BAZ{reset}
+-                  {short_b}-c{reset}, {long_b}--count{reset} {label_b}COUNT{reset}
++                  {short_b}+f{reset} {label_b}F{reset}                  {default}(default: {reset}{interp}None{reset}{default}){reset}
++                  {long_b}++bar{reset} {label_b}BAR{reset}             {default}(default: {reset}{interp}None{reset}{default}){reset}
++                  {long_b}-+baz{reset} {label_b}BAZ{reset}             {default}(default: {reset}{interp}None{reset}{default}){reset}
++                  {short_b}-c{reset}, {long_b}--count{reset} {label_b}COUNT{reset}     {default}(default: {reset}{interp}None{reset}{default}){reset}
+ 
+                 {heading}subcommands:{reset}
+                   valid subcommands
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-95889.Ad9fHn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-95889.Ad9fHn.rst
+new file mode 100644
+index 00000000000..663d0c8163f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-95889.Ad9fHn.rst
+@@ -0,0 +1 @@
++Arguments without help are now shown with their default values when :class:`argparse.ArgumentDefaultsHelpFormatter` is used.

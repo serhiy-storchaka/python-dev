@@ -1,0 +1,64 @@
+diff --git a/Lib/email/message.py b/Lib/email/message.py
+index 093b9012f31..c272db9e42b 100644
+--- a/Lib/email/message.py
++++ b/Lib/email/message.py
+@@ -861,7 +861,10 @@ def get_filename(self, failobj=None):
+             filename = self.get_param('name', missing, 'content-type')
+         if filename is missing:
+             return failobj
+-        return utils.collapse_rfc2231_value(filename).strip()
++        # get_param() has already unquoted the value.
++        if isinstance(filename, tuple):
++            filename = utils.collapse_rfc2231_value(filename)
++        return filename.strip()
+ 
+     def get_boundary(self, failobj=None):
+         """Return the boundary associated with the payload if present.
+@@ -873,8 +876,11 @@ def get_boundary(self, failobj=None):
+         boundary = self.get_param('boundary', missing)
+         if boundary is missing:
+             return failobj
++        # get_param() has already unquoted the value.
++        if isinstance(boundary, tuple):
++            boundary = utils.collapse_rfc2231_value(boundary)
+         # RFC 2046 says that boundaries may begin but not end in w/s
+-        return utils.collapse_rfc2231_value(boundary).rstrip()
++        return boundary.rstrip()
+ 
+     def set_boundary(self, boundary):
+         """Set the boundary parameter in Content-Type to 'boundary'.
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..887ba7fd259 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -182,6 +182,23 @@ def test_get_boundary(self):
+         # No quotes!
+         eq(msg.get_boundary(), 'BOUNDARY')
+ 
++    def test_get_boundary_and_filename_unquoted_once(self):
++        # gh-73131: the value must not be unquoted twice.
++        msg = email.message_from_string(textwrap.dedent('''\
++            Content-Type: multipart/mixed; boundary="<<001-3e1d>>"
++            Content-Disposition: attachment; filename="<<a.txt>>"
++
++            --<<001-3e1d>>
++            Content-Type: text/plain
++
++            hello
++            --<<001-3e1d>>--
++            '''))
++        self.assertEqual(msg.get_boundary(), '<<001-3e1d>>')
++        self.assertEqual(msg.get_filename(), '<<a.txt>>')
++        self.assertEqual(msg.defects, [])
++        self.assertEqual(len(msg.get_payload()), 1)
++
+     def test_set_boundary(self):
+         eq = self.assertEqual
+         # This one has no existing boundary parameter, but the Content-Type:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73131.Qx7bD2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73131.Qx7bD2.rst
+new file mode 100644
+index 00000000000..052de4637f5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-73131.Qx7bD2.rst
+@@ -0,0 +1 @@
++Fix :meth:`email.message.Message.get_boundary` and :meth:`~email.message.Message.get_filename` unquoting the parameter value twice, which broke parsing of multipart messages with a boundary like ``"<<abc>>"``.

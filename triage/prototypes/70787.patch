@@ -1,0 +1,61 @@
+diff --git a/Lib/test/test_unittest/testmock/testthreadingmock.py b/Lib/test/test_unittest/testmock/testthreadingmock.py
+index dda4916434e..4bfdacb5cfa 100644
+--- a/Lib/test/test_unittest/testmock/testthreadingmock.py
++++ b/Lib/test/test_unittest/testmock/testthreadingmock.py
+@@ -5,7 +5,7 @@
+ import concurrent.futures
+ 
+ from test.support import setswitchinterval, threading_helper
+-from unittest.mock import patch, ThreadingMock
++from unittest.mock import patch, MagicMock, ThreadingMock
+ 
+ 
+ threading_helper.requires_working_threading(module=True)
+@@ -219,6 +219,31 @@ def test_function():
+         self.assertEqual(m.call_count, LOOPS * THREADS)
+ 
+ 
++    def test_magic_method_creation_thread_safe(self):
++        # gh-70787: a magic method created concurrently must not be
++        # visible before its return value is configured.
++        mocks = [MagicMock() for _ in range(500)]
++        errors = []
++        barrier = threading.Barrier(10)
++        def test_function():
++            barrier.wait()
++            for m in mocks:
++                try:
++                    str(m)
++                except TypeError as e:
++                    errors.append(e)
++
++        oldswitchinterval = sys.getswitchinterval()
++        setswitchinterval(1e-6)
++        try:
++            threads = [threading.Thread(target=test_function)
++                       for _ in range(10)]
++            with threading_helper.start_threads(threads):
++                pass
++        finally:
++            sys.setswitchinterval(oldswitchinterval)
++        self.assertEqual(errors, [])
++
+     def test_call_args_thread_safe(self):
+         m = ThreadingMock()
+         LOOPS = 100
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..bc4385844af 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -2267,8 +2267,10 @@ def create_mock(self):
+         parent = self.parent
+         m = parent._get_child_mock(name=entry, _new_name=entry,
+                                    _new_parent=parent)
+-        setattr(parent, entry, m)
++        # Configure the child mock before publishing it, so that other
++        # threads never see a magic method without its return value.
+         _set_return_value(parent, m, entry)
++        setattr(parent, entry, m)
+         return m
+ 
+     def __get__(self, obj, _type=None):

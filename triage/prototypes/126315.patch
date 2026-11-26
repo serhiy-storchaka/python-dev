@@ -1,0 +1,128 @@
+diff --git a/Include/internal/pycore_tracemalloc.h b/Include/internal/pycore_tracemalloc.h
+index 0522b24cd8f..16aeb125b88 100644
+--- a/Include/internal/pycore_tracemalloc.h
++++ b/Include/internal/pycore_tracemalloc.h
+@@ -79,6 +79,8 @@ struct _tracemalloc_runtime_state {
+     } allocators;
+ 
+     PyMutex tables_lock;
++    /* Serializes _PyTraceMalloc_Start() and _PyTraceMalloc_Stop(). */
++    PyMutex start_stop_lock;
+     /* Size in bytes of currently traced memory.
+        Protected by TABLES_LOCK(). */
+     size_t traced_memory;
+diff --git a/Lib/test/test_tracemalloc.py b/Lib/test/test_tracemalloc.py
+index 32a869c7062..1b3fc6d8ce4 100644
+--- a/Lib/test/test_tracemalloc.py
++++ b/Lib/test/test_tracemalloc.py
+@@ -1146,5 +1146,22 @@ def __del__(self, untrack=_testcapi.tracemalloc_untrack):
+         assert_python_ok("-c", code)
+ 
+ 
++class TestThreads(unittest.TestCase):
++    @threading_helper.requires_working_threading()
++    @support.skip_if_sanitizer('gh-131566: race when setting allocator', thread=True)
++    def test_concurrent_start_stop(self):
++        # gh-126315: concurrent start() and stop() must not crash
++        import threading
++        self.addCleanup(tracemalloc.stop)
++        def toggle():
++            for _ in range(100):
++                tracemalloc.start()
++                tracemalloc.stop()
++        threads = [threading.Thread(target=toggle) for _ in range(4)]
++        with threading_helper.start_threads(threads):
++            pass
++        self.assertFalse(tracemalloc.is_tracing())
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Python/tracemalloc.c b/Python/tracemalloc.c
+index 8ca2134921f..847823e8af1 100644
+--- a/Python/tracemalloc.c
++++ b/Python/tracemalloc.c
+@@ -41,6 +41,12 @@ static int _PyTraceMalloc_TraceRef(PyObject *op, PyRefTracerEvent event,
+ #define TABLES_LOCK() PyMutex_LockFlags(&tables_lock, _Py_LOCK_DONT_DETACH)
+ #define TABLES_UNLOCK() PyMutex_Unlock(&tables_lock)
+ 
++/* This lock serializes tracemalloc.start() and tracemalloc.stop() called
++   from different threads.  It detaches the thread state while waiting,
++   since PyRefTracer_SetTracer() stops the world. */
++#define START_STOP_LOCK() PyMutex_Lock(&_PyRuntime.tracemalloc.start_stop_lock)
++#define START_STOP_UNLOCK() PyMutex_Unlock(&_PyRuntime.tracemalloc.start_stop_lock)
++
+ 
+ #define DEFAULT_DOMAIN 0
+ 
+@@ -849,16 +855,9 @@ tracemalloc_deinit(void)
+ }
+ 
+ 
+-int
+-_PyTraceMalloc_Start(int max_nframe)
++static int
++tracemalloc_start_lock_held(int max_nframe)
+ {
+-    if (max_nframe < 1 || max_nframe > MAX_NFRAME) {
+-        PyErr_Format(PyExc_ValueError,
+-                     "the number of frames must be in range [1; %i]",
+-                     MAX_NFRAME);
+-        return -1;
+-    }
+-
+     if (_PyTraceMalloc_IsTracing()) {
+         /* hooks already installed: do nothing */
+         return 0;
+@@ -906,8 +905,25 @@ _PyTraceMalloc_Start(int max_nframe)
+ }
+ 
+ 
+-void
+-_PyTraceMalloc_Stop(void)
++int
++_PyTraceMalloc_Start(int max_nframe)
++{
++    if (max_nframe < 1 || max_nframe > MAX_NFRAME) {
++        PyErr_Format(PyExc_ValueError,
++                     "the number of frames must be in range [1; %i]",
++                     MAX_NFRAME);
++        return -1;
++    }
++
++    START_STOP_LOCK();
++    int res = tracemalloc_start_lock_held(max_nframe);
++    START_STOP_UNLOCK();
++    return res;
++}
++
++
++static void
++tracemalloc_stop_lock_held(void)
+ {
+     TABLES_LOCK();
+ 
+@@ -939,6 +955,15 @@ _PyTraceMalloc_Stop(void)
+ }
+ 
+ 
++void
++_PyTraceMalloc_Stop(void)
++{
++    START_STOP_LOCK();
++    tracemalloc_stop_lock_held();
++    START_STOP_UNLOCK();
++}
++
++
+ 
+ /* Convert an interned filename to a str object. intern_filenames
+    (const char* => str object, can be NULL) shares the str objects. */
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-126315.tRmStS.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-126315.tRmStS.rst
+new file mode 100644
+index 00000000000..a44b5f4ed8c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-126315.tRmStS.rst
+@@ -0,0 +1,2 @@
++Fix a crash in the :term:`free-threaded build` when :func:`tracemalloc.start`
++and :func:`tracemalloc.stop` are called concurrently from several threads.

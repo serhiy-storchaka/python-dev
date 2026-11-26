@@ -1,0 +1,94 @@
+diff --git a/Doc/library/types.rst b/Doc/library/types.rst
+index 7a6e7aa3fae..ecea6ebc1e0 100644
+--- a/Doc/library/types.rst
++++ b/Doc/library/types.rst
+@@ -515,6 +515,9 @@ Additional Utility Classes and Functions
+    .. versionchanged:: 3.13
+       Added support for an optional positional argument.
+ 
++   .. versionchanged:: next
++      Added support for weak references.
++
+ .. class:: DynamicClassAttribute(fget=None, fset=None, fdel=None, doc=None)
+ 
+    Route attribute access on a class to :meth:`~object.__getattr__`.
+diff --git a/Lib/test/test_types.py b/Lib/test/test_types.py
+index 53e0289b10f..9245c4128d9 100644
+--- a/Lib/test/test_types.py
++++ b/Lib/test/test_types.py
+@@ -3,6 +3,7 @@
+ from test.support import (
+     run_with_locale, cpython_only, no_rerun,
+     MISSING_C_DOCSTRINGS, EqualToForwardRef, check_disallow_instantiation,
++    gc_collect,
+ )
+ from test.support.script_helper import assert_python_ok
+ from test.support.import_helper import import_fresh_module
+@@ -2023,6 +2024,23 @@ class TupleSubclass(tuple): pass
+ 
+ class SimpleNamespaceTests(unittest.TestCase):
+ 
++    def test_weakref(self):
++        ns = types.SimpleNamespace(x=1)
++        ref = weakref.ref(ns)
++        self.assertIs(ref(), ns)
++        del ns
++        gc_collect()
++        self.assertIsNone(ref())
++
++        class Spam(types.SimpleNamespace):
++            pass
++        ns = Spam(x=1)
++        ref = weakref.ref(ns)
++        self.assertIs(ref(), ns)
++        del ns
++        gc_collect()
++        self.assertIsNone(ref())
++
+     def test_constructor(self):
+         def check(ns, expected):
+             self.assertEqual(len(ns.__dict__), len(expected))
+diff --git a/Objects/namespaceobject.c b/Objects/namespaceobject.c
+index 6d5fced0ed7..3a8201d41ce 100644
+--- a/Objects/namespaceobject.c
++++ b/Objects/namespaceobject.c
+@@ -3,6 +3,7 @@
+ #include "Python.h"
+ #include "pycore_modsupport.h"    // _PyArg_NoPositional()
+ #include "pycore_namespace.h"     // _PyNamespace_Type
++#include "pycore_weakref.h"       // FT_CLEAR_WEAKREFS()
+ 
+ /*[clinic input]
+ class namespace "_PyNamespaceObject *" "&_PyNamespace_Type"
+@@ -15,6 +16,7 @@ class namespace "_PyNamespaceObject *" "&_PyNamespace_Type"
+ typedef struct {
+     PyObject_HEAD
+     PyObject *ns_dict;
++    PyObject *ns_weakreflist;
+ } _PyNamespaceObject;
+ 
+ #define _PyNamespace_CAST(op) _Py_CAST(_PyNamespaceObject*, (op))
+@@ -91,6 +93,7 @@ namespace_dealloc(PyObject *op)
+ {
+     _PyNamespaceObject *ns = _PyNamespace_CAST(op);
+     PyObject_GC_UnTrack(ns);
++    FT_CLEAR_WEAKREFS(op, ns->ns_weakreflist);
+     Py_CLEAR(ns->ns_dict);
+     Py_TYPE(ns)->tp_free((PyObject *)ns);
+ }
+@@ -310,7 +313,7 @@ PyTypeObject _PyNamespace_Type = {
+     namespace_traverse,                         /* tp_traverse */
+     namespace_clear,                            /* tp_clear */
+     namespace_richcompare,                      /* tp_richcompare */
+-    0,                                          /* tp_weaklistoffset */
++    offsetof(_PyNamespaceObject, ns_weakreflist), /* tp_weaklistoffset */
+     0,                                          /* tp_iter */
+     0,                                          /* tp_iternext */
+     namespace_methods,                          /* tp_methods */
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-59209.Ns7wQe.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-59209.Ns7wQe.rst
+new file mode 100644
+index 00000000000..373edb31fba
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-59209.Ns7wQe.rst
+@@ -0,0 +1 @@
++Add support for weak references to :class:`types.SimpleNamespace`.

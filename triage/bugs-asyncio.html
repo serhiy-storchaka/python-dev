@@ -1,0 +1,520 @@
+<title>CPython Issue Triage: Confirmed bugs — asyncio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — asyncio</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="asyncio">asyncio (16)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (16)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">14</span></h2><details class="t" id="gh-141262" data-s="#141262 the event loop warns only on windows 3.14+ if it isn&#x27;t closed before garbage collection type-bug topic-asyncio sprint stdlib 3.13 3.14 3.15 3.16 sprint (in progress) asyncio (in progress) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13 — on linux, `set_event_loop(loop)` + no `close()` gives no resourcewarning; without `set_event_loop` the warning is emitted)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141262</span><span class="yr">2025</span><span class="ti">The event loop warns only on Windows 3.14+ if it isn&#x27;t closed before garbage collection</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — on Linux, <code>set_event_loop(loop)</code> + no <code>close()</code> gives no ResourceWarning; without <code>set_event_loop</code> the warning is emitted)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141262">Open issue #141262</a> · opened 2025-11-08 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">sprint</span> <span class="lbl">stdlib</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> <span class="lbl">3.16</span> · projects: Sprint (In Progress), asyncio (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — on Linux, <code>set_event_loop(loop)</code> + no <code>close()</code> gives no ResourceWarning; without <code>set_event_loop</code> the warning is emitted)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/selector_events.py:BaseSelectorEventLoop._make_self_pipe, Lib/asyncio/events.py:set_event_loop
+</li>
+<li><span class="k">Platform</span> generic (selector loops; Windows proactor loop already warns)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux with <code>-W always</code> (both variants of the repro)
+</li>
+<li><span class="k">Cause</span> the selector loop is in a reference cycle (self-pipe reader <code>Handle</code> → bound <code>_read_from_self</code> and <code>Handle._loop</code> → loop → selector → key → Handle). When the loop is stored in the <code>asyncio.events._local</code> thread-local, that thread-local dict is only cleared after the last finalization GC pass, so the loop is never freed and <code>BaseEventLoop.__del__</code> never runs. Replacing only the bound method by a weakref is not enough, because <code>Handle._loop</code> keeps the cycle (checked locally).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140288">#140288</a> merged (<a class="h" href="https://github.com/python/cpython/issues/140287">gh-140287</a>, asyncio REPL): the related use case, not a fix
+</li>
+<li><span class="k">Prototype</span> none (breaking the cycle needs a change in how reader handles reference the loop, or clearing the thread-local earlier at shutdown; design under discussion by the assignee)
+</li>
+<li><span class="k">Labels</span> ok -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Linux 3.13–main: the self-pipe reader keeps the loop in a cycle (through both the bound method and <code>Handle._loop</code>), and the loop set with <code>set_event_loop()</code> is never collected at shutdown, so <code>__del__</code> and its warning never run. A weakref-based self-pipe callback alone does not help; the handle's <code>_loop</code> reference has to be dealt with too.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140288">PR #140288</a> merged: gh-140287: Handle `PYTHONSTARTUP` script exceptions in the asyncio REPL</li></ul></div></details><details class="t" id="gh-138827" data-s="#138827 python -m asyncio and breakpoint() will fovever error loop and mess up the terminal type-bug stdlib topic-repl  asyncio bug reproduced (3.16, 3.15: input interleaving between pdb and the repl; 3.14, 3.13: endless `runtimeerror: concurrent poll() invocation` traceback loop)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138827</span><span class="yr">2025</span><span class="ti">python -m asyncio and breakpoint() will fovever error loop and mess up the terminal</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15: input interleaving between pdb and the REPL; 3.14, 3.13: endless <code>RuntimeError: concurrent poll() invocation</code> traceback loop)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138827">Open issue #138827</a> · opened 2025-09-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-repl</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15: input interleaving between pdb and the REPL; 3.14, 3.13: endless <code>RuntimeError: concurrent poll() invocation</code> traceback loop)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio (REPL) · Lib/asyncio/__main__.py:REPLThread, Lib/_pyrepl/unix_console.py:UnixConsole.wait
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 in a <code>screen</code> session (<code>python -m asyncio</code>, <code>breakpoint()</code>, then <code>n</code> several times): 3.14/3.13 print the poll() traceback dozens of times; on main/3.15 there is no traceback loop, but pdb steps into <code>asyncio/__main__.py:callback</code>, the <code>&gt;&gt;&gt;</code> prompt reappears while pdb is still active, and keystrokes go to the wrong reader (<code>nn1</code> NameError, <code>11+</code> SyntaxError)
+</li>
+<li><span class="k">Cause</span> the asyncio REPL runs PyREPL in a separate thread while pdb, stepping out of the input code into the loop's <code>callback()</code>, reads stdin from the main thread; both share the console and its <code>select.poll</code> object.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138617">#138617</a> closed; <a class="h" href="https://github.com/python/cpython/issues/140356">#140356</a> open: still relevant (removes the REPL thread, which would remove the concurrent readers)
+</li>
+<li><span class="k">Prototype</span> none (architecture change, see <a class="h" href="https://github.com/python/cpython/issues/140356">#140356</a>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +topic-asyncio
+</li>
+<li><span class="k">Suggested action</span> Still reproduces: on 3.14 the <code>concurrent poll()</code> loop, on main/3.15 pdb and the REPL thread both read input. <a class="h" href="https://github.com/python/cpython/issues/140356">#140356</a> (no REPL thread) is the right direction; failing that, pdb should not step into <code>asyncio/__main__.py</code> frames.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-other-areas.html#gh-130168">#130168</a>, <a class="h" href="bugs-other-areas.html#gh-129614">#129614</a> (pyrepl re-entrancy)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138617">PR #138617</a> closed: gh-130168: pyrepl can messup and poll is not thread safe</li><li><a href="https://github.com/python/cpython/pull/140356">PR #140356</a> open: gh-140355: Simplify asyncio REPL code by removing threading and future handling</li></ul></div></details><details class="t" id="gh-134471" data-s="#134471 `asyncio.timeout(0)` swallows a prior task cancellation type-bug topic-asyncio stdlib asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134471</span><span class="yr">2025</span><span class="ti">`asyncio.timeout(0)` swallows a prior task cancellation</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134471">Open issue #134471</a> · opened 2025-05-21 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/timeouts.py:Timeout.__aexit__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's script: <code>TimeoutError</code> is raised and the earlier <code>task.cancel()</code> is lost
+</li>
+<li><span class="k">Cause</span> with an already expired deadline <code>_on_timeout</code> runs in the same loop iteration as the pending cancellation; <code>__aexit__</code> uncancels and compares the cancel count with the snapshot from entry (since <a class="h" href="https://github.com/python/cpython/issues/102815">#102815</a>), so it cannot tell the external cancel from its own and converts both to <code>TimeoutError</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134472">#134472</a> closed (used the private <code>Task._must_cancel</code>, which the maintainer rejected because duck-typed tasks must be supported)
+</li>
+<li><span class="k">Prototype</span> none (needs a design choice among the options listed in the thread: an extra <code>sleep(0)</code> in <code>__aenter__</code>, or a second callback hop for <code>delay &lt;= 0</code>; each changes behaviour)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. The related TaskGroup problem <a class="h" href="https://github.com/python/cpython/issues/155433">gh-155433</a> was fixed in <a class="h" href="https://github.com/python/cpython/commit/ee23046d64a">ee23046d64</a>; a similar fix for <code>Timeout</code> needs a decision from the asyncio maintainers on which of the proposed approaches is acceptable.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134472">PR #134472</a> closed: gh-134471: Fix `asyncio.timeout(0)` swallowing an unrelated prior cancellation.</li></ul></div></details><details class="t" id="gh-130141" data-s="#130141 resurrected asyncio `_selectortransport` unregisters fds it doesn&#x27;t own type-bug topic-asyncio stdlib asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130141</span><span class="yr">2025</span><span class="ti">resurrected asyncio `_SelectorTransport` unregisters fds it doesn&#x27;t own</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130141">Open issue #130141</a> · opened 2025-02-15 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/selector_events.py:_SelectorTransport.__del__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — calling the finalizer, reusing its fd for a new socket registered with <code>loop._add_reader</code>, then <code>transport.close()</code> removes the new fd's reader from the selector. Also, while the stale transport is alive, public <code>loop.add_reader()</code> on the reused fd fails with "File descriptor N is used by transport".
+</li>
+<li><span class="k">Cause</span> <code>__del__</code> closes the socket but keeps <code>_sock_fd</code>, <code>_closing</code>, <code>_buffer</code>, the reader/writer registrations and the <code>_transports</code> entry, so a later <code>close()</code> (after resurrection) acts on whatever fd now has that number.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/130142">#130142</a> closed; <a class="h" href="https://github.com/python/cpython/issues/158152">#158152</a> open (clean up in <code>__del__</code>, following Guido's plan in the thread) — still needed. The <code>Server._wakeup()</code> double call reported in the 2026-07 comment is a separate invariant not covered by it.
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/158152">PR <a class="h" href="https://github.com/python/cpython/issues/158152">#158152</a></a> covers it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: after <code>__del__</code>, the transport still has the old <code>_sock_fd</code>, so <code>close()</code> on a resurrected transport removes the reader/writer of an unrelated fd that reuses the number. A test can call <code>transport.__del__()</code> directly, create a socketpair (lowest-fd reuse is guaranteed by POSIX), and check that <code>close()</code> leaves the new fd registered. Review <a class="h" href="https://github.com/python/cpython/issues/158152">#158152</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/130142">PR #130142</a> closed: gh-130141: clean up asyncio._SelectorTransport during `__del__`</li><li><a href="https://github.com/python/cpython/pull/158152">PR #158152</a> open: gh-130141: Clean up _SelectorTransport in __del__</li></ul></div></details><details class="t" id="gh-109757" data-s="#109757 [asyncio][freebsd] _unixwritepipetransport.write() may raise brokenpipeerror on freebsd type-bug topic-asyncio stdlib os-freebsd 3.12 3.13 asyncio (todo) asyncio bug reproduced (3.16; freebsd 15.1, code identical in 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109757</span><span class="yr">2023</span><span class="ti">[asyncio][FreeBSD] _UnixWritePipeTransport.write() may raise BrokenPipeError on FreeBSD</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16; FreeBSD 15.1, code identical in 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109757">Open issue #109757</a> · opened 2023-09-22 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> <span class="lbl">OS-freebsd</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16; FreeBSD 15.1, code identical in 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/unix_events.py <code>_UnixWritePipeTransport.write</code> (<code>_loop._add_writer</code> not guarded); Lib/selectors.py <code>KqueueSelector.register</code>
+</li>
+<li><span class="k">Platform</span> OS-freebsd
+</li>
+<li><span class="k">Tested</span> code reading on main (the <code>_add_writer()</code> call after a partial <code>os.write()</code> is still unguarded); Linux does not reproduce (epoll accepts a half-closed pipe). VM script vm/FreeBSD/109757.py simulates the race deterministically
+</li>
+<li><span class="k">Cause</span> on FreeBSD (and other kqueue platforms) registering EVFILT_WRITE for a pipe whose read end is closed fails with EPIPE, and <code>write()</code> lets that exception escape instead of reporting it through <code>_fatal_error()</code> like <code>os.write()</code> errors.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/109710">#109710</a> merged (<a class="h" href="https://github.com/python/cpython/issues/109709">gh-109709</a>): worked around it only in a subprocess test, not a fix for this issue
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">109757.patch</a> (32 changed lines, test test_unix_events.UnixWritePipeTransportTests.test_write_add_writer_err, NEWS) — wraps <code>_add_writer()</code> in the same error handling as <code>os.write()</code> (Victor's suggestion in the thread)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Still present in main: <code>_UnixWritePipeTransport.write()</code> does not catch errors from <code>_loop._add_writer()</code>. Handling them like <code>os.write()</code> errors (as suggested by Victor) is a small fix; a draft with a mock-based test is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">109757.patch</a>.
+</li></ul><div class="winrun"><div class="lab">unix 4</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/unix_events.py <code>_UnixWritePipeTransport.write</code> (<code>_loop._add_writer</code> not guarded); Lib/selectors.py <code>KqueueSelector.register</code>
+</li>
+<li><span class="k">Platform</span> OS-freebsd (VM FreeBSD)
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16; FreeBSD 15.1, code identical in 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> FreeBSD 15.1-RELEASE-p5 (VM FreeBSD), main <a class="h" href="https://github.com/python/cpython/commit/f815f740381">f815f74038</a> (newest main on the VM; reference sha not present there). <code>selectors.DefaultSelector().register()</code> of a pipe with closed read end raises <code>BrokenPipeError(32)</code>; the deterministic repro (read end closed right after <code>os.write()</code>) makes <code>transport.write()</code> raise <code>BrokenPipeError</code> 4/4 runs. The reporter's threaded race did not trigger in 20000 iterations (timing-dependent). With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">109757.patch</a> applied: repro no longer raises, test_asyncio.test_unix_events passes (95 tests, incl. the new test_write_add_writer_err).
+</li>
+<li><span class="k">Cause</span> kqueue rejects EVFILT_WRITE registration for a pipe whose reader is gone (EPIPE); <code>write()</code> lets the exception from <code>_loop._add_writer()</code> escape instead of routing it through <code>_fatal_error()</code> like <code>os.write()</code> errors.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/109710">#109710</a> merged (<a class="h" href="https://github.com/python/cpython/issues/109709">gh-109709</a>): only a test workaround, not a fix for this issue
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">109757.patch</a> (32 changed lines, test test_unix_events.UnixWritePipeTransportTests.test_write_add_writer_err, NEWS) — verified on FreeBSD
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on FreeBSD 15.1 with current main: registering the writer for a pipe whose read end was just closed raises <code>BrokenPipeError</code> out of <code>transport.write()</code>. Handling <code>_add_writer()</code> errors like <code>os.write()</code> errors (Victor's suggestion) fixes it; a draft with a mock-based test is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/109757.patch">109757.patch</a>.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/109710">PR #109710</a> merged: gh-109709: Fix asyncio test_stdin_broken_pipe()</li></ul></div></details><details class="t" id="gh-102572" data-s="#102572 `keyboardinterrupt` in `taskgroup` task propagates to event loop scheduler type-bug topic-asyncio 3.16 asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102572</span><span class="yr">2023</span><span class="ti">`KeyboardInterrupt` in `TaskGroup` task propagates to event loop scheduler</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102572">Open issue #102572</a> · opened 2023-03-10 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">3.16</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/tasks.py <code>Task.__step_run_and_handle_result</code> (and <code>_asyncio</code> C task step), Lib/asyncio/taskgroups.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's script: <code>except* KeyboardInterrupt</code> runs, yet the same KeyboardInterrupt also escapes <code>asyncio.run()</code> and the process dies with SIGINT
+</li>
+<li><span class="k">Cause</span> the task step both stores KeyboardInterrupt/SystemExit in the child task and re-raises it straight out of the event loop, bypassing the TaskGroup; <code>Runner.__exit__</code> then cancels the remaining tasks, which lets the TaskGroup handle the stored copy, and finally the original is re-raised.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/154761">#154761</a> closed, not merged (per-task <code>_reraise_base_exceptions</code> flag set to False by TaskGroup for its children): the approach is still the leading idea, needs a new PR
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on the BaseException policy in Task; touches both the Python and C task implementations)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 (keep 3.16)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. The root cause is the store-and-re-raise of KeyboardInterrupt/SystemExit in the task step (see also <a class="h" href="#gh-93122">#93122</a>). The idea from <a class="h" href="https://github.com/python/cpython/issues/154761">#154761</a> (TaskGroup children only store the exception, without re-raising it into the loop) needs to be revived.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-93122">#93122</a> (asyncio KeyboardInterrupt store-and-reraise in Task step)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/154761">PR #154761</a> closed: gh-102572: Fix KeyboardInterrupt/SystemExit in TaskGroup child task crashing the event loop</li></ul></div></details><details class="t" id="gh-97907" data-s="#97907 occasional incorrect chaining of cancellederror when calling &#x27;cancel&#x27; on result of &#x27;asyncio.gather&#x27; type-bug topic-asyncio asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#97907</span><span class="yr">2022</span><span class="ti">Occasional incorrect chaining of CancelledError when calling &#x27;cancel&#x27; on result of &#x27;asyncio.gather&#x27;</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/97907">Open issue #97907</a> · opened 2022-10-05 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/tasks.py <code>gather._done_callback</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>gather(f1(), f2()).cancel("my message")</code> raises <code>CancelledError()</code> (message lost), <code>gather(f2(), f1())</code> raises <code>CancelledError('my message')</code>
+</li>
+<li><span class="k">Cause</span> in the <code>outer._cancel_requested</code> branch, <code>exc = fut._make_cancelled_error()</code> uses the leftover loop variable <code>fut</code> (the last child), which may be a child that completed normally rather than the cancelled one.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133243">#133243</a> open ("use cancellation error from child if possible"): still needed, matches the cause
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/133243">PR <a class="h" href="https://github.com/python/cpython/issues/133243">#133243</a></a> already implements the fix)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: the cancellation error is built from the last child instead of a cancelled one, so the message and chaining depend on argument order. <a href="https://github.com/python/cpython/pull/133243">PR <a class="h" href="https://github.com/python/cpython/issues/133243">#133243</a></a> fixes this and should be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133243">PR #133243</a> open: gh-97907: use cancellation error from child if possible</li></ul></div></details><details class="t" id="gh-94900" data-s="#94900 raising resource warnings prevents resource cleanup type-bug stdlib warnings issues ⚠️ (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94900</span><span class="yr">2022</span><span class="ti">raising resource warnings prevents resource cleanup</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94900.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94900">Open issue #94900</a> · opened 2022-07-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: warnings issues ⚠️ (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio, subprocess, multiprocessing · <code>__del__</code> methods that call <code>warnings.warn(..., ResourceWarning)</code> before cleanup
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with <code>-W error::ResourceWarning</code>: a deleted still-running <code>subprocess.Popen</code> is never added to <code>subprocess._active</code> and its child stays a zombie (state Z); with <code>-W default</code> it is reaped
+</li>
+<li><span class="k">Cause</span> <code>Popen.__del__</code>, <code>BaseEventLoop.__del__</code>, <code>_SelectorTransport.__del__</code>, <code>_ProactorBasePipeTransport.__del__</code>, <code>_UnixReadPipeTransport</code>/<code>_UnixWritePipeTransport.__del__</code>, <code>BaseSubprocessTransport.__del__</code>, <code>windows_utils.PipeHandle.__del__</code>, <code>multiprocessing.pool.Pool.__del__</code> all warn first and clean up afterwards, so an exception from the warning skips the cleanup (zipfile already uses try/finally).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/94900.patch">94900.patch</a> (104 changed lines, mostly mechanical reindentation under try/finally in 9 <code>__del__</code> methods; test test_subprocess.test_zombie_fast_process_del_warning_error)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +topic-asyncio
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: with <code>-W error::ResourceWarning</code> the warning raised in <code>__del__</code> skips the cleanup (e.g. <code>Popen.__del__</code> never registers the child in <code>subprocess._active</code>, leaving a zombie). Fix: wrap the <code>_warn()</code> calls in <code>try</code>/<code>finally</code> as <code>zipfile.ZipFile.__del__</code> already does.
+</li></ul></div></details><details class="t" id="gh-93122" data-s="#93122 asyncio.gather behaves inconsistently when handling keyboardinterruption/systemexit type-bug topic-asyncio stdlib asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93122</span><span class="yr">2022</span><span class="ti">asyncio.gather behaves inconsistently when handling KeyboardInterruption/SystemExit</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93122">Open issue #93122</a> · opened 2022-05-23 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/tasks.py <code>Task.__step_run_and_handle_result</code>, <code>gather</code>; Lib/asyncio/runners.py <code>_cancel_all_tasks</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — with <code>asyncio.run()</code> the KeyboardInterrupt is now caught by the user, but "Task exception was never retrieved" with a KeyboardInterrupt traceback for the main task is logged; the reporter's manual shutdown loop (<code>run_until_complete(gather(*tasks, return_exceptions=True))</code>) still gets a second KeyboardInterrupt
+</li>
+<li><span class="k">Cause</span> <code>Task.__step_run_and_handle_result</code> both stores the KeyboardInterrupt/SystemExit in the child task (<code>set_exception</code>) and re-raises it out of the loop. When the loop runs again for cleanup, the gather done callback passes the stored exception to the outer future, so the awaiting parent task re-raises the same exception and stops the cleanup run too.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (semantics of BaseException propagation through tasks need a design decision; same root cause as <a class="h" href="#gh-102572">#102572</a>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. The double propagation comes from <code>Task.__step_run_and_handle_result</code> storing *and* re-raising KeyboardInterrupt/SystemExit. A fix should be designed together with <a class="h" href="#gh-102572">#102572</a> (same mechanism, TaskGroup case).
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-102572">#102572</a> (asyncio KeyboardInterrupt store-and-reraise in Task step)
+</li></ul></div></details><details class="t" id="gh-91887" data-s="#91887 asyncio: use strong references for free-flying tasks type-bug topic-asyncio asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91887</span><span class="yr">2022</span><span class="ti">asyncio: Use strong references for free-flying tasks</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91887">Open issue #91887</a> · opened 2022-04-24 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/tasks.py <code>_scheduled_tasks</code> / C task linked list (weak registry), Lib/asyncio/streams.py <code>StreamReaderProtocol._stream_reader_wr</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the <code>background()</code>/<code>cleanup()</code> example from the thread rewritten for a local 127.0.0.1 server: the un-referenced task waiting in <code>StreamReader.read()</code> is collected by <code>gc.collect()</code> while pending (its <code>finally</code> runs from GeneratorExit)
+</li>
+<li><span class="k">Cause</span> the loop only holds tasks weakly (all-tasks registry), and the reader-&gt;task chain is broken by the weakref from <code>StreamReaderProtocol</code> to <code>StreamReader</code> (<a class="h" href="https://github.com/python/cpython/issues/78819">gh-78819</a>), so a pending task with no user reference is garbage.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/93258">#93258</a> merged: docs note in <code>create_task</code> only (does not fix the behaviour); <a class="h" href="https://github.com/python/cpython/issues/121264">#121264</a> closed (draft per-loop <code>_pending_tasks</code> strong set) — the approach Guido endorsed in the thread, would need a new champion
+</li>
+<li><span class="k">Prototype</span> none (design change in task registry/3rd-party loop interplay, not a small fix)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project asyncio Status stays Todo
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: a task created with <code>create_task()</code> and awaiting <code>StreamReader.read()</code> is collected while pending. The agreed direction (a strong per-loop set of pending tasks, removed on completion) still needs a PR; <a class="h" href="https://github.com/python/cpython/issues/121264">#121264</a> could be revived.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/93258">PR #93258</a> merged: gh-88831: In docs for asyncio.create_task, explain why strong references to tasks are needed</li><li><a href="https://github.com/python/cpython/pull/121264">PR #121264</a> closed: gh-91887: Store strong references to pending tasks</li></ul></div></details><details class="t" id="gh-87079" data-s="#87079 asyncio.proactoreventloop mishandles signal wakeup file descriptor type-bug topic-asyncio os-windows asyncio (todo) asyncio bug reproduced (3.16, 3.13; 3.14, 3.15 same code)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87079</span><span class="yr">2021</span><span class="ti">asyncio.ProactorEventLoop mishandles signal wakeup file descriptor</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87079.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87079">Open issue #87079</a> · opened 2021-01-12 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">OS-windows</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/proactor_events.py BaseProactorEventLoop.__init__/close
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; VM repro written (vm/Windows/87079.py)
+</li>
+<li><span class="k">Cause</span> BaseProactorEventLoop.__init__ unconditionally calls <code>signal.set_wakeup_fd(self._csock.fileno())</code> and close() unconditionally calls <code>signal.set_wakeup_fd(-1)</code>, clobbering a wakeup fd installed by user code or by another loop. (Unix loops do the same in add/remove_signal_handler.)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/96807">#96807</a> merged then reverted by <a class="h" href="https://github.com/python/cpython/issues/96898">#96898</a> (warning broke ssltests/asyncio tests) — no effective fix; <a class="h" href="https://github.com/python/cpython/issues/159035">#159035</a> closed (unrelated broader proposal)
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, untestable here; minimal fix: in close(), only reset the wakeup fd if it is still ours, restoring the previous fd returned at construction)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project asyncio ok
+</li>
+<li><span class="k">Suggested action</span> Still present on main. A less intrusive fix than the reverted warning: remember the fd returned by <code>set_wakeup_fd()</code> in <code>__init__</code> and in <code>close()</code> restore it only if the current wakeup fd is the loop's own socket (<code>set_wakeup_fd(-1)</code> returns it, so check and restore).
+</li></ul><div class="winrun"><div class="lab">Windows 6</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/proactor_events.py BaseProactorEventLoop.__init__/close
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and installed 3.13.14: create two ProactorEventLoops, close the first, run the second: a SIGINT raised from a thread does not wake it (no KeyboardInterrupt within 8 s); without the first loop it is interrupted at once. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87079.patch">87079.patch</a> the loop is interrupted; test_asyncio.test_windows_events, test_events, test_runners and test_signal pass.
+</li>
+<li><span class="k">Cause</span> <code>close()</code> unconditionally calls <code>signal.set_wakeup_fd(-1)</code>, resetting the wakeup fd installed by another (still running) loop or by user code; <code>__init__</code> likewise overwrites it.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/96807">#96807</a> merged then reverted by <a class="h" href="https://github.com/python/cpython/issues/96898">#96898</a> (warning on replacement broke tests); <a class="h" href="https://github.com/python/cpython/issues/159035">#159035</a> closed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87079.patch">87079.patch</a> (27 changed lines, test ProactorLoopCtrlC.test_ctrl_c_after_closing_other_loop): <code>close()</code> resets the wakeup fd and restores it if it was not the loop's own socket
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with current main: closing (or garbage-collecting) one ProactorEventLoop resets the wakeup fd used by another loop, so Ctrl+C no longer wakes it. A minimal fix is to reset the wakeup fd in <code>close()</code> only if it is still the loop's own socket (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87079.patch">87079.patch</a>); this does not address <code>__init__</code> overwriting a user-installed fd (see the broader <a class="h" href="https://github.com/python/cpython/issues/145638">#145638</a> discussion).
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/96807">PR #96807</a> merged: gh-87079: Warn on unintended signal wakeup fd override in `asyncio`</li><li><a href="https://github.com/python/cpython/pull/96898">PR #96898</a> merged: Revert &quot;gh-87079: Warn on unintended signal wakeup fd override in `asyncio`&quot;</li><li><a href="https://github.com/python/cpython/pull/159035">PR #159035</a> closed: gh-145638: Slai Agent Runtime: add atomic signal wakeup updates</li></ul></div></details><details class="t" id="gh-83037" data-s="#83037 asyncio proactoreventloop: wait_closed() can raise connectionreseterror topic-asyncio os-windows 3.9 (eol) 3.8 (eol) asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83037</span><span class="yr">2019</span><span class="ti">asyncio ProactorEventLoop: wait_closed() can raise ConnectionResetError</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83037">Open issue #83037</a> · opened 2019-11-19 · <span class="lbl">topic-asyncio</span> <span class="lbl">OS-windows</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/streams.py (StreamWriter.wait_closed), Lib/asyncio/windows_events.py (finish_socket_func)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux (SelectorEventLoop): peer aborts with SO_LINGER 0; <code>reader.read()</code> raises ConnectionResetError, then <code>writer.close(); await writer.wait_closed()</code> raises the same ConnectionResetError again
+</li>
+<li><span class="k">Cause</span> Lib/asyncio/streams.py: wait_closed() awaits the protocol <code>_closed</code> future, which StreamReaderProtocol.connection_lost() sets to the connection error; on Windows ERROR_NETNAME_DELETED is mapped to ConnectionResetError (unchanged on main), so it is not Windows-specific.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/18199">#18199</a> closed (unmerged; changed recv() handling of ERROR_NETNAME_DELETED, Guido doubted returning None was right)
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: suppress connection errors in wait_closed() or keep propagating them)
+</li>
+<li><span class="k">Labels</span> -OS-windows -3.8 (EOL) -3.9 (EOL) +3.14 +3.15 +3.16 +type-bug
+</li>
+<li><span class="k">Suggested action</span> Not Windows-specific: on any loop, <code>wait_closed()</code> re-raises the error passed to <code>connection_lost()</code>, even after <code>read()</code> already reported it. The remaining choice (from Guido's comment) is whether <code>wait_closed()</code> should swallow/log <code>ConnectionError</code>; the docs of <code>wait_closed()</code> should say what it raises either way. <a class="h" href="https://github.com/python/cpython/issues/93821">gh-93821</a> (accept() after reset) was fixed separately in <a class="h" href="https://github.com/python/cpython/commit/f88565bcd00">f88565bcd0</a> (main only).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/18199">PR #18199</a> closed: gh-83037: Fix StreamWriter.wait_closed() ConnectionResetError for ProactorEventLoop</li></ul></div></details><details class="t" id="gh-80982" data-s="#80982 wait for connection_lost in streamwriter.drain type-bug topic-asyncio 3.11 3.10 (eol) 3.12 asyncio (todo) asyncio bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80982</span><span class="yr">2019</span><span class="ti">Wait for connection_lost in StreamWriter.drain</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80982.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80982">Open issue #80982</a> · opened 2019-05-05 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/streams.py (StreamWriter.drain)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux: after <code>writer.transport.close()</code>, <code>await writer.drain()</code> raises ConnectionResetError for TCP but returns normally for SSL (connection_lost not yet called)
+</li>
+<li><span class="k">Cause</span> Lib/asyncio/streams.py:StreamWriter.drain only does <code>await sleep(0)</code> when the transport is closing; SSL shutdown needs several loop iterations, so <code>_drain_helper()</code> returns before connection_lost(). The 2019 fix (<a href="https://github.com/python/cpython/pull/13098">GH-13098</a>) was reverted after Windows buildbot failures.
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/13098">GH-13098</a> merged then reverted in <a href="https://github.com/python/cpython/pull/13328">GH-13328</a>/GH-13330)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80982.patch">80982.patch</a> (55 changed lines, tests test_drain_closing_transport/test_drain_closing_ssl_transport; adjusts test_sslproto.test_connection_lost_when_busy, where drain now raises on the first failed write instead of the second)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>drain()</code> on a closing SSL transport returns without error. The prototype re-applies the reverted idea (await the protocol's close waiter, re-raising as <code>ConnectionResetError</code> to keep the exception type); it needs a Windows CI run since the original was reverted for Windows instability.
+</li></ul><div class="winrun"><div class="lab">Windows 6</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/streams.py StreamWriter.drain
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80982.patch">80982.patch</a> (ProactorEventLoop, the default): test_asyncio.test_streams, test_sslproto and test_ssl 10 times in a row, and the whole test_asyncio twice: all pass, no failures or hangs; the new tests test_drain_closing_transport, test_drain_closing_ssl_transport and the adjusted test_connection_lost_when_busy run (not skipped) and pass. The bug itself was confirmed on Linux.
+</li>
+<li><span class="k">Cause</span> <code>StreamWriter.drain()</code> only does <code>await sleep(0)</code> when the transport is closing; an SSL transport needs several loop iterations to call connection_lost(), so drain returns without error. The 2019 fix (<a href="https://github.com/python/cpython/pull/13098">GH-13098</a>) was reverted for Windows buildbot instability.
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/13098">GH-13098</a> merged then reverted in <a href="https://github.com/python/cpython/pull/13328">GH-13328</a>/GH-13330)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80982.patch">80982.patch</a> (55 changed lines, tests test_drain_closing_transport, test_drain_closing_ssl_transport; adjusts test_sslproto.test_connection_lost_when_busy)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>drain()</code> on a closing SSL transport still returns without error. Re-applying the reverted idea (wait for the protocol's connection_lost, re-raise as <code>ConnectionResetError</code>) looks stable on Windows now: repeated runs of the asyncio stream/SSL tests with the proactor loop showed no failures. A prototype is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80982.patch">80982.patch</a>; a PR should still get a full Windows buildbot run.
+</li></ul></div></div></details><details class="t" id="gh-77373" data-s="#77373 asyncio should use signal.set_wakeup_fd on windows type-bug topic-asyncio os-windows stdlib asyncio (todo) asyncio bug reproduced (3.16, 3.13; 3.14, 3.15 same code)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77373</span><span class="yr">2018</span><span class="ti">asyncio should use signal.set_wakeup_fd on Windows</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77373.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77373">Open issue #77373</a> · opened 2018-03-31 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/windows_events.py (_WindowsSelectorEventLoop)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main): <code>BaseProactorEventLoop.__init__</code> calls <code>signal.set_wakeup_fd()</code>, <code>_WindowsSelectorEventLoop</code>/<code>BaseSelectorEventLoop</code> do not; <code>asyncio.Runner._on_sigint</code> uses <code>call_soon_threadsafe</code> to wake the loop, but on Windows the Python-level handler only runs after <code>select()</code> returns. VM script vm/Windows/77373.py (thread-raised SIGINT, as a console Ctrl-C does).
+</li>
+<li><span class="k">Cause</span> Lib/asyncio/windows_events.py: the selector loop never registers its self-pipe socket with <code>signal.set_wakeup_fd</code>, so Ctrl-C cannot interrupt a long <code>select()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs Windows to verify; fix would mirror the proactor's set_wakeup_fd(self._csock) in <code>_WindowsSelectorEventLoop.__init__</code>/<code>close</code>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The proactor loop already installs <code>signal.set_wakeup_fd(self._csock.fileno())</code>; <code>_WindowsSelectorEventLoop</code> does not, so <code>asyncio.run(asyncio.sleep(1e8), loop_factory=asyncio.SelectorEventLoop)</code> cannot be interrupted by Ctrl-C on Windows. Copying the proactor's wakeup-fd setup/teardown into the Windows selector loop should fix it.
+</li></ul><div class="winrun"><div class="lab">Windows 6</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/windows_events.py _WindowsSelectorEventLoop
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and installed 3.13.14: <code>asyncio.run(asyncio.sleep(8), loop_factory=asyncio.SelectorEventLoop)</code> with SIGINT raised from a thread after 1 s gets KeyboardInterrupt only after 8 s (when <code>select()</code> returns); with ProactorEventLoop after 1 s. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77373.patch">77373.patch</a> the selector loop is interrupted after 1 s; test_asyncio (all) and test_signal pass.
+</li>
+<li><span class="k">Cause</span> <code>_WindowsSelectorEventLoop</code> never registers its self-pipe socket with <code>signal.set_wakeup_fd()</code>, so the C signal handler cannot interrupt <code>select()</code>; the Python-level handler only runs when <code>select()</code> times out.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77373.patch">77373.patch</a> (49 changed lines, tests SelectorLoopCtrlC.test_ctrl_c, test_run_from_nonmain_thread): installs the wakeup fd in <code>__init__</code> (main thread only) and resets it in <code>close()</code> only if it is still the loop's own
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with current main: Ctrl+C cannot interrupt a SelectorEventLoop blocked in <code>select()</code>. Installing the self-pipe socket as the wakeup fd, as the proactor loop does, fixes it; prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77373.patch">77373.patch</a> (its <code>close()</code> avoids the wakeup-fd clobbering of <a class="h" href="#gh-87079">#87079</a>).
+</li></ul></div></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">2</span></h2><details class="t" id="gh-133354" data-s="#133354 asyncio.start_unix_server maybe shouldn’t default to cleanup_socket=true when sock parameter is passed type-bug topic-asyncio stdlib asyncio (todo) asyncio bug partly (docs fixed by #134750; the default `cleanup_socket=true` for *sock* is a design question; the reported crash remains on 3.16, 3.15, 3.14, 3.13: `permissionerror` from `os.stat()` when the passed socket&#x27;s path is not accessible)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133354</span><span class="yr">2025</span><span class="ti">asyncio.start_unix_server maybe shouldn’t default to cleanup_socket=True when sock parameter is passed</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133354.patch">patch</a></span><span class="vd"><span class="ty">bug · asyncio</span> PARTLY (docs fixed by <a class="h" href="https://github.com/python/cpython/issues/134750">#134750</a>; the default <code>cleanup_socket=True</code> for *sock* is a design question; the reported crash remains on 3.16, 3.15, 3.14, 3.13: `Permis…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133354">Open issue #133354</a> · opened 2025-05-03 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">stdlib</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>PARTLY (docs fixed by <a class="h" href="https://github.com/python/cpython/issues/134750">#134750</a>; the default <code>cleanup_socket=True</code> for *sock* is a design question; the reported crash remains on 3.16, 3.15, 3.14, 3.13: <code>PermissionError</code> from <code>os.stat()</code> when the passed socket's path is not accessible)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/unix_events.py:_UnixSelectorEventLoop.create_unix_server
+</li>
+<li><span class="k">Platform</span> OS-linux (all Unix)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — socket bound in a directory with mode 0, passed as <code>sock=</code>: <code>start_unix_server()</code> raises <code>PermissionError</code>
+</li>
+<li><span class="k">Cause</span> <code>create_unix_server</code> calls <code>os.stat(sock.getsockname())</code> to remember the inode for cleanup and only catches <code>FileNotFoundError</code> (<code>_stop_serving</code> already catches all <code>OSError</code>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134750">#134750</a> merged (<a class="h" href="https://github.com/python/cpython/commit/92ea1eb38ff">92ea1eb38f</a>, documents <code>cleanup_socket</code> for <code>start_unix_server</code>) — fixes only the docs part
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133354.patch">133354.patch</a> (19 changed lines, test test_asyncio.test_server.UnixServerCleanupTests.test_unix_server_cleanup_inaccessible) — catches <code>OSError</code> and skips cleanup when the socket file cannot be stat'ed
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The docs part is fixed by <a class="h" href="https://github.com/python/cpython/issues/134750">#134750</a>. The inaccessible-socket failure (systemd socket activation where the service cannot see the socket path) is a plain bug: catching <code>OSError</code> instead of <code>FileNotFoundError</code> around the <code>os.stat()</code> call fixes it and can be backported to 3.15 and 3.14. Changing the default for *sock* would be a separate, deliberate behaviour change for 3.16 at the earliest; asyncio maintainers should decide.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134750">PR #134750</a> merged: gh-134664: Document cleanup_socket parameter in asyncio.start_unix_server()</li></ul></div></details><details class="t" id="gh-95571" data-s="#95571 unusual behaviour in asyncio.taskgroup in the presence of generatorexit, stopiteration, keyboardinterrupt and systemexit type-bug topic-asyncio 3.11 3.12  asyncio bug partly (generatorexit part fixed in 3.15 by 49f96670d98, gh-pr 154649, not in 3.14; first-baseexception-wins priority of systemexit/keyboardinterrupt remains on all branches)" data-a="asyncio" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95571</span><span class="yr">2022</span><span class="ti">unusual behaviour in asyncio.TaskGroup in the presence of GeneratorExit, StopIteration, KeyboardInterrupt and SystemExit</span><span class="bd"></span><span class="vd"><span class="ty">bug · asyncio</span> PARTLY (GeneratorExit part fixed in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/49f96670d98">49f96670d9</a>, <a href="https://github.com/python/cpython/pull/154649">PR <a class="h" href="https://github.com/python/cpython/issues/154649">#154649</a></a>, not in 3.14; first-BaseException-wins priority of SystemExit/KeyboardInterrupt remains o…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95571">Open issue #95571</a> · opened 2022-08-02 · <span class="lbl">type-bug</span> <span class="lbl">topic-asyncio</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>PARTLY (GeneratorExit part fixed in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/49f96670d98">49f96670d9</a>, <a href="https://github.com/python/cpython/pull/154649">PR <a class="h" href="https://github.com/python/cpython/issues/154649">#154649</a></a>, not in 3.14; first-BaseException-wins priority of SystemExit/KeyboardInterrupt remains on all branches)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> asyncio · Lib/asyncio/taskgroups.py TaskGroup._aexit / _on_task_done (<code>_base_error</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's script
+</li>
+<li><span class="k">Cause</span> <code>_base_error</code> keeps the first SystemExit/KeyboardInterrupt from a child; later ones are dropped (main now at least reports them via the loop exception handler, <a class="h" href="https://github.com/python/cpython/commit/a7b2e1f4e07">a7b2e1f4e0</a>, <a href="https://github.com/python/cpython/pull/154538">PR <a class="h" href="https://github.com/python/cpython/issues/154538">#154538</a></a>, main only). The GeneratorExit/gc part (<code>BaseExceptionGroup</code> "Exception ignored" on closing the coroutine) is gone on main/3.15 but still present on 3.14/3.13.
+</li>
+<li><span class="k">Linked PRs</span> none listed
+</li>
+<li><span class="k">Prototype</span> none (remaining part is a design choice: exception priority among concurrent BaseExceptions)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (EOL) +3.14 +3.15 +3.16; project asyncio
+</li>
+<li><span class="k">Suggested action</span> The GeneratorExit part was fixed by <a class="h" href="https://github.com/python/cpython/issues/154649">gh-154649</a> (3.15.0rc1); since 3.16 dropped BaseExceptions from other tasks are reported via the loop exception handler (<a class="h" href="https://github.com/python/cpython/issues/154538">gh-154538</a>). The remaining request (prefer KeyboardInterrupt over SystemExit, non-zero SystemExit codes) is a behaviour change that needs a decision; consider narrowing the issue to that or closing it.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

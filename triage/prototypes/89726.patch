@@ -1,0 +1,56 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..6fb454991f6 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -1614,7 +1614,8 @@ def _get_code_position(code, instruction_index):
+         return (None, None, None, None)
+     positions_gen = code.co_positions()
+     # The nth entry in code.co_positions() corresponds to instruction (2*n)th since Python 3.10+
+-    return next(itertools.islice(positions_gen, instruction_index // 2, None))
++    return next(itertools.islice(positions_gen, instruction_index // 2, None),
++                (None, None, None, None))
+ 
+ def getframeinfo(frame, context=1):
+     """Get information about a frame or traceback object.
+@@ -1643,7 +1644,7 @@ def getframeinfo(frame, context=1):
+         raise TypeError('{!r} is not a frame or traceback object'.format(frame))
+ 
+     filename = getsourcefile(frame) or getfile(frame)
+-    if context > 0:
++    if context > 0 and lineno is not None:
+         start = lineno - 1 - context//2
+         try:
+             lines, lnum = findsource(frame)
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..c3ebe473bd3 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -679,6 +679,21 @@ def test_formatargvalues_deleted_custom_formatters(self):
+             formatvalue=lambda value: ':' + repr(value)),
+             '(X:<deleted>, *ARGS:<deleted>, **KWARGS:<deleted>)')
+ 
++    def test_getframeinfo_no_lineno(self):
++        # gh-89726: frames without line number information.
++        code = compile('f = get()', __file__, 'exec')
++        code = code.replace(co_linetable=b'')
++        ns = {'get': lambda: sys._getframe(1)}
++        exec(code, ns)
++        frame = ns['f']
++        self.assertIsNone(frame.f_lineno)
++        info = inspect.getframeinfo(frame)
++        self.assertEqual(info.filename, __file__)
++        self.assertIsNone(info.lineno)
++        self.assertIsNone(info.code_context)
++        self.assertIsNone(info.index)
++        self.assertEqual(tuple(info.positions), (None, None, None, None))
++
+     def test_previous_frame(self):
+         args, varargs, varkw, locals = inspect.getargvalues(mod.fr.f_back)
+         self.assertEqual(args, ['a', 'b', 'c', 'd', 'e', 'f'])
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-89726.NoLnum.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-89726.NoLnum.rst
+new file mode 100644
+index 00000000000..ce09f34d6af
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-89726.NoLnum.rst
+@@ -0,0 +1 @@
++:func:`inspect.getframeinfo` no longer fails for frames and tracebacks without line number information.

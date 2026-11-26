@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_descr.py b/Lib/test/test_descr.py
+index 2f5953ba096..4a08d5e8fa9 100644
+--- a/Lib/test/test_descr.py
++++ b/Lib/test/test_descr.py
+@@ -5024,6 +5024,23 @@ def __setitem__(self, idx, value):
+         c[1:2] = 3
+         self.assertEqual(c.value, 3)
+ 
++    def test_get_is_bound(self):
++        # gh-98905: __get__ is looked up and bound like other special methods.
++        class D:
++            __get__ = staticmethod(lambda *args: args)
++        class E:
++            @property
++            def __get__(self):
++                return lambda *args: (self,) + args
++        class C:
++            d = D()
++            e = E()
++        c = C()
++        self.assertEqual(c.d, (c, C))
++        self.assertEqual(C.d, (None, C))
++        self.assertEqual(c.e, (C.__dict__['e'], c, C))
++        self.assertEqual(C.e, (C.__dict__['e'], None, C))
++
+     def test_set_and_no_get(self):
+         # See
+         # http://mail.python.org/pipermail/python-dev/2010-January/095637.html
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..146c21777d6 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -11214,7 +11214,24 @@ slot_tp_descr_get(PyObject *self, PyObject *obj, PyObject *type)
+         type = Py_None;
+     PyObject *get = PyStackRef_AsPyObjectBorrow(cref.ref);
+     PyObject *stack[3] = {self, obj, type};
+-    PyObject *res = PyObject_Vectorcall(get, stack, 3, NULL);
++    PyObject *res;
++    descrgetfunc f = Py_TYPE(get)->tp_descr_get;
++    if (f == NULL ||
++        _PyType_HasFeature(Py_TYPE(get), Py_TPFLAGS_METHOD_DESCRIPTOR))
++    {
++        res = PyObject_Vectorcall(get, stack, 3, NULL);
++    }
++    else {
++        /* Bind __get__ like other special methods. */
++        PyObject *meth = f(get, self, (PyObject *)tp);
++        if (meth == NULL) {
++            res = NULL;
++        }
++        else {
++            res = PyObject_Vectorcall(meth, stack + 1, 2, NULL);
++            Py_DECREF(meth);
++        }
++    }
+     _PyThreadState_PopCStackRef(tstate, &cref);
+     return res;
+ }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-98905.Bq3dXk.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-98905.Bq3dXk.rst
+new file mode 100644
+index 00000000000..88ba4e6517d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-98905.Bq3dXk.rst
+@@ -0,0 +1 @@
++A ``__get__`` attribute of a descriptor class that is itself a descriptor (for example a :class:`staticmethod` or a :class:`property`) is now bound before being called, consistently with other special methods.

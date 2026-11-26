@@ -1,0 +1,610 @@
+<title>CPython Issue Triage: Confirmed bugs — shutil</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — shutil</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="shutil">shutil (22)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (18)</option><option value="feature">feature (2)</option><option value="security">security (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">16</span></h2><details class="t" id="gh-142155" data-s="#142155 shutil.copytree infinite recursion crash on windows directory junctions (winerror 206) type-bug os-windows stdlib  shutil bug reproduced (3.16, 3.13; 3.14, 3.15 same code)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142155</span><span class="yr">2025</span><span class="ti">shutil.copytree infinite recursion crash on Windows Directory Junctions (WinError 206)</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142155">Open issue #142155</a> · opened 2025-12-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_copytree
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main (the junction special case forces <code>is_symlink = False</code>, so a junction is always recursed into even with <code>symlinks=True</code>, with no cycle check). Linux analogue with a directory symlink to the parent and <code>symlinks=False</code> on main: copytree recurses about 40 levels until ELOOP and raises shutil.Error. Repro script vm/Windows/142155.py.
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_copytree treats IO_REPARSE_TAG_MOUNT_POINT entries as plain directories and has no visited-directory (st_dev/st_ino) tracking.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142156">#142156</a> open: still needed (no cycle detection on main); review it. <a class="h" href="https://github.com/python/cpython/issues/142365">#142365</a> merged: unrelated (iOS CI).
+</li>
+<li><span class="k">Prototype</span> none (needs Windows to verify; the fix is a design choice between skipping, copying the junction as a link, or raising)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <code>_copytree()</code> deliberately recurses into junctions even with <code>symlinks=True</code>, and nothing detects cycles, so a junction to an ancestor recurses until the path gets too long. Tracking <code>(st_dev, st_ino)</code> of the directories being copied, or copying junctions as links when <code>symlinks=True</code>, would fix it. <a class="h" href="https://github.com/python/cpython/issues/142156">gh-142156</a> needs review.
+</li></ul><div class="winrun"><div class="lab">Windows 4</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_copytree
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>copytree(src, dst, symlinks=True)</code> where <code>src\Loop</code> is a junction to <code>src</code> recurses 39 levels until the path is too long and raises <code>shutil.Error</code>.
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_copytree treats <code>IO_REPARSE_TAG_MOUNT_POINT</code> entries as plain directories even with <code>symlinks=True</code>, and has no cycle detection.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142156">#142156</a> open: still needed; review it.
+</li>
+<li><span class="k">Prototype</span> none (open PR)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with current versions: a junction pointing to an ancestor makes <code>copytree()</code> recurse until the path gets too long, even with <code>symlinks=True</code>. <a href="https://github.com/python/cpython/pull/142156">GH-142156</a> needs review.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142156">PR #142156</a> open: gh-142155: Fix infinite recursion in shutil.copytree on Windows junctions</li><li><a href="https://github.com/python/cpython/pull/142365">PR #142365</a> merged: gh-140189: Temporarily allow CI failures for iOS</li></ul></div></details><details class="t" id="gh-132322" data-s="#132322 shutil: inconsistent return types when using pathlib type-bug stdlib topic-pathlib  shutil bug reproduced (3.16, 3.15, 3.14)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132322</span><span class="yr">2025</span><span class="ti">shutil: Inconsistent return types when using pathlib</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132322">Open issue #132322</a> · opened 2025-04-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-pathlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.copy/copy2/move/copyfile/copytree return value
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (copy/copy2/move return the Path <code>dst</code> unchanged, but a <code>str</code> when <code>dst</code> is a directory; copytree/copyfile return the Path)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py: copy()/copy2()/move() do <code>dst = os.path.join(dst, os.path.basename(src))</code> only in the directory case, so the type depends on the branch taken.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132820">#132820</a> open: still needed (equivalent change not on main); it changes a long-standing return type, so it needs a decision on the direction (always str vs. keep the input type) and a versionchanged note
+</li>
+<li><span class="k">Prototype</span> none (behaviour change, open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main: <code>shutil.copy(p, d)</code> returns <code>str</code> when <code>d</code> is a directory and the original <code>Path</code> otherwise. Decide whether to normalise (e.g. return <code>os.fspath</code>-style str everywhere, or preserve the input type via <code>os.path.join</code> semantics) and review <a class="h" href="https://github.com/python/cpython/issues/132820">gh-132820</a> accordingly; it would be a 3.16-only change.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132820">PR #132820</a> open: gh-132322: Ensure shutil functions return str when using pathlib</li></ul></div></details><details class="t" id="gh-120882" data-s="#120882 shutil&#x27;s move function fails to handle files opened by another process type-bug os-windows  shutil bug reproduced (3.16, 3.14)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#120882</span><span class="yr">2024</span><span class="ti">shutil&#x27;s move function fails to handle files opened by another process</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/120882.patch">patch</a></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120882">Open issue #120882</a> · opened 2024-06-22 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:move
+</li>
+<li><span class="k">Platform</span> generic (reported on Windows; the same code path is reproducible on Linux)
+</li>
+<li><span class="k">Tested</span> main, 3.14 on Linux with an equivalent setup: the source is in a read-only directory, so <code>os.rename</code> fails, the copy succeeds and <code>os.unlink(src)</code> raises PermissionError. Both the source and the copy remain. On Windows, WinError 32 (file in use) takes the same path.
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:move falls back to <code>copy_function(src, real_dst); os.unlink(src)</code> and does not roll back the copy when removing the source fails (the symlink and copytree+rmtree branches behave the same way).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120883">#120883</a> closed (re-raising EACCES before the copy would not cover the Windows sharing-violation case and changes the fallback semantics)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/120882.patch">120882.patch</a> (31 changed lines, test test_move_file_unlink_fails): a helper <code>_unlink_moved()</code> removes the copied file (or recreated symlink) and re-raises when the source cannot be unlinked. The directory branch is not covered (a partial rmtree cannot be undone cleanly).
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (OS-windows not needed, the bug is generic)
+</li>
+<li><span class="k">Suggested action</span> When <code>rename()</code> fails, <code>shutil.move()</code> copies and then unlinks the source. If the unlink fails (file in use on Windows, read-only directory on POSIX), the copy is left behind and the source remains. Removing the copy before re-raising would make a failed file move leave no trace. Directories can only be fixed partially.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120883">PR #120883</a> closed: gh-120882: Fix shutil.move to properly handle files opened by another process</li></ul></div></details><details class="t" id="gh-105919" data-s="#105919 shutil.copytree() fails to override existing symbolic links type-bug stdlib  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105919</span><span class="yr">2023</span><span class="ti">shutil.copytree() fails to override existing symbolic links</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105919.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105919">Open issue #105919</a> · opened 2023-06-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_copytree
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux (file symlinks and directory symlinks both fail with FileExistsError on the second copy)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_copytree calls <code>os.symlink(linkto, dstname)</code> unconditionally when <code>symlinks=True</code>; with <code>dirs_exist_ok=True</code> an existing link (or file) at the destination raises EEXIST, while regular files are overwritten by copy2.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/106893">#106893</a> open: still needed (no equivalent change on main); review it or compare with the prototype
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105919.patch">105919.patch</a> (25 changed lines, test test_copytree_dirs_exist_ok_symlinks) — with dirs_exist_ok, unlinks an existing symlink or non-directory at the destination before creating the link
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all maintained branches: <code>_copytree()</code> calls <code>os.symlink()</code> without handling an existing destination when <code>dirs_exist_ok=True</code>. A fix would remove an existing symlink/non-directory before creating the new link; <a class="h" href="https://github.com/python/cpython/issues/106893">#106893</a> should be reviewed on that basis.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/106893">PR #106893</a> open: gh-105919 fix shutil.copytree() failing to override existing symbolic links</li></ul></div></details><details class="t" id="gh-104046" data-s="#104046 shutil.copytree doesn&#x27;t seem to understand ntfs junctions, can truncates files when tricked type-bug os-windows stdlib  shutil bug reproduced (3.16, 3.13; 3.14, 3.15 same code; data loss with `copy_function=shutil.copy`/`copyfile`; the default `copy2` fails with a sharing violation instead)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104046</span><span class="yr">2023</span><span class="ti">shutil.copytree doesn&#x27;t seem to understand NTFS junctions, can truncates files when tricked</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code; data loss with <code>copy_function=shutil.copy</code>/<code>copyfile</code>; the default <code>copy2</code> fails with a sharing violation instead)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104046">Open issue #104046</a> · opened 2023-05-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code; data loss with <code>copy_function=shutil.copy</code>/<code>copyfile</code>; the default <code>copy2</code> fails with a sharing violation instead)</p><ul>
+<li><span class="k">Type</span> bug (data loss)
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_samefile
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; script vm/Windows/104046.py (junctions via <code>_winapi.CreateJunction</code>)
+</li>
+<li><span class="k">Cause</span> shutil._samefile(): for a DirEntry src it uses <code>os.path.samestat(src.stat(), os.stat(dst))</code>; on Windows the DirEntry stat has zero st_ino/st_dev, so same-file detection always fails and copyfile() opens the destination (the same file through the junction) with 'wb', truncating it. On Linux the analogous bind-mount case is detected (but hits the garbled message of <a class="h" href="#gh-102931">#102931</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157727">#157727</a> open: still needed and the right fix direction (use <code>os.path.samefile()</code> for DirEntry on Windows)
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/157727">PR <a class="h" href="https://github.com/python/cpython/issues/157727">#157727</a></a> makes the same small change; cannot verify on Linux)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider raising priority (data loss)
+</li>
+<li><span class="k">Suggested action</span> Still present by code inspection: on Windows <code>DirEntry.stat()</code> has <code>st_ino == st_dev == 0</code>, so <code>shutil._samefile()</code> never detects the same file through a junction and the destination is truncated. <a href="https://github.com/python/cpython/pull/157727">GH-157727</a> fixes this by not using the DirEntry stat on Windows; it should be reviewed and backported.
+</li></ul><div class="winrun"><div class="lab">Windows 4</div><ul>
+<li><span class="k">Type</span> bug (data loss)
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_samefile
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code; data loss with <code>copy_function=shutil.copy</code>/<code>copyfile</code>; the default <code>copy2</code> fails with a sharing violation instead)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>copytree('project1', 'project2', dirs_exist_ok=True, symlinks=True)</code> where both <code>test</code> entries are junctions to the same directory: with the default <code>copy2</code> it raises <code>shutil.Error</code> (WinError 32 from <code>CopyFile2</code>), no truncation; with <code>copy_function=shutil.copy</code> the source file is truncated to 0 bytes with no error. With <code>_samefile()</code> not using the <code>DirEntry</code> stat on Windows (the approach of <a href="https://github.com/python/cpython/pull/157727">GH-157727</a>), the same file is detected (<code>SameFileError</code>, reported with the garbled message of <a class="h" href="#gh-102931">#102931</a>) and nothing is truncated; test_shutil passes.
+</li>
+<li><span class="k">Cause</span> shutil._samefile() compares <code>DirEntry.stat()</code> (st_ino/st_dev = 0 on Windows) with <code>os.stat(dst)</code>, so it never detects the same file; <code>copyfile()</code> then opens the destination with 'wb'.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157727">#157727</a> open: still needed, approach verified on Windows
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/157727">PR <a class="h" href="https://github.com/python/cpython/issues/157727">#157727</a></a>; an equivalent one-line change was tested)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider raising priority (data loss)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: with <code>copy_function=shutil.copy</code> (or <code>copyfile</code>) the file behind the junction is truncated to 0 bytes; with the default <code>copy2</code> the copy fails with a sharing violation instead of being detected as the same file. Not using the <code>DirEntry</code> stat in <code>_samefile()</code> on Windows, as <a href="https://github.com/python/cpython/pull/157727">GH-157727</a> does, fixes it; it should be reviewed and backported.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157727">PR #157727</a> open: gh-104046: Preserve same-file checks for Windows directory entries</li></ul></div></details><details class="t" id="gh-102931" data-s="#102931 shutil.copytree emits nonsensical error message for symlinks type-bug stdlib  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102931</span><span class="yr">2023</span><span class="ti">shutil.copytree emits nonsensical error message for symlinks</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102931.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102931">Open issue #102931</a> · opened 2023-03-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_copytree
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (reporter's script: the Error list contains single characters)
+</li>
+<li><span class="k">Cause</span> SameFileError (raised by copyfile()) is a subclass of shutil.Error, so <code>_copytree()</code>'s <code>except Error as err: errors.extend(err.args[0])</code> (meant for nested copytree errors) splits its message string into characters. The message also shows <code>&lt;DirEntry 'foo'&gt;</code> because copy2 receives the DirEntry; the prototype records proper (srcname, dstname, reason) tuples.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128309">#128309</a> open: still needed (same fix area); <a class="h" href="https://github.com/python/cpython/issues/102827">#102827</a> closed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102931.patch">102931.patch</a> (20 changed lines, test test_copytree_dirs_exist_ok_same_file) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52217.patch">52217.patch</a> (<a class="h" href="duplicates.html#gh-52217">#52217</a>); review together.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches. <code>SameFileError</code> inherits from <code>shutil.Error</code>, so <code>_copytree()</code> treats its message as a list of errors. Catching <code>SameFileError</code> first and appending a <code>(src, dst, str(why))</code> tuple fixes it; <a href="https://github.com/python/cpython/pull/128309">GH-128309</a> takes a similar approach and could be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/102827">PR #102827</a> closed: gh-102931: Fix nonsense error messages in shutil.py</li><li><a href="https://github.com/python/cpython/pull/128309">PR #128309</a> open: gh-102931: Use explicit exception when shutil._copytree should group exceptions</li></ul></div></details><details class="t" id="gh-91205" data-s="#91205 incorrect shutil.copytree() behaviour with symlinks type-bug stdlib  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91205</span><span class="yr">2022</span><span class="ti">Incorrect shutil.copytree() behaviour with symlinks</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91205.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91205">Open issue #91205</a> · opened 2022-03-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_copytree
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's tree: <code>copytree('a/b', 'c', ignore_dangling_symlinks=True)</code> leaves <code>c</code> empty)
+</li>
+<li><span class="k">Cause</span> _copytree() checks <code>os.path.exists(linkto)</code> where <code>linkto</code> is the raw readlink() value, so relative links are resolved against the current directory instead of the link's directory: valid relative links are skipped silently, and dangling ones may be copied (then fail) if the cwd happens to contain the name.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132984">#132984</a> open: still needed (same fix idea, joining with the link's directory); <a class="h" href="https://github.com/python/cpython/issues/31967">#31967</a> closed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91205.patch">91205.patch</a> (23 changed lines, test test_copytree_relative_symlinks_ignore_dangling) — uses <code>os.path.exists(srcname)</code>, which follows the link correctly
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: the dangling check resolves <code>os.readlink()</code> relative to the cwd. A one-line fix is to test <code>os.path.exists(srcname)</code> (follows the symlink from its real location). <a href="https://github.com/python/cpython/pull/132984">GH-132984</a> addresses this and should be reviewed/merged and backported.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/31967">PR #31967</a> closed: bpo-47049: Fix incorrect shutil.copytree() behaviour with symlinks</li><li><a href="https://github.com/python/cpython/pull/132984">PR #132984</a> open: gh-91205: fix bug in shutil.copytree with relative links and ignore_dangling_symlinks=True</li></ul></div></details><details class="t" id="gh-87554" data-s="#87554 shutil._fastcopy_sendfile() makes wrong (?) assumption about sendfile() return value stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol)  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87554</span><span class="yr">2021</span><span class="ti">shutil._fastcopy_sendfile() makes wrong (?) assumption about sendfile() return value</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87554.patch">patch</a></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87554">Open issue #87554</a> · opened 2021-03-03 · <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil._fastcopy_sendfile / _fastcopy_copy_file_range
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14 with os.sendfile mocked to return 0 mid-file (destination truncated to 16384 of 100000 bytes); 3.13 same code (code reading); Lustre itself not available
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_fastcopy_sendfile treats <code>sendfile() == 0</code> as EOF; the Lustre report in the comments shows short 0 returns before EOF, silently truncating the copy (data loss). _fastcopy_copy_file_range (3.14+, tried first) has the same <code>n_copied == 0</code> → break after the first block.
+</li>
+<li><span class="k">Linked PRs</span> none listed by issue.py
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87554.patch">87554.patch</a> (39 changed lines, test test_premature_zero_return for both sendfile and copy_file_range; when the syscall returns 0 but offset &lt; fstat size, the rest is copied with read()/write())
+</li>
+<li><span class="k">Labels</span> +type-bug -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>shutil.copyfile()</code> treats a 0 return from <code>sendfile()</code>/<code>copy_file_range()</code> as EOF, which truncates copies on Lustre (as reported above). Comparing the offset with <code>fstat().st_size</code> and copying the remainder with read/write avoids an infinite loop as well as the truncation. A prototype is ready; this is worth backporting because data is silently lost.
+</li></ul></div></details><details class="t" id="gh-87095" data-s="#87095 on windows, shutil.move doesn&#x27;t raise fileexistserror if dst exists like os.rename type-bug os-windows stdlib 3.10 (eol) 3.9 (eol)  shutil bug reproduced (3.16, 3.13; 3.14, 3.15 same code)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87095</span><span class="yr">2021</span><span class="ti">On Windows, shutil.move doesn&#x27;t raise FileExistsError if dst exists like os.rename</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87095.patch">patch</a></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87095">Open issue #87095</a> · opened 2021-01-14 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.move
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main/3.15/3.14/3.13 (move still calls os.rename and falls back to copy2+unlink on any OSError, so on Windows FileExistsError turns into a non-atomic overwrite that loses ADS/ACLs); prototype test checks that no copy is done when replacing an existing file
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:move uses os.rename(); on Windows it raises FileExistsError for an existing dst, which is caught by <code>except OSError</code> and the copy fallback silently overwrites dst. The docs ("depending on os.rename() semantics") suggest the opposite.
+</li>
+<li><span class="k">Linked PRs</span> none listed by issue.py
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87095.patch">87095.patch</a> (39 changed lines, test test_move_file_over_existing_file; uses os.replace(), updates docstring/docs with versionchanged, makes mock_rename patch os.replace too)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> On Windows <code>os.rename()</code> fails with <code>FileExistsError</code>, and <code>shutil.move()</code> then falls back to copy+unlink, which overwrites *dst* non-atomically and drops metadata. As suggested above, using <code>os.replace()</code> gives the same overwrite semantics on all platforms atomically; the docs should then mention <code>os.replace()</code>. A prototype is ready (main only, as a behaviour change; a docs clarification could be backported).
+</li></ul><div class="winrun"><div class="lab">Windows 4</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.move
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>os.rename()</code> raises <code>FileExistsError</code>, and <code>shutil.move()</code> of a file over an existing file then falls back to <code>copy_function</code> + unlink (non-atomic, drops metadata of the rename). With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87095.patch">87095.patch</a> the file is replaced without calling <code>copy_function</code>; test_shutil passes on Windows, including the new test.
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:move uses <code>os.rename()</code> and treats any OSError (here <code>FileExistsError</code>) as a reason to copy.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87095.patch">87095.patch</a> (39 changed lines, test test_move_file_over_existing_file; uses <code>os.replace()</code>) — verified on Windows
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>shutil.move()</code> over an existing file silently falls back to copy+delete because <code>os.rename()</code> raises <code>FileExistsError</code>. Using <code>os.replace()</code> makes it atomic on all platforms; a PR is welcome (main only as a behaviour change; a docs clarification could be backported).
+</li></ul></div></div></details><details class="t" id="gh-78489" data-s="#78489 shutil.copystat fails in dockered linux (debian) on azure (windows) type-bug stdlib  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78489</span><span class="yr">2018</span><span class="ti">shutil.copystat fails in dockered Linux (Debian) on Azure (Windows)</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78489.patch">patch</a></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78489">Open issue #78489</a> · opened 2018-08-01 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil._copyxattr
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with os.listxattr mocked to raise ENOSYS (CIFS mount behaviour)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_copyxattr ignores ENOTSUP/ENODATA/EINVAL from os.listxattr but not ENOSYS, which CIFS/SMB mounts return; copystat/copy2/copytree then fail.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78489.patch">78489.patch</a> (18 changed lines, test test_copyxattr_unsupported_by_fs)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>shutil._copyxattr()</code> treats ENOTSUP/ENODATA/EINVAL from <code>os.listxattr()</code> as "no xattrs" but not ENOSYS, which CIFS mounts report. Adding <code>errno.ENOSYS</code> to the ignored list fixes it; a PR with a mocked test would be welcome.
+</li></ul></div></details><details class="t" id="gh-74585" data-s="#74585 race condition in shutil.copyfile(): source file replaced file during copy type-security stdlib 3.8 (eol)  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74585</span><span class="yr">2017</span><span class="ti">Race condition in shutil.copyfile(): source file replaced file during copy</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74585">Open issue #74585</a> · opened 2017-05-18 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug (filed as security; low impact)
+</li>
+<li><span class="k">Area</span> shutil · shutil.copyfile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: copyfile still calls <code>os.stat(src)</code> to reject FIFOs/sockets/devices and then <code>open(src, 'rb')</code> separately, without comparing with fstat)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copyfile has a stat-then-open TOCTOU. Swapping the source between the two calls can at worst make it open a FIFO/device it meant to refuse (e.g. block on a FIFO), or copy a different file the caller could already read. That is not a privilege boundary for copyfile's caller.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/136836">#136836</a> open: still relevant (the race is unchanged on main), but giampaolo's 2018 objection applies: copymode/copystat/move have the same races, so a partial fix needs agreement on scope (open with O_NONBLOCK, then fstat check)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists; design question)
+</li>
+<li><span class="k">Labels</span> -type-security +type-bug -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The stat/open race in <code>copyfile()</code> is still there. It is a robustness problem rather than a vulnerability, because a caller that can copy the file gains nothing from the swap. The open PR <a class="h" href="https://github.com/python/cpython/issues/136836">gh-136836</a> could go in if we accept fixing copyfile alone (open first, then validate with fstat).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/136836">PR #136836</a> open: gh-74585: Fix race condition in shutil.copyfile</li></ul></div></details><details class="t" id="gh-73702" data-s="#73702 shutil.copytree(symlinks=true) fails when copying symlinks cross-device and there is no alternative type-bug stdlib 3.7 (eol)  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73702</span><span class="yr">2017</span><span class="ti">shutil.copytree(symlinks=True) fails when copying symlinks cross-device and there is no alternative</span><span class="bd"></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73702">Open issue #73702</a> · opened 2017-02-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.copytree / shutil.copystat
+</li>
+<li><span class="k">Platform</span> generic (file systems without symlink metadata support, e.g. older ZFS-on-Linux)
+</li>
+<li><span class="k">Tested</span> main, 3.13 with <code>os.utime(..., follow_symlinks=False)</code> mocked to raise EOPNOTSUPP: <code>copytree(symlinks=True, copy_function=shutil.copy)</code> raises shutil.Error. The real file system was not tested.
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copytree always calls <code>copystat(srcobj, dstname, follow_symlinks=False)</code> for symlinks, whatever copy_function is. In copystat, errors from <code>utime</code> (and from chmod on platforms with lchmod) are not filtered, while ENOTSUP from xattrs is. On Linux, chmod of a symlink is skipped (NotImplementedError), so errno 95 most likely came from utimensat(AT_SYMLINK_NOFOLLOW).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (the fix depends on a decision: ignore EOPNOTSUPP/ENOTSUP for symlink utime, as <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70655.patch">70655.patch</a> does for chmod, or skip copystat for symlinks when copy_function is not copy2)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still present. <code>copytree(symlinks=True)</code> calls <code>copystat()</code> on every symlink, and an EOPNOTSUPP from <code>utime</code> on the link aborts the copy. Ignoring "operation not supported" errors in copystat for metadata the file system cannot store would fix this together with <a class="h" href="#gh-70655">#70655</a>.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-70655">#70655</a>, <a class="h" href="#gh-42948">#42948</a> (shutil copystat errors)
+</li></ul></div></details><details class="t" id="gh-70655" data-s="#70655 shutil.copy2 raises oserror if filesystem doesn&#x27;t support chmod stdlib 3.9 (eol) 3.8 (eol)  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70655</span><span class="yr">2016</span><span class="ti">shutil.copy2 raises OSError if filesystem doesn&#x27;t support chmod</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70655.patch">patch</a></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70655">Open issue #70655</a> · opened 2016-03-02 · <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.copystat
+</li>
+<li><span class="k">Platform</span> generic (seen on Linux CIFS mounts)
+</li>
+<li><span class="k">Tested</span> main (os.chmod mocked to raise EOPNOTSUPP; copy2 propagates OSError); code identical on 3.13–3.15
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copystat suppresses only NotImplementedError from chmod, while unsupported-operation errors from chflags (EOPNOTSUPP/ENOTSUP) and xattrs are already ignored.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/13765">#13765</a> merged: docs only (copy2 "never raises an exception because it cannot preserve file metadata"), so code and docs still disagree; <a class="h" href="https://github.com/python/cpython/issues/16102">#16102</a> merged: backport of the same docs change
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70655.patch">70655.patch</a> (26 changed lines, test test_copystat_handles_unsupported_chmod)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16 -3.8 (EOL) -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Only the docs were changed (<a href="https://github.com/python/cpython/pull/13765">GH-13765</a>). <code>copystat()</code> still lets EOPNOTSUPP/ENOTSUP from <code>os.chmod</code> escape, unlike chflags and xattr errors. Proposed fix: ignore those errno values for chmod the same way (prototype available).
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-73702">#73702</a>, <a class="h" href="#gh-42948">#42948</a> (shutil copystat errors)
+</li></ul></div></details><details class="t" id="gh-61382" data-s="#61382 shutil copy* unsafe on posix - they preserve setuid/setgit bits type-security stdlib  shutil security reproduced (3.16, 3.13)" data-a="shutil" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61382</span><span class="yr">2013</span><span class="ti">shutil copy* unsafe on POSIX - they preserve setuid/setgit bits</span><span class="bd"></span><span class="vd"><span class="ty">security · shutil</span> REPRODUCED (3.16, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61382">Open issue #61382</a> · opened 2013-02-11 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> shutil · shutil.copymode / copystat / copy / copy2 / copytree
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> main, 3.13: copy(), copy2() and copymode() of a 06755 file give 06755 on the copy (owner not preserved), unlike cp(1) which strips S_ISUID/S_ISGID/S_ISVTX
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copymode()/copystat() copy the full S_IMODE including the setuid/setgid/sticky bits
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change with compatibility concerns, e.g. backup scripts; the discussion favoured a new keyword such as <code>preserve_sbits</code> or cp-like preserve_* options)
+</li>
+<li><span class="k">Labels</span> +3.16 (behaviour change); consider type-feature for the new option
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>copy()</code>/<code>copy2()</code> copy setuid/setgid bits without the owner. Changing the default needs a deprecation path; a first step could be a keyword (as in the 2013 patch) plus a security note in the docs, and could be combined with the timestamp/metadata options discussed in <a class="h" href="#gh-42948">gh-42948</a> and the race in <a class="h" href="#gh-59305">gh-59305</a>.
+</li></ul></div></details><details class="t" id="gh-59305" data-s="#59305 race conditions in shutil.copy, shutil.copy2 and shutil.copyfile type-security stdlib 3.7 (eol)  shutil security reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59305</span><span class="yr">2012</span><span class="ti">Race conditions in shutil.copy, shutil.copy2 and shutil.copyfile</span><span class="bd"></span><span class="vd"><span class="ty">security · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59305">Open issue #59305</a> · opened 2012-06-18 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> shutil · shutil.copyfile / copymode / copystat
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (umask 022): copy2() of a 0400 file creates the destination as 0644 and writes the content before chmod() to 0400 (checked by spying on os.chmod)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copyfile() opens dst with <code>open(dst, 'wb')</code> (0666 &amp; ~umask, follows an existing dst symlink), and copymode()/copystat() set the mode afterwards by path
+</li>
+<li><span class="k">Linked PRs</span> one linked PR in the batch list but not present in the cache (could not be checked)
+</li>
+<li><span class="k">Prototype</span> none (needs a redesign: create dst with a restrictive mode via an opener and apply metadata with fd-based calls; copyfile() must stay metadata-free, overlaps <a class="h" href="#gh-61382">#61382</a>)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: the destination is created with default permissions and its content is readable until <code>copymode()</code> runs. A fix would create the file with mode 0600 (or the source mode masked with ~0o7077) through an opener and apply metadata via <code>os.fchmod</code>/<code>os.utime(fd)</code> on the open descriptor; related to <a class="h" href="#gh-61382">gh-61382</a>.
+</li></ul></div></details><details class="t" id="gh-42948" data-s="#42948 shutil.move raises oserror when copystat fails type-bug stdlib  shutil bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#42948</span><span class="yr">2006</span><span class="ti">shutil.move raises OSError when copystat fails</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/42948">Open issue #42948</a> · opened 2006-02-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.move / copy2 / copystat
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with os.rename forced to EXDEV and os.utime raising EPERM (simulating a vfat target): move() raises, the source is kept and the destination copy is left behind
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:move() falls back to copy_function (copy2), whose copystat() failure (os.utime EPERM on filesystems where the user is not the owner) propagates; unlike mv(1), metadata copying is not best effort
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141697">#141697</a> closed (unmerged, earlier approach); <a class="h" href="https://github.com/python/cpython/issues/142098">#142098</a> open (adds <code>preserve_timestamps</code> to copystat/copy2): still relevant but design unsettled (gpshead suggests a best-effort switch for move/copytree, picnixz prefers fine-grained copy2 knobs)
+</li>
+<li><span class="k">Prototype</span> none (API design decision needed)
+</li>
+<li><span class="k">Labels</span> +3.16 (as a behaviour change/feature) or +3.14 +3.15 if treated as a bug; consider +type-feature
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>shutil.move()</code> across filesystems fails when <code>copystat()</code> cannot set timestamps, leaving both files. The fix needs an API decision (best-effort metadata for <code>move</code>/<code>copytree</code> vs. options on <code>copy2</code>), see the discussion on <a class="h" href="https://github.com/python/cpython/issues/142098">gh-142098</a>.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-70655">#70655</a>, <a class="h" href="#gh-73702">#73702</a> (shutil copystat errors)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141697">PR #141697</a> closed: gh-42948: Fix shutil.move() on permission-restricted filesystems</li><li><a href="https://github.com/python/cpython/pull/142098">PR #142098</a> open: gh-42948: add `preserve_timestamps` to `shutil.copystat` and `shutil.copy2`</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">6</span></h2><details class="t" id="gh-98758" data-s="#98758 shutil.unpack_archive returns bogus readerror exceptions when input is not found or inaccessible type-bug stdlib  shutil bug partly (tar formats already propagate filenotfounderror/permissionerror; zip still reports &quot;x.zip is not a zip file&quot;; a name with no known extension still gives &quot;unknown archive format&quot;)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98758</span><span class="yr">2022</span><span class="ti">shutil.unpack_archive returns bogus ReadError exceptions when input is not found or inaccessible</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98758.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · shutil</span> PARTLY (tar formats already propagate FileNotFoundError/PermissionError; zip still reports "x.zip is not a zip file"; a name with no known extension still give…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98758">Open issue #98758</a> · opened 2022-10-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>PARTLY (tar formats already propagate FileNotFoundError/PermissionError; zip still reports "x.zip is not a zip file"; a name with no known extension still gives "Unknown archive format")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:_unpack_zipfile, unpack_archive
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>./enoent.zip</code> -&gt; ReadError "is not a zip file"; <code>./enoent.tar</code> -&gt; FileNotFoundError; <code>./enoent</code> -&gt; ReadError "Unknown archive format")
+</li>
+<li><span class="k">Cause</span> _unpack_zipfile() pre-checks with zipfile.is_zipfile(), which swallows OSError and returns False. For names without a registered extension the format is chosen from the name only, so "Unknown archive format" is accurate (and tested by test_shutil).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/155587">#155587</a> open: still needed (same goal); check it doesn't change the unknown-extension ReadError that existing tests rely on
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98758.patch">98758.patch</a> (22 changed lines, test test_unpack_archive_missing_file) — opens ZipFile directly and converts only BadZipFile to ReadError, like _unpack_tarfile does with TarError
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The tar unpacker already lets <code>OSError</code> through; the zip unpacker masks it because <code>zipfile.is_zipfile()</code> returns False on <code>OSError</code>. Converting only <code>BadZipFile</code> to <code>ReadError</code> (as <a href="https://github.com/python/cpython/pull/155587">GH-155587</a> does) fixes the zip case; the "Unknown archive format" message for a name without a known extension is expected, since the format comes from the name.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/155587">PR #155587</a> open: gh-98758: Fix shutil.unpack_archive masking real filesystem errors</li></ul></div></details><details class="t" id="gh-89727" data-s="#89727 change shutil.rmtree and os.walk to support very deep hierarchies type-feature stdlib 3.13  shutil feature partly (os.walk, os.fwalk, path.walk, path.glob and shutil.rmtree are iterative now; shutil.copytree and glob.glob/iglob with `**` still raise recursionerror on deep trees)" data-a="shutil" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89727</span><span class="yr">2021</span><span class="ti">Change shutil.rmtree and os.walk to support very deep hierarchies</span><span class="bd"></span><span class="vd"><span class="ty">feature · shutil</span> PARTLY (os.walk, os.fwalk, Path.walk, Path.glob and shutil.rmtree are iterative now; shutil.copytree and glob.glob/iglob with <code>**</code> still raise RecursionError o…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89727">Open issue #89727</a> · opened 2021-10-21 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>PARTLY (os.walk, os.fwalk, Path.walk, Path.glob and shutil.rmtree are iterative now; shutil.copytree and glob.glob/iglob with <code>**</code> still raise RecursionError on deep trees)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> shutil, os, glob · Lib/shutil.py:copytree, Lib/glob.py:_rlistdir
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (400-level tree with recursion limit 200)
+</li>
+<li><span class="k">Cause</span> shutil.copytree() calls itself for each subdirectory; glob._rlistdir() is a recursive generator (the iterative glob rewrite <a href="https://github.com/python/cpython/pull/116392">GH-116392</a> was reverted in <a class="h" href="https://github.com/python/cpython/commit/5326c27fc67">5326c27fc6</a>, <a href="https://github.com/python/cpython/pull/130743">GH-130743</a>, 2025-03).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/99803">#99803</a>, <a class="h" href="https://github.com/python/cpython/issues/100282">#100282</a>, <a class="h" href="https://github.com/python/cpython/issues/100671">#100671</a> (3.12), <a class="h" href="https://github.com/python/cpython/issues/119634">#119634</a>/#119808 rmtree, <a class="h" href="https://github.com/python/cpython/issues/119638">#119638</a>/#119766 fwalk (3.12.4/3.13) merged: fixed their parts; <a class="h" href="https://github.com/python/cpython/issues/116392">#116392</a> merged but later reverted; <a class="h" href="https://github.com/python/cpython/issues/100347">#100347</a>, <a class="h" href="https://github.com/python/cpython/issues/100703">#100703</a>, <a class="h" href="https://github.com/python/cpython/issues/103164">#103164</a>, <a class="h" href="https://github.com/python/cpython/issues/103234">#103234</a>, <a class="h" href="https://github.com/python/cpython/issues/103566">#103566</a> closed (superseded or abandoned)
+</li>
+<li><span class="k">Prototype</span> none (copytree needs an iterative rewrite keeping error collection and post-order copystat; larger than a quick fix)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.13
+</li>
+<li><span class="k">Suggested action</span> Most functions were fixed (walk/fwalk/Path.walk/rmtree, 3.12–3.13). What remains is <code>shutil.copytree()</code> (recursive, as noted in the last comment) and <code>glob.glob(..., recursive=True)</code> whose iterative version was reverted. Keep open for those two, or close this one and open focused issues.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/99803">PR #99803</a> merged: gh-89727: Fix os.walk RecursionError on deep trees</li><li><a href="https://github.com/python/cpython/pull/100282">PR #100282</a> merged: gh-89727: Fix pathlib.Path.walk RecursionError on deep trees</li><li><a href="https://github.com/python/cpython/pull/100347">PR #100347</a> closed: gh-89727: Fix os.fwalk RecursionError on deep trees</li><li><a href="https://github.com/python/cpython/pull/100671">PR #100671</a> merged: gh-89727: Improve os.walk complexity and speed</li><li><a href="https://github.com/python/cpython/pull/100703">PR #100703</a> closed: gh-89727: Fix os.walk to handle late editing of dirs</li><li><a href="https://github.com/python/cpython/pull/103164">PR #103164</a> closed: [WIP] GH-89727: Fix `shutil.rmtree()` recursion error on deep trees.</li><li><a href="https://github.com/python/cpython/pull/103234">PR #103234</a> closed: gh-89727: add os.walkdir and os.fwalkdir</li><li><a href="https://github.com/python/cpython/pull/103566">PR #103566</a> closed: GH-89727: Add `pathlib.Path.fwalk()` method</li><li><a href="https://github.com/python/cpython/pull/116392">PR #116392</a> merged: GH-116380: Speed up `glob.glob()` by removing some system calls</li><li><a href="https://github.com/python/cpython/pull/119634">PR #119634</a> merged: GH-89727: Partially fix `shutil.rmtree()` recursion error on deep trees</li><li><a href="https://github.com/python/cpython/pull/119638">PR #119638</a> merged: GH-89727: Fix `os.fwalk()` recursion error on deep trees</li><li><a href="https://github.com/python/cpython/pull/119748">PR #119748</a> merged: [3.13] GH-89727: Partially fix `shutil.rmtree()` recursion error on deep trees (GH-119634)</li><li><a href="https://github.com/python/cpython/pull/119749">PR #119749</a> merged: [3.12] GH-89727: Partially fix `shutil.rmtree()` recursion error on deep trees (GH-119634)</li><li><a href="https://github.com/python/cpython/pull/119764">PR #119764</a> merged: [3.13] GH-89727: Fix `os.fwalk()` recursion error on deep trees (GH-119638)</li><li><a href="https://github.com/python/cpython/pull/119765">PR #119765</a> merged: [3.12] GH-89727: Fix `os.fwalk()` recursion error on deep trees (GH-119638)</li><li><a href="https://github.com/python/cpython/pull/119766">PR #119766</a> merged: GH-89727: Fix FD leak on `os.fwalk()` generator finalization.</li><li><a href="https://github.com/python/cpython/pull/119767">PR #119767</a> merged: [3.13] GH-89727: Fix FD leak on `os.fwalk()` generator finalization. (GH-119766)</li><li><a href="https://github.com/python/cpython/pull/119768">PR #119768</a> merged: [3.12] GH-89727: Fix FD leak on `os.fwalk()` generator finalization. (GH-119766)</li><li><a href="https://github.com/python/cpython/pull/119808">PR #119808</a> merged: GH-89727: Fix `shutil.rmtree()` recursion error on deep trees</li><li><a href="https://github.com/python/cpython/pull/119918">PR #119918</a> merged: [3.13] GH-89727: Fix `shutil.rmtree()` recursion error on deep trees (GH-119808)</li><li><a href="https://github.com/python/cpython/pull/119919">PR #119919</a> merged: [3.12] GH-89727: Fix `shutil.rmtree()` recursion error on deep trees (GH-119808)</li></ul></div></details><details class="t" id="gh-83087" data-s="#83087 copy2 doesn&#x27;t copy metadata on windows and macos type-bug os-windows os-mac stdlib 3.8 (eol)  shutil bug partly (windows fixed in 3.13: copy2 uses copyfile2, which copies alternate data streams, attributes and eas — cda1bd3c9d3, gh-105055 for gh-88745, 2023-05-30; macos still copies no extended attributes)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83087</span><span class="yr">2019</span><span class="ti">copy2 doesn&#x27;t copy metadata on Windows and MacOS</span><span class="bd"></span><span class="vd"><span class="ty">bug · shutil</span> PARTLY (Windows fixed in 3.13: copy2 uses CopyFile2, which copies alternate data streams, attributes and EAs — <a class="h" href="https://github.com/python/cpython/commit/cda1bd3c9d3">cda1bd3c9d</a>, <a class="h" href="https://github.com/python/cpython/issues/105055">gh-105055</a> for <a class="h" href="https://github.com/python/cpython/issues/88745">gh-88745</a>, 2023-05-30;…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83087">Open issue #83087</a> · opened 2019-11-24 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">OS-mac</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>PARTLY (Windows fixed in 3.13: copy2 uses CopyFile2, which copies alternate data streams, attributes and EAs — <a class="h" href="https://github.com/python/cpython/commit/cda1bd3c9d3">cda1bd3c9d</a>, <a class="h" href="https://github.com/python/cpython/issues/105055">gh-105055</a> for <a class="h" href="https://github.com/python/cpython/issues/88745">gh-88745</a>, 2023-05-30; macOS still copies no extended attributes)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · Lib/shutil.py:copy2, copystat, _copyxattr
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13); Windows/macOS not run
+</li>
+<li><span class="k">Cause</span> On macOS <code>os.listxattr</code> does not exist (posixmodule.c defines USE_XATTRS only for Linux/Cygwin), so <code>shutil._copyxattr</code> is a no-op, and copyfile() calls <code>fcopyfile()</code> with <code>COPYFILE_DATA</code> only (not COPYFILE_XATTR/COPYFILE_METADATA).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs macOS; a fix means either os.*xattr support on macOS or using fcopyfile(COPYFILE_XATTR) in copy2/copystat — design decision)
+</li>
+<li><span class="k">Labels</span> -OS-windows -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> On Windows this was fixed in 3.13 by <a class="h" href="https://github.com/python/cpython/issues/88745">gh-88745</a> (<code>shutil.copy2()</code> now uses <code>CopyFile2</code>, which copies named streams and file attributes). On macOS extended attributes are still lost because <code>os.listxattr()</code> is unavailable there and <code>copyfile()</code> uses <code>fcopyfile(COPYFILE_DATA)</code> only; retitle to macOS-only and keep open (an implementation could pass <code>COPYFILE_XATTR</code> in <code>copy2()</code>/<code>copystat()</code>).
+</li></ul></div></details><details class="t" id="gh-81882" data-s="#81882 shutil.copyfile raises specialfileerror for symlink to fifo type-bug stdlib 3.11 3.10 (eol) 3.9 (eol)  shutil bug partly (fixed on main by f5afa895ae3, gh-154728 for gh-154726, 2026-07-31, v3.16.0a1; still present in 3.15 and 3.14 — not backported)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81882</span><span class="yr">2019</span><span class="ti">shutil.copyfile raises SpecialFileError for symlink to fifo</span><span class="bd"></span><span class="vd"><span class="ty">bug · shutil</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/f5afa895ae3">f5afa895ae</a>, <a href="https://github.com/python/cpython/pull/154728">GH-154728</a> for <a class="h" href="https://github.com/python/cpython/issues/154726">gh-154726</a>, 2026-07-31, v3.16.0a1; still present in 3.15 and 3.14 — not backported)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81882">Open issue #81882</a> · opened 2019-07-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/f5afa895ae3">f5afa895ae</a>, <a href="https://github.com/python/cpython/pull/154728">GH-154728</a> for <a class="h" href="https://github.com/python/cpython/issues/154726">gh-154726</a>, 2026-07-31, v3.16.0a1; still present in 3.15 and 3.14 — not backported)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.copyfile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (follow_symlinks=False copies the symlink), 3.15, 3.14, 3.13 (SpecialFileError)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copyfile stat()ed src through the symlink even with follow_symlinks=False; main now skips the special-file check for src when a symlink is copied.
+</li>
+<li><span class="k">Linked PRs</span> none (fix came via duplicate <a class="h" href="https://github.com/python/cpython/issues/154726">gh-154726</a>)
+</li>
+<li><span class="k">Prototype</span> none (fix exists)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 -3.11 (EOL) +3.14 +3.15
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a href="https://github.com/python/cpython/pull/154728">GH-154728</a> (<a class="h" href="https://github.com/python/cpython/issues/154726">gh-154726</a>), which skips the special-file check for *src* when <code>follow_symlinks=False</code> and *src* is a symlink. Backport to 3.15/3.14 if wanted, then close as duplicate of <a class="h" href="https://github.com/python/cpython/issues/154726">gh-154726</a>/completed. Raising for a *dst* symlink to a FIFO is correct.
+</li></ul></div></details><details class="t" id="gh-68653" data-s="#68653 make shutil.make_archive have deterministic sorting type-feature stdlib  shutil feature partly (tar formats deterministic since 3.8 via tarfile sorting, 84521047e4, bpo-30693; the &quot;zip&quot; format still adds files in os.walk/readdir order)" data-a="shutil" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68653</span><span class="yr">2015</span><span class="ti">Make shutil.make_archive have deterministic sorting</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68653.patch">patch</a></span><span class="vd"><span class="ty">feature · shutil</span> PARTLY (tar formats deterministic since 3.8 via tarfile sorting, <a class="h" href="https://github.com/python/cpython/commit/84521047e4">84521047e4</a>, <a href="https://bugs.python.org/issue30693">bpo-30693</a>; the "zip" format still adds files in os.walk/readdir order)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68653">Open issue #68653</a> · opened 2015-06-18 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>PARTLY (tar formats deterministic since 3.8 via tarfile sorting, <a class="h" href="https://github.com/python/cpython/commit/84521047e4">84521047e4</a>, <a href="https://bugs.python.org/issue30693">bpo-30693</a>; the "zip" format still adds files in os.walk/readdir order)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> shutil · shutil._make_zipfile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (tar entries sorted; zip entries <code>m/p, m/a, m/i, …</code> unsorted, and subdirectories traversed in readdir order)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:_make_zipfile iterates <code>sorted(dirnames)</code> only for writing directory entries, without sorting <code>dirnames</code> in place (traversal order) or <code>filenames</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68653.patch">68653.patch</a> (31 changed lines, test test_make_zipfile_sorted)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The tar formats became reproducible in 3.8 when tarfile started sorting directory listings (<a href="https://bugs.python.org/issue30693">bpo-30693</a>). <code>make_archive(format='zip')</code> still writes files in readdir order; sorting <code>dirnames</code> in place and <code>filenames</code> in <code>_make_zipfile</code> fixes it (prototype available).
+</li>
+<li><span class="k">Related</span> <a class="h" href="features-shutil.html#gh-120036">#120036</a> (reproducible shutil archives)
+</li></ul></div></details><details class="t" id="gh-66084" data-s="#66084 shutil.copytree hangs (on copying root directory of a lxc container) (should succeed or raise exception nested) stdlib  shutil bug partly (fixed on main/3.16 by 040002c13a, gh-142693 for gh-81881, 2026-06-30, first in v3.16.0a1: copyfile() raises specialfileerror for character/block devices and sockets, so copytree() records them instead of reading /dev/zero-like nodes forever; 3.15/3.14/3.13 still read device files; fifos were already rejected)" data-a="shutil" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66084</span><span class="yr">2014</span><span class="ti">shutil.copytree hangs (on copying root directory of a lxc container) (should succeed or raise exception nested)</span><span class="bd"></span><span class="vd"><span class="ty">bug · shutil</span> PARTLY (fixed on main/3.16 by <a class="h" href="https://github.com/python/cpython/commit/040002c13a">040002c13a</a>, <a class="h" href="https://github.com/python/cpython/issues/142693">gh-142693</a> for <a href="https://github.com/python/cpython/pull/81881">GH-81881</a>, 2026-06-30, first in v3.16.0a1: copyfile() raises SpecialFileError for character/block device…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66084">Open issue #66084</a> · opened 2014-06-30 · <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main/3.16 by <a class="h" href="https://github.com/python/cpython/commit/040002c13a">040002c13a</a>, <a class="h" href="https://github.com/python/cpython/issues/142693">gh-142693</a> for <a href="https://github.com/python/cpython/pull/81881">GH-81881</a>, 2026-06-30, first in v3.16.0a1: copyfile() raises SpecialFileError for character/block devices and sockets, so copytree() records them instead of reading /dev/zero-like nodes forever; 3.15/3.14/3.13 still read device files; FIFOs were already rejected)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> shutil · shutil.copyfile
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main: <code>copyfile('/dev/null', …)</code> raises SpecialFileError, 3.15 copies it; copytree() of a dir with a FIFO gives a shutil.Error on main, 3.13 and 3.12; device-node hang judged from the code (no root, and copying /dev/zero would fill the disk)
+</li>
+<li><span class="k">Cause</span> Lib/shutil.py:copyfile() opened character devices (e.g. /dev/zero, /dev/urandom in a container rootfs) as regular files and copied until EOF, which never comes
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on main; the fix is a behaviour change, backport unlikely)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15; consider closing as duplicate of <a class="h" href="https://github.com/python/cpython/issues/81881">#81881</a>
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a class="h" href="https://github.com/python/cpython/issues/142693">gh-142693</a> (<a href="https://github.com/python/cpython/pull/81881">GH-81881</a>): <code>copyfile()</code> now raises <code>SpecialFileError</code> for device files and sockets, so <code>copytree()</code> of a container rootfs reports them instead of hanging. Older branches still read device files; since this is a behaviour change, close as completed (or duplicate of <a class="h" href="https://github.com/python/cpython/issues/81881">gh-81881</a>). Note: the docs' <code>versionchanged:: 3.15</code> for this change looks wrong, since the commit is only in 3.16.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,85 @@
+diff --git a/Lib/ensurepip/__init__.py b/Lib/ensurepip/__init__.py
+index d71fcee8ae2..9c516ee826f 100644
+--- a/Lib/ensurepip/__init__.py
++++ b/Lib/ensurepip/__init__.py
+@@ -85,6 +85,9 @@ def _run_pip(args, additional_paths=None):
+     if sys.flags.isolated:
+         # run code in isolated mode if currently running isolated
+         cmd.insert(1, '-I')
++    elif sys.flags.no_user_site:
++        # do not see packages in the user site-packages directory
++        cmd.insert(1, '-s')
+     return subprocess.run(cmd, check=True).returncode
+ 
+ 
+diff --git a/Lib/test/test_ensurepip.py b/Lib/test/test_ensurepip.py
+index 20a56ed715d..5bc77921292 100644
+--- a/Lib/test/test_ensurepip.py
++++ b/Lib/test/test_ensurepip.py
+@@ -4,6 +4,7 @@
+ import sys
+ import tempfile
+ import test.support
++import types
+ import unittest
+ import unittest.mock
+ from pathlib import Path
+@@ -308,6 +309,29 @@ def test_pip_config_file_disabled(self):
+         self.assertEqual(self.os_environ["PIP_CONFIG_FILE"], os.devnull)
+ 
+ 
++class TestRunPip(unittest.TestCase):
++
++    def run_pip_with_flags(self, **flags):
++        flags = types.SimpleNamespace(**{'isolated': 0, 'no_user_site': 0,
++                                         **flags})
++        with unittest.mock.patch('sys.flags', flags), \
++             unittest.mock.patch('subprocess.run') as run:
++            ensurepip._run_pip(['install', 'pip'])
++        cmd = run.call_args.args[0]
++        self.assertEqual(cmd[0], sys.executable)
++        return cmd[1:cmd.index('-c')]
++
++    def test_flags(self):
++        self.assertEqual(self.run_pip_with_flags(),
++                         ['-W', 'ignore::DeprecationWarning'])
++        self.assertEqual(self.run_pip_with_flags(isolated=1),
++                         ['-I', '-W', 'ignore::DeprecationWarning'])
++        self.assertEqual(self.run_pip_with_flags(no_user_site=1),
++                         ['-s', '-W', 'ignore::DeprecationWarning'])
++        self.assertEqual(self.run_pip_with_flags(isolated=1, no_user_site=1),
++                         ['-I', '-W', 'ignore::DeprecationWarning'])
++
++
+ # Basic testing of the main functions and their argument parsing
+ 
+ EXPECTED_VERSION_OUTPUT = "pip " + ensurepip.version()
+diff --git a/Makefile.pre.in b/Makefile.pre.in
+index c265f9b3e1e..9b14a3f5a1d 100644
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -2439,7 +2439,7 @@ install: @FRAMEWORKINSTALLFIRST@ @INSTALLTARGETS@ @FRAMEWORKINSTALLLAST@
+ 			upgrade) ensurepip="--upgrade" ;; \
+ 			install|*) ensurepip="" ;; \
+ 		esac; \
+-		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -m ensurepip \
++		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -s -m ensurepip \
+ 			$$ensurepip --root=$(DESTDIR)/ ; \
+ 	fi
+ 
+@@ -2450,7 +2450,7 @@ altinstall: commoninstall
+ 			upgrade) ensurepip="--altinstall --upgrade" ;; \
+ 			install|*) ensurepip="--altinstall" ;; \
+ 		esac; \
+-		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -m ensurepip \
++		$(RUNSHARED_FOR_BUILD) $(PYTHON_FOR_BUILD) -s -m ensurepip \
+ 			$$ensurepip --root=$(DESTDIR)/ ; \
+ 	fi
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68606.Ensurs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68606.Ensurs.rst
+new file mode 100644
+index 00000000000..3e695ba277d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68606.Ensurs.rst
+@@ -0,0 +1 @@
++:mod:`ensurepip` now passes the :option:`-s` option to the pip subprocess if it was run with :option:`-s`, and ``make install`` now runs :mod:`ensurepip` with :option:`-s`, so that pip is installed even if it is already present in the user site-packages directory.

@@ -1,0 +1,92 @@
+diff --git a/Lib/importlib/_bootstrap_external.py b/Lib/importlib/_bootstrap_external.py
+index 53b85f0dad8..2e69d6dee39 100644
+--- a/Lib/importlib/_bootstrap_external.py
++++ b/Lib/importlib/_bootstrap_external.py
+@@ -876,9 +876,15 @@ def get_code(self, fullname):
+                     else:
+                         _bootstrap._verbose_message('{} matches {}', bytecode_path,
+                                                     source_path)
+-                        return _compile_bytecode(bytes_data, name=fullname,
+-                                                 bytecode_path=bytecode_path,
+-                                                 source_path=source_path)
++                        try:
++                            return _compile_bytecode(bytes_data, name=fullname,
++                                                     bytecode_path=bytecode_path,
++                                                     source_path=source_path)
++                        except (ImportError, EOFError, ValueError, TypeError) as exc:
++                            # Corrupted bytecode file: fall back to the source
++                            # and overwrite the bytecode file.
++                            _bootstrap._verbose_message('bad bytecode in {}: {!r}',
++                                                        bytecode_path, exc)
+         if source_bytes is None:
+             source_bytes = self.get_data(source_path)
+         code_object = self.source_to_code(source_bytes, source_path, fullname)
+diff --git a/Lib/test/test_importlib/source/test_file_loader.py b/Lib/test/test_importlib/source/test_file_loader.py
+index ca2cc045fa6..4f9bc7be7fa 100644
+--- a/Lib/test/test_importlib/source/test_file_loader.py
++++ b/Lib/test/test_importlib/source/test_file_loader.py
+@@ -305,15 +305,29 @@ def _test_no_marshal(self, *, del_source=False):
+                                                 lambda bc: bc[:16],
+                                                 del_source=del_source)
+             file_path = mapping['_temp'] if not del_source else bc_path
++            if not del_source:
++                self._check_source_fallback(file_path, bc_path)
++                return
+             with self.assertRaises(EOFError):
+                 self.import_(file_path, '_temp')
+ 
++    def _check_source_fallback(self, file_path, bytecode_path):
++        # gh-72194: a corrupted bytecode file is ignored when the source
++        # is available, and it is rewritten.
++        self.import_(file_path, '_temp')
++        with open(bytecode_path, 'rb') as file:
++            code = marshal.loads(file.read()[16:])
++        self.assertIsInstance(code, types.CodeType)
++
+     def _test_non_code_marshal(self, *, del_source=False):
+         with util.create_modules('_temp') as mapping:
+             bytecode_path = self.manipulate_bytecode('_temp', mapping,
+                                     lambda bc: bc[:16] + marshal.dumps(b'abcd'),
+                                     del_source=del_source)
+             file_path = mapping['_temp'] if not del_source else bytecode_path
++            if not del_source:
++                self._check_source_fallback(file_path, bytecode_path)
++                return
+             with self.assertRaises(ImportError) as cm:
+                 self.import_(file_path, '_temp')
+             self.assertEqual(cm.exception.name, '_temp')
+@@ -325,6 +339,9 @@ def _test_bad_marshal(self, *, del_source=False):
+                                                 lambda bc: bc[:16] + b'<test>',
+                                                 del_source=del_source)
+             file_path = mapping['_temp'] if not del_source else bytecode_path
++            if not del_source:
++                self._check_source_fallback(file_path, bytecode_path)
++                return
+             with self.assertRaises(EOFError):
+                 self.import_(file_path, '_temp')
+ 
+@@ -436,7 +453,7 @@ def test(name, mapping, bc_path):
+ 
+     @util.writes_bytecode_files
+     def test_no_marshal(self):
+-        # When there is only the magic number and timestamp, raise EOFError.
++        # When there is only the magic number and timestamp, use the source.
+         self._test_no_marshal()
+ 
+     @util.writes_bytecode_files
+@@ -447,7 +464,7 @@ def test_non_code_marshal(self):
+     # [bad marshal]
+     @util.writes_bytecode_files
+     def test_bad_marshal(self):
+-        # Bad marshal data should raise a ValueError.
++        # Bad marshal data is ignored if the source is available.
+         self._test_bad_marshal()
+ 
+     # [bad timestamp]
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-72194.pYcFbk.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-72194.pYcFbk.rst
+new file mode 100644
+index 00000000000..6c1a0550ed9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-72194.pYcFbk.rst
+@@ -0,0 +1 @@
++The import system now falls back to the source file and rewrites the cached bytecode if a ``.pyc`` file contains corrupted marshal data.

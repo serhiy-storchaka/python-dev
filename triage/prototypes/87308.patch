@@ -1,0 +1,78 @@
+diff --git a/Lib/multiprocessing/util.py b/Lib/multiprocessing/util.py
+index 28d5d30f7ac..15203fad9ed 100644
+--- a/Lib/multiprocessing/util.py
++++ b/Lib/multiprocessing/util.py
+@@ -576,7 +576,7 @@ def _flush_std_streams():
+ 
+ def spawnv_passfds(path, args, passfds):
+     import _posixsubprocess
+-    passfds = tuple(sorted(map(int, passfds)))
++    passfds = tuple(sorted(set(map(int, passfds))))
+     errpipe_read, errpipe_write = os.pipe()
+     try:
+         return _posixsubprocess.fork_exec(
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..6055f291579 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -6369,6 +6369,17 @@ def test_ignore_listener(self):
+         finally:
+             conn.close()
+ 
++def _rebuild_two_dup_fds(a, b):
++    return a.detach(), b.detach()
++
++class _TwoDupFds:
++    def __init__(self, fd):
++        self.fd = fd
++    def __reduce__(self):
++        from multiprocessing import reduction
++        return _rebuild_two_dup_fds, (reduction.DupFd(self.fd),
++                                      reduction.DupFd(self.fd))
++
+ class TestStartMethod(unittest.TestCase):
+     @classmethod
+     def _check_context(cls, conn):
+@@ -6417,6 +6428,33 @@ def test_spawn_dont_set_context(self):
+             process.join()
+             self.assertIsNone(multiprocessing.get_start_method(allow_none=True))
+ 
++    @staticmethod
++    def _check_same_fd_twice(conn, fds):
++        conn.send(all(os.fstat(fd) for fd in fds))
++        conn.close()
++
++    @unittest.skipIf(sys.platform == 'win32', 'POSIX only')
++    def test_duplicate_for_child_same_fd(self):
++        # gh-87308: DupFd() called twice for the same fd must not break
++        # spawning the child.
++        for method in ('spawn', 'forkserver'):
++            try:
++                ctx = multiprocessing.get_context(method)
++            except ValueError:
++                continue
++            with self.subTest(method=method):
++                r, w = ctx.Pipe(duplex=False)
++                fd = os.open(os.devnull, os.O_RDONLY)
++                self.addCleanup(os.close, fd)
++                p = ctx.Process(target=self._check_same_fd_twice,
++                                args=(w, _TwoDupFds(fd)))
++                p.start()
++                w.close()
++                self.assertTrue(r.recv())
++                r.close()
++                p.join()
++                self.assertEqual(p.exitcode, 0)
++
+     @only_run_in_spawn_testsuite("freeze_support is not start method specific")
+     def test_freeze_support_dont_set_context(self):
+         # gh-140814: freeze_support() should not set the start method
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87308.dUpFd1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87308.dUpFd1.rst
+new file mode 100644
+index 00000000000..c59167be37f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87308.dUpFd1.rst
+@@ -0,0 +1,3 @@
++Fix :mod:`multiprocessing` failing to start a child process with the
++*spawn* start method when the same file descriptor was passed to the child
++more than once with :class:`!multiprocessing.reduction.DupFd`.

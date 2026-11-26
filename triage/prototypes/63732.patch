@@ -1,0 +1,111 @@
+diff --git a/Lib/test/test_cmd_line_script.py b/Lib/test/test_cmd_line_script.py
+index 4b09eb76cbb..e6c085a93a1 100644
+--- a/Lib/test/test_cmd_line_script.py
++++ b/Lib/test/test_cmd_line_script.py
+@@ -244,6 +244,22 @@ def test_basic_script(self):
+                                importlib.machinery.SourceFileLoader,
+                                expected_cwd=script_dir)
+ 
++    def test_script_ast_freed_before_run(self):
++        # gh-63732: the AST of the main script (including docstrings
++        # stripped by -OO) must not be kept alive while the script runs.
++        size = 10 * 1024 * 1024
++        source = ('def f():\n'
++                  '    """' + 'x' * size + '"""\n'
++                  'import tracemalloc\n'
++                  'print(f.__doc__ is None, tracemalloc.get_traced_memory()[0])\n')
++        with os_helper.temp_dir() as script_dir:
++            script_name = make_script(script_dir, 'script', source)
++            rc, out, err = assert_python_ok('-OO', '-B', '-X', 'tracemalloc',
++                                            script_name)
++        isnone, traced = out.split()
++        self.assertEqual(isnone, b'True')
++        self.assertLess(int(traced), size // 2)
++
+     def test_script_abspath(self):
+         # pass the script using the relative path, expect the absolute path
+         # in __file__
+diff --git a/Python/pythonrun.c b/Python/pythonrun.c
+index 38003e60e98..3ed607c60a6 100644
+--- a/Python/pythonrun.c
++++ b/Python/pythonrun.c
+@@ -339,9 +339,9 @@ _PyRun_InteractiveOne(FILE *fp, PyObject *filename, PyCompilerFlags *flags)
+     }
+     PyObject *main_dict = PyModule_GetDict(main_module);  // borrowed ref
+ 
+-    PyObject *res = run_mod(mod, filename, main_dict, main_dict, flags, arena, interactive_src, 1);
++    /* interactive_src is owned by the arena, which run_mod() frees. */
+     Py_INCREF(interactive_src);
+-    _PyArena_Free(arena);
++    PyObject *res = run_mod(mod, filename, main_dict, main_dict, flags, arena, interactive_src, 1);
+     Py_DECREF(main_module);
+     if (res == NULL) {
+         PyThreadState *tstate = _PyThreadState_GET();
+@@ -1297,11 +1297,14 @@ _PyRun_String(const char *str, PyObject* name, int start,
+ 
+     if (mod != NULL) {
+         ret = run_mod(mod, name, globals, locals, flags, arena, source, generate_new_source);
++        arena = NULL;
+     }
+ 
+ done:
+     Py_XDECREF(source);
+-    _PyArena_Free(arena);
++    if (arena != NULL) {
++        _PyArena_Free(arena);
++    }
+     return ret;
+ }
+ 
+@@ -1340,8 +1343,8 @@ _PyRun_File(FILE *fp, PyObject *filename, int start, PyObject *globals,
+     }
+     else {
+         ret = NULL;
++        _PyArena_Free(arena);
+     }
+-    _PyArena_Free(arena);
+ 
+     return ret;
+ }
+@@ -1436,6 +1439,8 @@ get_interactive_filename(PyObject *filename, Py_ssize_t count)
+ 
+ }
+ 
++/* Compile and run mod.  Steal a reference to arena: it is freed after
++   compilation. */
+ static PyObject *
+ run_mod(mod_ty mod, PyObject *filename, PyObject *globals, PyObject *locals,
+             PyCompilerFlags *flags, PyArena *arena, PyObject* interactive_src,
+@@ -1452,6 +1457,7 @@ run_mod(mod_ty mod, PyObject *filename, PyObject *globals, PyObject *locals,
+             Py_INCREF(interactive_filename);
+         }
+         if (interactive_filename == NULL) {
++            _PyArena_Free(arena);
+             return NULL;
+         }
+     }
+@@ -1460,12 +1466,17 @@ run_mod(mod_ty mod, PyObject *filename, PyObject *globals, PyObject *locals,
+         if (interactive_src) {
+             Py_DECREF(interactive_filename);
+         }
++        _PyArena_Free(arena);
+         return NULL;
+     }
+ 
+     PyCodeObject *co = _PyAST_Compile(mod, interactive_filename, flags, -1,
+                                       arena, module);
+     Py_XDECREF(module);
++    /* Free the AST before running the code, so that the memory used by it
++       (for example by docstrings stripped by -OO) is not kept while
++       the code is executed. */
++    _PyArena_Free(arena);
+     if (co == NULL) {
+         if (interactive_src) {
+             Py_DECREF(interactive_filename);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-63732.Ar3nAf.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-63732.Ar3nAf.rst
+new file mode 100644
+index 00000000000..640da973899
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-63732.Ar3nAf.rst
+@@ -0,0 +1 @@
++The AST of a script run by :func:`PyRun_File` or :func:`PyRun_String` (for example the main script) is now freed before executing the code, so that docstrings stripped by :option:`-OO` and other parser data no longer use memory while the script runs.

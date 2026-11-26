@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_class.py b/Lib/test/test_class.py
+index 3f9b593b0ae..6151b1f6d3c 100644
+--- a/Lib/test/test_class.py
++++ b/Lib/test/test_class.py
+@@ -975,6 +975,29 @@ class Foo:
+         f.a = 3
+         self.assertEqual(f.a, 3)
+ 
++    def test_store_attr_dict_replaced_by_hash(self):
++        # gh-142731: the attribute name's __hash__ replaces and frees
++        # the instance dict while setattr() or delattr() is using it.
++        class Victim:
++            pass
++
++        class Evil(str):
++            def __hash__(self):
++                target.__dict__ = {}
++                support.gc_collect()
++                for i in range(100):
++                    {f"key{i}": i}
++                return 0
++
++        target = Victim()
++        target.__dict__ = {"a": 1}
++        setattr(target, Evil("x"), 2)
++
++        target = Victim()
++        target.__dict__ = {"a": 1}
++        with self.assertRaises(AttributeError):
++            delattr(target, Evil("x"))
++
+     def test_rematerialize_object_dict(self):
+         # gh-121860: rematerializing an object's managed dictionary after it
+         # had been deleted caused a crash.
+diff --git a/Objects/dictobject.c b/Objects/dictobject.c
+index 92bf76547c9..f76c05ce36d 100644
+--- a/Objects/dictobject.c
++++ b/Objects/dictobject.c
+@@ -7135,17 +7135,25 @@ _PyObject_StoreInstanceAttribute(PyObject *obj, PyObject *name, PyObject *value)
+ {
+     PyDictValues *values = _PyObject_InlineValues(obj);
+     if (!FT_ATOMIC_LOAD_UINT8(values->valid)) {
+-        PyDictObject *dict = _PyObject_GetManagedDict(obj);
++        PyDictObject *dict;
++        int res;
++#ifdef Py_GIL_DISABLED
++        Py_BEGIN_CRITICAL_SECTION(obj);
++#endif
++        dict = _PyObject_GetManagedDict(obj);
++        Py_XINCREF(dict);
++#ifdef Py_GIL_DISABLED
++        Py_END_CRITICAL_SECTION();
++#endif
+         if (dict == NULL) {
+             dict = (PyDictObject *)PyObject_GenericGetDict(obj, NULL);
+             if (dict == NULL) {
+                 return -1;
+             }
+-            int res = store_instance_attr_dict(obj, dict, name, value);
+-            Py_DECREF(dict);
+-            return res;
+         }
+-        return store_instance_attr_dict(obj, dict, name, value);
++        res = store_instance_attr_dict(obj, dict, name, value);
++        Py_DECREF(dict);
++        return res;
+     }
+ 
+ #ifdef Py_GIL_DISABLED

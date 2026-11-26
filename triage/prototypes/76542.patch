@@ -1,0 +1,51 @@
+diff --git a/Lib/test/test_syntax.py b/Lib/test/test_syntax.py
+index 04c759310d3..01e4cf7fc1d 100644
+--- a/Lib/test/test_syntax.py
++++ b/Lib/test/test_syntax.py
+@@ -1056,6 +1056,16 @@
+      ...
+    SyntaxError: no binding for nonlocal 'x' found
+ 
++   >>> def f():
++   ...     x = 1
++   ...     def g():
++   ...         global x
++   ...         def h():
++   ...             nonlocal x
++   Traceback (most recent call last):
++     ...
++   SyntaxError: no binding for nonlocal 'x' found: it is declared global in an enclosing scope
++
+ From SF bug #1705365
+    >>> nonlocal x
+    Traceback (most recent call last):
+diff --git a/Python/symtable.c b/Python/symtable.c
+index 429c204dba2..70e02b2d202 100644
+--- a/Python/symtable.c
++++ b/Python/symtable.c
+@@ -711,10 +711,21 @@ analyze_name(PySTEntryObject *ste, PyObject *scopes, PyObject *name, long flags,
+             return 0;
+         }
+         if (!contains) {
+-            PyErr_Format(PyExc_SyntaxError,
+-                         "no binding for nonlocal '%U' found",
+-                         name);
+-
++            contains = PySet_Contains(global, name);
++            if (contains < 0) {
++                return 0;
++            }
++            if (contains) {
++                PyErr_Format(PyExc_SyntaxError,
++                             "no binding for nonlocal '%U' found: "
++                             "it is declared global in an enclosing scope",
++                             name);
++            }
++            else {
++                PyErr_Format(PyExc_SyntaxError,
++                             "no binding for nonlocal '%U' found",
++                             name);
++            }
+             return error_at_directive(ste, name);
+         }
+         contains = PySet_Contains(type_params, name);

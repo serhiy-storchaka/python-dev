@@ -1,0 +1,78 @@
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..27c5ca7bf80 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -1804,6 +1804,25 @@ def test_getaddrinfo_localized_error(self):
+                                flags=socket.AI_NUMERICSERV)
+         str(cm.exception)
+ 
++    @unittest.skipUnless(sys.platform == 'linux', 'Linux specific MSG_TRUNC')
++    def test_recv_msg_trunc(self):
++        # gh-69121: recv() and recvfrom() with MSG_TRUNC must not return
++        # more than bufsize bytes.
++        a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
++        with a, b:
++            a.send(b'abcdefgh')
++            self.assertEqual(b.recv(2, socket.MSG_PEEK | socket.MSG_TRUNC),
++                             b'ab')
++            data, addr = b.recvfrom(3, socket.MSG_TRUNC)
++            self.assertEqual(data, b'abc')
++            a.send(b'abcdefgh')
++            self.assertEqual(b.recv(2, socket.MSG_TRUNC), b'ab')
++            if hasattr(socket.socket, 'recvmsg'):
++                a.send(b'abcdefgh')
++                msg, ancdata, flags, addr = b.recvmsg(2, 0, socket.MSG_TRUNC)
++                self.assertEqual(msg, b'ab')
++                self.assertTrue(flags & socket.MSG_TRUNC)
++
+     @unittest.skipIf(_testcapi is None, "requires _testcapi")
+     def test_getaddrinfo_int_port_overflow(self):
+         # gh-74895: Test that getaddrinfo does not raise OverflowError on port.
+diff --git a/Modules/socketmodule.c b/Modules/socketmodule.c
+index 7a76882e163..6f7c86df4f5 100644
+--- a/Modules/socketmodule.c
++++ b/Modules/socketmodule.c
+@@ -4066,6 +4066,11 @@ _socket_socket_recv_impl(PySocketSockObject *s, Py_ssize_t recvlen,
+         PyBytesWriter_Discard(writer);
+         return NULL;
+     }
++    /* With MSG_TRUNC, Linux returns the real length of the datagram,
++       which can be larger than the buffer. */
++    if (outlen > recvlen) {
++        outlen = recvlen;
++    }
+ 
+     return PyBytesWriter_FinishWithSize(writer, outlen);
+ }
+@@ -4242,6 +4247,11 @@ _socket_socket_recvfrom_impl(PySocketSockObject *s, Py_ssize_t recvlen,
+         PyBytesWriter_Discard(writer);
+         goto error;
+     }
++    /* With MSG_TRUNC, Linux returns the real length of the datagram,
++       which can be larger than the buffer. */
++    if (outlen > recvlen) {
++        outlen = recvlen;
++    }
+ 
+     PyObject *buf = PyBytesWriter_FinishWithSize(writer, outlen);
+     if (buf == NULL) {
+@@ -4474,6 +4484,12 @@ static PyObject *
+ makeval_recvmsg(ssize_t received, void *data)
+ {
+     PyBytesWriter **writer = data;
++    /* With MSG_TRUNC, Linux returns the real length of the datagram,
++       which can be larger than the buffer. */
++    Py_ssize_t size = PyBytesWriter_GetSize(*writer);
++    if (received > size) {
++        received = size;
++    }
+     PyObject *buf = PyBytesWriter_FinishWithSize(*writer, received);
+     *writer = NULL;
+     return buf;
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69121.Tr9Kx2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69121.Tr9Kx2.rst
+new file mode 100644
+index 00000000000..b28be282743
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69121.Tr9Kx2.rst
+@@ -0,0 +1 @@
++:meth:`socket.socket.recv`, :meth:`~socket.socket.recvfrom` and :meth:`~socket.socket.recvmsg` no longer fail or return garbage when called with :data:`~socket.MSG_TRUNC` and the datagram is larger than the buffer.

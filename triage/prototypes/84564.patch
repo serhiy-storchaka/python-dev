@@ -1,0 +1,59 @@
+diff --git a/Lib/idlelib/colorizer.py b/Lib/idlelib/colorizer.py
+index dbe0723cfdb..652a015c7cc 100644
+--- a/Lib/idlelib/colorizer.py
++++ b/Lib/idlelib/colorizer.py
+@@ -79,7 +79,9 @@ def make_pat():
+ 
+ 
+ prog = make_pat()
+-idprog = re.compile(r"\s+(\w+)")
++# Only spaces, tabs and backslash continuations may separate def/class
++# from the name; a bare newline ends the statement.
++idprog = re.compile(r"(?:[ \t\f]|\\\n)+(\w+)")
+ prog_group_name_to_tag = {
+     "MATCH_SOFTKW": "KEYWORD",
+     "CASE_SOFTKW": "KEYWORD",
+diff --git a/Lib/idlelib/idle_test/test_colorizer.py b/Lib/idlelib/idle_test/test_colorizer.py
+index 16a8b10864b..92d78dbb675 100644
+--- a/Lib/idlelib/idle_test/test_colorizer.py
++++ b/Lib/idlelib/idle_test/test_colorizer.py
+@@ -96,6 +96,14 @@ def test_idprog(self):
+         self.assertIsNone(m)
+         m = idprog.match(' space')
+         self.assertEqual(m.group(0), ' space')
++        m = idprog.match('\tspace')
++        self.assertEqual(m.group(1), 'space')
++        m = idprog.match(' \\\n  space')
++        self.assertEqual(m.group(1), 'space')
++        m = idprog.match('\\\nspace')
++        self.assertEqual(m.group(1), 'space')
++        self.assertIsNone(idprog.match('\nspace'))
++        self.assertIsNone(idprog.match(' \nspace'))
+ 
+ 
+ class ColorConfigTest(unittest.TestCase):
+@@ -485,6 +493,15 @@ def test_def_statement(self):
+         # def followed by non-keyword
+         self._assert_highlighting('def ++', {'KEYWORD': [('1.0', '1.3')]})
+ 
++        # def followed by a newline (gh-84564)
++        self._assert_highlighting('x = 1\nx = 1\nx = 1\ndef\n\nfoo = 5',
++                                  {'KEYWORD': [('4.0', '4.3')]})
++
++        # class followed by a backslash continuation
++        self._assert_highlighting('x = 1\nx = 1\nx = 1\nclass\\\n  C: pass',
++                                  {'KEYWORD': [('4.0', '4.5'), ('5.5', '5.9')],
++                                   'DEFINITION': [('5.2', '5.3')]})
++
+     def test_match_soft_keyword(self):
+         # empty match
+         self._assert_highlighting('match', {'KEYWORD': [('1.0', '1.5')]})
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-84564.dEfNl.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-84564.dEfNl.rst
+new file mode 100644
+index 00000000000..bd6111c9472
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-84564.dEfNl.rst
+@@ -0,0 +1,3 @@
++Fix highlighting of a name on the line after a bare ``def`` or ``class``
++keyword as a definition, and highlight the name after a backslash
++continuation.

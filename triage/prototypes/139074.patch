@@ -1,0 +1,90 @@
+diff --git a/Lib/test/test_math.py b/Lib/test/test_math.py
+index 93be513bf26..1b16f10a4a5 100644
+--- a/Lib/test/test_math.py
++++ b/Lib/test/test_math.py
+@@ -1410,7 +1410,16 @@ def __rmul__(self, other):
+ 
+         # Error cases that arose during development
+         args = ((-5, -5, 10), (1.5, 4611686018427387904, 2305843009213693952))
+-        self.assertEqual(sumprod(*args), 0.0)
++        self.assertEqual(sumprod(*args), -7.5)
++
++        # int/int pairs following a float pair (gh-139074)
++        self.assertEqual(sumprod([-0.01, 1, -1, 0.01], [1, 1, 1, 1]), 0.0)
++        self.assertEqual(sumprod([1, 1, 1, 1], [-0.01, 1, -1, 0.01]), 0.0)
++        self.assertEqual(sumprod([0.5, 2**53 + 2, -2**53], [2, 1, 1]), 3.0)
++        # All-int inputs still give an exact int result
++        self.assertEqual(sumprod([2**40, 2**40, 3], [2**40, 2**40, 5]),
++                         2**81 + 15)
++        self.assertIs(type(sumprod([2**40, 2**40, 3], [2**40, 2**40, 5])), int)
+ 
+     @requires_IEEE_754
+     @skip_if_double_rounding
+diff --git a/Modules/mathmodule.c b/Modules/mathmodule.c
+index dd2ac90cf5c..fe4158e4847 100644
+--- a/Modules/mathmodule.c
++++ b/Modules/mathmodule.c
+@@ -2330,6 +2330,34 @@ long_add_would_overflow(long a, long b)
+     return (a > 0) ? (b > LONG_MAX - a) : (b < LONG_MIN - a);
+ }
+ 
++/* Convert an int to a double.  Return 1 if the conversion is exact,
++   0 if it is not (or the int is too large), -1 with an exception set
++   on other errors. */
++static int
++long_as_exact_double(PyObject *v, double *out)
++{
++    double x = PyLong_AsDouble(v);
++    if (x == -1.0 && PyErr_Occurred()) {
++        if (PyErr_ExceptionMatches(PyExc_OverflowError)) {
++            PyErr_Clear();
++            return 0;
++        }
++        return -1;
++    }
++    *out = x;
++    /* All ints with magnitude below 2**53 are exactly representable. */
++    if (fabs(x) < 9007199254740992.0) {
++        return 1;
++    }
++    PyObject *w = PyLong_FromDouble(x);
++    if (w == NULL) {
++        return -1;
++    }
++    int res = PyObject_RichCompareBool(v, w, Py_EQ);
++    Py_DECREF(w);
++    return res;
++}
++
+ /*[clinic input]
+ math.sumprod
+ 
+@@ -2490,6 +2518,21 @@ math_sumprod_impl(PyObject *module, PyObject *p, PyObject *q)
+                         PyErr_Clear();
+                         goto finalize_flt_path;
+                     }
++                } else if (flt_total_in_use
++                           && (PyLong_CheckExact(p_i) || PyBool_Check(p_i))
++                           && (PyLong_CheckExact(q_i) || PyBool_Check(q_i)))
++                {
++                    /* An int/int pair after a float was seen: the result
++                       will be a float anyway, so accumulate it with extended
++                       precision if both ints are exactly representable. */
++                    if (long_as_exact_double(p_i, &flt_p) <= 0 ||
++                        long_as_exact_double(q_i, &flt_q) <= 0)
++                    {
++                        if (PyErr_Occurred()) {
++                            goto err_exit;
++                        }
++                        goto finalize_flt_path;
++                    }
+                 } else {
+                     goto finalize_flt_path;
+                 }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139074.sPrd01.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139074.sPrd01.rst
+new file mode 100644
+index 00000000000..c8393be1149
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-139074.sPrd01.rst
+@@ -0,0 +1 @@
++Fix loss of precision in :func:`math.sumprod` for pairs of integers following a pair containing a float.

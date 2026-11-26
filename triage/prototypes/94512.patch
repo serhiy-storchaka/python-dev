@@ -1,0 +1,633 @@
+diff --git a/Modules/_multiprocessing/clinic/semaphore.c.h b/Modules/_multiprocessing/clinic/semaphore.c.h
+index 962f0c88a39..f49de733031 100644
+--- a/Modules/_multiprocessing/clinic/semaphore.c.h
++++ b/Modules/_multiprocessing/clinic/semaphore.c.h
+@@ -333,8 +333,32 @@ _multiprocessing_SemLock__rebuild(PyObject *type, PyObject *const *args, Py_ssiz
+     int maxvalue;
+     const char *name;
+ 
+-    if (!PyArg_ParseArray(args, nargs, ""F_SEM_HANDLE"iiz:_rebuild",
+-        &handle, &kind, &maxvalue, &name)) {
++    if (!_PyArg_CheckPositional("_rebuild", nargs, 4, 4)) {
++        goto exit;
++    }
++    handle = PyLong_AsVoidPtr(args[0]);
++    if (!handle && PyErr_Occurred()) {
++        goto exit;
++    }
++    kind = PyLong_AsInt(args[1]);
++    if (kind == -1 && PyErr_Occurred()) {
++        goto exit;
++    }
++    maxvalue = PyLong_AsInt(args[2]);
++    if (maxvalue == -1 && PyErr_Occurred()) {
++        goto exit;
++    }
++    if (args[3] == Py_None) {
++        name = NULL;
++    }
++    else if (PyUnicode_Check(args[3])) {
++        name = _PyUnicode_AsUTF8NoNUL(args[3]);
++        if (name == NULL) {
++            goto exit;
++        }
++    }
++    else {
++        _PyArg_BadArgument("_rebuild", "argument 4", "str or None", args[3]);
+         goto exit;
+     }
+     return_value = _multiprocessing_SemLock__rebuild_impl((PyTypeObject *)type, handle, kind, maxvalue, name);
+@@ -578,4 +602,4 @@ exit:
+ #ifndef _MULTIPROCESSING_SEMLOCK___EXIT___METHODDEF
+     #define _MULTIPROCESSING_SEMLOCK___EXIT___METHODDEF
+ #endif /* !defined(_MULTIPROCESSING_SEMLOCK___EXIT___METHODDEF) */
+-/*[clinic end generated code: output=7a35732855b11781 input=a9049054013a1b77]*/
++/*[clinic end generated code: output=a1a402ea05151e8b input=a9049054013a1b77]*/
+diff --git a/Modules/_multiprocessing/semaphore.c b/Modules/_multiprocessing/semaphore.c
+index 85cc0ac70a6..1df9e4655e6 100644
+--- a/Modules/_multiprocessing/semaphore.c
++++ b/Modules/_multiprocessing/semaphore.c
+@@ -36,8 +36,17 @@ class SEM_HANDLE_converter(CConverter):
+     type = "SEM_HANDLE"
+     format_unit = '"F_SEM_HANDLE"'
+ 
++    def parse_arg(self, argname, displayname, *, limited_capi):
++        return self.format_code("""
++            {paramname} = PyLong_AsVoidPtr({argname});
++            if (!{paramname} && PyErr_Occurred()) {{{{
++                goto exit;
++            }}}}
++            """,
++            argname=argname)
++
+ [python start generated code]*/
+-/*[python end generated code: output=da39a3ee5e6b4b0d input=3e0ad43e482d8716]*/
++/*[python end generated code: output=da39a3ee5e6b4b0d input=94faa597a7051b05]*/
+ 
+ /*[clinic input]
+ module _multiprocessing
+diff --git a/Modules/_winapi.c b/Modules/_winapi.c
+index 3cee151b997..c67fd91ff54 100644
+--- a/Modules/_winapi.c
++++ b/Modules/_winapi.c
+@@ -221,17 +221,21 @@ class _winapi.Overlapped "OverlappedObject *" "&OverlappedType"
+ /*[clinic end generated code: output=da39a3ee5e6b4b0d input=c13d3f5fd1dabb84]*/
+ 
+ /*[python input]
+-def create_converter(type_, format_unit):
++def create_converter(type_, base):
+     name = type_ + '_converter'
+     # registered upon creation by CConverter's metaclass
+-    type(name, (CConverter,), {'type': type_, 'format_unit': format_unit})
++    type(name, (base,), {'type': type_})
+ 
+-# format unit differs between platforms for these
+-create_converter('HMODULE', '" F_HANDLE "')
+-create_converter('LPSECURITY_ATTRIBUTES', '" F_POINTER "')
+-create_converter('LPCVOID', '" F_POINTER "')
++# HANDLE_converter parses a pointer-sized integer with PyLong_AsVoidPtr()
++create_converter('HMODULE', HANDLE_converter)
++create_converter('LPSECURITY_ATTRIBUTES', HANDLE_converter)
++create_converter('LPCVOID', HANDLE_converter)
+ 
+-create_converter('UINT', 'I') # F_UINT used previously (always 'I')
++class UINT_converter(unsigned_int_converter):
++    type = 'UINT'
++
++    def converter_init(self, *, bitwise=True):
++        super().converter_init(bitwise=bitwise)
+ 
+ class LPCWSTR_converter(Py_UNICODE_converter):
+     type = 'LPCWSTR'
+@@ -265,7 +269,7 @@ class LPVOID_return_converter(CReturnConverter):
+         data.return_conversion.append(
+             'return_value = HANDLE_TO_PYNUM(_return_value);\n')
+ [python start generated code]*/
+-/*[python end generated code: output=da39a3ee5e6b4b0d input=59b6c67bbb5411d5]*/
++/*[python end generated code: output=da39a3ee5e6b4b0d input=fcfd15ac8831af4e]*/
+ 
+ #include "clinic/_winapi.c.h"
+ 
+diff --git a/Modules/clinic/_winapi.c.h b/Modules/clinic/_winapi.c.h
+index 88e4f1b0708..78a411e86bd 100644
+--- a/Modules/clinic/_winapi.c.h
++++ b/Modules/clinic/_winapi.c.h
+@@ -211,18 +211,45 @@ _winapi_CreateEventW(PyObject *module, PyObject *const *args, Py_ssize_t nargs,
+     static const char * const _keywords[] = {"security_attributes", "manual_reset", "initial_state", "name", NULL};
+     static _PyArg_Parser _parser = {
+         .keywords = _keywords,
+-        .format = "" F_POINTER "iiO&:CreateEventW",
++        .fname = "CreateEventW",
+         .kwtuple = KWTUPLE,
+     };
+     #undef KWTUPLE
++    PyObject *argsbuf[4];
+     LPSECURITY_ATTRIBUTES security_attributes;
+     BOOL manual_reset;
+     BOOL initial_state;
+     LPCWSTR name = NULL;
+     HANDLE _return_value;
+ 
+-    if (!_PyArg_ParseStackAndKeywords(args, nargs, kwnames, &_parser,
+-        &security_attributes, &manual_reset, &initial_state, _PyUnicode_WideCharString_Opt_Converter, &name)) {
++    args = _PyArg_UnpackKeywords(args, nargs, NULL, kwnames, &_parser,
++            /*minpos*/ 4, /*maxpos*/ 4, /*minkw*/ 0, /*varpos*/ 0, argsbuf);
++    if (!args) {
++        goto exit;
++    }
++    security_attributes = PyLong_AsVoidPtr(args[0]);
++    if (!security_attributes && PyErr_Occurred()) {
++        goto exit;
++    }
++    manual_reset = PyLong_AsInt(args[1]);
++    if (manual_reset == -1 && PyErr_Occurred()) {
++        goto exit;
++    }
++    initial_state = PyLong_AsInt(args[2]);
++    if (initial_state == -1 && PyErr_Occurred()) {
++        goto exit;
++    }
++    if (args[3] == Py_None) {
++        name = NULL;
++    }
++    else if (PyUnicode_Check(args[3])) {
++        name = PyUnicode_AsWideCharString(args[3], NULL);
++        if (name == NULL) {
++            goto exit;
++        }
++    }
++    else {
++        _PyArg_BadArgument("CreateEventW", "argument 'name'", "str or None", args[3]);
+         goto exit;
+     }
+     _return_value = _winapi_CreateEventW_impl(module, security_attributes, manual_reset, initial_state, name);
+@@ -271,8 +298,103 @@ _winapi_CreateFile(PyObject *module, PyObject *const *args, Py_ssize_t nargs)
+     HANDLE template_file;
+     HANDLE _return_value;
+ 
+-    if (!PyArg_ParseArray(args, nargs, "O&kk" F_POINTER "kk"_Py_PARSE_UINTPTR":CreateFile",
+-        _PyUnicode_WideCharString_Converter, &file_name, &desired_access, &share_mode, &security_attributes, &creation_disposition, &flags_and_attributes, &template_file)) {
++    if (!_PyArg_CheckPositional("CreateFile", nargs, 7, 7)) {
++        goto exit;
++    }
++    if (!PyUnicode_Check(args[0])) {
++        _PyArg_BadArgument("CreateFile", "argument 1", "str", args[0]);
++        goto exit;
++    }
++    file_name = PyUnicode_AsWideCharString(args[0], NULL);
++    if (file_name == NULL) {
++        goto exit;
++    }
++    if (!PyIndex_Check(args[1])) {
++        _PyArg_BadArgument("CreateFile", "argument 2", "int", args[1]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[1], &desired_access, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[2])) {
++        _PyArg_BadArgument("CreateFile", "argument 3", "int", args[2]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[2], &share_mode, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    security_attributes = PyLong_AsVoidPtr(args[3]);
++    if (!security_attributes && PyErr_Occurred()) {
++        goto exit;
++    }
++    if (!PyIndex_Check(args[4])) {
++        _PyArg_BadArgument("CreateFile", "argument 5", "int", args[4]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[4], &creation_disposition, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[5])) {
++        _PyArg_BadArgument("CreateFile", "argument 6", "int", args[5]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[5], &flags_and_attributes, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    template_file = PyLong_AsVoidPtr(args[6]);
++    if (!template_file && PyErr_Occurred()) {
+         goto exit;
+     }
+     _return_value = _winapi_CreateFile_impl(module, file_name, desired_access, share_mode, security_attributes, creation_disposition, flags_and_attributes, template_file);
+@@ -318,8 +440,83 @@ _winapi_CreateFileMapping(PyObject *module, PyObject *const *args, Py_ssize_t na
+     LPCWSTR name = NULL;
+     HANDLE _return_value;
+ 
+-    if (!PyArg_ParseArray(args, nargs, ""_Py_PARSE_UINTPTR"" F_POINTER "kkkO&:CreateFileMapping",
+-        &file_handle, &security_attributes, &protect, &max_size_high, &max_size_low, _PyUnicode_WideCharString_Converter, &name)) {
++    if (!_PyArg_CheckPositional("CreateFileMapping", nargs, 6, 6)) {
++        goto exit;
++    }
++    file_handle = PyLong_AsVoidPtr(args[0]);
++    if (!file_handle && PyErr_Occurred()) {
++        goto exit;
++    }
++    security_attributes = PyLong_AsVoidPtr(args[1]);
++    if (!security_attributes && PyErr_Occurred()) {
++        goto exit;
++    }
++    if (!PyIndex_Check(args[2])) {
++        _PyArg_BadArgument("CreateFileMapping", "argument 3", "int", args[2]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[2], &protect, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[3])) {
++        _PyArg_BadArgument("CreateFileMapping", "argument 4", "int", args[3]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[3], &max_size_high, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[4])) {
++        _PyArg_BadArgument("CreateFileMapping", "argument 5", "int", args[4]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[4], &max_size_low, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyUnicode_Check(args[5])) {
++        _PyArg_BadArgument("CreateFileMapping", "argument 6", "str", args[5]);
++        goto exit;
++    }
++    name = PyUnicode_AsWideCharString(args[5], NULL);
++    if (name == NULL) {
+         goto exit;
+     }
+     _return_value = _winapi_CreateFileMapping_impl(module, file_handle, security_attributes, protect, max_size_high, max_size_low, name);
+@@ -427,17 +624,40 @@ _winapi_CreateMutexW(PyObject *module, PyObject *const *args, Py_ssize_t nargs,
+     static const char * const _keywords[] = {"security_attributes", "initial_owner", "name", NULL};
+     static _PyArg_Parser _parser = {
+         .keywords = _keywords,
+-        .format = "" F_POINTER "iO&:CreateMutexW",
++        .fname = "CreateMutexW",
+         .kwtuple = KWTUPLE,
+     };
+     #undef KWTUPLE
++    PyObject *argsbuf[3];
+     LPSECURITY_ATTRIBUTES security_attributes;
+     BOOL initial_owner;
+     LPCWSTR name = NULL;
+     HANDLE _return_value;
+ 
+-    if (!_PyArg_ParseStackAndKeywords(args, nargs, kwnames, &_parser,
+-        &security_attributes, &initial_owner, _PyUnicode_WideCharString_Opt_Converter, &name)) {
++    args = _PyArg_UnpackKeywords(args, nargs, NULL, kwnames, &_parser,
++            /*minpos*/ 3, /*maxpos*/ 3, /*minkw*/ 0, /*varpos*/ 0, argsbuf);
++    if (!args) {
++        goto exit;
++    }
++    security_attributes = PyLong_AsVoidPtr(args[0]);
++    if (!security_attributes && PyErr_Occurred()) {
++        goto exit;
++    }
++    initial_owner = PyLong_AsInt(args[1]);
++    if (initial_owner == -1 && PyErr_Occurred()) {
++        goto exit;
++    }
++    if (args[2] == Py_None) {
++        name = NULL;
++    }
++    else if (PyUnicode_Check(args[2])) {
++        name = PyUnicode_AsWideCharString(args[2], NULL);
++        if (name == NULL) {
++            goto exit;
++        }
++    }
++    else {
++        _PyArg_BadArgument("CreateMutexW", "argument 'name'", "str or None", args[2]);
+         goto exit;
+     }
+     _return_value = _winapi_CreateMutexW_impl(module, security_attributes, initial_owner, name);
+@@ -487,8 +707,139 @@ _winapi_CreateNamedPipe(PyObject *module, PyObject *const *args, Py_ssize_t narg
+     LPSECURITY_ATTRIBUTES security_attributes;
+     HANDLE _return_value;
+ 
+-    if (!PyArg_ParseArray(args, nargs, "O&kkkkkk" F_POINTER ":CreateNamedPipe",
+-        _PyUnicode_WideCharString_Converter, &name, &open_mode, &pipe_mode, &max_instances, &out_buffer_size, &in_buffer_size, &default_timeout, &security_attributes)) {
++    if (!_PyArg_CheckPositional("CreateNamedPipe", nargs, 8, 8)) {
++        goto exit;
++    }
++    if (!PyUnicode_Check(args[0])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 1", "str", args[0]);
++        goto exit;
++    }
++    name = PyUnicode_AsWideCharString(args[0], NULL);
++    if (name == NULL) {
++        goto exit;
++    }
++    if (!PyIndex_Check(args[1])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 2", "int", args[1]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[1], &open_mode, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[2])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 3", "int", args[2]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[2], &pipe_mode, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[3])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 4", "int", args[3]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[3], &max_instances, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[4])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 5", "int", args[4]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[4], &out_buffer_size, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[5])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 6", "int", args[5]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[5], &in_buffer_size, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    if (!PyIndex_Check(args[6])) {
++        _PyArg_BadArgument("CreateNamedPipe", "argument 7", "int", args[6]);
++        goto exit;
++    }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[6], &default_timeout, sizeof(DWORD),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(DWORD)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
++    security_attributes = PyLong_AsVoidPtr(args[7]);
++    if (!security_attributes && PyErr_Occurred()) {
+         goto exit;
+     }
+     _return_value = _winapi_CreateNamedPipe_impl(module, name, open_mode, pipe_mode, max_instances, out_buffer_size, in_buffer_size, default_timeout, security_attributes);
+@@ -800,8 +1151,21 @@ _winapi_ExitProcess(PyObject *module, PyObject *arg)
+     PyObject *return_value = NULL;
+     UINT ExitCode;
+ 
+-    if (!PyArg_Parse(arg, "I:ExitProcess", &ExitCode)) {
+-        goto exit;
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(arg, &ExitCode, sizeof(UINT),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(UINT)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
+     }
+     return_value = _winapi_ExitProcess_impl(module, ExitCode);
+ 
+@@ -998,7 +1362,8 @@ _winapi_GetModuleFileName(PyObject *module, PyObject *arg)
+     PyObject *return_value = NULL;
+     HMODULE module_handle;
+ 
+-    if (!PyArg_Parse(arg, "" F_HANDLE ":GetModuleFileName", &module_handle)) {
++    module_handle = PyLong_AsVoidPtr(arg);
++    if (!module_handle && PyErr_Occurred()) {
+         goto exit;
+     }
+     return_value = _winapi_GetModuleFileName_impl(module, module_handle);
+@@ -1291,7 +1656,8 @@ _winapi_UnmapViewOfFile(PyObject *module, PyObject *arg)
+     PyObject *return_value = NULL;
+     LPCVOID address;
+ 
+-    if (!PyArg_Parse(arg, "" F_POINTER ":UnmapViewOfFile", &address)) {
++    address = PyLong_AsVoidPtr(arg);
++    if (!address && PyErr_Occurred()) {
+         goto exit;
+     }
+     return_value = _winapi_UnmapViewOfFile_impl(module, address);
+@@ -2123,10 +2489,29 @@ _winapi_TerminateProcess(PyObject *module, PyObject *const *args, Py_ssize_t nar
+     HANDLE handle;
+     UINT exit_code;
+ 
+-    if (!PyArg_ParseArray(args, nargs, ""_Py_PARSE_UINTPTR"I:TerminateProcess",
+-        &handle, &exit_code)) {
++    if (!_PyArg_CheckPositional("TerminateProcess", nargs, 2, 2)) {
++        goto exit;
++    }
++    handle = PyLong_AsVoidPtr(args[0]);
++    if (!handle && PyErr_Occurred()) {
+         goto exit;
+     }
++    {
++        Py_ssize_t _bytes = PyLong_AsNativeBytes(args[1], &exit_code, sizeof(UINT),
++                Py_ASNATIVEBYTES_NATIVE_ENDIAN |
++                Py_ASNATIVEBYTES_ALLOW_INDEX |
++                Py_ASNATIVEBYTES_UNSIGNED_BUFFER);
++        if (_bytes < 0) {
++            goto exit;
++        }
++        if ((size_t)_bytes > sizeof(UINT)) {
++            if (PyErr_WarnEx(PyExc_DeprecationWarning,
++                "integer value out of range", 1) < 0)
++            {
++                goto exit;
++            }
++        }
++    }
+     return_value = _winapi_TerminateProcess_impl(module, handle, exit_code);
+ 
+ exit:
+@@ -2151,7 +2536,8 @@ _winapi_VirtualQuerySize(PyObject *module, PyObject *arg)
+     LPCVOID address;
+     size_t _return_value;
+ 
+-    if (!PyArg_Parse(arg, "" F_POINTER ":VirtualQuerySize", &address)) {
++    address = PyLong_AsVoidPtr(arg);
++    if (!address && PyErr_Occurred()) {
+         goto exit;
+     }
+     _return_value = _winapi_VirtualQuerySize_impl(module, address);
+@@ -3057,4 +3443,4 @@ _winapi_GetTickCount64(PyObject *module, PyObject *Py_UNUSED(ignored))
+ #ifndef _WINAPI_GETSHORTPATHNAME_METHODDEF
+     #define _WINAPI_GETSHORTPATHNAME_METHODDEF
+ #endif /* !defined(_WINAPI_GETSHORTPATHNAME_METHODDEF) */
+-/*[clinic end generated code: output=15ab8b04851932e1 input=a9049054013a1b77]*/
++/*[clinic end generated code: output=ea0cbfaec083f742 input=a9049054013a1b77]*/

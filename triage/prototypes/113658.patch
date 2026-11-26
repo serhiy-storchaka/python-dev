@@ -1,0 +1,43 @@
+diff --git a/Lib/email/utils.py b/Lib/email/utils.py
+index c8a6d0af375..b99823416b0 100644
+--- a/Lib/email/utils.py
++++ b/Lib/email/utils.py
+@@ -176,7 +176,8 @@ def getaddresses(fieldvalues, *, strict=True):
+         a = _AddressList(all)
+         return a.addresslist
+ 
+-    fieldvalues = [str(v) for v in fieldvalues]
++    # Empty values (e.g. an empty Cc header) contain no addresses.
++    fieldvalues = [v for v in map(str, fieldvalues) if v.strip()]
+     fieldvalues = _pre_parse_validation(fieldvalues)
+     addr = COMMASPACE.join(fieldvalues)
+     a = _AddressList(addr)
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..d67b4d5c890 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -3391,6 +3391,17 @@ def test_getaddresses(self):
+            [('Al Person', 'aperson@dom.ain'),
+             ('Bud Person', 'bperson@dom.ain')])
+ 
++    def test_getaddresses_empty_fields(self):
++        # gh-113658: empty header values must not invalidate the result.
++        eq = self.assertEqual
++        eq(utils.getaddresses(['You <you@you.you>', '', '']),
++           [('You', 'you@you.you')])
++        eq(utils.getaddresses(['a@a.example', '', ' ', 'b@b.example']),
++           [('', 'a@a.example'), ('', 'b@b.example')])
++        eq(utils.getaddresses(['', '']), [])
++        eq(utils.getaddresses(['alice@example.com <bob@example.com>', '']),
++           [('', '')])
++
+     def test_getaddresses_comma_in_name(self):
+         """GH-106669 regression test."""
+         self.assertEqual(
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-113658.Xq3vLp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-113658.Xq3vLp.rst
+new file mode 100644
+index 00000000000..006b8ecd715
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-113658.Xq3vLp.rst
+@@ -0,0 +1 @@
++:func:`email.utils.getaddresses` now ignores empty header values in strict mode instead of returning ``[('', '')]``. This fixes :meth:`smtplib.SMTP.send_message` for messages with empty ``Cc`` and ``Bcc`` headers.

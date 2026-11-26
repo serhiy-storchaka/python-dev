@@ -1,0 +1,77 @@
+diff --git a/Lib/test/test_compile.py b/Lib/test/test_compile.py
+index b17626252fb..05ec5394593 100644
+--- a/Lib/test/test_compile.py
++++ b/Lib/test/test_compile.py
+@@ -3270,6 +3270,21 @@ def test_load_super_attr(self):
+             code, "LOAD_GLOBAL", line=3, end_line=3, column=4, end_column=9
+         )
+ 
++    def test_deferred_annotations_positions(self):
++        # gh-135700: The artificial prologue of the module's __annotate__
++        # should not get the position of the first statement.
++        source = "22\n333\nx: int\n"
++        code = compile(source, "<test>", "exec")
++        annotate = next(c for c in code.co_consts
++                        if isinstance(c, types.CodeType))
++        for opcode in ("COMPARE_OP", "RAISE_VARARGS", "BUILD_MAP"):
++            self.assertOpcodeSourcePositionIs(
++                annotate, opcode, line=1, end_line=1, column=0, end_column=0
++            )
++        self.assertOpcodeSourcePositionIs(
++            annotate, "STORE_SUBSCR", line=3, end_line=3, column=0, end_column=6
++        )
++
+     def test_lambda_return_position(self):
+         snippets = [
+             "f = lambda: x",
+diff --git a/Python/codegen.c b/Python/codegen.c
+index ae60caf195f..0506a44a91c 100644
+--- a/Python/codegen.c
++++ b/Python/codegen.c
+@@ -714,8 +714,10 @@ codegen_enter_scope(compiler *c, identifier name, int scope_type,
+ }
+ 
+ static int
+-codegen_emit_annotations_prologue(compiler *c, location loc)
++codegen_emit_annotations_prologue(compiler *c)
+ {
++    // This code is artificial: it has no location in the source.
++    location loc = NO_LOCATION;
+     // if .format > VALUE_WITH_FAKE_GLOBALS: raise NotImplementedError
+     PyObject *value_with_fake_globals = PyLong_FromLong(_Py_ANNOTATE_FORMAT_VALUE_WITH_FAKE_GLOBALS);
+     if (value_with_fake_globals == NULL) {
+@@ -747,7 +749,7 @@ codegen_setup_annotations_scope(compiler *c, location loc,
+         codegen_enter_scope(c, name, COMPILE_SCOPE_ANNOTATIONS,
+                             key, loc.lineno, NULL, &umd));
+ 
+-    RETURN_IF_ERROR_IN_SCOPE(c, codegen_emit_annotations_prologue(c, loc));
++    RETURN_IF_ERROR_IN_SCOPE(c, codegen_emit_annotations_prologue(c));
+     return SUCCESS;
+ }
+ 
+@@ -812,7 +814,7 @@ codegen_deferred_annotations_body(compiler *c, location loc,
+     assert(PyList_CheckExact(conditional_annotation_indices));
+     assert(annotations_len == PyList_Size(conditional_annotation_indices));
+ 
+-    ADDOP_I(c, loc, BUILD_MAP, 0); // stack now contains <annos>
++    ADDOP_I(c, NO_LOCATION, BUILD_MAP, 0); // stack now contains <annos>
+ 
+     for (Py_ssize_t i = 0; i < annotations_len; i++) {
+         PyObject *ptr = PyList_GET_ITEM(deferred_anno, i);
+@@ -851,7 +853,7 @@ codegen_deferred_annotations_body(compiler *c, location loc,
+         ADDOP_I(c, LOC(st), COPY, 2);
+         ADDOP_LOAD_CONST_NEW(c, LOC(st), mangled);
+         // stack now contains <annos> <name> <annos> <value>
+-        ADDOP(c, loc, STORE_SUBSCR);
++        ADDOP(c, LOC(st), STORE_SUBSCR);
+         // stack now contains <annos>
+ 
+         USE_LABEL(c, not_set);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-135700.aNnPos.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-135700.aNnPos.rst
+new file mode 100644
+index 00000000000..6b1b3cf9422
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-135700.aNnPos.rst
+@@ -0,0 +1,2 @@
++The artificial prologue of a module-level or class-level :term:`annotate function` no longer gets the source position of the first statement of
++the module or class body.

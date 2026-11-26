@@ -1,0 +1,51 @@
+diff --git a/Lib/idlelib/hyperparser.py b/Lib/idlelib/hyperparser.py
+index d1a28b274a4..d8bf48a71e1 100644
+--- a/Lib/idlelib/hyperparser.py
++++ b/Lib/idlelib/hyperparser.py
+@@ -266,6 +266,11 @@ def get_expression(self):
+                 break
+ 
+             ret = self._eat_identifier(rawtext, brck_limit, pos)
++            if (not ret and pos - 3 >= brck_limit and
++                    rawtext[pos-3:pos] == '...'):
++                # The Ellipsis literal.  Nothing can precede it.
++                last_identifier_pos = pos - 3
++                break
+             if ret:
+                 # There is an identifier to eat
+                 pos = pos - ret
+diff --git a/Lib/idlelib/idle_test/test_hyperparser.py b/Lib/idlelib/idle_test/test_hyperparser.py
+index df61d2641d3..9858660235a 100644
+--- a/Lib/idlelib/idle_test/test_hyperparser.py
++++ b/Lib/idlelib/idle_test/test_hyperparser.py
+@@ -31,7 +31,9 @@ class HyperParserTest(unittest.TestCase):
+             "z = ((r'asdf')+('a')))\n"
+             '[x for x in\n'
+             'for = False\n'
+-            'cliché = "this is a string with unicode, what a cliché"'
++            'cliché = "this is a string with unicode, what a cliché"\n'
++            '...\n'
++            'a = ....__class__\n'
+             )
+ 
+     @classmethod
+@@ -200,6 +202,12 @@ def test_get_expression(self):
+         p = get('12.6')
+         self.assertEqual(p.get_expression(), 'cliché')
+ 
++        p = get('13.3')
++        self.assertEqual(p.get_expression(), '...')
++
++        p = get('14.end')
++        self.assertEqual(p.get_expression(), '....__class__')
++
+     def test_eat_identifier(self):
+         def is_valid_id(candidate):
+             result = HyperParser._eat_identifier(candidate, 0, len(candidate))
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-65986.Ell1ps.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-65986.Ell1ps.rst
+new file mode 100644
+index 00000000000..6ff663b4770
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-65986.Ell1ps.rst
+@@ -0,0 +1 @@
++Make IDLE recognize the Ellipsis literal ``...`` as an expression, for example for attribute completion after ``....``.

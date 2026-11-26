@@ -1,0 +1,54 @@
+diff --git a/Lib/test/test_trace.py b/Lib/test/test_trace.py
+index 241e841d732..a5b185b538a 100644
+--- a/Lib/test/test_trace.py
++++ b/Lib/test/test_trace.py
+@@ -403,6 +403,23 @@ def test_coverage_ignore(self):
+             files = os.listdir(TESTFN)
+             self.assertEqual(files, ['_importlib.cover'])  # Ignore __import__
+ 
++    def test_counts_changed_during_write_results(self):
++        # gh-77228: a traced thread can add counts while the results
++        # are being written.
++        class Counts(dict):
++            def __iter__(self):
++                for key in dict.__iter__(self):
++                    self[(key[0], -key[1])] = 1
++                    yield key
++            def copy(self):
++                return dict(dict.items(self))
++        tracer = trace.Trace(trace=0, count=1)
++        tracer.runfunc(traced_func_linear, 1, 2)
++        results = tracer.results()
++        results.counts = Counts(results.counts)
++        with captured_stdout():
++            results.write_results(coverdir=TESTFN)
++
+     def test_issue9936(self):
+         tracer = trace.Trace(trace=0, count=1)
+         modname = 'test.tracedmodules.testmod'
+diff --git a/Lib/trace.py b/Lib/trace.py
+index 66471f45e1c..25e8249762d 100644
+--- a/Lib/trace.py
++++ b/Lib/trace.py
+@@ -240,10 +240,12 @@ def write_results(self, show_missing=True, summary=False, coverdir=None, *,
+ 
+         # turn the counts data ("(filename, lineno) = count") into something
+         # accessible on a per-file basis
++        # Iterate over a copy: threads started by the traced code may still
++        # be running and adding new counts.
+         per_file = {}
+-        for filename, lineno in self.counts:
++        for (filename, lineno), count in self.counts.copy().items():
+             lines_hit = per_file[filename] = per_file.get(filename, {})
+-            lines_hit[lineno] = self.counts[(filename, lineno)]
++            lines_hit[lineno] = count
+ 
+         # accumulate summary info, if needed
+         sums = {}
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-77228.tHrDcp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-77228.tHrDcp.rst
+new file mode 100644
+index 00000000000..2ced7c0e057
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-77228.tHrDcp.rst
+@@ -0,0 +1 @@
++Fix :exc:`RuntimeError` in :meth:`trace.CoverageResults.write_results` when threads started by the traced code are still running.

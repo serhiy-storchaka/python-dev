@@ -1,0 +1,107 @@
+diff --git a/Lib/test/test_frame.py b/Lib/test/test_frame.py
+index 6af09e75acd..e42ee9e4dd6 100644
+--- a/Lib/test/test_frame.py
++++ b/Lib/test/test_frame.py
+@@ -640,6 +640,36 @@ def g(xs):
+ 
+         self.assertEqual(f(), 2)
+ 
++    def test_extra_locals_cleared_by_key_eq(self):
++        # gh-143236: the key's __eq__() clears the frame and frees
++        # the extra locals dict while the proxy is using it.
++        def get_frame():
++            return sys._getframe()
++
++        class Key(str):
++            __hash__ = str.__hash__
++            def __eq__(self, other):
++                if self.armed and other == 'k':
++                    self.armed = False
++                    frame.clear()
++                return True
++
++        def check(func):
++            nonlocal frame
++            frame = get_frame()
++            proxy = frame.f_locals
++            proxy['k'] = 0
++            key = Key('k')
++            key.armed = True
++            func(proxy, key)
++
++        frame = None
++        check(lambda proxy, key: proxy[key])
++        check(lambda proxy, key: key in proxy)
++        check(lambda proxy, key: proxy.__setitem__(key, 1))
++        check(lambda proxy, key: proxy.pop(key, None))
++        check(lambda proxy, key: exec('k', {}, proxy))
++
+ 
+ class FrameLocalsProxyMappingTests(mapping_tests.TestHashMappingProtocol):
+     """Test that FrameLocalsProxy behaves like a Mapping (with exceptions)"""
+diff --git a/Objects/frameobject.c b/Objects/frameobject.c
+index a73d9b485a7..16dc90c68ab 100644
+--- a/Objects/frameobject.c
++++ b/Objects/frameobject.c
+@@ -201,12 +201,12 @@ framelocalsproxy_getitem(PyObject *self, PyObject *key)
+ 
+     // Okay not in the fast locals, try extra locals
+ 
+-    PyObject *extra = frame->f_extra_locals;
++    // Hold a strong reference: the key's __eq__() can clear the frame.
++    PyObject *extra = Py_XNewRef(frame->f_extra_locals);
+     if (extra != NULL) {
+-        if (PyDict_GetItemRef(extra, key, &value) < 0) {
+-            return NULL;
+-        }
+-        if (value != NULL) {
++        int found = PyDict_GetItemRef(extra, key, &value);
++        Py_DECREF(extra);
++        if (found != 0) {
+             return value;
+         }
+     }
+@@ -310,11 +310,15 @@ framelocalsproxy_setitem(PyObject *self, PyObject *key, PyObject *value)
+ 
+     assert(PyDict_Check(extra));
+ 
++    int res;
++    Py_INCREF(extra);
+     if (value == NULL) {
+-        return PyDict_DelItem(extra, key);
++        res = PyDict_DelItem(extra, key);
+     } else {
+-        return PyDict_SetItem(extra, key, value);
++        res = PyDict_SetItem(extra, key, value);
+     }
++    Py_DECREF(extra);
++    return res;
+ }
+ 
+ static int
+@@ -705,9 +709,11 @@ framelocalsproxy_contains(PyObject *self, PyObject *key)
+         return 1;
+     }
+ 
+-    PyObject *extra = frame->f_extra_locals;
++    PyObject *extra = Py_XNewRef(frame->f_extra_locals);
+     if (extra != NULL) {
+-        return PyDict_Contains(extra, key);
++        int res = PyDict_Contains(extra, key);
++        Py_DECREF(extra);
++        return res;
+     }
+ 
+     return 0;
+@@ -829,7 +835,10 @@ framelocalsproxy_pop(PyObject* self, PyObject *const *args, Py_ssize_t nargs)
+         }
+     }
+ 
+-    if (PyDict_Pop(frame->f_extra_locals, key, &result) < 0) {
++    PyObject *extra = Py_NewRef(frame->f_extra_locals);
++    int res = PyDict_Pop(extra, key, &result);
++    Py_DECREF(extra);
++    if (res < 0) {
+         return NULL;
+     }
+ 

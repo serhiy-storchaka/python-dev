@@ -1,0 +1,76 @@
+diff --git a/Lib/test/test_descr.py b/Lib/test/test_descr.py
+index 2f5953ba096..da7fa245dce 100644
+--- a/Lib/test/test_descr.py
++++ b/Lib/test/test_descr.py
+@@ -1994,7 +1994,6 @@ def __init__(self, foo):
+         object.__init__(A(3))
+         self.assertRaises(TypeError, object.__init__, A(3), 5)
+ 
+-    @unittest.expectedFailure
+     def test_restored_object_new(self):
+         class A(object):
+             def __new__(cls, *args, **kwargs):
+@@ -2018,6 +2017,31 @@ def __init__(self, foo):
+         self.assertEqual(b.foo, 3)
+         self.assertEqual(b.__class__, B)
+ 
++    def test_deleted_or_reset_new(self):
++        # gh-69917, gh-105888
++        class A:
++            def __init__(self, foo):
++                self.foo = foo
++        def new(cls, *args):
++            return object.__new__(cls)
++        A.__new__ = new
++        self.assertEqual(A(1).foo, 1)
++        del A.__new__
++        self.assertEqual(A(2).foo, 2)
++        class B(A):
++            pass
++        self.assertEqual(B(3).foo, 3)
++        A.__new__ = new
++        A.__new__ = object.__new__
++        self.assertEqual(A(4).foo, 4)
++        self.assertEqual(B(5).foo, 5)
++
++        class D(dict):
++            pass
++        D.__new__ = new
++        D.__new__ = object.__new__
++        self.assertRaises(TypeError, D)
++
+     def test_altmro(self):
+         # Testing mro() and overriding it...
+         class A(object):
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..d9c005beb36 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -12212,6 +12212,20 @@ update_one_slot(PyTypeObject *type, pytype_slotdef *p, pytype_slotdef **next_p,
+                list.  Cut all that nonsense short -- this speeds
+                up instance creation tremendously. */
+             specific = (void *)type->tp_new;
++            if (specific == (void *)slot_tp_new) {
++                /* __new__ was previously overridden in Python and then
++                   deleted or reset to a builtin __new__.  Restore the
++                   tp_new of the static base if it is the same as the
++                   tp_new called by tp_new_wrapper. */
++                PyTypeObject *owner = (PyTypeObject *)PyCFunction_GET_SELF(descr);
++                PyTypeObject *base = type->tp_base;
++                while (base != NULL && base->tp_new == slot_tp_new) {
++                    base = base->tp_base;
++                }
++                if (base != NULL && base->tp_new == owner->tp_new) {
++                    specific = (void *)base->tp_new;
++                }
++            }
+             /* XXX I'm not 100% sure that there isn't a hole
+                in this reasoning that requires additional
+                sanity checks.  I'll buy the first person to
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69917.a6Nw0q.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69917.a6Nw0q.rst
+new file mode 100644
+index 00000000000..10e65d449bd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-69917.a6Nw0q.rst
+@@ -0,0 +1 @@
++Fix creating instances of a class after its ``__new__`` attribute was overridden and then deleted or set to a builtin ``__new__`` method such as :meth:`object.__new__`.

@@ -1,0 +1,64 @@
+diff --git a/Lib/idlelib/editor.py b/Lib/idlelib/editor.py
+index 95ae8f450fa..dce288dfb25 100644
+--- a/Lib/idlelib/editor.py
++++ b/Lib/idlelib/editor.py
+@@ -475,6 +475,11 @@ def postwindowsmenu(self):
+         Only called when Window menu exists.
+         """
+         menu = self.menudict['window']
++        if not menu.winfo_exists():
++            # The menu was destroyed together with its parent before
++            # this window was closed (gh-112569).
++            window.unregister_callback(self.postwindowsmenu)
++            return
+         end = menu.index("end")
+         if end is None:
+             end = -1
+@@ -1740,7 +1745,7 @@ def get_accelerator(keydefs, eventname):
+ 
+ def _editor_window(root):  # htest #
+     # Error if close master window first - timer event, after script
+-    from util import fix_word_breaks
++    from idlelib.util import fix_word_breaks
+     fix_word_breaks(root)
+     if sys.argv[1:]:
+         filename = sys.argv[1]
+diff --git a/Lib/idlelib/idle_test/test_editor.py b/Lib/idlelib/idle_test/test_editor.py
+index 78fe68b2492..1bc4b115409 100644
+--- a/Lib/idlelib/idle_test/test_editor.py
++++ b/Lib/idlelib/idle_test/test_editor.py
+@@ -1,6 +1,7 @@
+ "Test editor, coverage 53%."
+ 
+-from idlelib import editor
++from idlelib import editor, window
++import io
+ import os
+ import tempfile
+ import types
+@@ -35,6 +36,17 @@ def test_init(self):
+         self.assertEqual(e.root, self.root)
+         e._close()
+ 
++    def test_destroy_root_with_open_editor(self):
++        # gh-112569: destroying the root while an editor is still open
++        # must not call postwindowsmenu() on the destroyed Window menu.
++        root = Tk()
++        root.withdraw()
++        e = Editor(root=root)
++        with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
++            root.destroy()
++        self.assertEqual(out.getvalue(), '')
++        self.assertNotIn(e.postwindowsmenu, window.registry.callbacks)
++
+     def test_apply_bindings_caps_lock(self):
+         # gh-56596: Caps Lock changes the case of letter keysyms, so the
+         # sequences are bound with both cases.
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-112569.Ed1tHt.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-112569.Ed1tHt.rst
+new file mode 100644
+index 00000000000..d0469d2ee4d
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-112569.Ed1tHt.rst
+@@ -0,0 +1,2 @@
++Fix the editor htest, broken by an incorrect import, and the "callback failed
++in WindowList" warning when the root is destroyed with an editor still open.

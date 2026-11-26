@@ -1,0 +1,77 @@
+diff --git a/Lib/test/libregrtest/testresult.py b/Lib/test/libregrtest/testresult.py
+index 3e424328223..b64db4ac759 100644
+--- a/Lib/test/libregrtest/testresult.py
++++ b/Lib/test/libregrtest/testresult.py
+@@ -120,6 +120,25 @@ def addFailure(self, test, err):
+         if support.failfast:
+             self.stop()
+ 
++    def addSubTest(self, test, subtest, err):
++        if err is not None and self.USE_XML:
++            # Record each failed subtest as a separate testcase element.
++            parent = self.__e
++            self.__e = self.__ET.SubElement(self.__suite, 'testcase')
++            if issubclass(err[0], test.failureException):
++                self._add_result(subtest, True,
++                                 failure=self.__makeErrorDict(*err))
++            else:
++                self._add_result(subtest, True,
++                                 error=self.__makeErrorDict(*err))
++            self.__e = parent
++        super().addSubTest(test, subtest, err)
++
++    def stopTest(self, test):
++        # A test whose subtests failed gets no other result.
++        self._add_result(test)
++        super().stopTest(test)
++
+     def addSkip(self, test, reason):
+         self._add_result(test, skipped=reason)
+         super().addSkip(test, reason)
+diff --git a/Lib/test/test_regrtest.py b/Lib/test/test_regrtest.py
+index cd2cd8a21e8..1eb6a8487ee 100644
+--- a/Lib/test/test_regrtest.py
++++ b/Lib/test/test_regrtest.py
+@@ -2633,6 +2633,42 @@ def test_failed(self):
+         for out in testcase.iter('system-out'):
+             self.assertEqual(out.text, r"abc \x1b def")
+ 
++    def test_xml_subtest(self):
++        # gh-126237: failed subtests are reported in the XML output
++        code = textwrap.dedent(r"""
++            import unittest
++
++            class SubTests(unittest.TestCase):
++                def test_subtests(self):
++                    for x in range(3):
++                        with self.subTest(x=x):
++                            if x == 1:
++                                self.fail('failed')
++                            if x == 2:
++                                raise ValueError('error')
++        """)
++        testname = self.create_test(code=code)
++        filename = os_helper.TESTFN
++        self.addCleanup(os_helper.unlink, filename)
++
++        self.run_tests(testname, "--junit-xml", filename,
++                       exitcode=EXITCODE_BAD_TEST)
++        with open(filename, encoding="utf8") as fp:
++            testsuite = ElementTree.fromstring(fp.read())
++        testcases = list(testsuite[0])
++        self.assertEqual(len(testcases), 3)
++        name = f'{testname}.SubTests.test_subtests'
++        self.assertEqual(testcases[0].get('name'), name)
++        self.assertEqual(testcases[1].get('name'), f'{name} (x=1)')
++        self.assertEqual(testcases[1].find('failure').get('type'),
++                         'AssertionError')
++        self.assertEqual(testcases[2].get('name'), f'{name} (x=2)')
++        self.assertEqual(testcases[2].find('error').get('type'),
++                         'ValueError')
++        for testcase in testcases:
++            self.assertEqual(testcase.get('status'), 'run')
++            self.assertEqual(testcase.get('result'), 'completed')
++
+     def test_nonascii(self):
+         code = textwrap.dedent(r"""
+             import unittest

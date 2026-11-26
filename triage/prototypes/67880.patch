@@ -1,0 +1,92 @@
+diff --git a/Lib/test/test_re.py b/Lib/test/test_re.py
+index 41ee35958b7..cfbf4cc0c6b 100644
+--- a/Lib/test/test_re.py
++++ b/Lib/test/test_re.py
+@@ -2422,6 +2422,16 @@ def test_zerowidth(self):
+         self.assertEqual([m.span() for m in re.finditer(r"\b|\w+", "a::bc")],
+                          [(0, 0), (0, 1), (1, 1), (3, 3), (3, 5), (5, 5)])
+ 
++    def test_zerowidth_repeat_sets_group(self):
++        # gh-67880: a zero-width iteration which sets a new group
++        # does not stop the repetition.
++        for q in '{2}', '{0,2}', '{1,2}', '*', '+', '{0,2}?', '*?', '+?':
++            with self.subTest(q=q):
++                pattern = '(?:()|(?(1)()|z))%s(?(2)a|z)' % q
++                self.assertTrue(re.match(pattern, 'a'))
++        self.assertEqual(re.match(r'(?:())*x', 'x').groups(), ('',))
++        self.assertEqual(re.match(r'(?:(a?))*b', 'aab').groups(), ('',))
++
+     def test_bug_2537(self):
+         # issue 2537: empty submatches
+         for outer_op in ('{0,}', '*', '+', '{1,187}'):
+diff --git a/Modules/_sre/sre.h b/Modules/_sre/sre.h
+index bec4ae21d1e..cf4de432983 100644
+--- a/Modules/_sre/sre.h
++++ b/Modules/_sre/sre.h
+@@ -72,6 +72,7 @@ typedef struct SRE_REPEAT_T {
+     Py_ssize_t count;
+     const SRE_CODE* pattern; /* points to REPEAT operator arguments */
+     const void* last_ptr; /* helper to check for infinite loops */
++    Py_ssize_t last_lastmark; /* lastmark at last_ptr */
+     struct SRE_REPEAT_T *prev; /* points to previous repeat context */
+     /* for SRE_REPEAT pool */
+     struct SRE_REPEAT_T *pool_prev;
+diff --git a/Modules/_sre/sre_lib.h b/Modules/_sre/sre_lib.h
+index fbdbaefb399..f990148f2c6 100644
+--- a/Modules/_sre/sre_lib.h
++++ b/Modules/_sre/sre_lib.h
+@@ -429,9 +429,11 @@ SRE(count)(SRE_STATE* state, const SRE_CODE* pattern, Py_ssize_t maxcount)
+         TRACE(("push last_ptr: %zd", \
+                 PTR_TO_INDEX(ctx->u.rep->last_ptr))); \
+         DATA_PUSH(&ctx->u.rep->last_ptr); \
++        DATA_PUSH(&ctx->u.rep->last_lastmark); \
+     } while (0)
+ #define LAST_PTR_POP()  \
+     do { \
++        DATA_POP(&ctx->u.rep->last_lastmark); \
+         DATA_POP(&ctx->u.rep->last_ptr); \
+         TRACE(("pop last_ptr: %zd", \
+                 PTR_TO_INDEX(ctx->u.rep->last_ptr))); \
+@@ -1194,6 +1196,7 @@ SRE(match)(SRE_STATE* state, const SRE_CODE* pattern, int toplevel)
+             ctx->u.rep->pattern = pattern;
+             ctx->u.rep->prev = state->repeat;
+             ctx->u.rep->last_ptr = NULL;
++            ctx->u.rep->last_lastmark = -1;
+             state->repeat = ctx->u.rep;
+             state->save_marks++;
+ 
+@@ -1243,7 +1246,8 @@ SRE(match)(SRE_STATE* state, const SRE_CODE* pattern, int toplevel)
+ 
+             if ((ctx->count < (Py_ssize_t) ctx->u.rep->pattern[2] ||
+                 ctx->u.rep->pattern[2] == SRE_MAXREPEAT) &&
+-                state->ptr != ctx->u.rep->last_ptr) {
++                (state->ptr != ctx->u.rep->last_ptr ||
++                 state->lastmark > ctx->u.rep->last_lastmark)) {
+                 /* we may have enough matches, but if we can
+                    match another item, do so */
+                 ctx->u.rep->count = ctx->count;
+@@ -1252,6 +1256,7 @@ SRE(match)(SRE_STATE* state, const SRE_CODE* pattern, int toplevel)
+                 /* zero-width match protection */
+                 LAST_PTR_PUSH();
+                 ctx->u.rep->last_ptr = state->ptr;
++                ctx->u.rep->last_lastmark = state->lastmark;
+                 DO_JUMP(JUMP_MAX_UNTIL_2, jump_max_until_2,
+                         ctx->u.rep->pattern+3);
+                 LAST_PTR_POP();
+@@ -1336,13 +1341,15 @@ SRE(match)(SRE_STATE* state, const SRE_CODE* pattern, int toplevel)
+ 
+             if ((ctx->count >= (Py_ssize_t) ctx->u.rep->pattern[2]
+                 && ctx->u.rep->pattern[2] != SRE_MAXREPEAT) ||
+-                state->ptr == ctx->u.rep->last_ptr)
++                (state->ptr == ctx->u.rep->last_ptr &&
++                 state->lastmark <= ctx->u.rep->last_lastmark))
+                 RETURN_FAILURE;
+ 
+             ctx->u.rep->count = ctx->count;
+             /* zero-width match protection */
+             LAST_PTR_PUSH();
+             ctx->u.rep->last_ptr = state->ptr;
++            ctx->u.rep->last_lastmark = state->lastmark;
+             DO_JUMP(JUMP_MIN_UNTIL_3,jump_min_until_3,
+                     ctx->u.rep->pattern+3);
+             LAST_PTR_POP();

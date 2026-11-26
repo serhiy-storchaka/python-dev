@@ -1,0 +1,53 @@
+diff --git a/Lib/multiprocessing/pool.py b/Lib/multiprocessing/pool.py
+index ef9460ac0aa..c2142480dc2 100644
+--- a/Lib/multiprocessing/pool.py
++++ b/Lib/multiprocessing/pool.py
+@@ -716,8 +716,12 @@ def _terminate_pool(cls, taskqueue, inqueue, outqueue, pool, change_notifier,
+             buffersize_sema.release()
+             taskqueue_buffersize_semaphores.discard(buffersize_sema)
+ 
+-        util.debug('helping task handler/workers to finish')
+-        cls._help_stuff_finish(inqueue, task_handler, len(pool))
++        # The task handler cannot be blocked if terminate() is called from
++        # it (e.g. from an error callback), and it cannot send the sentinels
++        # that make the workers release the inqueue lock.
++        if threading.current_thread() is not task_handler:
++            util.debug('helping task handler/workers to finish')
++            cls._help_stuff_finish(inqueue, task_handler, len(pool))
+ 
+         if (not result_handler.is_alive()) and (len(cache) != 0):
+             raise AssertionError(
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..6fbc3a2f1e1 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3621,6 +3621,22 @@ def errback(exc):
+         p.close()
+         p.join()
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_terminate_from_error_callback(self):
++        # gh-87129: terminate() called from an error callback invoked
++        # by the task handler thread (task pickling error) must not hang.
++        p = multiprocessing.Pool(2)
++        done = threading.Event()
++        def errback(exc):
++            p.terminate()
++            done.set()
++
++        res = p.apply_async(sqr, (lambda: None,), error_callback=errback)
++        self.assertTrue(done.wait(support.SHORT_TIMEOUT))
++        with self.assertRaises(Exception):
++            res.get(support.SHORT_TIMEOUT)
++        p.join()
++
+     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
+     def test_unpickleable_result(self):
+         from multiprocessing.pool import MaybeEncodingError
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87129.tErMcB.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87129.tErMcB.rst
+new file mode 100644
+index 00000000000..e83278641d2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-87129.tErMcB.rst
+@@ -0,0 +1 @@
++Fix a deadlock in :meth:`multiprocessing.pool.Pool.terminate` when called from an *error_callback* invoked for a task that could not be pickled.

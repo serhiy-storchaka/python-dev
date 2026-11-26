@@ -1,0 +1,43 @@
+diff --git a/Lib/subprocess.py b/Lib/subprocess.py
+index 3e9f58fb1f4..a4fa3626453 100644
+--- a/Lib/subprocess.py
++++ b/Lib/subprocess.py
+@@ -1748,7 +1748,7 @@ def _execute_child(self, args, executable, preexec_fn, close_fds,
+                 else:
+                     comspec = executable
+ 
+-                args = '{} /c "{}"'.format (comspec, args)
++                args = '{} /c "{}"'.format(list2cmdline([comspec]), args)
+ 
+             if cwd is not None:
+                 cwd = os.fsdecode(cwd)
+diff --git a/Lib/test/test_subprocess.py b/Lib/test/test_subprocess.py
+index 23359d3147a..eb13f9ec069 100644
+--- a/Lib/test/test_subprocess.py
++++ b/Lib/test/test_subprocess.py
+@@ -4040,6 +4040,17 @@ def test_shell_string(self):
+             p.communicate()
+             self.assertEqual(p.returncode, 0)
+ 
++    def test_shell_comspec_with_spaces(self):
++        # gh-101718: the shell path must be quoted in the command line
++        cmd = os.path.join(os.environ['SystemRoot'], 'System32', 'cmd.exe')
++        with tempfile.TemporaryDirectory(prefix='dir with spaces ') as tmpdir:
++            comspec = os.path.join(tmpdir, 'cmd.exe')
++            shutil.copy(cmd, comspec)
++            with os_helper.EnvironmentVarGuard() as env:
++                env['ComSpec'] = comspec
++                out = subprocess.check_output('echo %CMDCMDLINE%', shell=True)
++        self.assertStartsWith(out.strip(), os.fsencode(f'"{comspec}" /c'))
++
+     def test_shell_encodings(self):
+         # Run command through the shell (string)
+         for enc in ['ansi', 'oem']:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101718.cMsQt1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101718.cMsQt1.rst
+new file mode 100644
+index 00000000000..0b176c5601a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101718.cMsQt1.rst
+@@ -0,0 +1,2 @@
++On Windows, :class:`subprocess.Popen` now quotes the path of the shell
++(``%ComSpec%``) in the command line when *shell* is true.

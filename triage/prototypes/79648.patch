@@ -1,0 +1,70 @@
+diff --git a/Lib/idlelib/idle_test/test_pyshell.py b/Lib/idlelib/idle_test/test_pyshell.py
+index 907606a4b1e..6d54744af3f 100644
+--- a/Lib/idlelib/idle_test/test_pyshell.py
++++ b/Lib/idlelib/idle_test/test_pyshell.py
+@@ -129,6 +129,36 @@ def test_output_at_prompt(self):
+         self.assertNotIn('console', text.tag_names('iomark-7c'))
+         self.assertEqual(shell.shell_sidebar.line_prompts, {3: '>>>'})
+ 
++    def test_enter_selection_and_cursor_at_prompt(self):
++        # gh-79648: a selection left in previous output is not appended
++        # to the statement typed at the prompt.
++        shell = self.shell
++        text = shell.text
++        shell.write('ab\n', 'stdout')
++        shell.resetoutput()
++        text.tag_add('sel', '1.0', '1.2')
++        text.insert('end-1c', '1+1')
++        text.mark_set('insert', 'end-1c')
++        with mock.patch.object(shell, 'recall') as recall, \
++             mock.patch.object(shell, 'runit') as runit:
++            shell.enter_callback(None)
++        recall.assert_not_called()
++        runit.assert_called_once()
++        text.tag_remove('sel', '1.0', 'end')
++
++    def test_enter_recall_selection(self):
++        # Return with the cursor in a selected previous statement recalls it.
++        shell = self.shell
++        text = shell.text
++        shell.write('ab\n', 'stdout')
++        shell.resetoutput()
++        text.tag_add('sel', '1.0', '1.2')
++        text.mark_set('insert', '1.2')
++        with mock.patch.object(shell, 'recall') as recall:
++            self.assertEqual(shell.enter_callback(None), 'break')
++        recall.assert_called_once_with('ab', None)
++        text.tag_remove('sel', '1.0', 'end')
++
+ 
+ class InputStatementlTest(unittest.TestCase):
+     # Test handling of response to input statements in user code.
+diff --git a/Lib/idlelib/pyshell.py b/Lib/idlelib/pyshell.py
+index 1aeabba0a72..9983207e78b 100755
+--- a/Lib/idlelib/pyshell.py
++++ b/Lib/idlelib/pyshell.py
+@@ -1280,12 +1280,13 @@ def linefeed_callback(self, event):
+     def enter_callback(self, event):
+         if self.executing and not self.reading:
+             return # Let the default binding (insert '\n') take over
+-        # If some text is selected, recall the selection
+-        # (but only if this before the I/O mark)
++        # If some text is selected, recall the selection (but only if
++        # it and the cursor are before the I/O mark, gh-79648).
+         try:
+             sel = self.text.get("sel.first", "sel.last")
+             if sel:
+-                if self.text.compare("sel.last", "<=", "iomark"):
++                if (self.text.compare("sel.last", "<=", "iomark") and
++                        self.text.compare("insert", "<", "iomark")):
+                     self.recall(sel, event)
+                     return "break"
+         except:
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-79648.Pz4cXe.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-79648.Pz4cXe.rst
+new file mode 100644
+index 00000000000..04d6b018553
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-13-00-00.gh-issue-79648.Pz4cXe.rst
+@@ -0,0 +1,2 @@
++Fix unrequested pasting of selected Shell output into the statement typed
++at the prompt when pressing :kbd:`Return`.

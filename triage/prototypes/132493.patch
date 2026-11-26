@@ -1,0 +1,60 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..5eac125b4f7 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -70,7 +70,7 @@ class or function within a module or module in a package.  If the
+ import tokenize
+ import urllib.parse
+ import warnings
+-from annotationlib import Format
++from annotationlib import Format, get_annotations
+ from collections import deque
+ from reprlib import Repr
+ from traceback import format_exception_only
+@@ -1144,7 +1144,7 @@ def docroutine(self, object, name=None, mod=None,
+                 # XXX lambda's won't usually have func_annotations['return']
+                 # since the syntax doesn't support but it is possible.
+                 # So removing parentheses isn't truly safe.
+-                if not object.__annotations__:
++                if not get_annotations(object, format=Format.FORWARDREF):
+                     argspec = argspec[1:-1] # remove parentheses
+         if not argspec:
+             argspec = '(...)'
+@@ -1600,7 +1600,7 @@ def docroutine(self, object, name=None, mod=None, cl=None, homecls=None):
+                 # XXX lambda's won't usually have func_annotations['return']
+                 # since the syntax doesn't support but it is possible.
+                 # So removing parentheses isn't truly safe.
+-                if not object.__annotations__:
++                if not get_annotations(object, format=Format.FORWARDREF):
+                     argspec = argspec[1:-1]
+         if not argspec:
+             argspec = '(...)'
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..8933e366f3a 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -925,6 +925,17 @@ def test_lambda_with_return_and_params_annotation(self):
+         helptext = help_io.getvalue()
+         self.assertIn("lambda (a: int, b: int, c: int) -> int", helptext)
+ 
++    def test_lambda_with_deferred_annotations(self):
++        def g(a: undefined) -> undefined: pass
++        func = lambda a: 1
++        func.__annotate__ = g.__annotate__
++        with captured_stdout() as help_io:
++            pydoc.help(func)
++        helptext = help_io.getvalue()
++        self.assertIn("lambda (a: undefined) -> undefined", helptext)
++        doc = pydoc.HTMLDoc().document(func)
++        self.assertIn("(a: undefined) -&gt; undefined", doc)
++
+     def test_namedtuple_fields(self):
+         Person = namedtuple('Person', ['nickname', 'firstname'])
+         with captured_stdout() as help_io:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132493.PyDcLm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132493.PyDcLm.rst
+new file mode 100644
+index 00000000000..c6d8ef80ed2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-132493.PyDcLm.rst
+@@ -0,0 +1 @@
++:mod:`pydoc` no longer evaluates deferred annotations of lambda functions.

@@ -1,0 +1,82 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..f497dd1fdad 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -1,10 +1,13 @@
+ import copy
+ import ntpath
++import os
+ import pathlib
+ import posixpath
++import subprocess
++import sys
+ import unittest
+ 
+-from test.support import verbose
++from test.support import verbose, os_helper
+ 
+ try:
+     # If we are in a source tree, use the original source file for tests
+@@ -1109,6 +1112,26 @@ def test_PYTHONHOME_in_venv(self):
+     use_site=1,
+ )
+ 
++class RealGetPathTests(unittest.TestCase):
++    @unittest.skipIf(os.name == 'nt', 'POSIX-specific test')
++    @os_helper.skip_unless_symlink
++    def test_relative_symlink_via_symlinked_dir(self):
++        # gh-57393: a relative ".." symlink target must be resolved
++        # relative to the real directory of the link.
++        realexe = os.path.realpath(sys.executable)
++        with os_helper.temp_dir() as tmp:
++            os.symlink(os.path.dirname(realexe), os.path.join(tmp, 'real'))
++            os.makedirs(os.path.join(tmp, 'other', 'bin'))
++            os.symlink(os.path.join('..', '..', 'real',
++                                    os.path.basename(realexe)),
++                       os.path.join(tmp, 'other', 'bin', 'python'))
++            os.symlink(os.path.join('other', 'bin'), os.path.join(tmp, 'bin'))
++            exe = os.path.join(tmp, 'bin', 'python')
++            code = 'import sys; print(sys.prefix); print(sys.exec_prefix)'
++            out = subprocess.check_output([exe, '-I', '-c', code], text=True)
++            self.assertEqual(out.splitlines(), [sys.prefix, sys.exec_prefix])
++
++
+ class MockNTNamespace(dict):
+     def __init__(self, *a, argv0=None, config=None, **kw):
+         self.update(DEFAULT_NAMESPACE)
+diff --git a/Modules/getpath.c b/Modules/getpath.c
+index d1b0cf6bf90..88c8b136cf8 100644
+--- a/Modules/getpath.c
++++ b/Modules/getpath.c
+@@ -500,7 +500,21 @@ getpath_realpath_impl(PyObject *module, PyObject *pathobj)
+             if (s) {
+                 *s = L'\0';
+             }
+-            path2 = _Py_join_relfile(path, resolved);
++            /* A relative target is relative to the real directory of the
++               link.  It differs from the lexical one if the directory
++               is itself reached via a symlink, which matters for "..". */
++#ifdef HAVE_REALPATH
++            wchar_t realdir[MAXPATHLEN + 1];
++            if (s && wcsstr(resolved, L"..") &&
++                _Py_wrealpath(path, realdir, Py_ARRAY_LENGTH(realdir)))
++            {
++                path2 = _Py_join_relfile(realdir, resolved);
++            }
++            else
++#endif
++            {
++                path2 = _Py_join_relfile(path, resolved);
++            }
+             if (path2) {
+                 path2 = _Py_normpath(path2, -1);
+             }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-57393.sYmL1k.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-57393.sYmL1k.rst
+new file mode 100644
+index 00000000000..46caa60571a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-57393.sYmL1k.rst
+@@ -0,0 +1,3 @@
++Fix calculation of :data:`sys.prefix` on POSIX when the executable is a
++symlink with a relative target containing ``..`` and the directory of the
++symlink is itself reached via a symlink.

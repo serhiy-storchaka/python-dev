@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_wsgiref.py b/Lib/test/test_wsgiref.py
+index 56438522409..a275d30844e 100644
+--- a/Lib/test/test_wsgiref.py
++++ b/Lib/test/test_wsgiref.py
+@@ -779,6 +779,21 @@ def trivial_app4(e,s):
+             b'Content-Length: 12345\r\n'
+             b'\r\n')
+ 
++    def testNoContentLengthWithoutBody(self):
++        # gh-62299: 1xx, 204 and 304 responses must not get
++        # an automatic Content-Length header.
++        for status, body in [('304 Not Modified', []),
++                             ('204 No Content', [b'']),
++                             ('103 Early Hints', [])]:
++            with self.subTest(status=status):
++                def app(e, s):
++                    s(status, [])
++                    return body
++                h = TestHandler()
++                h.run(app)
++                self.assertEqual(h.stdout.getvalue(),
++                    ('Status: %s\r\n\r\n' % status).encode('iso-8859-1'))
++
+     def testBasicErrorOutput(self):
+ 
+         def non_error_app(e,s):
+diff --git a/Lib/wsgiref/handlers.py b/Lib/wsgiref/handlers.py
+index b82862deea7..d32c04efb94 100644
+--- a/Lib/wsgiref/handlers.py
++++ b/Lib/wsgiref/handlers.py
+@@ -202,8 +202,15 @@ def get_scheme(self):
+         return guess_scheme(self.environ)
+ 
+ 
++    def _status_forbids_body(self):
++        # RFC 9110: 1xx, 204 and 304 responses never have content
++        code = self.status[:3]
++        return code.startswith('1') or code in ('204', '304')
++
+     def set_content_length(self):
+         """Compute Content-Length or switch to chunked encoding if possible"""
++        if self._status_forbids_body():
++            return
+         try:
+             blocks = len(self.result)
+         except (TypeError,AttributeError,NotImplementedError):
+@@ -328,7 +335,8 @@ def finish_content(self):
+         if not self.headers_sent:
+             # Only zero Content-Length if not set by the application (so
+             # that HEAD requests can be satisfied properly, see #3839)
+-            self.headers.setdefault('Content-Length', "0")
++            if not self._status_forbids_body():
++                self.headers.setdefault('Content-Length', "0")
+             self.send_headers()
+         else:
+             pass # XXX check if content-length was too short?
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62299.Wk3Lr0.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62299.Wk3Lr0.rst
+new file mode 100644
+index 00000000000..f1548def4e4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-62299.Wk3Lr0.rst
+@@ -0,0 +1 @@
++The :mod:`wsgiref` handlers no longer add a ``Content-Length`` header to 1xx, 204 and 304 responses.

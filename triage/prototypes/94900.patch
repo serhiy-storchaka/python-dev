@@ -1,0 +1,219 @@
+diff --git a/Lib/asyncio/base_events.py b/Lib/asyncio/base_events.py
+index 5d295bc3fb9..80584ae28ad 100644
+--- a/Lib/asyncio/base_events.py
++++ b/Lib/asyncio/base_events.py
+@@ -766,9 +766,12 @@ def is_closed(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if not self.is_closed():
+-            _warn(f"unclosed event loop {self!r}", ResourceWarning, source=self)
+-            if not self.is_running():
+-                self.close()
++            try:
++                _warn(f"unclosed event loop {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                if not self.is_running():
++                    self.close()
+ 
+     def is_running(self):
+         """Returns True if the event loop is running."""
+diff --git a/Lib/asyncio/base_subprocess.py b/Lib/asyncio/base_subprocess.py
+index 0423bc100b2..cb435d7aeb9 100644
+--- a/Lib/asyncio/base_subprocess.py
++++ b/Lib/asyncio/base_subprocess.py
+@@ -131,8 +131,11 @@ def close(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if not self._closed:
+-            _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+-            self.close()
++            try:
++                _warn(f"unclosed transport {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self.close()
+ 
+     def get_pid(self):
+         return self._pid
+diff --git a/Lib/asyncio/proactor_events.py b/Lib/asyncio/proactor_events.py
+index fae36295f66..08ce623b6eb 100644
+--- a/Lib/asyncio/proactor_events.py
++++ b/Lib/asyncio/proactor_events.py
+@@ -115,8 +115,11 @@ def close(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if self._sock is not None:
+-            _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+-            self._sock.close()
++            try:
++                _warn(f"unclosed transport {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self._sock.close()
+ 
+     def _fatal_error(self, exc, message='Fatal error on pipe transport'):
+         try:
+diff --git a/Lib/asyncio/selector_events.py b/Lib/asyncio/selector_events.py
+index 15a3754262d..399ae809619 100644
+--- a/Lib/asyncio/selector_events.py
++++ b/Lib/asyncio/selector_events.py
+@@ -883,10 +883,13 @@ def close(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if self._sock is not None:
+-            _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+-            self._sock.close()
+-            if self._server is not None:
+-                self._server._detach(self)
++            try:
++                _warn(f"unclosed transport {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self._sock.close()
++                if self._server is not None:
++                    self._server._detach(self)
+ 
+     def _fatal_error(self, exc, message='Fatal error on transport'):
+         # Should be called from exception handler only.
+diff --git a/Lib/asyncio/unix_events.py b/Lib/asyncio/unix_events.py
+index e9e60d8874f..e535afd5903 100644
+--- a/Lib/asyncio/unix_events.py
++++ b/Lib/asyncio/unix_events.py
+@@ -613,8 +613,11 @@ def close(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if self._pipe is not None:
+-            _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+-            self._pipe.close()
++            try:
++                _warn(f"unclosed transport {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self._pipe.close()
+ 
+     def _fatal_error(self, exc, message='Fatal error on pipe transport'):
+         # should be called by exception handler only
+@@ -825,8 +828,11 @@ def close(self):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if self._pipe is not None:
+-            _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+-            self._pipe.close()
++            try:
++                _warn(f"unclosed transport {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self._pipe.close()
+ 
+     def abort(self):
+         self._close(None)
+diff --git a/Lib/asyncio/windows_utils.py b/Lib/asyncio/windows_utils.py
+index d6393f0b1ff..da60cf9c478 100644
+--- a/Lib/asyncio/windows_utils.py
++++ b/Lib/asyncio/windows_utils.py
+@@ -117,8 +117,11 @@ def close(self, *, CloseHandle=_winapi.CloseHandle):
+ 
+     def __del__(self, _warn=warnings.warn):
+         if self._handle is not None:
+-            _warn(f"unclosed {self!r}", ResourceWarning, source=self)
+-            self.close()
++            try:
++                _warn(f"unclosed {self!r}", ResourceWarning,
++                      source=self)
++            finally:
++                self.close()
+ 
+     def __enter__(self):
+         return self
+diff --git a/Lib/multiprocessing/pool.py b/Lib/multiprocessing/pool.py
+index ef9460ac0aa..1d924a447dc 100644
+--- a/Lib/multiprocessing/pool.py
++++ b/Lib/multiprocessing/pool.py
+@@ -271,10 +271,12 @@ def __init__(self, processes=None, initializer=None, initargs=(),
+     # during Python shutdown when the Pool is destroyed.
+     def __del__(self, _warn=warnings.warn, RUN=RUN):
+         if self._state == RUN:
+-            _warn(f"unclosed running multiprocessing pool {self!r}",
+-                  ResourceWarning, source=self)
+-            if getattr(self, '_change_notifier', None) is not None:
+-                self._change_notifier.put(None)
++            try:
++                _warn(f"unclosed running multiprocessing pool {self!r}",
++                      ResourceWarning, source=self)
++            finally:
++                if getattr(self, '_change_notifier', None) is not None:
++                    self._change_notifier.put(None)
+ 
+     def __repr__(self):
+         cls = self.__class__
+diff --git a/Lib/subprocess.py b/Lib/subprocess.py
+index 3e9f58fb1f4..64a6a6de585 100644
+--- a/Lib/subprocess.py
++++ b/Lib/subprocess.py
+@@ -1337,16 +1337,18 @@ def __del__(self, _maxsize=sys.maxsize, _warn=warnings.warn):
+         if not self._child_created:
+             # We didn't get to successfully create a child process.
+             return
+-        if self.returncode is None:
+-            # Not reading subprocess exit status creates a zombie process which
+-            # is only destroyed at the parent python process exit
+-            _warn("subprocess %s is still running" % self.pid,
+-                  ResourceWarning, source=self)
+-        # In case the child hasn't been waited on, check if it's done.
+-        self._internal_poll(_deadstate=_maxsize)
+-        if self.returncode is None and _active is not None:
+-            # Child is still running, keep us alive until we can wait on it.
+-            _active.append(self)
++        try:
++            if self.returncode is None:
++                # Not reading subprocess exit status creates a zombie process
++                # which is only destroyed at the parent python process exit
++                _warn("subprocess %s is still running" % self.pid,
++                      ResourceWarning, source=self)
++        finally:
++            # In case the child hasn't been waited on, check if it's done.
++            self._internal_poll(_deadstate=_maxsize)
++            if self.returncode is None and _active is not None:
++                # Child is still running, keep us alive until we can wait on it.
++                _active.append(self)
+ 
+     def _get_devnull(self):
+         if not hasattr(self, '_devnull'):
+diff --git a/Lib/test/test_subprocess.py b/Lib/test/test_subprocess.py
+index 23359d3147a..e2bcd84fd2f 100644
+--- a/Lib/test/test_subprocess.py
++++ b/Lib/test/test_subprocess.py
+@@ -27,6 +27,7 @@
+ import gc
+ import textwrap
+ import json
++import warnings
+ from test.support.os_helper import FakePath
+ 
+ try:
+@@ -3402,6 +3403,24 @@ def test_zombie_fast_process_del(self):
+             # check that p is in the active processes list
+             self.assertIn(ident, [id(o) for o in subprocess._active])
+ 
++    def test_zombie_fast_process_del_warning_error(self):
++        # gh-94900: the process should be added to subprocess._active even
++        # if the ResourceWarning is turned into an error.
++        p = subprocess.Popen([sys.executable, "-c",
++                              'import time; time.sleep(0.2)'])
++        ident = id(p)
++        with warnings.catch_warnings():
++            warnings.simplefilter('error', ResourceWarning)
++            with support.catch_unraisable_exception() as cm:
++                p = None
++                support.gc_collect()  # For PyPy or other GCs.
++                self.assertIs(cm.unraisable.exc_type, ResourceWarning)
++
++        if mswindows:
++            self.assertIsNone(subprocess._active)
++        else:
++            self.assertIn(ident, [id(o) for o in subprocess._active])
++
+     def test_leak_fast_process_del_killed(self):
+         # Issue #12650: on Unix, if Popen.__del__() was called before the
+         # process exited, and the process got killed by a signal, it would never

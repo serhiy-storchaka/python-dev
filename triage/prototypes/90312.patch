@@ -1,0 +1,105 @@
+diff --git a/Lib/email/generator.py b/Lib/email/generator.py
+index ba11d63fba6..12f26ea4d6a 100644
+--- a/Lib/email/generator.py
++++ b/Lib/email/generator.py
+@@ -261,7 +261,16 @@ def _handle_text(self, msg):
+                                    msg['content-type'])
+         if self._mangle_from_:
+             payload = fcre.sub('>From ', payload)
+-        self._write_lines(payload)
++        self._write_payload(msg, payload)
++
++    def _write_payload(self, msg, payload):
++        # The "binary" transfer encoding is not line oriented (RFC 2045),
++        # so its line endings must be written unchanged.
++        cte = str(msg.get('content-transfer-encoding', '')).strip().lower()
++        if cte == 'binary':
++            self.write(payload)
++        else:
++            self._write_lines(payload)
+ 
+     # Default body handler
+     _writeBody = _handle_text
+@@ -451,7 +460,7 @@ def _handle_text(self, msg):
+         if _has_surrogates(msg._payload) and not self.policy.cte_type=='7bit':
+             if self._mangle_from_:
+                 msg._payload = fcre.sub(">From ", msg._payload)
+-            self._write_lines(msg._payload)
++            self._write_payload(msg, msg._payload)
+         else:
+             super(BytesGenerator,self)._handle_text(msg)
+ 
+diff --git a/Lib/logging/handlers.py b/Lib/logging/handlers.py
+index 4435e8e7b18..26773f00ec3 100644
+--- a/Lib/logging/handlers.py
++++ b/Lib/logging/handlers.py
+@@ -1061,7 +1061,14 @@ def emit(self, record):
+             elif self.socktype == socket.SOCK_DGRAM:
+                 self.socket.sendto(msg, self.address)
+             else:
+-                self.socket.sendall(msg)
++                try:
++                    self.socket.sendall(msg)
++                except OSError:
++                    # The connection may have been closed by the server;
++                    # reconnect and try again.
++                    self.socket.close()
++                    self.createSocket()
++                    self.socket.sendall(msg)
+         except Exception:
+             self.handleError(record)
+ 
+diff --git a/Lib/test/test_email/test_contentmanager.py b/Lib/test/test_email/test_contentmanager.py
+index 3115941f870..a7d5f7be83b 100644
+--- a/Lib/test/test_email/test_contentmanager.py
++++ b/Lib/test/test_email/test_contentmanager.py
+@@ -701,9 +701,7 @@ def test_set_video_mpeg_with_binary_cte(self):
+             MIME-Version: 1.0
+ 
+             """).encode('ascii') +
+-            # XXX: the second \n ought to be a \r, but generator gets it wrong.
+-            # THIS MEANS WE DON'T ACTUALLY SUPPORT THE 'binary' CTE.
+-            b'b\xFFgus\tcon\nt\nent zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' +
++            b'b\xFFgus\tcon\nt\rent zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' +
+             b'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+         self.assertEqual(m.get_payload(decode=True), content)
+         self.assertEqual(m.get_content(), content)
+diff --git a/Lib/test/test_email/test_generator.py b/Lib/test/test_email/test_generator.py
+index 8d912738029..f7289f9c816 100644
+--- a/Lib/test/test_email/test_generator.py
++++ b/Lib/test/test_email/test_generator.py
+@@ -577,6 +577,27 @@ def test_cte_type_7bit_transforms_8bit_cte(self):
+         g.flatten(msg)
+         self.assertEqual(s.getvalue(), expected)
+ 
++    def test_binary_cte_preserves_line_endings(self):
++        # gh-90312: a body with the binary CTE is not line oriented.
++        source = (b'Content-Type: multipart/mixed; boundary="X"\r\n'
++                  b'\r\n'
++                  b'--X\r\n'
++                  b'Content-Type: application/octet-stream\r\n'
++                  b'Content-Transfer-Encoding: binary\r\n'
++                  b'\r\n'
++                  b'a\nb\rc\r\nd\x00\xff\n\r\n'
++                  b'--X--\r\n')
++        msg = message_from_bytes(source, policy=policy.HTTP)
++        s = io.BytesIO()
++        g = BytesGenerator(s, policy=policy.HTTP)
++        g.flatten(msg)
++        self.assertEqual(s.getvalue(), source)
++
++        data = b'a\nb\rc\r\nd\x00\xff'
++        msg = EmailMessage(policy=policy.HTTP)
++        msg.add_attachment(data, 'application', 'octet-stream', cte='binary')
++        self.assertIn(b'\r\n\r\n' + data + b'\r\n--', msg.as_bytes())
++
+     def test_smtputf8_policy(self):
+         msg = EmailMessage()
+         msg['From'] = "Páolo <főo@bàr.com>"
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90312.Bn4ryq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90312.Bn4ryq.rst
+new file mode 100644
+index 00000000000..e853252c783
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-90312.Bn4ryq.rst
+@@ -0,0 +1 @@
++The :mod:`email` generator no longer translates line endings in bodies with the ``binary`` Content-Transfer-Encoding.

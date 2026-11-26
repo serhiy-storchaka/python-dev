@@ -1,0 +1,38 @@
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..dfda4ba81bd 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -1097,6 +1097,20 @@ def test_http(self):
+             self.assertEqual(req.unredirected_hdrs["Host"], "baz")
+             self.assertEqual(req.unredirected_hdrs["Spam"], "foo")
+ 
++    def test_http_idna_host(self):
++        # gh-53888: a non-ASCII host name is IDNA-encoded in the Host header.
++        h = urllib.request.AbstractHTTPHandler()
++        h.parent = MockOpener()
++        h.parent.addheaders = []
++        for url, host in [
++            ("http://b\u00fccher.example/", "xn--bcher-kva.example"),
++            ("http://\u043f\u0440\u0438\u043c\u0435\u0440.example:8080/",
++             "xn--e1afmkfd.example:8080"),
++        ]:
++            req = Request(url)
++            h.do_request_(req)
++            self.assertEqual(req.unredirected_hdrs["Host"], host)
++
+     def test_http_header_priority(self):
+         # gh-47005: regular headers set via add_header() must override
+         # unredirected headers with the same name in do_open(), consistent
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..1631696d678 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -1394,6 +1394,8 @@ def do_request_(self, request):
+             scheme, sel = _splittype(request.selector)
+             sel_host, sel_path = _splithost(sel)
+         if not request.has_header('Host'):
++            if not sel_host.isascii():
++                sel_host = sel_host.encode('idna').decode('ascii')
+             request.add_unredirected_header('Host', sel_host)
+         for name, value in self.parent.addheaders:
+             name = name.capitalize()

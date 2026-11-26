@@ -1,0 +1,56 @@
+diff --git a/Lib/test/test_xml_etree.py b/Lib/test/test_xml_etree.py
+index a5d4d5f65fe..3973b09a2ab 100644
+--- a/Lib/test/test_xml_etree.py
++++ b/Lib/test/test_xml_etree.py
+@@ -4020,6 +4020,18 @@ def test_findall_different_nsmaps(self):
+         self.assertEqual(len(root.findall(".//xx:b", namespaces=nsmap)), 2)
+         self.assertEqual(len(root.findall(".//b", namespaces=nsmap)), 1)
+ 
++    def test_findall_default_namespace_position(self):
++        # gh-132637
++        root = ET.XML('<a xmlns="X"><b id="1"/><b id="2"/><b id="3"/></a>')
++        nsmap = {'': 'X'}
++        def ids(path):
++            return [e.get('id') for e in root.findall(path, nsmap)]
++        self.assertEqual(ids('./b[1]'), ['1'])
++        self.assertEqual(ids('./b[2]'), ['2'])
++        self.assertEqual(ids('./b[last()]'), ['3'])
++        self.assertEqual(ids('./b[last()-1]'), ['2'])
++        self.assertEqual(ids('./b[@id="2"]'), ['2'])
++
+     def test_findall_wildcard(self):
+         root = ET.XML('''
+             <a xmlns:x="X" xmlns:y="Y">
+diff --git a/Lib/xml/etree/ElementPath.py b/Lib/xml/etree/ElementPath.py
+index 2f605b269c4..906af9aba50 100644
+--- a/Lib/xml/etree/ElementPath.py
++++ b/Lib/xml/etree/ElementPath.py
+@@ -74,7 +74,8 @@
+ def xpath_tokenizer(pattern, namespaces=None):
+     default_namespace = namespaces.get('') if namespaces else None
+     parsing_attribute = False
+-    for token in xpath_tokenizer_re.findall(pattern):
++    tokens = xpath_tokenizer_re.findall(pattern)
++    for i, token in enumerate(tokens):
+         ttype, tag = token
+         if tag and tag[0] != "{":
+             if ":" in tag:
+@@ -85,7 +86,10 @@ def xpath_tokenizer(pattern, namespaces=None):
+                     yield ttype, "{%s}%s" % (namespaces[prefix], uri)
+                 except KeyError:
+                     raise SyntaxError("prefix %r not found in prefix map" % prefix) from None
+-            elif default_namespace and not parsing_attribute:
++            elif (default_namespace and not parsing_attribute and
++                  # not a number nor a function name
++                  tag[0] not in '-0123456789' and
++                  tokens[i+1:i+2] != [('()', '')]):
+                 yield ttype, "{%s}%s" % (default_namespace, tag)
+             else:
+                 yield token
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-132637.Kp2mWv.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-132637.Kp2mWv.rst
+new file mode 100644
+index 00000000000..baf08df0e1b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-132637.Kp2mWv.rst
+@@ -0,0 +1 @@
++Fix positional predicates such as ``[1]`` and ``[last()]`` in :mod:`xml.etree.ElementTree` paths when a default namespace is passed in *namespaces*.

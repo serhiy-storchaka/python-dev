@@ -1,0 +1,38 @@
+diff --git a/Lib/test/test_unittest/testmock/testhelpers.py b/Lib/test/test_unittest/testmock/testhelpers.py
+index 476e9105063..6f53dcabf6d 100644
+--- a/Lib/test/test_unittest/testmock/testhelpers.py
++++ b/Lib/test/test_unittest/testmock/testhelpers.py
+@@ -842,6 +842,14 @@ def __call__(self, a): pass
+         mock('a')
+         mock.assert_called_with('a')
+ 
++        # gh-131383: instance=True uses the signature of __call__ without self
++        mock = create_autospec(Callable, instance=True)
++        mock('a')
++        mock.assert_called_once_with('a')
++        mock.assert_called_once_with(a='a')
++        self.assertRaises(TypeError, mock)
++        self.assertRaises(TypeError, mock, 'a', 'b')
++
+ 
+     def test_signature_noncallable(self):
+         class NonCallable(object):
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..67262183f82 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -110,10 +110,14 @@ def _get_signature_object(func, as_instance, eat_self):
+     elif not isinstance(func, FunctionTypes):
+         # If we really want to model an instance of the passed type,
+         # __call__ should be looked up, not __init__.
++        is_type = isinstance(func, type)
+         try:
+             func = func.__call__
+         except AttributeError:
+             return None
++        if is_type and isinstance(func, type(_get_signature_object)):
++            # Skip the `self` argument of __call__ looked up on the class
++            eat_self = True
+     if eat_self:
+         sig_func = partial(func, None)
+     else:

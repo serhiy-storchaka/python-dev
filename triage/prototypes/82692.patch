@@ -1,0 +1,83 @@
+diff --git a/Lib/test/test_trace.py b/Lib/test/test_trace.py
+index 241e841d732..9348608719e 100644
+--- a/Lib/test/test_trace.py
++++ b/Lib/test/test_trace.py
+@@ -537,6 +537,22 @@ def test_sys_argv_list(self):
+                                                         PYTHONIOENCODING='utf-8')
+         self.assertIn(direct_stdout.strip(), trace_stdout)
+ 
++    def test_main_module(self):
++        # gh-82692: the traced code must run in sys.modules['__main__'],
++        # so that its functions can be pickled (e.g. by multiprocessing).
++        with open(TESTFN, 'w', encoding='utf-8') as fd:
++            self.addCleanup(unlink, TESTFN)
++            fd.write(textwrap.dedent("""\
++                import pickle, sys
++                def f():
++                    pass
++                print(sys.modules['__main__'].__dict__ is globals())
++                print(pickle.loads(pickle.dumps(f)) is f)
++            """))
++        status, stdout, stderr = assert_python_ok('-m', 'trace', '-l', TESTFN,
++                                                  PYTHONIOENCODING='utf-8')
++        self.assertIn(b'True\nTrue\n', stdout.replace(b'\r\n', b'\n'))
++
+     def test_count_and_summary(self):
+         filename = f'{TESTFN}.py'
+         coverfilename = f'{TESTFN}.cover'
+diff --git a/Lib/trace.py b/Lib/trace.py
+index 66471f45e1c..cb2a3809069 100644
+--- a/Lib/trace.py
++++ b/Lib/trace.py
+@@ -54,6 +54,7 @@
+ import sysconfig
+ import token
+ import tokenize
++import types
+ import inspect
+ import gc
+ import dis
+@@ -718,13 +719,14 @@ def parse_ignore_dir(s):
+             module_name = opts.progname
+             mod_name, mod_spec, code = runpy._get_module_details(module_name)
+             sys.argv = [code.co_filename, *opts.arguments]
+-            globs = {
+-                '__name__': '__main__',
++            main_module = types.ModuleType('__main__')
++            globs = main_module.__dict__
++            globs.update({
+                 '__file__': code.co_filename,
+                 '__package__': mod_spec.parent,
+                 '__loader__': mod_spec.loader,
+                 '__spec__': mod_spec,
+-            }
++            })
+         else:
+             sys.argv = [opts.progname, *opts.arguments]
+             sys.path[0] = os.path.dirname(opts.progname)
+@@ -732,11 +734,15 @@ def parse_ignore_dir(s):
+             with io.open_code(opts.progname) as fp:
+                 code = compile(fp.read(), opts.progname, 'exec')
+             # try to emulate __main__ namespace as much as possible
+-            globs = {
++            main_module = types.ModuleType('__main__')
++            globs = main_module.__dict__
++            globs.update({
+                 '__file__': opts.progname,
+-                '__name__': '__main__',
+                 '__package__': None,
+-            }
++            })
++        # Make "import __main__" (used by pickle and multiprocessing)
++        # return the namespace of the traced code.
++        sys.modules['__main__'] = main_module
+         t.runctx(code, globs, globs)
+     except OSError as err:
+         sys.exit("Cannot run file %r because: %s" % (sys.argv[0], err))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82692.Tr4cEm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82692.Tr4cEm.rst
+new file mode 100644
+index 00000000000..c649c56b336
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-82692.Tr4cEm.rst
+@@ -0,0 +1 @@
++The :mod:`trace` command line now runs the traced script in :data:`sys.modules["__main__"] <sys.modules>`, so that its functions can be pickled, for example by :mod:`multiprocessing`.

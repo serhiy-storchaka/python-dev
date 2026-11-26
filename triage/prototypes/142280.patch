@@ -1,0 +1,119 @@
+diff --git a/Include/internal/pycore_freelist.h b/Include/internal/pycore_freelist.h
+index 3a41ec4b54b..a5c15470624 100644
+--- a/Include/internal/pycore_freelist.h
++++ b/Include/internal/pycore_freelist.h
+@@ -30,6 +30,16 @@ _Py_freelists_GET(void)
+ #endif
+ }
+ 
++// In Py_REF_DEBUG builds, the link to the next freelist entry (stored in the
++// first word of the object, which overlaps ob_refcnt) is inverted, so that it
++// looks like a negative reference count.  This lets Py_DECREF() detect
++// a decref of an object which is in a freelist (gh-142280).
++#ifdef Py_REF_DEBUG
++#  define _Py_FREELIST_ENCODE(ptr) ((void *)~(uintptr_t)(ptr))
++#else
++#  define _Py_FREELIST_ENCODE(ptr) (ptr)
++#endif
++
+ // Pushes `op` to the freelist, calls `freefunc` if the freelist is full
+ #define _Py_FREELIST_FREE(NAME, op, freefunc) \
+     _PyFreeList_Free(&_Py_freelists_GET()->NAME, _PyObject_CAST(op), \
+@@ -53,7 +63,8 @@ static inline int
+ _PyFreeList_Push(struct _Py_freelist *fl, void *obj, Py_ssize_t maxsize)
+ {
+     if (fl->size < maxsize && fl->size >= 0) {
+-        FT_ATOMIC_STORE_PTR_RELAXED(*(void **)obj, fl->freelist);
++        FT_ATOMIC_STORE_PTR_RELAXED(*(void **)obj,
++                                    _Py_FREELIST_ENCODE(fl->freelist));
+         fl->freelist = obj;
+         fl->size++;
+         OBJECT_STAT_INC(to_freelist);
+@@ -77,7 +88,7 @@ _PyFreeList_PopNoStats(struct _Py_freelist *fl)
+     void *obj = fl->freelist;
+     if (obj != NULL) {
+         assert(fl->size > 0);
+-        fl->freelist = *(void **)obj;
++        fl->freelist = _Py_FREELIST_ENCODE(*(void **)obj);
+         fl->size--;
+     }
+     return obj;
+diff --git a/Lib/test/test_capi/test_object.py b/Lib/test/test_capi/test_object.py
+index ece673dbbec..0c459aa846d 100644
+--- a/Lib/test/test_capi/test_object.py
++++ b/Lib/test/test_capi/test_object.py
+@@ -261,6 +261,21 @@ def test_decref_freed_object(self):
+         """
+         self.check_negative_refcount(code)
+ 
++    @unittest.skipUnless(hasattr(_testcapi, 'decref_freelisted_dict'),
++                         'need _testcapi.decref_freelisted_dict()')
++    @support.skip_if_sanitizer("use after free on purpose",
++                               address=True, memory=True, ub=True)
++    def test_decref_freelisted_dict(self):
++        # gh-142280: Py_DECREF() of an object in a freelist is detected.
++        code = """
++            import _testcapi
++            from test import support
++
++            with support.SuppressCrashReport():
++                _testcapi.decref_freelisted_dict()
++        """
++        self.check_negative_refcount(code)
++
+     @support.requires_resource('cpu')
+     def test_decref_delayed(self):
+         # gh-130519: Test that _PyObject_XDecRefDelayed() and QSBR code path
+diff --git a/Modules/_testcapi/object.c b/Modules/_testcapi/object.c
+index 1bb038aea65..f58a7c222a1 100644
+--- a/Modules/_testcapi/object.c
++++ b/Modules/_testcapi/object.c
+@@ -290,6 +290,31 @@ decref_freed_object(PyObject *self, PyObject *Py_UNUSED(args))
+ 
+     Py_RETURN_NONE;
+ }
++
++#ifndef Py_GIL_DISABLED
++static PyObject *
++decref_freelisted_dict(PyObject *self, PyObject *Py_UNUSED(args))
++{
++    // gh-142280: Put two dicts in the dict freelist.  The second one
++    // stores a pointer to the first one in its first word.
++    PyObject *d1 = PyDict_New();
++    if (d1 == NULL) {
++        return NULL;
++    }
++    PyObject *d2 = PyDict_New();
++    if (d2 == NULL) {
++        Py_DECREF(d1);
++        return NULL;
++    }
++    Py_DECREF(d1);
++    Py_DECREF(d2);
++    // d2 is now a dangling pointer.  If Python is built in debug mode,
++    // Py_DECREF() must call _Py_NegativeRefcount() and abort Python.
++    Py_DECREF(d2);
++
++    Py_RETURN_NONE;
++}
++#endif
+ #endif
+ 
+ 
+@@ -371,6 +396,9 @@ static PyMethodDef test_methods[] = {
+ #ifdef Py_REF_DEBUG
+     {"negative_refcount", negative_refcount, METH_NOARGS},
+     {"decref_freed_object", decref_freed_object, METH_NOARGS},
++#ifndef Py_GIL_DISABLED
++    {"decref_freelisted_dict", decref_freelisted_dict, METH_NOARGS},
++#endif
+ #endif
+     {"clear_managed_dict", clear_managed_dict, METH_O, NULL},
+     {"is_uniquely_referenced", is_uniquely_referenced, METH_O},
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-142280.FrLst1.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-142280.FrLst1.rst
+new file mode 100644
+index 00000000000..6c8379d45c6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-142280.FrLst1.rst
+@@ -0,0 +1 @@
++In debug builds, :c:func:`Py_DECREF` now detects a decref of an object which is stored in a freelist.

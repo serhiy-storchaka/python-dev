@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..eecdbc05457 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -45,6 +45,37 @@ def test_normal_win32(self):
+         actual = getpath(ns, expected)
+         self.assertEqual(expected, actual)
+ 
++    def test_unresolvable_executable_win32(self):
++        "Test an executable on a drive that cannot resolve final paths."
++        class Namespace(MockNTNamespace):
++            def realpath(self, path, _trail=None):
++                ex = OSError(f"Incorrect function: {path!r}")
++                ex.winerror = 1  # ERROR_INVALID_FUNCTION
++                raise ex
++        ns = Namespace(
++            argv0=r"R:\Python\python.exe",
++            real_executable=r"R:\Python\python.exe",
++        )
++        ns.add_known_xfile(r"R:\Python\python.exe")
++        ns.add_known_file(r"R:\Python\Lib\os.py")
++        ns.add_known_dir(r"R:\Python\DLLs")
++        expected = dict(
++            executable=r"R:\Python\python.exe",
++            base_executable=r"R:\Python\python.exe",
++            prefix=r"R:\Python",
++            exec_prefix=r"R:\Python",
++            module_search_paths_set=1,
++            module_search_paths=[
++                r"R:\Python\python98.zip",
++                r"R:\Python\DLLs",
++                r"R:\Python\Lib",
++                r"R:\Python",
++            ],
++        )
++        actual = getpath(ns, expected)
++        self.assertEqual(expected, actual)
++        self.assertEqual(ns._warnings, [])
++
+     def test_buildtree_win32(self):
+         "Test an in-build-tree layout on Windows."
+         ns = MockNTNamespace(
+diff --git a/Modules/getpath.py b/Modules/getpath.py
+index 6afbe4c6898..127a203b852 100644
+--- a/Modules/getpath.py
++++ b/Modules/getpath.py
+@@ -473,7 +473,10 @@ def strip_extended_length_prefix(path):
+     except OSError as ex:
+         # Only warn if the file actually exists and was unresolvable
+         # Otherwise users who specify a fake executable may get spurious warnings.
+-        if isfile(real_executable):
++        # ERROR_INVALID_FUNCTION (1) is raised for drives that do not
++        # support resolving the final path name (for example some RAM disks);
++        # the unresolved path works fine there.
++        if isfile(real_executable) and getattr(ex, 'winerror', None) != 1:
+             warn(f'Failed to find real location of {real_executable}')
+ 
+ if not executable_dir and os_name == 'darwin' and library:
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-08-00-00.gh-issue-128823.RmD1sk.rst b/Misc/NEWS.d/next/Windows/2026-11-26-08-00-00.gh-issue-128823.RmD1sk.rst
+new file mode 100644
+index 00000000000..94040d31f75
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-08-00-00.gh-issue-128823.RmD1sk.rst
+@@ -0,0 +1 @@
++No longer warn "Failed to find real location" at startup when the interpreter is located on a drive that does not support resolving final path names, such as some RAM disks.

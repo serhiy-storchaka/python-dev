@@ -1,0 +1,58 @@
+diff --git a/Lib/asyncio/unix_events.py b/Lib/asyncio/unix_events.py
+index e9e60d8874f..fae0fcda58b 100644
+--- a/Lib/asyncio/unix_events.py
++++ b/Lib/asyncio/unix_events.py
+@@ -356,7 +356,9 @@ async def create_unix_server(
+             if path[0] not in (0, '\x00'):
+                 try:
+                     self._unix_server_sockets[sock] = os.stat(path).st_ino
+-                except FileNotFoundError:
++                except OSError:
++                    # The socket file is gone or inaccessible (for example,
++                    # a socket passed by systemd): do not clean it up.
+                     pass
+ 
+         sock.setblocking(False)
+diff --git a/Lib/test/test_asyncio/test_server.py b/Lib/test/test_asyncio/test_server.py
+index 5ebf7c04f2a..193475e605c 100644
+--- a/Lib/test/test_asyncio/test_server.py
++++ b/Lib/test/test_asyncio/test_server.py
+@@ -4,6 +4,7 @@
+ import time
+ import threading
+ import unittest
++from unittest import mock
+ 
+ from test import support
+ from test.support import socket_helper
+@@ -376,6 +377,23 @@ async def serve(*args):
+ 
+                 srv.close()
+ 
++    @socket_helper.skip_unless_bind_unix_socket
++    async def test_unix_server_cleanup_inaccessible(self):
++        # The socket file cannot be accessed (gh-133354)
++        with test_utils.unix_socket_path() as addr:
++            async def serve(*args):
++                pass
++
++            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
++                sock.bind(addr)
++
++                with mock.patch('os.stat', side_effect=PermissionError):
++                    srv = await asyncio.start_unix_server(serve, sock=sock)
++
++                srv.close()
++                await srv.wait_closed()
++                self.assertTrue(os.path.exists(addr))
++
+     @socket_helper.skip_unless_bind_unix_socket
+     async def test_unix_server_cleanup_replaced(self):
+         # Someone else has replaced the socket with their own
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-133354.Uq2bXk.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-133354.Uq2bXk.rst
+new file mode 100644
+index 00000000000..24243f33821
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-133354.Uq2bXk.rst
+@@ -0,0 +1 @@
++Fix :func:`asyncio.start_unix_server` and :meth:`loop.create_unix_server() <asyncio.loop.create_unix_server>` failing with :exc:`PermissionError` when passed a *sock* whose socket file cannot be accessed. Such socket is no longer removed when the server is closed.

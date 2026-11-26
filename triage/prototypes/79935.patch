@@ -1,0 +1,55 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..304db19a03a 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -411,6 +411,15 @@ def test_write(self):
+             self.assertEqual(fobj.read().splitlines(),
+                 [b"bacon", b"eggs", b"spam"])
+ 
++    @unittest.skipUnless(hasattr(os, 'pipe'), 'requires os.pipe()')
++    def test_write_broken_pipe(self):
++        r, w = os.pipe()
++        self.addCleanup(os.close, w)
++        os.close(r)
++        self.assertRaises(BrokenPipeError, os.write, w, b'x')
++        with open(w, 'wb', buffering=0, closefd=False) as f:
++            self.assertRaises(BrokenPipeError, f.write, b'x')
++
+     def write_windows_console(self, *args):
+         retcode = subprocess.call(args,
+             # use a new console to not flood the test output
+diff --git a/Python/fileutils.c b/Python/fileutils.c
+index 3ea0f59f69a..a94e66dde48 100644
+--- a/Python/fileutils.c
++++ b/Python/fileutils.c
+@@ -2125,6 +2125,11 @@ _Py_write_impl(int fd, const void *buf, size_t count, int gil_held)
+                 errno = EAGAIN;
+                 c /= 2;
+             } while (c > 0);
++            // write() to a pipe whose read end is closed fails with EINVAL,
++            // which is mapped from the Windows error code ERROR_NO_DATA.
++            if (n < 0 && errno == EINVAL && _doserrno == ERROR_NO_DATA) {
++                errno = EPIPE;
++            }
+ #else
+             n = write(fd, buf, count);
+ #endif
+@@ -2151,6 +2156,11 @@ _Py_write_impl(int fd, const void *buf, size_t count, int gil_held)
+                 errno = EAGAIN;
+                 c /= 2;
+             } while (c > 0);
++            // write() to a pipe whose read end is closed fails with EINVAL,
++            // which is mapped from the Windows error code ERROR_NO_DATA.
++            if (n < 0 && errno == EINVAL && _doserrno == ERROR_NO_DATA) {
++                errno = EPIPE;
++            }
+ #else
+             n = write(fd, buf, count);
+ #endif
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-79935.Wp4eKq.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-79935.Wp4eKq.rst
+new file mode 100644
+index 00000000000..a9018db92b4
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-79935.Wp4eKq.rst
+@@ -0,0 +1 @@
++Writing to a pipe whose read end is closed now raises :exc:`BrokenPipeError` instead of :exc:`OSError` with ``EINVAL`` on Windows.

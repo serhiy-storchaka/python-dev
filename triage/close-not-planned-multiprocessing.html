@@ -1,0 +1,629 @@
+<title>CPython Issue Triage: Close as not planned — multiprocessing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — multiprocessing</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">100</span> interpreter-core</a><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-extension-modules.html"><span class="n">24</span> extension-modules</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">374</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="multiprocessing">multiprocessing (27)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (19)</option><option value="docs">docs (1)</option><option value="feature">feature (7)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">27</span></h2><details class="t" id="gh-140331" data-s="#140331 multiprocessing.queue.empty() returns false after all producers have exited on windows 3.13.3 type-bug stdlib topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (getting all 4 items is the correct behaviour: a process flushes its queue feeder thread to the pipe before exiting, so the data stays in the queue for later consumers)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140331</span><span class="yr">2025</span><span class="ti">multiprocessing.Queue.empty() returns False after all producers have exited on Windows 3.13.3</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (getting all 4 items is the correct behaviour: a process flushes its queue feeder thread to the pipe before exiting, so the data stays in the queue f…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140331">Open issue #140331</a> · opened 2025-10-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (getting all 4 items is the correct behaviour: a process flushes its queue feeder thread to the pipe before exiting, so the data stays in the queue for later consumers)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py:Queue.empty
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 on Linux: prints <code>got 4</code>, the same as the reporter's Windows result
+</li>
+<li><span class="k">Cause</span> Lib/multiprocessing/queues.py: on process exit <code>_finalize_join</code> waits for the feeder thread to write buffered items to the pipe; items in the pipe outlive the producer. The documented caveat is only that <code>empty()</code> is not reliable while other processes are putting/getting.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> This is expected: items put into a <code>multiprocessing.Queue</code> are flushed to the underlying pipe before the producer exits ("joining processes that use queues"), so a consumer started later receives them. The same output is seen on Linux. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-128186" data-s="#128186 `multiprocessing.queue`: exceeding a certain amount of bytes in the queue prevents proper exit type-bug extension-modules 3.12 topic-multiprocessing 3.13 3.14  multiprocessing bug not-a-bug (documented: a process that put items on a queue waits at exit until the feeder thread has written them into the pipe; with no reader, more than the pipe capacity (64 kib) cannot be flushed. a duplicate of the closed #85927, as noted in the last comment)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128186</span><span class="yr">2024</span><span class="ti">`multiprocessing.Queue`: Exceeding a certain amount of bytes in the queue prevents proper exit</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (documented: a process that put items on a queue waits at exit until the feeder thread has written them into the pipe; with no reader, more than the …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128186">Open issue #128186</a> · opened 2024-12-22 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.12</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: a process that put items on a queue waits at exit until the feeder thread has written them into the pipe; with no reader, more than the pipe capacity (64 KiB) cannot be flushed. A duplicate of the closed <a class="h" href="https://github.com/python/cpython/issues/85927">#85927</a>, as noted in the last comment)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py: Queue._finalize_join
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (put of 65515 bytes with no reader hangs at interpreter exit)
+</li>
+<li><span class="k">Cause</span> the queue feeder thread blocks writing a message larger than the free pipe buffer and the exit handler joins it. See "Joining processes that use queues" in the multiprocessing programming guidelines and <code>Queue.cancel_join_thread()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented behaviour)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) -extension-modules +stdlib
+</li>
+<li><span class="k">Suggested action</span> This is the documented behaviour described in "Joining processes that use queues": a process with undelivered queue data waits at exit for the feeder thread, which cannot write more than the pipe buffer without a reader. Call <code>q.cancel_join_thread()</code> (accepting data loss) or consume the data. Close as duplicate of <a class="h" href="https://github.com/python/cpython/issues/85927">#85927</a>.
+</li></ul></div></details><details class="t" id="gh-127213" data-s="#127213 multiprocessing.process() with method fork() works not the same with os.fork() on unloading of .so files type-bug stdlib topic-multiprocessing  multiprocessing bug not-a-bug (by design: forked children end with `os._exit()` after running the python atexit handlers registered in the child, so c-level atexit handlers and shared-library destructors are not run)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127213</span><span class="yr">2024</span><span class="ti">multiprocessing.Process() with method fork() works not the same with os.fork() on unloading of .so files</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (by design: forked children end with <code>os._exit()</code> after running the Python atexit handlers registered in the child, so C-level atexit handlers and sh…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127213">Open issue #127213</a> · opened 2024-11-24 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (by design: forked children end with <code>os._exit()</code> after running the Python atexit handlers registered in the child, so C-level atexit handlers and shared-library destructors are not run)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_fork.py: Popen._launch
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>popen_fork.Popen._launch()</code> runs <code>process_obj._bootstrap()</code> and then <code>os._exit(code)</code>. This is intentional: a normal <code>exit()</code> in a forked child would run the parent's C atexit handlers and library destructors and flush stdio buffers inherited from the parent a second time. With <code>os.fork()</code> and normal interpreter exit the child finalizes fully, which is why the reporter sees a difference.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/127246">#127246</a> closed (replacing <code>os._exit()</code> with <code>sys.exit()</code>, against 3.11): rightly not merged, it would run duplicated parent cleanup in every child.
+</li>
+<li><span class="k">Prototype</span> none (intended behaviour)
+</li>
+<li><span class="k">Labels</span> +3.16 or close
+</li>
+<li><span class="k">Suggested action</span> This is intentional: multiprocessing's fork children terminate with <code>os._exit()</code> so that cleanup inherited from the parent (C atexit handlers, destructors of loaded libraries, stdio buffers) is not run twice. Extension code that must release resources in the child should do so explicitly (e.g. from a function registered with <code>multiprocessing.util.Finalize</code>/<code>atexit</code> in the child, or using the spawn/forkserver start methods). Close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/127246">PR #127246</a> closed: [3.11]gh-127213: Replace os._exit() to sys.exit(), so that .so will alos be unloaded in child process</li></ul></div></details><details class="t" id="gh-122770" data-s="#122770 multiprocessing.pool: leak of global named resources using multiprocessing spawn type-bug stdlib topic-multiprocessing  multiprocessing bug not-a-bug (the warning only appears when the pool is terminated (implicitly at exit via the pool finalizer, or by the `with` statement, which calls terminate()); with `pool.close(); pool.join()` no warning in 15/15 runs on main; the forkserver variant from the comments no longer warns on 3.14+)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122770</span><span class="yr">2024</span><span class="ti">multiprocessing.Pool: leak of global named resources using multiprocessing spawn</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (the warning only appears when the pool is terminated (implicitly at exit via the Pool finalizer, or by the <code>with</code> statement, which calls terminate()…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122770">Open issue #122770</a> · opened 2024-08-07 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the warning only appears when the pool is terminated (implicitly at exit via the Pool finalizer, or by the <code>with</code> statement, which calls terminate()); with <code>pool.close(); pool.join()</code> no warning in 15/15 runs on main; the forkserver variant from the comments no longer warns on 3.14+)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool._terminate_pool / process.py
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with spawn (original: warning in 12/15 runs on main) and forkserver (no warning); close()+join() variant on main
+</li>
+<li><span class="k">Cause</span> Each spawned worker re-imports <code>__main__</code> and creates its own module-level Semaphore; Pool.terminate() SIGTERMs the workers, so their finalizers (which unregister/unlink the semaphore, made to run in spawned children by <a class="h" href="https://github.com/python/cpython/issues/90549">gh-90549</a>) never run, and the resource tracker reports and cleans up the leftovers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (expected behaviour of terminate())
+</li>
+<li><span class="k">Labels</span> +pending
+</li>
+<li><span class="k">Suggested action</span> After <a class="h" href="https://github.com/python/cpython/issues/90549">gh-90549</a> the workers' module-level named resources are cleaned up on a normal exit. Here the pool is never closed: at interpreter exit (or in <code>with Pool(...)</code>) it is terminated, which kills the workers without running their finalizers, so the resource tracker reports and removes the semaphores they created. Use <code>pool.close(); pool.join()</code> or create such resources under <code>if __name__ == '__main__':</code>. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-120280" data-s="#120280 ‘resource_tracker.py’ warns for multiple leaked objects even if only single leak during multiprocessing type-bug topic-multiprocessing  multiprocessing bug not-a-bug (cosmetic plural wording only; the message still says &quot;there appear to be 1 leaked ... objects&quot;, but since 3.13+ it also lists the leaked names, so the count is clear; the text is matched verbatim in tests and likely by external tools)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#120280</span><span class="yr">2024</span><span class="ti">‘resource_tracker.py’ warns for multiple leaked objects even if only single leak during multiprocessing</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (cosmetic plural wording only; the message still says "There appear to be 1 leaked ... objects", but since 3.13+ it also lists the leaked names, so t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120280">Open issue #120280</a> · opened 2024-06-08 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (cosmetic plural wording only; the message still says "There appear to be 1 leaked ... objects", but since 3.13+ it also lists the leaked names, so the count is clear; the text is matched verbatim in tests and likely by external tools)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/resource_tracker.py main()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main) and observed output on main/3.13 while triaging <a class="h" href="duplicates.html#gh-116849">#116849</a>
+</li>
+<li><span class="k">Cause</span> f-string in resource_tracker.main uses a fixed plural.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/119558">#119558</a> closed unmerged
+</li>
+<li><span class="k">Prototype</span> none (cosmetic)
+</li>
+<li><span class="k">Labels</span> +stdlib -type-bug +type-feature (if kept)
+</li>
+<li><span class="k">Suggested action</span> The warning now also lists the leaked resource names, so the count is unambiguous; changing the wording would only churn tests and log-matching tools. Suggest closing as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119558">PR #119558</a> closed: gh-120280: Update resource_tracker.py warning for 1 or &gt; leaked objects</li></ul></div></details><details class="t" id="gh-106691" data-s="#106691 multiprocessing value lock sample code incorrect? docs pending topic-multiprocessing docs issues (todo) multiprocessing issues multiprocessing docs not-a-bug (the example is correct: only one child process modifies the values and the parent joins it before reading; the non-atomicity of `value **= 2`-style updates and the `with obj.get_lock():` idiom are already documented in `value()`)" data-a="multiprocessing" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106691</span><span class="yr">2023</span><span class="ti">multiprocessing Value lock sample code incorrect?</span><span class="bd"></span><span class="vd"><span class="ty">docs · multiprocessing</span> NOT-A-BUG (the example is correct: only one child process modifies the values and the parent joins it before reading; the non-atomicity of <code>value **= 2</code>-style …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106691">Open issue #106691</a> · opened 2023-07-12 · <span class="lbl">docs</span> <span class="lbl">pending</span> <span class="lbl">topic-multiprocessing</span> · projects: docs issues (Todo), Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (the example is correct: only one child process modifies the values and the parent joins it before reading; the non-atomicity of <code>value **= 2</code>-style updates and the <code>with obj.get_lock():</code> idiom are already documented in <code>Value()</code>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> multiprocessing · Doc/library/multiprocessing.rst (shared ctypes example)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Doc/library/multiprocessing.rst around the <code>modify()</code> example and the <code>Value()</code> note)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no error; at most an optional comment in the example)
+</li>
+<li><span class="k">Labels</span> project Multiprocessing issues (already)
+</li>
+<li><span class="k">Suggested action</span> The example has no race (one writer, the parent joins before reading), and the <code>Value()</code> docs already say that read-modify-write operations such as <code>+=</code> are not atomic and show <code>with counter.get_lock():</code>. Close as not planned; optionally add <code>with n.get_lock():</code> to the example with a pointer to that note.
+</li></ul></div></details><details class="t" id="gh-96464" data-s="#96464 multiprocessing pool apply_async failure due to unable to pickle local dynamically created function type-bug topic-multiprocessing multiprocessing issues multiprocessing feature not-a-bug (multiprocessing documents that the callable and arguments must be picklable; functions pickle by qualified name, so local functions cannot be sent; the traceback seen comes from the user&#x27;s `error_callback` re-raising inside the task-handler thread)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96464</span><span class="yr">2022</span><span class="ti">multiprocessing pool apply_async failure due to unable to pickle local dynamically created function</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> NOT-A-BUG (multiprocessing documents that the callable and arguments must be picklable; functions pickle by qualified name, so local functions cannot be sent; …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96464">Open issue #96464</a> · opened 2022-08-31 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (multiprocessing documents that the callable and arguments must be picklable; functions pickle by qualified name, so local functions cannot be sent; the traceback seen comes from the user's <code>error_callback</code> re-raising inside the task-handler thread)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/reduction.py (ForkingPickler)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (behaviour of <code>pickle</code> for local functions is unchanged on all versions)
+</li>
+<li><span class="k">Cause</span> pickle serializes functions by reference (<code>module.qualname</code>); <code>go.&lt;locals&gt;.hello</code> is not importable in the worker. Shipping code objects (as cloudpickle/dill do) would be a large design change with security and compatibility implications.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -type-bug (if kept: +type-feature +3.16)
+</li>
+<li><span class="k">Suggested action</span> This is documented behaviour: objects sent to pool workers must be picklable, and functions are pickled by name, so nested functions cannot be used. Use a module-level function (with <code>functools.partial</code> for the extra state) or a third-party serializer such as cloudpickle via a custom context. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-92881" data-s="#92881 multiprocessing.process.is_alive() incorrect if waitpid() was executed concurrently to it type-bug topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (the child was reaped behind multiprocessing&#x27;s back with `os.waitpid()`; its exit status is then lost for good, like `os.close()` on an fd owned by a file object)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#92881</span><span class="yr">2022</span><span class="ti">multiprocessing.Process.is_alive() incorrect if waitpid() was executed concurrently to it</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (the child was reaped behind multiprocessing's back with <code>os.waitpid()</code>; its exit status is then lost for good, like <code>os.close()</code> on an fd owned by a…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92881">Open issue #92881</a> · opened 2022-05-17 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (the child was reaped behind multiprocessing's back with <code>os.waitpid()</code>; its exit status is then lost for good, like <code>os.close()</code> on an fd owned by a file object)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_fork.py (Popen.poll)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (fork context): after a manual <code>os.waitpid(p.pid, 0)</code> <code>is_alive()</code> stays True and <code>exitcode</code> stays None even after <code>join()</code> (behaviour unchanged)
+</li>
+<li><span class="k">Cause</span> <code>Popen.poll()</code> maps <code>ECHILD</code> from <code>os.waitpid()</code> to "not yet created" and returns None; it cannot tell "reaped by someone else" from "not started".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no reliable way to recover the status; at most a docs note)
+</li>
+<li><span class="k">Labels</span> ok (or close); related: <a class="h" href="features-multiprocessing.html#gh-94661">#94661</a> (same root cause), <a class="h" href="bugs-multiprocessing.html#gh-130895">#130895</a> (race inside multiprocessing itself)
+</li>
+<li><span class="k">Suggested action</span> Reaping a multiprocessing child yourself (<code>os.waitpid()</code>, <code>os.wait()</code>, psutil) discards the exit status multiprocessing needs, so <code>is_alive()</code>/<code>exitcode</code> cannot be correct afterwards. Close as not planned (or as a duplicate of <a class="h" href="features-multiprocessing.html#gh-94661">#94661</a>, which proposes treating <code>ECHILD</code> as "terminated"); the thread-safety of concurrent <code>poll()</code> calls within multiprocessing is tracked in <a class="h" href="bugs-multiprocessing.html#gh-130895">#130895</a>.
+</li></ul></div></details><details class="t" id="gh-91776" data-s="#91776 multiprocessing race condition on flushing stdout, deadlocks child on exit type-bug topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (documented hazard of the *fork* start method in a multi-threaded parent: the child inherits the sys.stdout bufferedwriter lock held by another parent thread and blocks on it in `_flush_std_streams()` at exit; since 3.12 `os.fork()` emits a deprecationwarning when threads exist, and since 3.14 the default start method on posix is *forkserver*, where the repro works)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91776</span><span class="yr">2022</span><span class="ti">multiprocessing race condition on flushing stdout, deadlocks child on exit</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (documented hazard of the *fork* start method in a multi-threaded parent: the child inherits the sys.stdout BufferedWriter lock held by another paren…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91776">Open issue #91776</a> · opened 2022-04-21 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented hazard of the *fork* start method in a multi-threaded parent: the child inherits the sys.stdout BufferedWriter lock held by another parent thread and blocks on it in <code>_flush_std_streams()</code> at exit; since 3.12 <code>os.fork()</code> emits a DeprecationWarning when threads exist, and since 3.14 the default start method on POSIX is *forkserver*, where the repro works)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_fork.py, Modules/_io/bufferedio.c (_enter_buffered_busy)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> reporter's script (explicit 'fork' context, 30 workers, 5 runs each) on main, 3.14, 3.13: no hang; a forced variant (parent thread blocked in a large <code>sys.stdout.write()</code> to a full pipe while forking) hangs the child on 3.11 and 3.10, not on 3.12+ (there <code>Popen.__init__</code>'s pre-fork <code>_flush_std_streams()</code> waits for the lock, so the window just got narrower, the race is inherent).
+</li>
+<li><span class="k">Cause</span> lock state of buffered std streams is copied by fork(); CPython does not reinitialize io object locks after fork (unlike logging, which uses <code>os.register_at_fork</code>).
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (the counted link is an external cross-reference)
+</li>
+<li><span class="k">Prototype</span> none (no reliable fix: reinitializing the stdout lock in the child could expose a half-updated buffer)
+</li>
+<li><span class="k">Labels</span> +pending (or close)
+</li>
+<li><span class="k">Suggested action</span> This is the general "fork() in a multi-threaded process" problem: the child inherited the stdout lock held by the logging thread. Python 3.12+ warns about fork with threads and 3.14 no longer uses fork by default; use the *spawn*/*forkserver* start method or start threads after the workers. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-91315" data-s="#91315 multiprocessing.pool.pool.apply block infinitely when stressed while using maxtasksperchild type-bug stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug outdated (3.7 only: the reporter says it does not reproduce on 3.8; not reproduced on current versions either)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91315</span><span class="yr">2022</span><span class="ti">multiprocessing.pool.Pool.apply block infinitely when stressed while using maxtasksperchild</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> OUTDATED (3.7 only: the reporter says it does not reproduce on 3.8; not reproduced on current versions either)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91315">Open issue #91315</a> · opened 2022-03-30 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>OUTDATED (3.7 only: the reporter says it does not reproduce on 3.8; not reproduced on current versions either)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool._maintain_pool / apply
+</li>
+<li><span class="k">Platform</span> generic (reported on macOS, 3.7)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 and 3.11 on Linux, 40 runs each: 8 threads × 50 <code>pool.apply()</code> calls on <code>Pool(4, maxtasksperchild=1)</code> with fork (and spawn once): no hang. Attachment unavailable; repro rebuilt from the description.
+</li>
+<li><span class="k">Cause</span> unknown; on macOS 3.8 also switched the default start method to spawn, which avoids fork-with-threads deadlocks of this kind
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not reproduced)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The reporter confirmed this no longer happens with 3.8, and a rebuilt stress test of threads calling <code>Pool.apply()</code> with <code>maxtasksperchild=1</code> does not hang on 3.11–3.16. Closing as not planned; please reopen with a reproducer if it happens on a supported version.
+</li></ul></div></details><details class="t" id="gh-87971" data-s="#87971 multiprocessing.queue hangs when process on other side dies stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature not-a-bug (documented blocking semantics: a queue cannot know which process was supposed to put an item; use `get(timeout=...)`, check `process.is_alive()`/`sentinel`, or a `pool`/`processpoolexecutor` which tracks workers)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87971</span><span class="yr">2021</span><span class="ti">multiprocessing.Queue hangs when process on other side dies</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> NOT-A-BUG (documented blocking semantics: a queue cannot know which process was supposed to put an item; use <code>get(timeout=...)</code>, check <code>Process.is_alive()</code>/`se…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87971">Open issue #87971</a> · opened 2021-04-11 · <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented blocking semantics: a queue cannot know which process was supposed to put an item; use <code>get(timeout=...)</code>, check <code>Process.is_alive()</code>/<code>sentinel</code>, or a <code>Pool</code>/<code>ProcessPoolExecutor</code> which tracks workers)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py:Queue.get
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>Queue.get()</code> unchanged; no <code>shutdown()</code>/half-close API in multiprocessing queues)
+</li>
+<li><span class="k">Cause</span> <code>Queue.get()</code> blocks until data arrives; the queue's pipe stays open in the parent (which also holds the write end), so a dead child produces no EOF.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug; a "half-close"/<code>shutdown()</code> API like <code>queue.Queue.shutdown()</code> (3.13) would be a new feature needing discussion)
+</li>
+<li><span class="k">Labels</span> +type-feature (if kept); -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> This is expected: the queue does not know which process is meant to put data, so <code>get()</code> blocks as documented. Use a timeout or wait on <code>process.sentinel</code> together with the queue (<code>multiprocessing.connection.wait</code>). Adding a <code>shutdown()</code> similar to <code>queue.Queue.shutdown()</code> would be a separate feature request (Discourse). Close as not planned.
+</li></ul></div></details><details class="t" id="gh-87430" data-s="#87430 listproxy with eventproxy in caused filenotfounderror: [errno 2] no such file or directory problem type-bug stdlib  multiprocessing bug not-a-bug (nested proxies point to the manager that owns the referents; the `filenotfounderror` from `socketclient` means they belong to a manager listening on a unix socket, e.g. a local `mp.manager()`, which other hosts cannot reach)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87430</span><span class="yr">2021</span><span class="ti">ListProxy with EventProxy in caused FileNotFoundError: [Errno 2] No such file or directory problem</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (nested proxies point to the manager that owns the referents; the <code>FileNotFoundError</code> from <code>SocketClient</code> means they belong to a manager listening on…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87430">Open issue #87430</a> · opened 2021-02-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (nested proxies point to the manager that owns the referents; the <code>FileNotFoundError</code> from <code>SocketClient</code> means they belong to a manager listening on a Unix socket, e.g. a local <code>mp.Manager()</code>, which other hosts cannot reach)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py:RebuildProxy, BaseProxy._incref
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14: a TCP SyncManager on 127.0.0.1 serving a list of its own <code>Event</code> and <code>list</code> proxies, used from a spawned client process via <code>connect()</code>: works (the client also needs <code>current_process().authkey</code> set for the nested proxies)
+</li>
+<li><span class="k">Cause</span> design: a proxy stored in a shared list keeps the address of the manager that created it; the server-side code (not shown in the report) apparently created the Events with a different, Unix-socket-based manager.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as designed)
+</li>
+<li><span class="k">Labels</span> +topic-multiprocessing; +pending if the reporter is asked for the server code
+</li>
+<li><span class="k">Suggested action</span> Nested proxies connect back to the manager that created their referents. A <code>FileNotFoundError</code> in <code>SocketClient</code> means those objects were created by a manager listening on a Unix socket (such as <code>multiprocessing.Manager()</code>), which another host cannot reach. Create them with the TCP-listening manager (and set <code>current_process().authkey</code> on the client). Closing as not planned unless the reporter can show the server code.
+</li></ul></div></details><details class="t" id="gh-87357" data-s="#87357 shared memory for array of object type-bug stdlib 3.8 (eol)  multiprocessing bug not-a-bug (usage question: a numpy `dtype=object` array placed in sharedmemory stores pyobject pointers that are meaningless in another process; no repro without numpy was given)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87357</span><span class="yr">2021</span><span class="ti">Shared Memory for array of object</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (usage question: a numpy <code>dtype=object</code> array placed in SharedMemory stores PyObject pointers that are meaningless in another process; no repro witho…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87357">Open issue #87357</a> · opened 2021-02-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (usage question: a numpy <code>dtype=object</code> array placed in SharedMemory stores PyObject pointers that are meaningless in another process; no repro without numpy was given)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · multiprocessing.shared_memory
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (attachment unavailable)
+</li>
+<li><span class="k">Cause</span> SharedMemory holds raw bytes only. ShareableList supports only int/float/bool/str/bytes/None, as documented. Object arrays cannot be shared this way.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -type-bug
+</li>
+<li><span class="k">Suggested action</span> <code>SharedMemory</code> shares raw bytes, so an object array only shares pointers that are valid in the creating process. Pickle the data, use a Manager, or use a numeric dtype. No reproducer without numpy was given in four years. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-87015" data-s="#87015 pool worker can&#x27;t be terminated type-bug stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug outdated (3.7 report without a runnable repro; most likely caused by the application&#x27;s own sigterm handler, inherited by forked workers, and a non-daemonic pool subclass)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87015</span><span class="yr">2021</span><span class="ti">pool worker can&#x27;t be terminated</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> OUTDATED (3.7 report without a runnable repro; most likely caused by the application's own SIGTERM handler, inherited by forked workers, and a non-daemonic Poo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87015">Open issue #87015</a> · opened 2021-01-07 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>OUTDATED (3.7 report without a runnable repro; most likely caused by the application's own SIGTERM handler, inherited by forked workers, and a non-daemonic Pool subclass)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py:Pool._terminate_pool
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading; the snippet is not runnable (elided code, external S3 upload)
+</li>
+<li><span class="k">Cause</span> the worker was blocked in <code>inqueue.get()</code> on the shared <code>_rlock</code> semaphore; Pool.terminate() sends SIGTERM, but the log shows the app "registered signal handler" before forking, so workers inherit a handler that swallows SIGTERM/SIGINT and join() waits forever. The NonDaemonPool hack (also spawning grandchildren from workers) is unsupported.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no CPython bug identified)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL); +pending
+</li>
+<li><span class="k">Suggested action</span> The worker most likely did not die because the application's SIGTERM handler, installed before the pool was created, was inherited by the forked workers, so <code>Pool.terminate()</code> could not stop them. 3.7 is EOL and there is no self-contained reproducer, so closing; please reopen with a runnable example on 3.13+.
+</li></ul></div></details><details class="t" id="gh-85826" data-s="#85826 multiprocessing.manager objects lose connection info type-bug stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (documented: &quot;manager processes will be shutdown as soon as they are garbage collected or their parent process exits&quot;; the main program must join its children before exiting)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85826</span><span class="yr">2020</span><span class="ti">multiprocessing.Manager objects lose connection info</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (documented: "Manager processes will be shutdown as soon as they are garbage collected or their parent process exits"; the main program must join its…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85826">Open issue #85826</a> · opened 2020-08-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: "Manager processes will be shutdown as soon as they are garbage collected or their parent process exits"; the main program must join its children before exiting)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/util.py: _exit_function; managers.py: BaseManager.start (Finalize exitpriority=0)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 with the reporter's program, spawn: fails with FileNotFoundError in the children without <code>join()</code>, works with <code>p.join(); c.join()</code> (also with the temporary <code>Manager()</code> not kept referenced); fork with join works too
+</li>
+<li><span class="k">Cause</span> the main process reaches the end of the script; <code>util._exit_function</code> runs finalizers with priority &gt;= 0 (including the manager shutdown, exitpriority=0) *before* joining non-daemon children, so children started after/around that time find the manager server gone.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (ordering cannot simply be changed: the manager server is itself a non-daemon child; a docs clarification would help)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL); maybe +docs
+</li>
+<li><span class="k">Suggested action</span> The manager server is shut down when the main process finishes, and this happens before the remaining non-daemon children are joined. Joining the producer and consumer before the end of the main block fixes the program. Consider a short note in the managers docs that children using proxies must be joined before the parent exits; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-85114" data-s="#85114 basemanager cannot start with local manager type-bug stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (with the spawn/forkserver start methods the manager subclass is pickled and must be importable; a class defined inside a function cannot be pickled)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85114</span><span class="yr">2020</span><span class="ti">BaseManager cannot start with local manager</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (with the spawn/forkserver start methods the manager subclass is pickled and must be importable; a class defined inside a function cannot be pickled)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85114">Open issue #85114</a> · opened 2020-06-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (with the spawn/forkserver start methods the manager subclass is pickled and must be importable; a class defined inside a function cannot be pickled)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py: BaseManager.start
+</li>
+<li><span class="k">Platform</span> generic (seen on macOS, where spawn became the default in 3.8)
+</li>
+<li><span class="k">Tested</span> code reading (same behaviour on all versions with spawn; the 3.8 change is the macOS default start method, <a href="https://bugs.python.org/issue33725">bpo-33725</a>)
+</li>
+<li><span class="k">Cause</span> <code>BaseManager.start()</code> pickles the Process (including <code>self.__class__</code> registry) for the child; <code>get_logger_proxy.&lt;locals&gt;.LoggerManager</code> is not picklable. Worked before only because macOS used fork.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as designed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL); +pending
+</li>
+<li><span class="k">Suggested action</span> This is caused by the change of the default start method on macOS to <code>spawn</code> in 3.8 (and <code>forkserver</code> on Linux since 3.14): the manager class must be picklable, so define <code>LoggerManager</code> and the callable at module level (or use <code>get_context('fork')</code> where safe). Close as not planned.
+</li></ul></div></details><details class="t" id="gh-83948" data-s="#83948 create multiprocessing.sharedmemory by pointing to existing memoryview type-feature performance stdlib topic-multiprocessing 3.13 struct, memoryview and array issues 🏗️ (todo) multiprocessing issues multiprocessing feature not-a-bug (not feasible: ordinary process memory behind an arbitrary memoryview cannot be turned into a named shared-memory segment; data must be allocated in shared memory from the start)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83948</span><span class="yr">2020</span><span class="ti">create multiprocessing.SharedMemory by pointing to existing memoryview</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> NOT-A-BUG (not feasible: ordinary process memory behind an arbitrary memoryview cannot be turned into a named shared-memory segment; data must be allocated in …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83948">Open issue #83948</a> · opened 2020-02-26 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> · projects: Struct, memoryview and array issues 🏗️ (Todo), Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (not feasible: ordinary process memory behind an arbitrary memoryview cannot be turned into a named shared-memory segment; data must be allocated in shared memory from the start)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/shared_memory.py:SharedMemory
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main SharedMemory still only accepts name/create/size)
+</li>
+<li><span class="k">Cause</span> none (feature)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, not feasible)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> POSIX/Windows shared memory must be created as such (shm_open/mmap, CreateFileMapping); existing private heap memory cannot be re-exported without copying. The supported pattern is to allocate the <code>SharedMemory</code> first and build the NumPy array on <code>shm.buf</code>. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-83202" data-s="#83202 multiprocessing is_alive() between children processes type-bug 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature not-a-bug (documented: start/join/is_alive/terminate/exitcode should only be called by the process that created the process object)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83202</span><span class="yr">2019</span><span class="ti">multiprocessing is_alive() between children processes</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> NOT-A-BUG (documented: start/join/is_alive/terminate/exitcode should only be called by the process that created the Process object)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83202">Open issue #83202</a> · opened 2019-12-10 · <span class="lbl">type-bug</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: start/join/is_alive/terminate/exitcode should only be called by the process that created the Process object)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/process.py:BaseProcess.is_alive
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main still asserts <code>self._parent_pid == os.getpid()</code>)
+</li>
+<li><span class="k">Cause</span> <code>is_alive()</code> uses <code>Popen.poll()</code> (waitpid), which only the parent can do; a sibling has no way to reap or wait for the process. The restriction is documented in the <code>Process</code> section of the multiprocessing docs.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (by design)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL); or close
+</li>
+<li><span class="k">Suggested action</span> Only the creating (parent) process can wait for a child, so <code>is_alive()</code> from a sibling cannot work; the docs state that <code>is_alive()</code> and friends "should only be called by the process that created the process object". Use a shared <code>Event</code>/<code>Value</code> or the pid with <code>os.kill(pid, 0)</code> instead. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-83014" data-s="#83014 issue with multiprocessing.pool &amp; multiprocessing.queue type-bug stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (a plain `multiprocessing.queue` cannot be pickled into pool tasks; the error is reported through the asyncresult)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83014</span><span class="yr">2019</span><span class="ti">Issue with multiprocessing.Pool &amp; multiprocessing.Queue</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (a plain <code>multiprocessing.Queue</code> cannot be pickled into Pool tasks; the error is reported through the AsyncResult)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83014">Open issue #83014</a> · opened 2019-11-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (a plain <code>multiprocessing.Queue</code> cannot be pickled into Pool tasks; the error is reported through the AsyncResult)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/queues.py Queue.__getstate__ (context.assert_spawning)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13, 3.10: <code>pool.apply_async(f, (mp.Queue(),)).get()</code> raises <code>RuntimeError: Queue objects should only be shared between processes through inheritance</code> promptly.
+</li>
+<li><span class="k">Cause</span> Pool sends task arguments through a pipe; <code>Queue.__getstate__</code> refuses pickling outside process spawning. Without calling <code>.get()</code> (or passing <code>error_callback</code>) the error is not seen, which looks like "execution halts".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as designed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Passing a <code>multiprocessing.Queue</code> as a Pool task argument is not supported; <code>apply_async(...).get()</code> raises <code>RuntimeError: Queue objects should only be shared between processes through inheritance</code>. Use a <code>Manager().Queue()</code> or pass the queue via the pool <code>initializer</code>. Closing as not a bug.
+</li></ul></div></details><details class="t" id="gh-82701" data-s="#82701 there is no proper way to know if a process is the main one type-feature stdlib topic-multiprocessing 3.13 multiprocessing issues multiprocessing feature superseded (by `multiprocessing.parent_process()`, 3.8.0; c09a9f56c08, bpo-36888 / gh-13247: returns none in the main process)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82701</span><span class="yr">2019</span><span class="ti">There is no proper way to know if a process is the main one</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · multiprocessing</span> SUPERSEDED (by <code>multiprocessing.parent_process()</code>, 3.8.0; <a class="h" href="https://github.com/python/cpython/commit/c09a9f56c08">c09a9f56c0</a>, <a href="https://bugs.python.org/issue36888">bpo-36888</a> / <a href="https://github.com/python/cpython/pull/13247">GH-13247</a>: returns None in the main process)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82701">Open issue #82701</a> · opened 2019-10-18 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> <span class="lbl">3.13</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>SUPERSEDED (by <code>multiprocessing.parent_process()</code>, 3.8.0; <a class="h" href="https://github.com/python/cpython/commit/c09a9f56c08">c09a9f56c0</a>, <a href="https://bugs.python.org/issue36888">bpo-36888</a> / <a href="https://github.com/python/cpython/pull/13247">GH-13247</a>: returns None in the main process)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/process.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main docs and process.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23621">#23621</a> open (adds <code>multiprocessing.main_process()</code>): probably not needed, <code>parent_process() is None</code> already answers the question reliably without relying on the process name or private classes
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16 (if kept open)
+</li>
+<li><span class="k">Suggested action</span> Since 3.8, <code>multiprocessing.parent_process()</code> returns <code>None</code> in the main process, so <code>multiprocessing.parent_process() is None</code> is the supported check (it does not depend on the mutable process name). Unless there is a use case it does not cover, close as not planned and close <a class="h" href="https://github.com/python/cpython/issues/23621">#23621</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23621">PR #23621</a> open: gh-82701: Add multiprocessing.main_process()</li></ul></div></details><details class="t" id="gh-81423" data-s="#81423 sub-process  would be terminated when registered finalizers are still running type-bug stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (`with pool(...)` calls `terminate()` on exit, which is documented; workers are killed by sigterm so their finalizers do not run; `close()` + `join()` lets them run)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81423</span><span class="yr">2019</span><span class="ti">sub-process  would be terminated when registered finalizers are still running</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (<code>with Pool(...)</code> calls <code>terminate()</code> on exit, which is documented; workers are killed by SIGTERM so their finalizers do not run; <code>close()</code> + `join()…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81423">Open issue #81423</a> · opened 2019-06-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>with Pool(...)</code> calls <code>terminate()</code> on exit, which is documented; workers are killed by SIGTERM so their finalizers do not run; <code>close()</code> + <code>join()</code> lets them run)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py Pool.__exit__ / terminate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: the reporter's script prints no cleanup lines; with <code>pool.close(); pool.join()</code> inside the <code>with</code> block all 4 finalizers run
+</li>
+<li><span class="k">Cause</span> <code>Pool.__exit__</code> → <code>terminate()</code> → <code>Process.terminate()</code> (SIGTERM) on workers; <code>util.Finalize</code> callbacks run only on a normal worker exit. The docs for Pool already say "<code>__exit__()</code> calls <code>terminate()</code>".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented behaviour)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL); or +pending
+</li>
+<li><span class="k">Suggested action</span> Using the pool as a context manager terminates the workers abruptly (documented: <code>__exit__()</code> calls <code>terminate()</code>). Call <code>pool.close()</code> and <code>pool.join()</code> before leaving the <code>with</code> block to let worker finalizers run. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-80180" data-s="#80180 multpirocessing.process alive after sigterm on parent type-bug stdlib topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (daemonic children are terminated by the parent&#x27;s atexit handler; a sigterm with the default disposition kills the parent without running it, and the docs only say it &quot;attempts&quot; to terminate them)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80180</span><span class="yr">2019</span><span class="ti">multpirocessing.Process alive after SIGTERM on parent</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (daemonic children are terminated by the parent's atexit handler; a SIGTERM with the default disposition kills the parent without running it, and the…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80180">Open issue #80180</a> · opened 2019-02-15 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (daemonic children are terminated by the parent's atexit handler; a SIGTERM with the default disposition kills the parent without running it, and the docs only say it "attempts" to terminate them)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/process.py _children cleanup (util._exit_function)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: parent killed by SIGTERM leaves its daemonic child running
+</li>
+<li><span class="k">Cause</span> Cleanup lives in <code>multiprocessing.util._exit_function</code> (atexit); with no Python SIGTERM handler the process dies immediately, so no cleanup can run. Users can install a SIGTERM handler that calls <code>sys.exit()</code>, or use OS facilities such as <code>prctl(PR_SET_PDEATHSIG)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> ok (or +pending)
+</li>
+<li><span class="k">Suggested action</span> As noted in the last comment, this works as documented: daemonic children are terminated from the parent's normal exit path, which does not run when the parent is killed by a signal it does not handle. Install a SIGTERM handler that raises <code>SystemExit</code> to get the cleanup. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-77352" data-s="#77352 multiprocessing won&#x27;t utilize all of platform resources type-bug os-windows topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (windows processor-group scheduling: before windows 11/server 2022 a new process is confined to one processor group of at most 64 logical cpus unless the creator assigns it to another group; `os.cpu_count()` counts all groups since 3.7, c67bae04780, bpo-30581)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77352</span><span class="yr">2018</span><span class="ti">multiprocessing won&#x27;t utilize all of platform resources</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (Windows processor-group scheduling: before Windows 11/Server 2022 a new process is confined to one processor group of at most 64 logical CPUs unless…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77352">Open issue #77352</a> · opened 2018-03-28 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (Windows processor-group scheduling: before Windows 11/Server 2022 a new process is confined to one processor group of at most 64 logical CPUs unless the creator assigns it to another group; <code>os.cpu_count()</code> counts all groups since 3.7, <a class="h" href="https://github.com/python/cpython/commit/c67bae04780">c67bae0478</a>, <a href="https://bugs.python.org/issue30581">bpo-30581</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/popen_spawn_win32.py (process creation), os.cpu_count
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no Windows machine with more than 64 logical CPUs is available)
+</li>
+<li><span class="k">Cause</span> The second machine (2x Xeon Gold 6138, 80 logical CPUs) has two processor groups; on Windows Server 2016 the child processes stay in the parent's group. CPython does not set a group affinity (<code>PROC_THREAD_ATTRIBUTE_GROUP_AFFINITY</code>) for children; Windows 11/Server 2022 spread processes over all groups by default.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OS behaviour; distributing children over processor groups would be a feature for old Windows versions)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> This is how Windows before 11/Server 2022 schedules processes on machines with more than 64 logical CPUs (processor groups); <code>os.cpu_count()</code> already counts all groups. Newer Windows versions spread processes across groups by default. Closing as not planned unless someone wants to propose explicit group affinity for child processes.
+</li></ul></div></details><details class="t" id="gh-76195" data-s="#76195 multiprocessing server&#x27;s shutdown method useless send message to manager type-bug stdlib topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (the early reply is intentional: once `stop_event` is set the server&#x27;s main thread calls `sys.exit(0)` and the daemon handler thread may never reach the generic reply in `_handle_request`; the second send is redundant but harmless)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76195</span><span class="yr">2017</span><span class="ti">multiprocessing Server&#x27;s shutdown method useless send message to manager</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (the early reply is intentional: once <code>stop_event</code> is set the server's main thread calls <code>sys.exit(0)</code> and the daemon handler thread may never reach …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76195">Open issue #76195</a> · opened 2017-11-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (the early reply is intentional: once <code>stop_event</code> is set the server's main thread calls <code>sys.exit(0)</code> and the daemon handler thread may never reach the generic reply in <code>_handle_request</code>; the second send is redundant but harmless)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/managers.py:Server.shutdown
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main
+</li>
+<li><span class="k">Cause</span> <code>Server.shutdown()</code> replies itself before setting <code>stop_event</code>; <code>_handle_request()</code> then tries to send another <code>#RETURN</code>, whose failure is caught and only logged at info level.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The explicit reply in <code>shutdown()</code> guarantees the client gets an answer before the server process exits; the later duplicate send in <code>_handle_request()</code> is harmless (errors are swallowed). Closing as not planned unless someone wants a cleanup that skips the second send.
+</li></ul></div></details><details class="t" id="gh-76184" data-s="#76184 multiprocessing.array(&quot;b&quot;, 1), multiprocessing.array(&quot;c&quot;,1 )   wrong value returned type-bug stdlib topic-multiprocessing multiprocessing issues multiprocessing bug not-a-bug (`&#x27;c&#x27;` is `ctypes.c_char`, a single byte; it accepts bytes, not str, and `&#x27;b&#x27;` is a signed integer — as explained in the discussion)" data-a="multiprocessing" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76184</span><span class="yr">2017</span><span class="ti">multiprocessing.Array(&quot;b&quot;, 1), multiprocessing.Array(&quot;c&quot;,1 )   wrong value returned</span><span class="bd"></span><span class="vd"><span class="ty">bug · multiprocessing</span> NOT-A-BUG (<code>'c'</code> is <code>ctypes.c_char</code>, a single byte; it accepts bytes, not str, and <code>'b'</code> is a signed integer — as explained in the discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76184">Open issue #76184</a> · opened 2017-11-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>'c'</code> is <code>ctypes.c_char</code>, a single byte; it accepts bytes, not str, and <code>'b'</code> is a signed integer — as explained in the discussion)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/sharedctypes.py (ctypes c_char)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (<code>Array('c', 3)[:] = b'xyz'</code> works, <code>'xyz'</code> is rejected with TypeError)
+</li>
+<li><span class="k">Cause</span> expected behaviour of the ctypes typecodes in Python 3.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Works as designed: typecode <code>'c'</code> maps to <code>ctypes.c_char</code> (one byte), so assign bytes (<code>arr[:] = b'Fun'</code>); for text use <code>'u'</code>/<code>ctypes.c_wchar</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-63372" data-s="#63372 expose queue maxsize parameter to multiprocessing.pool class type-feature stdlib 3.8 (eol) topic-multiprocessing multiprocessing issues multiprocessing feature superseded (by the *buffersize* parameter of `pool.imap()`/`imap_unordered()`, ae18daedc75, gh-64192, 3.16.0a1; and `concurrent.futures.executor.map(buffersize=...)`, a005835f699, 3.14.0a6)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63372</span><span class="yr">2013</span><span class="ti">Expose Queue maxsize parameter to multiprocessing.Pool class</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> SUPERSEDED (by the *buffersize* parameter of <code>Pool.imap()</code>/<code>imap_unordered()</code>, <a class="h" href="https://github.com/python/cpython/commit/ae18daedc75">ae18daedc7</a>, <a class="h" href="https://github.com/python/cpython/issues/64192">gh-64192</a>, 3.16.0a1; and `concurrent.futures.Executor.map(buffersize…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63372">Open issue #63372</a> · opened 2013-10-05 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>SUPERSEDED (by the *buffersize* parameter of <code>Pool.imap()</code>/<code>imap_unordered()</code>, <a class="h" href="https://github.com/python/cpython/commit/ae18daedc75">ae18daedc7</a>, <a class="h" href="https://github.com/python/cpython/issues/64192">gh-64192</a>, 3.16.0a1; and <code>concurrent.futures.Executor.map(buffersize=...)</code>, <a class="h" href="https://github.com/python/cpython/commit/a005835f699">a005835f69</a>, 3.14.0a6)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/pool.py: Pool.__init__ / _taskqueue
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: Lib/multiprocessing/pool.py, Doc/library/multiprocessing.rst)
+</li>
+<li><span class="k">Cause</span> <code>Pool._taskqueue</code> is still an unbounded <code>queue.SimpleQueue</code>; the memory-bounding use case (many large inputs) is now covered by lazy <code>imap(..., buffersize=N)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The motivating use case (bounding memory when feeding many large tasks) is now addressed by <code>Pool.imap()</code>/<code>imap_unordered()</code> *buffersize* (3.16, <a class="h" href="https://github.com/python/cpython/issues/64192">gh-64192</a>) and <code>Executor.map()</code> *buffersize* (3.14). A bounded internal queue would make <code>apply_async()</code> block, which is a different API contract. Close as superseded.
+</li></ul></div></details><details class="t" id="gh-59158" data-s="#59158 reimplement subset of multiprocessing.sharedctypes using memoryview type-feature topic-multiprocessing struct, memoryview and array issues 🏗️ (todo) multiprocessing issues multiprocessing feature superseded (multiprocessing.shared_memory, 3.8: `sharedmemory.buf` is a memoryview and `shareablelist` works without ctypes)" data-a="multiprocessing" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59158</span><span class="yr">2012</span><span class="ti">Reimplement subset of multiprocessing.sharedctypes using memoryview</span><span class="bd"></span><span class="vd"><span class="ty">feature · multiprocessing</span> SUPERSEDED (multiprocessing.shared_memory, 3.8: <code>SharedMemory.buf</code> is a memoryview and <code>ShareableList</code> works without ctypes)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59158">Open issue #59158</a> · opened 2012-05-29 · <span class="lbl">type-feature</span> <span class="lbl">topic-multiprocessing</span> · projects: Struct, memoryview and array issues 🏗️ (Todo), Multiprocessing issues</p><div class="lab">Verdict</div><p>SUPERSEDED (multiprocessing.shared_memory, 3.8: <code>SharedMemory.buf</code> is a memoryview and <code>ShareableList</code> works without ctypes)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> multiprocessing · Lib/multiprocessing/sharedctypes.py, heap.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: sharedctypes still imports ctypes; <code>multiprocessing.heap</code> has no RawArray/Array)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patch never merged)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.8, <code>multiprocessing.shared_memory</code> lets you share memory without ctypes (<code>SharedMemory.buf</code> is a memoryview; you can cast it or wrap it in an array). This covers the use case, so I suggest closing as not planned. A ctypes-free <code>RawArray</code> can be proposed again if there is demand.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

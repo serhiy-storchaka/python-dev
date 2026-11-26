@@ -1,0 +1,46 @@
+diff --git a/Lib/collections/__init__.py b/Lib/collections/__init__.py
+index 2239787dd6b..056278b422b 100644
+--- a/Lib/collections/__init__.py
++++ b/Lib/collections/__init__.py
+@@ -1548,10 +1548,10 @@ def find(self, sub, start=0, end=_sys.maxsize):
+         return self.data.find(sub, start, end)
+ 
+     def format(self, /, *args, **kwds):
+-        return self.data.format(*args, **kwds)
++        return self.__class__(self.data.format(*args, **kwds))
+ 
+     def format_map(self, mapping):
+-        return self.data.format_map(mapping)
++        return self.__class__(self.data.format_map(mapping))
+ 
+     def index(self, sub, start=0, end=_sys.maxsize):
+         if isinstance(sub, UserString):
+diff --git a/Lib/test/test_userstring.py b/Lib/test/test_userstring.py
+index 1ba5b661aba..1e7e7f1c229 100644
+--- a/Lib/test/test_userstring.py
++++ b/Lib/test/test_userstring.py
+@@ -159,6 +159,15 @@ def __rmod__(self, other):
+         str3 = ustr3('TEST')
+         self.assertEqual(fmt2 % str3, 'value is TEST')
+ 
++    @support.subTests('str_class', (UserString, UserStringSubclass))
++    def test_format_return_type(self, str_class):
++        u = str_class('{} {x}').format(1, x=2)
++        self.assertEqual(u, '1 2')
++        self.assertIs(type(u), str_class)
++        u = str_class('{x}').format_map({'x': 3})
++        self.assertEqual(u, '3')
++        self.assertIs(type(u), str_class)
++
+     def test_encode_default_args(self):
+         self.checkequal(b'hello', 'hello', 'encode')
+         # Check that encoding defaults to utf-8
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76022.Us7rFm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76022.Us7rFm.rst
+new file mode 100644
+index 00000000000..ef4fc4205cb
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76022.Us7rFm.rst
+@@ -0,0 +1,3 @@
++:meth:`!collections.UserString.format` and :meth:`!collections.UserString.format_map`
++now return an instance of the same :class:`~collections.UserString` subclass
++instead of :class:`str`.

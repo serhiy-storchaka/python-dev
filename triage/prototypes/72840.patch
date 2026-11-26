@@ -1,0 +1,116 @@
+diff --git a/Include/internal/pycore_fileutils.h b/Include/internal/pycore_fileutils.h
+index 60204a6..ee21c14 100644
+--- a/Include/internal/pycore_fileutils.h
++++ b/Include/internal/pycore_fileutils.h
+@@ -42,6 +42,8 @@ PyAPI_FUNC(int) _Py_EncodeLocale(
+ 
+ extern PyObject* _Py_device_encoding(int);
+ 
++extern int _Py_isatty(int fd);
++
+ #if defined(MS_WINDOWS) || defined(__APPLE__)
+     /* On Windows, the count parameter of read() is an int (bpo-9015, bpo-9611).
+        On macOS 10.13, read() and write() with more than INT_MAX bytes
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7de..bd57201 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -2912,6 +2912,13 @@ class TestInvalidFD(unittest.TestCase):
+     def test_isatty(self):
+         self.assertEqual(os.isatty(os_helper.make_bad_fd()), False)
+ 
++    @unittest.skipUnless(hasattr(os, 'isatty'), 'test needs os.isatty()')
++    def test_isatty_devnull(self):
++        for mode in 'rb', 'wb':
++            with open(os.devnull, mode) as f:
++                self.assertIs(os.isatty(f.fileno()), False)
++                self.assertIs(f.isatty(), False)
++
+     @unittest.skipUnless(hasattr(os, 'closerange'), 'test needs os.closerange()')
+     def test_closerange(self):
+         fd = os_helper.make_bad_fd()
+diff --git a/Lib/test/test_os/test_windows.py b/Lib/test/test_os/test_windows.py
+index b965926..5e9bdfc 100644
+--- a/Lib/test/test_os/test_windows.py
++++ b/Lib/test/test_os/test_windows.py
+@@ -669,7 +669,7 @@ class Win32DeviceEncodingTests(unittest.TestCase):
+ 
+     def test_not_a_console(self):
+         with open('NUL', 'w') as f:
+-            self.assertTrue(os.isatty(f.fileno()))
++            self.assertFalse(os.isatty(f.fileno()))
+             self.assertIsNone(os.device_encoding(f.fileno()))
+             # Not a console even if it is a standard file descriptor.
+             saved = os.dup(1)
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-18-10-00.gh-issue-72840.Nq7cTz.rst b/Misc/NEWS.d/next/Windows/2026-11-26-18-10-00.gh-issue-72840.Nq7cTz.rst
+new file mode 100644
+index 0000000..54b9165
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-18-10-00.gh-issue-72840.Nq7cTz.rst
+@@ -0,0 +1 @@
++:func:`os.isatty` and :meth:`io.FileIO.isatty` now return ``False`` on Windows for character devices which are not a console, such as ``NUL``.
+diff --git a/Modules/_io/fileio.c b/Modules/_io/fileio.c
+index a954bc5..dd6abdc 100644
+--- a/Modules/_io/fileio.c
++++ b/Modules/_io/fileio.c
+@@ -1240,9 +1240,7 @@ _io_FileIO_isatty_impl(fileio *self)
+     if (self->fd < 0)
+         return err_closed();
+     Py_BEGIN_ALLOW_THREADS
+-    _Py_BEGIN_SUPPRESS_IPH
+-    res = isatty(self->fd);
+-    _Py_END_SUPPRESS_IPH
++    res = _Py_isatty(self->fd);
+     Py_END_ALLOW_THREADS
+     return PyBool_FromLong(res);
+ }
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 6191543..8499175 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -12876,9 +12876,7 @@ os_isatty_impl(PyObject *module, int fd)
+ {
+     int return_value;
+     Py_BEGIN_ALLOW_THREADS
+-    _Py_BEGIN_SUPPRESS_IPH
+-    return_value = isatty(fd);
+-    _Py_END_SUPPRESS_IPH
++    return_value = _Py_isatty(fd);
+     Py_END_ALLOW_THREADS
+     return return_value;
+ }
+diff --git a/Python/fileutils.c b/Python/fileutils.c
+index 3ea0f59..d951950 100644
+--- a/Python/fileutils.c
++++ b/Python/fileutils.c
+@@ -81,6 +81,30 @@ get_surrogateescape(_Py_error_handler errors, int *surrogateescape)
+ }
+ 
+ 
++/* Return 1 if fd is connected to a terminal.  On Windows, the C runtime's
++   isatty() is true for any character device (NUL, COM ports, ...), so
++   also check that the handle is a console.  The caller must release the
++   GIL if needed. */
++int
++_Py_isatty(int fd)
++{
++    int res;
++    _Py_BEGIN_SUPPRESS_IPH
++    res = isatty(fd);
++#ifdef MS_WINDOWS
++    if (res) {
++        DWORD mode;
++        HANDLE handle = (HANDLE)_get_osfhandle(fd);
++        /* GetConsoleMode() fails with ERROR_ACCESS_DENIED for a write-only
++           console handle (e.g. "CON" opened with mode "w"). */
++        res = (GetConsoleMode(handle, &mode)
++               || GetLastError() != ERROR_INVALID_HANDLE);
++    }
++#endif
++    _Py_END_SUPPRESS_IPH
++    return res;
++}
++
+ PyObject *
+ _Py_device_encoding(int fd)
+ {

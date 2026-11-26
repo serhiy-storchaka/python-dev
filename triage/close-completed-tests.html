@@ -1,0 +1,577 @@
+<title>CPython Issue Triage: Close as completed — tests</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — tests</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">145</span> interpreter-core</a><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-extension-modules.html"><span class="n">32</span> extension-modules</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">260</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="tests">tests (24)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (1)</option><option value="tests">tests (23)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">24</span></h2><details class="t" id="gh-140748" data-s="#140748 test_urllib2net ftp tests fail on some buildbot workers type-bug tests  tests tests fixed (3.15.0a2, 3.14.1, 3.13.10; 75a1cbdd38b, gh-pr 140749, 2025-10-30) for the reported failure: transient_internet() now unwraps `urlerror.__cause__`, so ftp timeouts become skips; the affected workers also skip network tests in buildmaster-config. the 2026-03 hang of `test_ftp_timeout` (regrtest timeout of 20 min on a 3.13 worker) is a different symptom: three retries of connections with a 60 s timeout can exceed the per-test timeout, and it was handled on the worker side (buildmaster-config pr 684)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140748</span><span class="yr">2025</span><span class="ti">test_urllib2net FTP tests fail on some buildbot workers</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.15.0a2, 3.14.1, 3.13.10; <a class="h" href="https://github.com/python/cpython/commit/75a1cbdd38b">75a1cbdd38</a>, <a href="https://github.com/python/cpython/pull/140749">PR <a class="h" href="https://github.com/python/cpython/issues/140749">#140749</a></a>, 2025-10-30) for the reported failure: transient_internet() now unwraps <code>URLError.__cause__</code>, so FT…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140748">Open issue #140748</a> · opened 2025-10-29 · <span class="lbl">type-bug</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>FIXED (3.15.0a2, 3.14.1, 3.13.10; <a class="h" href="https://github.com/python/cpython/commit/75a1cbdd38b">75a1cbdd38</a>, <a href="https://github.com/python/cpython/pull/140749">PR <a class="h" href="https://github.com/python/cpython/issues/140749">#140749</a></a>, 2025-10-30) for the reported failure: transient_internet() now unwraps <code>URLError.__cause__</code>, so FTP timeouts become skips; the affected workers also skip network tests in buildmaster-config. The 2026-03 hang of <code>test_ftp_timeout</code> (regrtest timeout of 20 min on a 3.13 worker) is a different symptom: three retries of connections with a 60 s timeout can exceed the per-test timeout, and it was handled on the worker side (buildmaster-config <a href="https://github.com/python/cpython/pull/684">PR <a class="h" href="https://github.com/python/cpython/issues/684">#684</a></a>)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/support/socket_helper.py:transient_internet, Lib/test/test_urllib2net.py
+</li>
+<li><span class="k">Platform</span> generic (buildbot network)
+</li>
+<li><span class="k">Tested</span> code reading (network tests are not run here)
+</li>
+<li><span class="k">Cause</span> socket_helper.transient_internet() looked only at the URLError itself, not at its TimeoutError cause, so a network timeout was reported as a failure instead of ResourceDenied.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140749">#140749</a> merged (+ backports <a class="h" href="https://github.com/python/cpython/issues/141505">#141505</a> 3.14, <a class="h" href="https://github.com/python/cpython/issues/141506">#141506</a> 3.13): fixed the reported traceback; <a class="h" href="https://github.com/python/cpython/issues/140905">#140905</a> and <a class="h" href="https://github.com/python/cpython/issues/145600">#145600</a> merged: unrelated (they reference other issues)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/140749">GH-140749</a> (3.13.10, 3.14.1, 3.15.0a2) and by skipping network tests on the affected buildbots. Close as completed; if <code>test_ftp_timeout</code> hangs again, open a separate issue about the 3 × 60 s retry budget exceeding the per-test timeout.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140749">PR #140749</a> merged: gh-140748: socket_helper.transient_internet: Unwrap UrlError.__cause__</li><li><a href="https://github.com/python/cpython/pull/140905">PR #140905</a> merged: gh-100218: correctly set `errno` when `socket.if_{nametoindex,indextoname}` raise `OSError`</li><li><a href="https://github.com/python/cpython/pull/141505">PR #141505</a> merged: [3.14] gh-140748: socket_helper.transient_internet: Unwrap UrlError.__cause__ (GH-140749)</li><li><a href="https://github.com/python/cpython/pull/141506">PR #141506</a> merged: [3.13] gh-140748: socket_helper.transient_internet: Unwrap UrlError.__cause__ (GH-140749)</li><li><a href="https://github.com/python/cpython/pull/145600">PR #145600</a> merged: gh-145599: Reject control characters in `http.cookies.Morsel.update()` and `http.cookies.BaseCookie.js_output`</li></ul></div></details><details class="t" id="gh-138636" data-s="#138636 `test_subprocess` is flaky under `pythonwarnings=ignore` type-bug tests topic-subprocess  tests tests fixed (3.14.8, 3.13.16, 3.15.0rc2, 3.16.0a1; 433c842b39, gh-pr 155492, 2026-08-10)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138636</span><span class="yr">2025</span><span class="ti">`test_subprocess` is flaky under `PYTHONWARNINGS=ignore`</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.8, 3.13.16, 3.15.0rc2, 3.16.0a1; <a class="h" href="https://github.com/python/cpython/commit/433c842b39">433c842b39</a>, <a href="https://github.com/python/cpython/pull/155492">PR <a class="h" href="https://github.com/python/cpython/issues/155492">#155492</a></a>, 2026-08-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138636">Open issue #138636</a> · opened 2025-09-08 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>FIXED (3.14.8, 3.13.16, 3.15.0rc2, 3.16.0a1; <a class="h" href="https://github.com/python/cpython/commit/433c842b39">433c842b39</a>, <a href="https://github.com/python/cpython/pull/155492">PR <a class="h" href="https://github.com/python/cpython/issues/155492">#155492</a></a>, 2026-08-10)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_subprocess.py RunFuncTestCase.test_encoding_warning
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.14 with <code>PYTHONWARNINGS=ignore</code>: test_encoding_warning passes; full test_subprocess passes on main with it
+</li>
+<li><span class="k">Cause</span> The child inherited PYTHONWARNINGS; <a class="h" href="https://github.com/python/cpython/issues/155491">gh-155491</a> made the test use <code>support.make_clean_env()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138637">#138637</a> closed (superseded by <a href="https://github.com/python/cpython/pull/155492">GH-155492</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/155491">gh-155491</a> (<a href="https://github.com/python/cpython/pull/155492">GH-155492</a>, backported to 3.15, 3.14 and 3.13): the test now runs the child with <code>support.make_clean_env()</code>, so <code>PYTHONWARNINGS</code> is no longer inherited. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/155491">gh-155491</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138637">PR #138637</a> closed: gh-138636: fix flaky tests when `PYTHONWARNINGS` is set</li></ul></div></details><details class="t" id="gh-135633" data-s="#135633 potential thread unsafety in test_free_threading.test_monitoring type-bug tests topic-free-threading  tests tests fixed (3.14.1, 3.13.10; e457d60daaf, gh-pr 141845, 2025-11-23)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135633</span><span class="yr">2025</span><span class="ti">Potential thread unsafety in test_free_threading.test_monitoring</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.1, 3.13.10; <a class="h" href="https://github.com/python/cpython/commit/e457d60daaf">e457d60daa</a>, <a href="https://github.com/python/cpython/pull/141845">PR <a class="h" href="https://github.com/python/cpython/issues/141845">#141845</a></a>, 2025-11-23)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135633">Open issue #135633</a> · opened 2025-06-17 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>FIXED (3.14.1, 3.13.10; <a class="h" href="https://github.com/python/cpython/commit/e457d60daaf">e457d60daa</a>, <a href="https://github.com/python/cpython/pull/141845">PR <a class="h" href="https://github.com/python/cpython/issues/141845">#141845</a></a>, 2025-11-23)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_free_threading/test_monitoring.py; Python/instrumentation.c
+</li>
+<li><span class="k">Platform</span> generic (free-threaded build)
+</li>
+<li><span class="k">Tested</span> main free-threaded debug build: 186 runs of <code>-R3:3 -j6 -F test_free_threading.test_monitoring</code>, no failure, assertion or slow run
+</li>
+<li><span class="k">Cause</span> the tests toggled monitoring so often that the global monitoring version overflowed; <code>_PyMonitoring_SetEvents</code> then bailed out after setting the global events but before instrumenting code objects, giving assertion failures (<a class="h" href="https://github.com/python/cpython/issues/120158">#120158</a>). Fixed in Python/instrumentation.c, and the test now sleeps between toggles; <a class="h" href="https://github.com/python/cpython/commit/71126ab19c7">71126ab19c</a> (<a class="h" href="https://github.com/python/cpython/issues/141881">gh-141881</a>, <a class="h" href="https://github.com/python/cpython/issues/129441">#129441</a>) fixed other flaky <code>assertTrue(self.called)</code> checks. The remaining refleak flakiness is tracked in <a class="h" href="bugs-tests.html#gh-136692">#136692</a>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.14 (for the record); project Free-threading
+</li>
+<li><span class="k">Suggested action</span> The assertion failures and slow runs came from overflowing the global monitoring version, which <a class="h" href="https://github.com/python/cpython/issues/141845">gh-141845</a> fixed (3.13.10, 3.14.1). The occasional refleak is tracked in <a class="h" href="bugs-tests.html#gh-136692">#136692</a>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-133743" data-s="#133743 test_build_details fails if executed from a relocated place type-bug tests build  tests tests fixed (3.14.0rc1; aafbdb5df54, gh-pr 136987, 2025-07-22)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133743</span><span class="yr">2025</span><span class="ti">test_build_details fails if executed from a relocated place</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0rc1; <a class="h" href="https://github.com/python/cpython/commit/aafbdb5df54">aafbdb5df5</a>, <a href="https://github.com/python/cpython/pull/136987">PR <a class="h" href="https://github.com/python/cpython/issues/136987">#136987</a></a>, 2025-07-22)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133743">Open issue #133743</a> · opened 2025-05-09 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">build</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0rc1; <a class="h" href="https://github.com/python/cpython/commit/aafbdb5df54">aafbdb5df5</a>, <a href="https://github.com/python/cpython/pull/136987">PR <a class="h" href="https://github.com/python/cpython/issues/136987">#136987</a></a>, 2025-07-22)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_build_details.py CPythonBuildDetailsTests.test_base_interpreter
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15 and 3.14 test files skip <code>test_base_interpreter</code> and <code>test_c_api</code> when <code>sysconfig._installation_is_relocated()</code>)
+</li>
+<li><span class="k">Cause</span> n/a. The fix was committed under the sibling issue <a class="h" href="https://github.com/python/cpython/issues/133742">gh-133742</a> (same reporter, test_sysconfig) and also covered test_build_details; 3.14 backport <a class="h" href="https://github.com/python/cpython/commit/8e3c3b5bbc8">8e3c3b5bbc</a>.
+</li>
+<li><span class="k">Linked PRs</span> none (fix is <a href="https://github.com/python/cpython/pull/136987">GH-136987</a>, linked to <a class="h" href="https://github.com/python/cpython/issues/133742">gh-133742</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.14 (for the record)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/136987">GH-136987</a> (<a class="h" href="https://github.com/python/cpython/issues/133742">gh-133742</a>), which skips the base_interpreter/c_api checks for relocated installations; in 3.14.0rc1 and later. Close as completed.
+</li></ul></div></details><details class="t" id="gh-131305" data-s="#131305 stop test_ssl from changing environment type-bug tests topic-ssl  tests tests fixed (3.14.0b3, 3.13.5; 40c8be0008e, gh-pr 132694, 2025-06-04)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#131305</span><span class="yr">2025</span><span class="ti">Stop test_ssl from changing environment</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0b3, 3.13.5; <a class="h" href="https://github.com/python/cpython/commit/40c8be0008e">40c8be0008</a>, <a href="https://github.com/python/cpython/pull/132694">PR <a class="h" href="https://github.com/python/cpython/issues/132694">#132694</a></a>, 2025-06-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131305">Open issue #131305</a> · opened 2025-03-15 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0b3, 3.13.5; <a class="h" href="https://github.com/python/cpython/commit/40c8be0008e">40c8be0008</a>, <a href="https://github.com/python/cpython/pull/132694">PR <a class="h" href="https://github.com/python/cpython/issues/132694">#132694</a></a>, 2025-06-04)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_ssl.py:test_ssl_in_multiple_threads / test_check_hostname_idn
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> test_ssl_in_multiple_threads ran test_check_hostname_idn() in several threads, and its <code>warnings_helper.check_no_resource_warning()</code> (catch_warnings + simplefilter('always', ResourceWarning)) mutated the global warnings filters concurrently, leaving <code>('always', None, ResourceWarning, ...)</code> behind — exactly the reported "env changed" diff. <a href="https://github.com/python/cpython/pull/132694">GH-132694</a> (<a class="h" href="https://github.com/python/cpython/issues/126483">gh-126483</a>) only checks warnings when context-aware warnings make the filters thread-local.
+</li>
+<li><span class="k">Linked PRs</span> none (fix was under <a class="h" href="https://github.com/python/cpython/issues/126483">gh-126483</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/132694">GH-132694</a> (<a class="h" href="https://github.com/python/cpython/issues/126483">gh-126483</a>) in 3.14.0b3 / 3.13.5: the concurrent test no longer mutates global warnings filters. Closing as completed; please reopen if the env change still appears.
+</li></ul></div></details><details class="t" id="gh-130428" data-s="#130428 add tests for delattr and setattr suggestions type-feature tests  tests tests implemented (3.15.0a1; f27af8ba8eb, gh-pr 136588, gh-130425) for delattr: `delattrsuggestiontests` runs all `basesuggestiontests` with `delattr`; setattr suggestions remain untested, only for `__slots__` objects without `__dict__` (setattr on a normal object never raises)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130428</span><span class="yr">2025</span><span class="ti">Add tests for delattr and setattr suggestions</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/f27af8ba8eb">f27af8ba8e</a>, <a href="https://github.com/python/cpython/pull/136588">PR <a class="h" href="https://github.com/python/cpython/issues/136588">#136588</a></a>, <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a>) for delattr: <code>DelattrSuggestionTests</code> runs all <code>BaseSuggestionTests</code> with <code>delattr</code>; setattr sugge…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130428">Open issue #130428</a> · opened 2025-02-21 · <span class="lbl">type-feature</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/f27af8ba8eb">f27af8ba8e</a>, <a href="https://github.com/python/cpython/pull/136588">PR <a class="h" href="https://github.com/python/cpython/issues/136588">#136588</a></a>, <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a>) for delattr: <code>DelattrSuggestionTests</code> runs all <code>BaseSuggestionTests</code> with <code>delattr</code>; setattr suggestions remain untested, only for <code>__slots__</code> objects without <code>__dict__</code> (setattr on a normal object never raises)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_traceback.py (suggestion tests)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (delattr/setattr on a <code>__slots__</code> instance, delattr on instance and class: all give "Did you mean '.blech'"); code reading of the tests
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/130455">#130455</a> closed (unmerged): superseded by <a href="https://github.com/python/cpython/pull/136588">GH-136588</a>
+</li>
+<li><span class="k">Prototype</span> none (small test addition left as a follow-up)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Delattr suggestion tests were added with <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a> (<a href="https://github.com/python/cpython/pull/136588">GH-136588</a>, 3.15). The only setattr case that suggests anything is a <code>__slots__</code> object without <code>__dict__</code> ("... and no __dict__ for setting new attributes. Did you mean ...?"); add a small test for it or close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/130455">PR #130455</a> closed: gh-130428: Add tests for delattr suggestions</li></ul></div></details><details class="t" id="gh-128107" data-s="#128107 test_builtin.immortaltests.test_immortals tests are not so immortal on i586 and 3.14.0a3 type-bug tests 3.14  tests tests fixed (3.14.0a4; daa260ebb1, gh-pr 128068, 2024-12-20) — same report as gh-128058" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128107</span><span class="yr">2024</span><span class="ti">test_builtin.ImmortalTests.test_immortals tests are not so immortal on i586 and 3.14.0a3</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0a4; <a class="h" href="https://github.com/python/cpython/commit/daa260ebb1">daa260ebb1</a>, <a href="https://github.com/python/cpython/pull/128068">PR <a class="h" href="https://github.com/python/cpython/issues/128068">#128068</a></a>, 2024-12-20) — same report as <a class="h" href="https://github.com/python/cpython/issues/128058">gh-128058</a></span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128107">Open issue #128107</a> · opened 2024-12-20 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a4; <a class="h" href="https://github.com/python/cpython/commit/daa260ebb1">daa260ebb1</a>, <a href="https://github.com/python/cpython/pull/128068">PR <a class="h" href="https://github.com/python/cpython/issues/128068">#128068</a></a>, 2024-12-20) — same report as <a class="h" href="https://github.com/python/cpython/issues/128058">gh-128058</a></p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_builtin.py:ImmortalTests
+</li>
+<li><span class="k">Platform</span> generic (32-bit)
+</li>
+<li><span class="k">Tested</span> code reading (observed value 1342177280 == 5 &lt;&lt; 28, the 32-bit free-threaded immortal refcount)
+</li>
+<li><span class="k">Cause</span> the test hard-coded <code>7 &lt;&lt; 28</code> for 32-bit builds, which is wrong for free-threaded 32-bit builds; <a class="h" href="https://github.com/python/cpython/commit/daa260ebb1">daa260ebb1</a> fixed that, and <a class="h" href="https://github.com/python/cpython/commit/2bef8ea8ea0">2bef8ea8ea</a> (<a href="https://github.com/python/cpython/pull/127875">GH-127875</a>, 3.14.0a6) later replaced the exact check with <code>assertGreater(..., IMMORTAL_REFCOUNT_MINIMUM)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/128068">gh-128068</a> (<a class="h" href="https://github.com/python/cpython/issues/128058">gh-128058</a>) in 3.14.0a4, the test now only checks that the refcount is above a minimum. Close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/128058">gh-128058</a>).
+</li></ul></div></details><details class="t" id="gh-122199" data-s="#122199 test_types leaks references when channels or queues used type-bug topic-subinterpreters 3.13 3.14 subinterpreters (todo) tests tests fixed (3.14+, no fixing commit identified: the test passes `-r 3:3` with the `@no_rerun` workaround removed; 3.13 is security-only)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122199</span><span class="yr">2024</span><span class="ti">test_types Leaks References When Channels or Queues Used</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122199.patch">patch</a></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14+, no fixing commit identified: the test passes <code>-R 3:3</code> with the <code>@no_rerun</code> workaround removed; 3.13 is security-only)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122199">Open issue #122199</a> · opened 2024-07-23 · <span class="lbl">type-bug</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.14+, no fixing commit identified: the test passes <code>-R 3:3</code> with the <code>@no_rerun</code> workaround removed; 3.13 is security-only)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_types.py:SubinterpreterTests.test_static_types_inherited_slots (<code>@no_rerun</code> workaround)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>-m test -R 3:3 test_types -m test_static_types_inherited_slots</code> with the <code>no_rerun</code> decorator removed; standalone channel send/recv loops show no leak on 3.13 either, so the 3.13 leak is specific to the test under regrtest
+</li>
+<li><span class="k">Cause</span> unknown; the original leak (channels/queues in a subinterpreter) is not observable on 3.14+.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122200">#122200</a>, <a class="h" href="https://github.com/python/cpython/issues/122202">#122202</a> merged: only skip the test under refleak runs (workaround, not a fix)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122199.patch">122199.patch</a> (1 changed line, test test_types.SubinterpreterTests.test_static_types_inherited_slots): drops the <code>@no_rerun</code> workaround on main
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16; -3.14 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> The test no longer leaks under <code>-R 3:3</code> on 3.14 and later; the <code>@no_rerun</code> workaround from <a class="h" href="https://github.com/python/cpython/issues/122200">gh-122200</a> can be removed on main/3.15/3.14. Close as completed afterwards (3.13, security-only, still reports ~3500 leaked refs per run under <code>-R</code>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122200">PR #122200</a> merged: gh-122199: Skip test_slot_wrappers When Checking For Refleaks</li><li><a href="https://github.com/python/cpython/pull/122202">PR #122202</a> merged: [3.13] gh-122199: Skip test_slot_wrappers When Checking For Refleaks (gh-122200)</li></ul></div></details><details class="t" id="gh-116612" data-s="#116612 test_3_join_in_forked_from_thread forks (and starts thread) at shutdown tests topic-free-threading  tests tests fixed (3.13.0a6; 60e105c1c1, gh-pr 116677, 2024-03-19)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116612</span><span class="yr">2024</span><span class="ti">test_3_join_in_forked_from_thread forks (and starts thread) at shutdown</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/60e105c1c1">60e105c1c1</a>, <a href="https://github.com/python/cpython/pull/116677">PR <a class="h" href="https://github.com/python/cpython/issues/116677">#116677</a></a>, 2024-03-19)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116612">Open issue #116612</a> · opened 2024-03-11 · <span class="lbl">tests</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/60e105c1c1">60e105c1c1</a>, <a href="https://github.com/python/cpython/pull/116677">PR <a class="h" href="https://github.com/python/cpython/issues/116677">#116677</a></a>, 2024-03-19)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_threading.py:ThreadJoinOnShutdown.test_3_join_in_forked_from_thread
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main free-threaded debug build (test run 40× OK; the test script with <code>time.sleep(0.1)</code> before <code>os.fork()</code>, the trigger given in the issue, passes), main/3.13/3.12 default builds with the sleep: pass
+</li>
+<li><span class="k">Cause</span> Before <a class="h" href="close-completed-interpreter-core.html#gh-113964">gh-113964</a> the fork/thread-creation checks used the runtime "finalizing" state set at the start of shutdown; since <a class="h" href="https://github.com/python/cpython/commit/60e105c1c1">60e105c1c1</a> they use <code>_PyInterpreterState_GetFinalizing()</code>, set only after all non-daemon threads exited, so forking from the non-daemon worker during <code>threading._shutdown()</code> is allowed.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/158130">#158130</a> open: no longer needed (forking before shutdown is a harmless robustness change, but the race it targets is gone)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The race was fixed by <a class="h" href="close-completed-interpreter-core.html#gh-113964">gh-113964</a> (<a href="https://github.com/python/cpython/pull/116677">GH-116677</a>, 3.13.0a6): <code>fork()</code> and new threads are only refused after all non-daemon threads have exited, so this test can no longer hit <code>PythonFinalizationError</code>, even with the suggested <code>time.sleep(0.1)</code>. Close as completed; <a class="h" href="https://github.com/python/cpython/issues/158130">#158130</a> can be closed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/158130">PR #158130</a> open: gh-116612: Fork before shutdown in test_3_join_in_forked_from_thread</li></ul></div></details><details class="t" id="gh-111760" data-s="#111760 assertionerror: &#x27;load_global_module&#x27; not found in {&#x27;return_value&#x27;, &#x27;resume_check&#x27;, &#x27;load_global&#x27;} in test_opcache.py type-bug tests 3.13 3.14 3.15  tests tests fixed (3.14.0b1; 22f0730d40c, gh-pr 132961, 2025-04-28 — the test is skipped once half of the 16-bit dict-keys versions have been used; not backported to 3.13)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#111760</span><span class="yr">2023</span><span class="ti">AssertionError: &#x27;LOAD_GLOBAL_MODULE&#x27; not found in {&#x27;RETURN_VALUE&#x27;, &#x27;RESUME_CHECK&#x27;, &#x27;LOAD_GLOBAL&#x27;} in test_opcache.py</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/22f0730d40c">22f0730d40</a>, <a href="https://github.com/python/cpython/pull/132961">PR <a class="h" href="https://github.com/python/cpython/issues/132961">#132961</a></a>, 2025-04-28 — the test is skipped once half of the 16-bit dict-keys versions have been used; not backported to 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/111760">Open issue #111760</a> · opened 2023-11-05 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/22f0730d40c">22f0730d40</a>, <a href="https://github.com/python/cpython/pull/132961">PR <a class="h" href="https://github.com/python/cpython/issues/132961">#132961</a></a>, 2025-04-28 — the test is skipped once half of the 16-bit dict-keys versions have been used; not backported to 3.13)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_opcache.py (TestRacesDoNotCrash.test_load_global_module)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> <code>-m test test_opcache -R 16:9</code> on main, 3.14: SUCCESS (test skips with "Low on dict key versions" in later rounds); 3.13: still fails with the reported AssertionError
+</li>
+<li><span class="k">Cause</span> each run consumes dict-keys versions; once past the uint16 limit of _PyLoadGlobalCache, LOAD_GLOBAL no longer specializes.
+</li>
+<li><span class="k">Linked PRs</span> none (fix was made under <a class="h" href="https://github.com/python/cpython/issues/122320">gh-122320</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed; a 3.13 backport would also need the <code>_testinternalcapi.get_next_dict_keys_version()</code> helper, moot since 3.13 is security-only)
+</li>
+<li><span class="k">Labels</span> -3.14 -3.15 (fixed there); -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a href="https://github.com/python/cpython/pull/132961">GH-132961</a> (<a class="h" href="https://github.com/python/cpython/issues/122320">gh-122320</a>), which skips the test when dict-keys versions run low. 3.13 (security-only) still fails under <code>-R 16:9</code>, but it takes no test fixes. Close as completed.
+</li></ul></div></details><details class="t" id="gh-110011" data-s="#110011 `test_ssl` raises `resourcewarning` (again) type-bug tests topic-ssl  tests tests fixed (3.12.2, 3.13.0a4; 0ea366240b, gh-pr 114659, 2024-02-04)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110011</span><span class="yr">2023</span><span class="ti">`test_ssl` raises `ResourceWarning` (again)</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.12.2, 3.13.0a4; <a class="h" href="https://github.com/python/cpython/commit/0ea366240b">0ea366240b</a>, <a href="https://github.com/python/cpython/pull/114659">PR <a class="h" href="https://github.com/python/cpython/issues/114659">#114659</a></a>, 2024-02-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110011">Open issue #110011</a> · opened 2023-09-28 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>FIXED (3.12.2, 3.13.0a4; <a class="h" href="https://github.com/python/cpython/commit/0ea366240b">0ea366240b</a>, <a href="https://github.com/python/cpython/pull/114659">PR <a class="h" href="https://github.com/python/cpython/issues/114659">#114659</a></a>, 2024-02-04)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/ssl.py:SSLSocket._create, Lib/test/test_ssl.py preauth tests
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> main, 3.14 on Linux with <code>-X dev</code>: no ResourceWarning for all three tests (but on Linux the error path that leaked on macOS is not taken); code reading
+</li>
+<li><span class="k">Cause</span> all three warnings are for an unclosed <code>SSLSocket</code> after a failed handshake in <code>SSLSocket._create</code>; <a class="h" href="https://github.com/python/cpython/issues/113280">gh-113280</a> (<a class="h" href="https://github.com/python/cpython/commit/0ea366240b">0ea366240b</a>) made <code>_create</code> close the socket whenever creation fails. The http.client TCP_NODELAY leak mentioned in the last comment (<a class="h" href="https://github.com/python/cpython/issues/157174">gh-157174</a>) involves a plain socket, so it is a separate issue.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-bug +tests; ok
+</li>
+<li><span class="k">Suggested action</span> These were most likely fixed by <a class="h" href="https://github.com/python/cpython/issues/113280">gh-113280</a> (<a href="https://github.com/python/cpython/pull/114659">GH-114659</a>, in 3.12.2/3.13.0a4), which always closes the socket when <code>SSLSocket</code> creation fails. Could someone on macOS confirm with <code>-X dev</code>? If it is confirmed, close as completed (the http.client leak is tracked in <a class="h" href="https://github.com/python/cpython/issues/157174">gh-157174</a>).
+</li></ul></div></details><details class="t" id="gh-107861" data-s="#107861 local run of `hypothesis` tests reports a modified env or crashes type-bug tests type-crash  tests tests fixed (3.14.0b1 / 3.13.4; fcf2d07228a, gh-pr 132348, 2025-04-10 — githubartifactdatabase, whose urlopen() set `urllib.request._opener`, is now used only when github_token is set, ci is unset and sockets are available; the default local run makes no network request)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107861</span><span class="yr">2023</span><span class="ti">Local run of `hypothesis` tests reports a modified env or crashes</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0b1 / 3.13.4; <a class="h" href="https://github.com/python/cpython/commit/fcf2d07228a">fcf2d07228</a>, <a href="https://github.com/python/cpython/pull/132348">PR <a class="h" href="https://github.com/python/cpython/issues/132348">#132348</a></a>, 2025-04-10 — GitHubArtifactDatabase, whose urlopen() set <code>urllib.request._opener</code>, is now used only when G…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107861">Open issue #107861</a> · opened 2023-08-11 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0b1 / 3.13.4; <a class="h" href="https://github.com/python/cpython/commit/fcf2d07228a">fcf2d07228</a>, <a href="https://github.com/python/cpython/pull/132348">PR <a class="h" href="https://github.com/python/cpython/issues/132348">#132348</a></a>, 2025-04-10 — GitHubArtifactDatabase, whose urlopen() set <code>urllib.request._opener</code>, is now used only when GITHUB_TOKEN is set, CI is unset and sockets are available; the default local run makes no network request)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/support/hypothesis_helper.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (hypothesis is not installed in the reference builds, so the <code>-R 3:3</code> "killed" part could not be rerun; it was most likely the same network/database path)
+</li>
+<li><span class="k">Cause</span> Lib/test/support/hypothesis_helper.py registered a GitHubArtifactDatabase profile unconditionally; its first urlopen() installed a global opener (env changed).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-crash
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://github.com/python/cpython/pull/132348">GH-132348</a> (3.13.4, 3.14) the GitHub artifact database is only enabled when <code>GITHUB_TOKEN</code> is set, so a plain local run no longer touches urllib. Suggest closing as completed; reopen if <code>-R</code> still gets killed with a recent Hypothesis.
+</li></ul></div></details><details class="t" id="gh-103224" data-s="#103224 virtual environment breaks `test_sysconfig` and `test_venv` tests on macos type-bug tests os-mac topic-sysconfig  tests tests fixed (3.14.0a6; d780f0af2b, gh-pr 130487 (gh-130486), 2025-03-14; test_sysconfig part 71239d50b5, gh-pr 103292, 3.13.0a4, 2024-02-06)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103224</span><span class="yr">2023</span><span class="ti">Virtual environment breaks `test_sysconfig` and `test_venv` tests on macOS</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/d780f0af2b">d780f0af2b</a>, <a href="https://github.com/python/cpython/pull/130487">PR <a class="h" href="https://github.com/python/cpython/issues/130487">#130487</a></a> (<a class="h" href="https://github.com/python/cpython/issues/130486">gh-130486</a>), 2025-03-14; test_sysconfig part <a class="h" href="https://github.com/python/cpython/commit/71239d50b5">71239d50b5</a>, <a href="https://github.com/python/cpython/pull/103292">PR <a class="h" href="https://github.com/python/cpython/issues/103292">#103292</a></a>, 3.13.0a4, 2024-02-06)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103224">Open issue #103224</a> · opened 2023-04-03 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">OS-mac</span> <span class="lbl">topic-sysconfig</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/d780f0af2b">d780f0af2b</a>, <a href="https://github.com/python/cpython/pull/130487">PR <a class="h" href="https://github.com/python/cpython/issues/130487">#130487</a></a> (<a class="h" href="https://github.com/python/cpython/issues/130486">gh-130486</a>), 2025-03-14; test_sysconfig part <a class="h" href="https://github.com/python/cpython/commit/71239d50b5">71239d50b5</a>, <a href="https://github.com/python/cpython/pull/103292">PR <a class="h" href="https://github.com/python/cpython/issues/103292">#103292</a></a>, 3.13.0a4, 2024-02-06)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_venv.py test_upgrade_dependencies, Lib/test/test_sysconfig.py venv scheme tests
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> Linux: main test_sysconfig and test_venv pass when run from a venv; macOS not tested (code reading: test_venv now compares only the directory of the venv executable and uses <code>sys._base_executable</code>'s name)
+</li>
+<li><span class="k">Cause</span> tests compared <code>sys.executable</code>'s name (python vs python.exe) with the venv executable name
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103292">#103292</a> merged (+3.12/3.11 backports): fixed test_sysconfig; <a class="h" href="https://github.com/python/cpython/issues/103243">#103243</a> merged then reverted by <a class="h" href="https://github.com/python/cpython/issues/108667">#108667</a> (broke buildbots); the test_venv part was then fixed by <a class="h" href="https://github.com/python/cpython/issues/130487">gh-130487</a> (not backported to 3.13)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> test_sysconfig was fixed by <a class="h" href="https://github.com/python/cpython/issues/103292">gh-103292</a> (3.13), and test_venv by <a class="h" href="https://github.com/python/cpython/issues/130487">gh-130487</a> (<a class="h" href="https://github.com/python/cpython/issues/130486">gh-130486</a>, 3.14.0a6), which made <code>test_upgrade_dependencies</code> and the non-installed tests independent of the executable name. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/103243">PR #103243</a> merged: GH-103224: Use the realpath of the Python executable in `test_venv`</li><li><a href="https://github.com/python/cpython/pull/103292">PR #103292</a> merged: gh-103224: Resolve paths properly in `test_sysconfig`</li><li><a href="https://github.com/python/cpython/pull/108663">PR #108663</a> merged: gh-108634: Py_TRACE_REFS uses a hash table</li><li><a href="https://github.com/python/cpython/pull/108667">PR #108667</a> merged: Revert &quot;gh-103224: Use the realpath of the Python executable in `test_venv` (GH-103243)&quot;</li><li><a href="https://github.com/python/cpython/pull/115100">PR #115100</a> merged: [3.12] gh-103224: Resolve paths properly in test_sysconfig (GH-103292)</li><li><a href="https://github.com/python/cpython/pull/115101">PR #115101</a> merged: [3.11] gh-103224: Resolve paths properly in test_sysconfig (GH-103292)</li></ul></div></details><details class="t" id="gh-94751" data-s="#94751 test_cppext does not import/run the c++ extension tests  tests tests fixed (3.11.0b5/3.12.0a1; ec5db539b9d, gh-pr 94754, 2022-07-12)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94751</span><span class="yr">2022</span><span class="ti">test_cppext does not import/run the C++ extension</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.11.0b5/3.12.0a1; <a class="h" href="https://github.com/python/cpython/commit/ec5db539b9d">ec5db539b9</a>, <a href="https://github.com/python/cpython/pull/94754">PR <a class="h" href="https://github.com/python/cpython/issues/94754">#94754</a></a>, 2022-07-12)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94751">Open issue #94751</a> · opened 2022-07-11 · <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>FIXED (3.11.0b5/3.12.0a1; <a class="h" href="https://github.com/python/cpython/commit/ec5db539b9d">ec5db539b9</a>, <a href="https://github.com/python/cpython/pull/94754">PR <a class="h" href="https://github.com/python/cpython/issues/94754">#94754</a></a>, 2022-07-12)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_cext/ (test_cppext merged into it by <a class="h" href="https://github.com/python/cpython/commit/b71989d6578">b71989d657</a>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): the extension is installed with pip into a venv (<a class="h" href="https://github.com/python/cpython/commit/9e677406ee6">9e677406ee</a>, <a class="h" href="https://github.com/python/cpython/issues/95299">gh-95299</a>, 3.12.0b1, replaces <code>setup.py</code> invocation) and imported and run by <code>runtests.py</code>, including a refleak check
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/94754">#94754</a> merged: fixed the issue (MVP); <a class="h" href="https://github.com/python/cpython/issues/94780">#94780</a> merged: 3.11 backport
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed: the C++ test extension is built, installed with pip, imported and run (<a href="https://github.com/python/cpython/pull/94754">GH-94754</a>, and <a href="https://github.com/python/cpython/pull/103316">GH-103316</a> for pip). The remaining follow-up, running the extension's test functions individually so that the first failure does not hide the others, is minor. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/94754">PR #94754</a> merged: gh-94751: Install, import and run the test C++ extension (MVP)</li><li><a href="https://github.com/python/cpython/pull/94780">PR #94780</a> merged: [3.11] gh-94751: Install, import and run the test C++ extension (MVP) (GH-94754)</li></ul></div></details><details class="t" id="gh-92265" data-s="#92265 frozen `namespaceloader` is leaking into the source `_bootstrap_external` in the tests type-bug topic-importlib  tests tests fixed (3.12; c7d699969c, gh-pr 92275, 2022-05-16)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#92265</span><span class="yr">2022</span><span class="ti">Frozen `NamespaceLoader` is leaking into the source `_bootstrap_external` in the tests</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/c7d699969c">c7d699969c</a>, <a href="https://github.com/python/cpython/pull/92275">PR <a class="h" href="https://github.com/python/cpython/issues/92275">#92275</a></a>, 2022-05-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92265">Open issue #92265</a> · opened 2022-05-03 · <span class="lbl">type-bug</span> <span class="lbl">topic-importlib</span></p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/c7d699969c">c7d699969c</a>, <a href="https://github.com/python/cpython/pull/92275">PR <a class="h" href="https://github.com/python/cpython/issues/92275">#92275</a></a>, 2022-05-16)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_importlib/test_api.py:ReloadTests.test_reload_namespace_changed
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>test_importlib -m '*ReloadTests*'</code> runs both the source and frozen variants); code reading
+</li>
+<li><span class="k">Cause</span> The test did not install the source path hooks or meta path, so the source variant got the frozen <code>NamespaceLoader</code>. <a href="https://github.com/python/cpython/pull/92275">GH-92275</a> now calls <code>self.init._bootstrap_external._install(self.init._bootstrap)</code> inside <code>import_state</code>.
+</li>
+<li><span class="k">Linked PRs</span> none listed (<a href="https://github.com/python/cpython/pull/92275">GH-92275</a> merged, fixed it)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-bug +tests
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/92275">GH-92275</a> (<a class="h" href="https://github.com/python/cpython/commit/c7d699969c">c7d699969c</a>, in 3.12.0a1), which sets up meta_path and path_hooks properly in <code>test_reload_namespace_changed</code>. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-91155" data-s="#91155 test_multiprocessing_fork running without any timeout tests topic-multiprocessing multiprocessing issues tests tests fixed (3.12.1/3.13.0a1; 859618c8cd, gh-pr 109570, 2023-09-26)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91155</span><span class="yr">2022</span><span class="ti">test_multiprocessing_fork running without any timeout</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.12.1/3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/859618c8cd">859618c8cd</a>, <a href="https://github.com/python/cpython/pull/109570">PR <a class="h" href="https://github.com/python/cpython/issues/109570">#109570</a></a>, 2023-09-26)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91155">Open issue #91155</a> · opened 2022-03-13 · <span class="lbl">tests</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>FIXED (3.12.1/3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/859618c8cd">859618c8cd</a>, <a href="https://github.com/python/cpython/pull/109570">PR <a class="h" href="https://github.com/python/cpython/issues/109570">#109570</a></a>, 2023-09-26)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/libregrtest/cmdline.py (--timeout), Lib/test/test_multiprocessing_fork
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13): <code>make test</code>/<code>buildbottest</code> run regrtest with <code>--fast-ci</code>/<code>--slow-ci</code>, which default to a per-test-file timeout of 10/20 minutes (faulthandler dump + kill of the worker); <code>python -m test</code> run by hand still has no default timeout unless <code>--timeout</code> is given
+</li>
+<li><span class="k">Cause</span> before 3.12.1 the Makefile's default TESTTIMEOUT was empty for <code>make test</code> and regrtest had no default; additionally test_multiprocessing_fork has since been split into a package (test_processes/test_threads/test_manager/test_misc), so each part is timed separately
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +tests; project Multiprocessing issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Since 3.12.1/3.13, <code>make test</code> uses <code>--fast-ci</code>, which sets a default 10-minute timeout per test file (20 minutes with <code>--slow-ci</code>), so a hung test_multiprocessing_fork* is now killed with a traceback. Distribution builds that call <code>python -m test</code> directly can pass <code>--timeout=1200</code>. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-83026" data-s="#83026 test_shared_memory_sharedmemoryserver_ignores_sigint and others fail on guix tests 3.8 (eol) topic-multiprocessing multiprocessing issues tests tests fixed (3.13.15, 3.14.7, 3.15.0rc1; 1047cbb9746, gh-pr 154168, 2026-07-20)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83026</span><span class="yr">2019</span><span class="ti">test_shared_memory_SharedMemoryServer_ignores_sigint and others fail on Guix</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.13.15, 3.14.7, 3.15.0rc1; <a class="h" href="https://github.com/python/cpython/commit/1047cbb9746">1047cbb974</a>, <a href="https://github.com/python/cpython/pull/154168">PR <a class="h" href="https://github.com/python/cpython/issues/154168">#154168</a></a>, 2026-07-20)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83026">Open issue #83026</a> · opened 2019-11-19 · <span class="lbl">tests</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>FIXED (3.13.15, 3.14.7, 3.15.0rc1; <a class="h" href="https://github.com/python/cpython/commit/1047cbb9746">1047cbb974</a>, <a href="https://github.com/python/cpython/pull/154168">PR <a class="h" href="https://github.com/python/cpython/issues/154168">#154168</a></a>, 2026-07-20)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/_test_multiprocessing.py test_shared_memory_SharedMemoryServer_ignores_sigint, Lib/test/libregrtest/setup.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.14 with the whole <code>test_multiprocessing_forkserver</code> run under an inherited SIGINT=SIG_IGN and stdin not a TTY: the test passes.
+</li>
+<li><span class="k">Cause</span> The failure is not about a TTY: the build environment starts Python with SIGINT ignored, so <code>os.kill(os.getpid(), SIGINT)</code> raises no KeyboardInterrupt. <a class="h" href="https://github.com/python/cpython/issues/154167">gh-154167</a> made regrtest reinstall <code>signal.default_int_handler</code> when SIGINT is SIG_IGN/SIG_DFL.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The failure comes from SIGINT being ignored in the build environment (no KeyboardInterrupt is raised), not from the missing TTY. Since <a class="h" href="https://github.com/python/cpython/issues/154167">gh-154167</a> (3.13.15, 3.14.7, 3.15.0rc1) regrtest restores the default SIGINT handler in that case, so this test passes there. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-80931" data-s="#80931 test_socket leaks file descriptors on macos type-bug tests os-mac 3.11 3.12 3.13 topic-socket  tests tests fixed (3.13.0a4; 5adff3f86ff, gh-pr 114057, 2024-01-21)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80931</span><span class="yr">2019</span><span class="ti">test_socket leaks file descriptors on macOS</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.13.0a4; <a class="h" href="https://github.com/python/cpython/commit/5adff3f86ff">5adff3f86f</a>, <a href="https://github.com/python/cpython/pull/114057">PR <a class="h" href="https://github.com/python/cpython/issues/114057">#114057</a></a>, 2024-01-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80931">Open issue #80931</a> · opened 2019-04-29 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">OS-mac</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a4; <a class="h" href="https://github.com/python/cpython/commit/5adff3f86ff">5adff3f86f</a>, <a href="https://github.com/python/cpython/pull/114057">PR <a class="h" href="https://github.com/python/cpython/issues/114057">#114057</a></a>, 2024-01-21)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_socket.py (testCmsgTrunc* in Recvmsg*SCMRightsStreamTest)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main still has the <code>refleak_helper.hunting_for_refleaks()</code> skips in test_socket)
+</li>
+<li><span class="k">Cause</span> macOS kernel bug: file descriptors passed via SCM_RIGHTS are leaked when the receiver's ancillary buffer is too small (reported to Apple as FB1354223); the tests now skip those cases while hunting for refleaks on macOS.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/114057">#114057</a> merged: worked around it fully on 3.13+; <a class="h" href="https://github.com/python/cpython/issues/114380">#114380</a>/#114381 (3.11/3.12 backports) closed, which no longer matters since those branches are security-only
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only), -3.13
+</li>
+<li><span class="k">Suggested action</span> The leaking tests are skipped during refleak runs on macOS since <a href="https://github.com/python/cpython/pull/114057">GH-114057</a> (3.13.0a4). The leak itself is a macOS kernel bug reported to Apple. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/114057">PR #114057</a> merged: gh-80931: Skip some socket tests while hunting for refleaks on macOS</li><li><a href="https://github.com/python/cpython/pull/114380">PR #114380</a> closed: [3.11] gh-80931: Skip some socket tests while hunting for refleaks on macOS (GH-114057)</li><li><a href="https://github.com/python/cpython/pull/114381">PR #114381</a> closed: [3.12] gh-80931: Skip some socket tests while hunting for refleaks on macOS (GH-114057)</li><li><a href="https://github.com/python/cpython/pull/158246">PR #158246</a> merged: [3.12] gh-148508: Add another common pattern for iOS SSL failures to test_ssl (GH-150442)</li></ul></div></details><details class="t" id="gh-74304" data-s="#74304 adding unittest for cprofile / profile command line interface stdlib 3.7 (eol) unittest &amp; doctest issues tests tests implemented (3.7/3.8; cli tests added by ad1a25f4993 bpo-32512 (-m, 3.7), fcd5e84a515 bpo-23420 (-s, 3.8), later -o/__main__/multiprocessing tests)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74304</span><span class="yr">2017</span><span class="ti">Adding unittest for cProfile / profile command line interface</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> IMPLEMENTED (3.7/3.8; CLI tests added by <a class="h" href="https://github.com/python/cpython/commit/ad1a25f4993">ad1a25f499</a> <a href="https://bugs.python.org/issue32512">bpo-32512</a> (-m, 3.7), <a class="h" href="https://github.com/python/cpython/commit/fcd5e84a515">fcd5e84a51</a> <a href="https://bugs.python.org/issue23420">bpo-23420</a> (-s, 3.8), later -o/__main__/multiprocessing tests)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74304">Open issue #74304</a> · opened 2017-04-20 · <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: Unittest &amp; doctest issues</p><div class="lab">Verdict</div><p>IMPLEMENTED (3.7/3.8; CLI tests added by <a class="h" href="https://github.com/python/cpython/commit/ad1a25f4993">ad1a25f499</a> <a href="https://bugs.python.org/issue32512">bpo-32512</a> (-m, 3.7), <a class="h" href="https://github.com/python/cpython/commit/fcd5e84a515">fcd5e84a51</a> <a href="https://bugs.python.org/issue23420">bpo-23420</a> (-s, 3.8), later -o/__main__/multiprocessing tests)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_profile.py, Lib/test/test_profiling/test_tracing_profiler.py (TestCommandLine)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (test_profile.test_run_profile_as_module, test_output_file_when_changing_directory; TestCommandLine in test_tracing_profiler.py)
+</li>
+<li><span class="k">Cause</span> n/a; the motivating optparse→argparse port (<a href="https://bugs.python.org/issue18971">bpo-18971</a>) never landed, and both CLIs still use optparse.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (tests exist)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The <code>profile</code>/<code>cProfile</code> command lines now have tests (<code>-m</code>, <code>-s</code>, <code>-o</code>, running scripts and modules) in <code>test_profile</code> and <code>test_profiling</code>. Closing as completed; a missing option test can go in a new PR.
+</li></ul></div></details><details class="t" id="gh-66942" data-s="#66942 urllib2 localnet changed test to lookup ip-address of localhost type-bug tests  tests tests fixed (3.6.0b3; 1002a621c1f, bpo-28435, 2016-10-22)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66942</span><span class="yr">2014</span><span class="ti">urllib2 localnet Changed test to lookup IP-address of localhost</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.6.0b3; <a class="h" href="https://github.com/python/cpython/commit/1002a621c1f">1002a621c1</a>, <a href="https://bugs.python.org/issue28435">bpo-28435</a>, 2016-10-22)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66942">Open issue #66942</a> · opened 2014-10-28 · <span class="lbl">type-bug</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>FIXED (3.6.0b3; <a class="h" href="https://github.com/python/cpython/commit/1002a621c1f">1002a621c1</a>, <a href="https://bugs.python.org/issue28435">bpo-28435</a>, 2016-10-22)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_urllib2_localnet.py ProxyAuthTests
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with <code>no_proxy=localhost,127.0.0.1</code> and proxy env vars set: test_urllib2_localnet passes
+</li>
+<li><span class="k">Cause</span> The reported ConnectionRefusedError in <code>test_proxy_qop_auth_works</code> came from a <code>no_proxy</code> setting covering <code>localhost</code>, so the request to <code>http://localhost</code> bypassed the fake proxy on 127.0.0.1; <code>ProxyAuthTests.setUp</code> now clears <code>no_proxy</code>/<code>NO_PROXY</code>. The patch (resolve localhost instead of 127.0.0.1) was rejected in review.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The failure was caused by <code>no_proxy</code> in the environment making the request bypass the test proxy; <a href="https://bugs.python.org/issue28435">bpo-28435</a> (3.6) makes ProxyAuthTests ignore <code>no_proxy</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-64949" data-s="#64949 roundtrip-test tokenize.untokenize(iterable_of_5_tuples) type-bug tests stdlib  tests tests fixed (3.13.0a2; e9b5399bee7, gh-111032, 2023-10-19; the last exclusion, test_fstring.py, was removed by ecf16ee50e4, gh-115171, 3.13.0a5)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64949</span><span class="yr">2014</span><span class="ti">Roundtrip-test tokenize.untokenize(iterable_of_5_tuples)</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> FIXED (3.13.0a2; <a class="h" href="https://github.com/python/cpython/commit/e9b5399bee7">e9b5399bee</a>, <a class="h" href="https://github.com/python/cpython/issues/111032">gh-111032</a>, 2023-10-19; the last exclusion, test_fstring.py, was removed by <a class="h" href="https://github.com/python/cpython/commit/ecf16ee50e4">ecf16ee50e</a>, <a class="h" href="https://github.com/python/cpython/issues/115171">gh-115171</a>, 3.13.0a5)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64949">Open issue #64949</a> · opened 2014-02-23 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a2; <a class="h" href="https://github.com/python/cpython/commit/e9b5399bee7">e9b5399bee</a>, <a class="h" href="https://github.com/python/cpython/issues/111032">gh-111032</a>, 2023-10-19; the last exclusion, test_fstring.py, was removed by <a class="h" href="https://github.com/python/cpython/commit/ecf16ee50e4">ecf16ee50e</a>, <a class="h" href="https://github.com/python/cpython/issues/115171">gh-115171</a>, 3.13.0a5)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_tokenize.py <code>TestRoundtrip.test_random_files</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.13, <code>-m test -ucpu test_tokenize -m test_random_files</code> (roundtrip over every Lib/test/test*.py, including the 5-tuple mode)
+</li>
+<li><span class="k">Cause</span> the 7 test files excluded in 2014 (and test_pep3131/test_unicode_identifiers) now round-trip, because PEP 701 made tokenize use the C tokenizer and untokenize was fixed; the exclusion list is gone
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The exclusion list in <code>test_random_files</code> was removed in <a class="h" href="https://github.com/python/cpython/issues/111032">gh-111032</a> (3.13) and <a class="h" href="https://github.com/python/cpython/issues/115171">gh-115171</a>, and with <code>-ucpu</code> the test now round-trips every <code>test*.py</code> file in 5-tuple mode too. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-64822" data-s="#64822 run test_htmlparser with unbuffered source type-feature tests 3.8 (eol) html.parser issues (todo) tests tests implemented (3.13.15, 3.14.7, 3.15.0b4; ed370d3337c, gh-153007, 2026-07-04)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64822</span><span class="yr">2014</span><span class="ti">Run test_htmlparser with unbuffered source</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> IMPLEMENTED (3.13.15, 3.14.7, 3.15.0b4; <a class="h" href="https://github.com/python/cpython/commit/ed370d3337c">ed370d3337</a>, <a href="https://github.com/python/cpython/pull/153007">GH-153007</a>, 2026-07-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64822">Open issue #64822</a> · opened 2014-02-14 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">3.8 (EOL)</span> · projects: html.parser issues (Todo)</p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13.15, 3.14.7, 3.15.0b4; <a class="h" href="https://github.com/python/cpython/commit/ed370d3337c">ed370d3337</a>, <a href="https://github.com/python/cpython/pull/153007">GH-153007</a>, 2026-07-04)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_htmlparser.py:TestCaseBase._run_check
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13 <code>_run_check</code> now feeds a str source both whole and char by char)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (the change came with <a class="h" href="bugs-other-areas.html#gh-135661">gh-135661</a> PR <a href="https://github.com/python/cpython/pull/153007">GH-153007</a> and its backports <a href="https://github.com/python/cpython/pull/153024">GH-153024</a>/153025/153026)
+</li>
+<li><span class="k">Prototype</span> none (done)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -type-feature +tests already; project html.parser issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> <code>TestCaseBase._run_check()</code> now runs every string source twice, once fed as a whole and once character by character (<a class="h" href="https://github.com/python/cpython/commit/ed370d3337c">ed370d3337</a>, <a href="https://github.com/python/cpython/pull/153007">GH-153007</a>, backported to 3.13–3.15). Feeding in arbitrary-size chunks was only an optional idea. Close as completed.
+</li></ul></div></details><details class="t" id="gh-61984" data-s="#61984 the test suite should honor an http_proxy for running the test suite type-feature tests  tests feature implemented (urlfetch: `support.open_urlresource()` uses `urllib.request.build_opener()`, whose default `proxyhandler` honours `http_proxy`; no sha, predates the issue&#x27;s discussion) — the &quot;network&quot; tests use raw sockets and cannot go through an http proxy" data-a="tests" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61984</span><span class="yr">2013</span><span class="ti">the test suite should honor an http_proxy for running the test suite</span><span class="bd"></span><span class="vd"><span class="ty">feature · tests</span> IMPLEMENTED (urlfetch: <code>support.open_urlresource()</code> uses <code>urllib.request.build_opener()</code>, whose default <code>ProxyHandler</code> honours <code>http_proxy</code>; no sha, predates t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61984">Open issue #61984</a> · opened 2013-04-17 · <span class="lbl">type-feature</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (urlfetch: <code>support.open_urlresource()</code> uses <code>urllib.request.build_opener()</code>, whose default <code>ProxyHandler</code> honours <code>http_proxy</code>; no sha, predates the issue's discussion) — the "network" tests use raw sockets and cannot go through an HTTP proxy</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> tests · Lib/test/support/__init__.py open_urlresource
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Tests using the <code>urlfetch</code> resource already go through <code>urllib.request.build_opener()</code>, which honours <code>http_proxy</code>/<code>https_proxy</code>. Most <code>network</code> tests talk to servers through raw sockets (SMTP, SSL, sockets), which an HTTP proxy cannot serve. Close as completed.
+</li></ul></div></details><details class="t" id="gh-61257" data-s="#61257 ftplib.ftpcp test type-feature tests  tests tests implemented (3.13.14/3.14.6/3.15.0b2; eac4fe3b2c7, gh-pr 149648 adds testftpcpsecurity, mock-based)" data-a="tests" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61257</span><span class="yr">2013</span><span class="ti">ftplib.ftpcp test</span><span class="bd"></span><span class="vd"><span class="ty">tests · tests</span> IMPLEMENTED (3.13.14/3.14.6/3.15.0b2; <a class="h" href="https://github.com/python/cpython/commit/eac4fe3b2c7">eac4fe3b2c</a>, <a href="https://github.com/python/cpython/pull/149648">PR <a class="h" href="https://github.com/python/cpython/issues/149648">#149648</a></a> adds TestFtpcpSecurity, mock-based)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61257">Open issue #61257</a> · opened 2013-01-27 · <span class="lbl">type-feature</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13.14/3.14.6/3.15.0b2; <a class="h" href="https://github.com/python/cpython/commit/eac4fe3b2c7">eac4fe3b2c</a>, <a href="https://github.com/python/cpython/pull/149648">PR <a class="h" href="https://github.com/python/cpython/issues/149648">#149648</a></a> adds TestFtpcpSecurity, mock-based)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> tests · Lib/test/test_ftplib.py (ftplib.ftpcp)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main test_ftplib.py has test_ftpcp_ignores_untrusted_pasv_host / test_ftpcp_trust_server_pasv_ipv4_address)
+</li>
+<li><span class="k">Cause</span> ftpcp() is undocumented and excluded from <code>__all__</code>; it had no tests until 2026.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already covered)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> ftpcp() is now exercised by <code>TestFtpcpSecurity</code> (added with the <a class="h" href="https://github.com/python/cpython/issues/87451">gh-87451</a> PASV fix, <a href="https://github.com/python/cpython/pull/149648">GH-149648</a>, backported to 3.13/3.14/3.15). That covers the command sequence with mocks; a full two-server functional test is not worth the complexity for an undocumented helper. Close as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

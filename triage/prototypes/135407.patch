@@ -1,0 +1,27 @@
+diff --git a/Modules/timemodule.c b/Modules/timemodule.c
+index 395d6ec0f92..ccc3865a380 100644
+--- a/Modules/timemodule.c
++++ b/Modules/timemodule.c
+@@ -2440,11 +2440,13 @@ pysleep(PyTime_t timeout)
+         HANDLE sigint_event = _PyOS_SigintEvent();
+ 
+         while (1) {
+-            // Check for pending SIGINT signal before resetting the event
++            // Reset the event before checking for a pending SIGINT signal:
++            // the signal handler sets the event after tripping the signal,
++            // so a signal arriving after the check is not lost.
++            ResetEvent(sigint_event);
+             if (PyErr_CheckSignals()) {
+                 goto error;
+             }
+-            ResetEvent(sigint_event);
+ 
+             HANDLE events[] = {timer, sigint_event};
+             DWORD rc;
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-00-00-02.gh-issue-135407.SlpRce.rst b/Misc/NEWS.d/next/Windows/2026-11-26-00-00-02.gh-issue-135407.SlpRce.rst
+new file mode 100644
+index 00000000000..d3a052e412a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-00-00-02.gh-issue-135407.SlpRce.rst
+@@ -0,0 +1 @@
++Fix a race condition in :func:`time.sleep` on Windows which could delay handling of :kbd:`Ctrl-C` until the end of the sleep.

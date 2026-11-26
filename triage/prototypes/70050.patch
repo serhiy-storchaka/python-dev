@@ -1,0 +1,96 @@
+diff --git a/Lib/test/test_multibytecodec.py b/Lib/test/test_multibytecodec.py
+index b863e0f1ede..dfc53a37721 100644
+--- a/Lib/test/test_multibytecodec.py
++++ b/Lib/test/test_multibytecodec.py
+@@ -368,6 +368,33 @@ def test_setstate_invalid_designation(self):
+                 decoder.setstate((b'', 0xff))
+                 self.assertEqual(decoder.decode(b'!', final=True), '\ufffd')
+ 
++    def test_initial_state_is_zero(self):
++        # gh-70050: the initial state must be (b'', 0), so that
++        # TextIOWrapper.seek() can restore it.
++        for name in ('iso-2022-jp', 'iso-2022-jp-2', 'iso-2022-kr', 'hz',
++                     'euc_jp'):
++            with self.subTest(codec=name):
++                decoder = codecs.getincrementaldecoder(name)()
++                self.assertEqual(decoder.getstate(), (b'', 0))
++                decoder.decode('z\u3042'.encode(name))
++                decoder.reset()
++                self.assertEqual(decoder.getstate(), (b'', 0))
++                decoder.setstate((b'', 0))
++                self.assertEqual(decoder.decode(b'abc'), 'abc')
++
++    def test_textiowrapper_seek(self):
++        # gh-70050
++        for name in ('iso-2022-jp', 'iso-2022-jp-2'):
++            with self.subTest(codec=name):
++                text = 'Panter \u6b63\u5b5d'
++                f = io.TextIOWrapper(io.BytesIO(text.encode(name)), name)
++                f.seek(1)
++                self.assertEqual(f.read(7), text[1:8])
++                pos = f.tell()
++                self.assertEqual(f.read(), text[8:])
++                f.seek(pos)
++                self.assertEqual(f.read(), text[8:])
++
+ class Test_StreamReader(unittest.TestCase):
+     def test_bug1728403(self):
+         try:
+diff --git a/Modules/cjkcodecs/multibytecodec.c b/Modules/cjkcodecs/multibytecodec.c
+index ba3c70c998f..df78ca18b03 100644
+--- a/Modules/cjkcodecs/multibytecodec.c
++++ b/Modules/cjkcodecs/multibytecodec.c
+@@ -952,6 +952,24 @@ _multibytecodec_MultibyteIncrementalEncoder_encode_impl(MultibyteIncrementalEnco
+     return encoder_encode_stateful(STATEFUL_ECTX(self), input, final);
+ }
+ 
++/* The decoder state exposed by getstate() and accepted by setstate() is
++   XORed with the initial state, so that the initial state is represented
++   by 0, as required by the incremental decoder protocol (TextIOWrapper
++   relies on it). */
++static void
++xor_initial_decoder_state(unsigned char *statebytes,
++                          const MultibyteCodec *codec)
++{
++    MultibyteCodec_State init;
++    memset(&init, 0, sizeof(init));
++    if (codec->decinit != NULL) {
++        (void)codec->decinit(&init, codec);
++    }
++    for (size_t i = 0; i < sizeof(init.c); i++) {
++        statebytes[i] ^= init.c[i];
++    }
++}
++
+ /*[clinic input]
+ _multibytecodec.MultibyteIncrementalEncoder.getstate
+ [clinic start generated code]*/
+@@ -1271,8 +1289,11 @@ _multibytecodec_MultibyteIncrementalDecoder_getstate_impl(MultibyteIncrementalDe
+         return NULL;
+     }
+ 
+-    statelong = (PyObject *)_PyLong_FromByteArray(self->state.c,
+-                                                  sizeof(self->state.c),
++    unsigned char statebytes[sizeof(self->state.c)];
++    memcpy(statebytes, self->state.c, sizeof(statebytes));
++    xor_initial_decoder_state(statebytes, self->codec);
++    statelong = (PyObject *)_PyLong_FromByteArray(statebytes,
++                                                  sizeof(statebytes),
+                                                   1 /* little-endian */ ,
+                                                   0 /* unsigned */ );
+     if (statelong == NULL) {
+@@ -1336,6 +1357,7 @@ _multibytecodec_MultibyteIncrementalDecoder_setstate_impl(MultibyteIncrementalDe
+     self->pendingsize = buffersize;
+     memcpy(self->pending, bufferstr, self->pendingsize);
+     memcpy(self->state.c, statebytes, sizeof(statebytes));
++    xor_initial_decoder_state(self->state.c, self->codec);
+ 
+     Py_RETURN_NONE;
+ }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70050.IsO2022.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70050.IsO2022.rst
+new file mode 100644
+index 00000000000..f0758326683
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-70050.IsO2022.rst
+@@ -0,0 +1 @@
++Fix :meth:`io.TextIOWrapper.seek` for ISO-2022 encodings: the CJK incremental decoders now report their initial state as ``(b"", 0)``.

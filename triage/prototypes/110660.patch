@@ -1,0 +1,104 @@
+diff --git a/Lib/multiprocessing/process.py b/Lib/multiprocessing/process.py
+index 262513f295f..383afc03508 100644
+--- a/Lib/multiprocessing/process.py
++++ b/Lib/multiprocessing/process.py
+@@ -63,6 +63,7 @@ def _cleanup():
+     for p in list(_children):
+         if (child_popen := p._popen) and child_popen.poll() is not None:
+             _children.discard(p)
++            p._release_target()
+ 
+ #
+ # The `Process` class
+@@ -120,10 +121,18 @@ def start(self):
+         _cleanup()
+         self._popen = self._Popen(self)
+         self._sentinel = self._popen.sentinel
++        # Keep the target and its arguments alive while the child is running,
++        # so that resources passed to the child (shared memory, semaphores)
++        # are not garbage collected in the parent.  They are released once
++        # the child is known to have terminated.
++        _children.add(self)
++
++    def _release_target(self):
+         # Avoid a refcycle if the target function holds an indirect
+         # reference to the process object (see bpo-30775)
+-        del self._target, self._args, self._kwargs
+-        _children.add(self)
++        self._target = None
++        self._args = ()
++        self._kwargs = {}
+ 
+     def interrupt(self):
+         '''
+@@ -156,6 +165,7 @@ def join(self, timeout=None):
+         res = self._popen.wait(timeout)
+         if res is not None:
+             _children.discard(self)
++            self._release_target()
+ 
+     def is_alive(self):
+         '''
+@@ -174,6 +184,7 @@ def is_alive(self):
+             return True
+         else:
+             _children.discard(self)
++            self._release_target()
+             return False
+ 
+     def close(self):
+@@ -191,6 +202,7 @@ def close(self):
+             self._popen = None
+             del self._sentinel
+             _children.discard(self)
++            self._release_target()
+         self._closed = True
+ 
+     @property
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..eee206a9aa0 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -842,6 +842,35 @@ def test_lose_target_ref(self):
+         self.assertEqual(q.get(), 5)
+         close_queue(q)
+ 
++    @classmethod
++    def _test_keep_args_alive(cls, evt, q, value):
++        evt.wait()
++        q.put(value.value)
++
++    def test_keep_args_alive(self):
++        # gh-110660: resources passed to the child must not be garbage
++        # collected in the parent while the child is running.
++        if self.TYPE != 'processes':
++            self.skipTest('test not appropriate for {}'.format(self.TYPE))
++        evt = self.Event()
++        q = self.Queue()
++        value = self.Value('i', 42)
++        wr = weakref.ref(value)
++        p = self.Process(target=self._test_keep_args_alive,
++                         args=(evt, q, value))
++        del value
++        p.start()
++        gc.collect()  # For PyPy or other GCs.
++        self.assertIsNotNone(wr())
++        other = self.Value('i', 0)
++        evt.set()
++        self.assertEqual(q.get(timeout=support.SHORT_TIMEOUT), 42)
++        p.join()
++        gc.collect()  # For PyPy or other GCs.
++        self.assertIsNone(wr())
++        self.assertEqual(other.value, 0)
++        close_queue(q)
++
+     @classmethod
+     def _test_child_fd_inflation(self, evt, q):
+         q.put(os_helper.fd_count())
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-110660.KpArgs.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-110660.KpArgs.rst
+new file mode 100644
+index 00000000000..ea6ab683462
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-110660.KpArgs.rst
+@@ -0,0 +1 @@
++:class:`multiprocessing.Process` now keeps its target and arguments alive in the parent until the child process is known to have terminated, so that shared objects passed only as arguments are no longer garbage collected while the child uses them.

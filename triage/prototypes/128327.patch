@@ -1,0 +1,74 @@
+diff --git a/Lib/test/test_traceback.py b/Lib/test/test_traceback.py
+index 40663e7d887..f96cd3d5d52 100644
+--- a/Lib/test/test_traceback.py
++++ b/Lib/test/test_traceback.py
+@@ -3438,6 +3438,23 @@ def test_format_smoke(self):
+             ['  File "foo.py", line 1, in fred\n    line\n'],
+             s.format())
+ 
++    def test_format_repeated_frames_different_positions(self):
++        # gh-128327: frames on the same line but at different positions
++        # must not be collapsed as repetitions.
++        def make(colno, end_colno):
++            return traceback.FrameSummary('foo.py', 1, 'fib',
++                                          line='fib(1) + fib(2)',
++                                          end_lineno=1, colno=colno,
++                                          end_colno=end_colno)
++        frames = [make(0, 6)] * 5 + [make(9, 15)]
++        result = traceback.StackSummary.from_list(frames).format()
++        self.assertEqual(len(result), 5)
++        self.assertEqual(result[3], '  [Previous line repeated 2 more times]\n')
++        self.assertEqual(result[4],
++                         '  File "foo.py", line 1, in fib\n'
++                         '    fib(1) + fib(2)\n'
++                         '             ~~~^^^\n')
++
+     def test_locals(self):
+         linecache.updatecache('/foo.py', globals())
+         c = test_code('/foo.py', 'method')
+diff --git a/Lib/traceback.py b/Lib/traceback.py
+index 3ecb1dd318f..7efe5a62106 100644
+--- a/Lib/traceback.py
++++ b/Lib/traceback.py
+@@ -803,26 +803,25 @@ def format(self, **kwargs):
+         """
+         colorize = kwargs.get("colorize", False)
+         result = []
+-        last_file = None
+-        last_line = None
+-        last_name = None
++        last_key = None
+         count = 0
+         for frame_summary in self:
+             formatted_frame = self.format_frame_summary(frame_summary, colorize=colorize)
+             if formatted_frame is None:
+                 continue
+-            if (last_file is None or last_file != frame_summary.filename or
+-                last_line is None or last_line != frame_summary.lineno or
+-                last_name is None or last_name != frame_summary.name):
++            # Compare the positions too: frames on the same line can
++            # differ in the highlighted call.
++            key = (frame_summary.filename, frame_summary.lineno,
++                   frame_summary.name, frame_summary.end_lineno,
++                   frame_summary.colno, frame_summary.end_colno)
++            if last_key is None or last_key != key:
+                 if count > _RECURSIVE_CUTOFF:
+                     count -= _RECURSIVE_CUTOFF
+                     result.append(
+                         f'  [Previous line repeated {count} more '
+                         f'time{"s" if count > 1 else ""}]\n'
+                     )
+-                last_file = frame_summary.filename
+-                last_line = frame_summary.lineno
+-                last_name = frame_summary.name
++                last_key = key
+                 count = 0
+             count += 1
+             if count > _RECURSIVE_CUTOFF:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-128327.RpFrm2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-128327.RpFrm2.rst
+new file mode 100644
+index 00000000000..9085032a2d6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-128327.RpFrm2.rst
+@@ -0,0 +1 @@
++Frames on the same line but with different highlighted positions are no longer collapsed into ``[Previous line repeated ...]`` in tracebacks.

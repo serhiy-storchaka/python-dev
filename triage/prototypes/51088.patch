@@ -1,0 +1,72 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..056ec3232f7 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -4005,6 +4005,31 @@ def extractall(self, ar):
+ 
+ 
+ class OtherTests(unittest.TestCase):
++    def _make_zip_with_backslash_in_central_dir(self):
++        buf = io.BytesIO()
++        with zipfile.ZipFile(buf, 'w') as zipfp:
++            zipfp.writestr('test/test2.txt', b'data')
++        data = buf.getvalue()
++        # Use a backslash only in the central directory name.
++        i = data.rindex(b'test/test2.txt')
++        return data[:i] + b'test\\test2.txt' + data[i + 14:]
++
++    def test_separator_mismatch_in_headers(self):
++        data = self._make_zip_with_backslash_in_central_dir()
++        with mock.patch.object(zipfile.os, 'sep', '\\'), \
++             mock.patch.object(zipfile.os, 'altsep', '/'):
++            with zipfile.ZipFile(io.BytesIO(data)) as zipfp:
++                self.assertEqual(zipfp.namelist(), ['test/test2.txt'])
++                self.assertEqual(zipfp.read('test/test2.txt'), b'data')
++
++    @unittest.skipIf(os.sep == '\\', 'backslash is a separator')
++    def test_backslash_is_not_separator_in_headers(self):
++        data = self._make_zip_with_backslash_in_central_dir()
++        with zipfile.ZipFile(io.BytesIO(data)) as zipfp:
++            self.assertEqual(zipfp.namelist(), ['test\\test2.txt'])
++            with self.assertRaises(zipfile.BadZipFile):
++                zipfp.read('test\\test2.txt')
++
+     def test_open_via_zip_info(self):
+         # Create the ZIP archive
+         with zipfile.ZipFile(TESTFN2, "w", zipfile.ZIP_STORED) as zipfp:
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..c62280cb009 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -411,6 +411,9 @@ def _sanitize_filename(filename):
+     null_byte = filename.find(chr(0))
+     if null_byte >= 0:
+         filename = filename[0:null_byte]
++    return _normalize_separators(filename)
++
++def _normalize_separators(filename):
+     # This is used to ensure paths in generated ZIP files always use
+     # forward slashes as the directory separator, as required by the
+     # ZIP format specification.
+@@ -2269,7 +2272,11 @@ def open(self, name, mode="r", pwd=None, *, force_zip64=False):
+             else:
+                 fname_str = fname.decode(self.metadata_encoding or "cp437")
+ 
+-            if fname_str != zinfo.orig_filename:
++            # Some archivers write the native path separator in one of
++            # the headers.  Tolerate this only where it is a separator.
++            if (fname_str != zinfo.orig_filename and
++                _normalize_separators(fname_str) !=
++                _normalize_separators(zinfo.orig_filename)):
+                 raise BadZipFile(
+                     'File name in directory %r and header %r differ.'
+                     % (zinfo.orig_filename, fname))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-51088.Zs7pQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-51088.Zs7pQa.rst
+new file mode 100644
+index 00000000000..63cdaf9a749
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-51088.Zs7pQa.rst
+@@ -0,0 +1,3 @@
++:mod:`zipfile` no longer raises :exc:`~zipfile.BadZipFile` on Windows when
++the file names in the central directory and the local file header differ only
++in the path separator.

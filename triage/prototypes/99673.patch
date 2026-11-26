@@ -1,0 +1,129 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..9f8481a1b7a 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -483,18 +483,26 @@ def isabstract(object):
+                 return True
+     return False
+ 
+-def _getmembers(object, predicate, getter):
++def _getmembers(object, predicate, getter, static=False):
+     results = []
+     processed = set()
+-    names = dir(object)
+-    if isclass(object):
+-        mro = getmro(object)
++    if static:
++        names = _dir_static(object)
++        is_class = type in _static_getmro(type(object))
++    else:
++        names = dir(object)
++        is_class = isclass(object)
++    if is_class:
++        mro = _static_getmro(object) if static else getmro(object)
+         # add any DynamicClassAttributes to the list of names if object is a class;
+         # this may result in duplicate entries if, for example, a virtual
+         # attribute with the same name as a DynamicClassAttribute exists
+         try:
+-            for base in object.__bases__:
+-                for k, v in base.__dict__.items():
++            bases = _static_getbases(object) if static else object.__bases__
++            for base in bases:
++                base_dict = (_get_dunder_dict_of_class(base) if static
++                             else base.__dict__)
++                for k, v in base_dict.items():
+                     if isinstance(v, types.DynamicClassAttribute):
+                         names.append(k)
+         except AttributeError:
+@@ -512,8 +520,10 @@ def _getmembers(object, predicate, getter):
+                 raise AttributeError
+         except AttributeError:
+             for base in mro:
+-                if key in base.__dict__:
+-                    value = base.__dict__[key]
++                base_dict = (_get_dunder_dict_of_class(base) if static
++                             else base.__dict__)
++                if key in base_dict:
++                    value = base_dict[key]
+                     break
+             else:
+                 # could be a (currently) missing slot member, or a buggy
+@@ -542,7 +552,26 @@ def getmembers_static(object, predicate=None):
+        that raise AttributeError). It can also return descriptor objects
+        instead of instance members in some cases.
+     """
+-    return _getmembers(object, predicate, getattr_static)
++    return _getmembers(object, predicate, getattr_static, static=True)
++
++def _dir_static(obj):
++    # Like dir(), but without triggering __dir__, __getattr__ or
++    # __getattribute__.
++    names = set()
++    if type in _static_getmro(type(obj)):
++        klass = obj
++    else:
++        klass = type(obj)
++        try:
++            instance_dict = object.__getattribute__(obj, '__dict__')
++        except AttributeError:
++            pass
++        else:
++            if issubclass(type(instance_dict), dict):
++                names.update(dict.keys(instance_dict))
++    for base in _static_getmro(klass):
++        names.update(_get_dunder_dict_of_class(base))
++    return sorted(name for name in names if type(name) is str)
+ 
+ Attribute = namedtuple('Attribute', 'name kind defining_class object')
+ 
+@@ -1722,6 +1751,7 @@ def trace(context=1):
+ _sentinel = object()
+ _static_getmro = type.__dict__['__mro__'].__get__
+ _get_dunder_dict_of_class = type.__dict__["__dict__"].__get__
++_static_getbases = type.__dict__['__bases__'].__get__
+ 
+ 
+ def _check_instance(obj, attr):
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..85ac6d9112b 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -1941,6 +1941,31 @@ def eggs(self):
+         self.assertIn(('name', inspect.getattr_static(A, 'name')), class_members)
+         self.assertIn(('eggs', inspect.getattr_static(A, 'eggs')), class_members)
+ 
++    def test_getmembers_static_no_dynamic_lookup(self):
++        # gh-99673: getmembers_static() must not call __getattribute__,
++        # __getattr__ or __dir__.
++        class M(type):
++            def __dir__(cls):
++                raise RuntimeError('__dir__')
++        class A(metaclass=M):
++            x = 1
++            def __init__(self):
++                self.y = 2
++            def __getattribute__(self, attr):
++                raise RuntimeError(attr)
++            def __getattr__(self, attr):
++                raise RuntimeError(attr)
++            def __dir__(self):
++                raise RuntimeError('__dir__')
++        a = A()
++        instance_members = dict(inspect.getmembers_static(a))
++        self.assertEqual(instance_members['x'], 1)
++        self.assertEqual(instance_members['y'], 2)
++        self.assertIn('__init__', instance_members)
++        class_members = dict(inspect.getmembers_static(A))
++        self.assertEqual(class_members['x'], 1)
++        self.assertNotIn('y', class_members)
++
+     def test_getmembers_with_buggy_dir(self):
+         class M(type):
+             def __dir__(cls):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99673.Xk3fPq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99673.Xk3fPq.rst
+new file mode 100644
+index 00000000000..44e497c5976
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99673.Xk3fPq.rst
+@@ -0,0 +1 @@
++:func:`inspect.getmembers_static` no longer calls :meth:`~object.__dir__`, :meth:`~object.__getattr__` or :meth:`~object.__getattribute__` to list the names of members.

@@ -1,0 +1,122 @@
+diff --git a/Lib/pprint.py b/Lib/pprint.py
+index 6b574218277..58419fdb855 100644
+--- a/Lib/pprint.py
++++ b/Lib/pprint.py
+@@ -905,6 +905,36 @@ def _safe_repr(self, object, context, maxlevels, level):
+             del context[objid]
+             return format % ", ".join(components), readable, recursive
+ 
++        if ((issubclass(typ, set) and r is set.__repr__) or
++            (issubclass(typ, frozenset) and r is frozenset.__repr__)):
++            if not object:
++                return repr(object), True, False
++            if typ is set:
++                format = "{%s}"
++            else:
++                format = typ.__name__ + "({%s})"
++            objid = id(object)
++            if maxlevels and level >= maxlevels:
++                return format % "...", False, objid in context
++            if objid in context:
++                return _recursion(object), False, True
++            context[objid] = 1
++            readable = True
++            recursive = False
++            components = []
++            append = components.append
++            level += 1
++            for o in sorted(object, key=_safe_key):
++                orepr, oreadable, orecur = self.format(
++                    o, context, maxlevels, level)
++                append(orepr)
++                if not oreadable:
++                    readable = False
++                if orecur:
++                    recursive = True
++            del context[objid]
++            return format % ", ".join(components), readable, recursive
++
+         if issubclass(typ, _collections.abc.MappingView) and r in self._view_reprs:
+             objid = id(object)
+             if maxlevels and level >= maxlevels:
+diff --git a/Lib/test/test_pprint.py b/Lib/test/test_pprint.py
+index dcb1cd69307..9d6151dda92 100644
+--- a/Lib/test/test_pprint.py
++++ b/Lib/test/test_pprint.py
+@@ -869,6 +869,19 @@ def test_subclassing(self):
+         exp2 = "[without.space]"
+         self.assertEqual(dotted_printer.pformat(o2), exp2)
+ 
++    def test_short_set_sorted(self):
++        # gh-71682: sets which fit on one line are sorted too.
++        digits = '0123456789'
++        self.assertEqual(pprint.pformat(set(digits)),
++                         "{%s}" % ", ".join(map(repr, digits)))
++        self.assertEqual(pprint.pformat(frozenset(digits)),
++                         "frozenset({%s})" % ", ".join(map(repr, digits)))
++        self.assertEqual(pprint.pformat(set2(digits)),
++                         "set2({%s})" % ", ".join(map(repr, digits)))
++        self.assertEqual(pprint.saferepr({'k': set('cab')}),
++                         "{'k': {'a', 'b', 'c'}}")
++        self.assertEqual(pprint.pformat([set('cab')], depth=1), "[{...}]")
++
+     def test_set_reprs(self):
+         self.assertEqual(pprint.pformat(set()), 'set()')
+         self.assertEqual(pprint.pformat(set(range(3))), '{0, 1, 2}')
+@@ -943,20 +956,24 @@ def test_set_of_sets_reprs(self):
+         fs1 = frozenset(('abc', 'xyz'))
+         data = frozenset((fs0, fs1))
+         self.assertEqual(pprint.pformat(data),
+-                         'frozenset({%r, %r})' % (fs0, fs1))
+-        self.assertEqual(pprint.pformat(data), repr(data))
++                         "frozenset({frozenset(), frozenset({'abc', 'xyz'})})")
+ 
+         fs2 = frozenset(('one', 'two'))
+         data = {fs2: frozenset((fs0, fs1))}
+         self.assertEqual(pprint.pformat(data),
+-                         "{%r: frozenset({%r, %r})}" % (fs2, fs0, fs1))
+-        self.assertEqual(pprint.pformat(data), repr(data))
++                         "{frozenset({'one', 'two'}): "
++                         "frozenset({frozenset(), frozenset({'abc', 'xyz'})})}")
+ 
+         # Single-line, unordered:
+         fs1 = frozenset(("xyz", "qwerty"))
+         fs2 = frozenset(("abcd", "spam"))
+         fs = frozenset((fs1, fs2))
+-        self.assertEqual(pprint.pformat(fs), repr(fs))
++        self.assertIn(pprint.pformat(fs), [
++            "frozenset({frozenset({'qwerty', 'xyz'}), "
++            "frozenset({'abcd', 'spam'})})",
++            "frozenset({frozenset({'abcd', 'spam'}), "
++            "frozenset({'qwerty', 'xyz'})})",
++        ])
+ 
+         # Multiline, unordered:
+         def check(res, invariants):
+@@ -969,13 +986,13 @@ def check(res, invariants):
+             pprint.pformat(frozenset((fs1, fs2))),
+             [
+                 """
+-                frozenset({%r,
+-                           %r})
+-                """ % (fs1, fs2),
++                frozenset({frozenset({'other string', 'regular string'}),
++                           frozenset({'one more string', 'third string'})})
++                """,
+                 """
+-                frozenset({%r,
+-                           %r})
+-                """ % (fs2, fs1),
++                frozenset({frozenset({'one more string', 'third string'}),
++                           frozenset({'other string', 'regular string'})})
++                """,
+             ],
+         )
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-71682.Ks9wQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-71682.Ks9wQe.rst
+new file mode 100644
+index 00000000000..c9346c0a2a1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-71682.Ks9wQe.rst
+@@ -0,0 +1 @@
++:mod:`pprint` now sorts the elements of sets and frozensets also when they fit on a single line.

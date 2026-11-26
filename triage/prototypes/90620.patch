@@ -1,0 +1,51 @@
+diff --git a/Lib/email/header.py b/Lib/email/header.py
+index ea1f84ea964..02bd1379777 100644
+--- a/Lib/email/header.py
++++ b/Lib/email/header.py
+@@ -51,6 +51,10 @@
+ # header injection attack.
+ _embedded_header = re.compile(r'\n[^ \t]+:')
+ 
++# Email headers are only split on \r and/or \n (RFC 5322), not on other
++# characters recognized by str.splitlines().
++_linesep_splitter = re.compile(r'\r\n|\r|\n')
++
+ 
+ # Helpers
+ _max_append = email.quoprimime._max_append
+@@ -371,7 +375,9 @@ def encode(self, splitchars=';, \t', maxlinelen=None, linesep='\n'):
+             lastspace = string and self._nonctext(string[-1])
+             lastcs = charset
+             hasspace = False
+-            lines = string.splitlines()
++            lines = _linesep_splitter.split(string)
++            if lines[-1] == '':
++                del lines[-1]
+             if lines:
+                 formatter.feed('', lines[0], charset)
+             else:
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..8900127f319 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -5178,6 +5178,20 @@ def test_simple(self):
+         h.append(' Goodbye World!')
+         eq(h.encode(), 'Hello World!  Goodbye World!')
+ 
++    def test_non_crlf_line_separators(self):
++        # gh-90620: only \r and \n are line separators in headers.
++        for sep in '\x0b\x0c\x1c\x1d\x1e':
++            with self.subTest(sep=sep):
++                h = Header(f'BEFORE{sep}AFTER')
++                self.assertEqual(h.encode(), f'BEFORE{sep}AFTER')
++
++    def test_compat32_roundtrip_non_crlf_line_separator(self):
++        # gh-90620
++        source = b'Header-With-FS-Char: BEFORE\x1cAFTER\r\n\r\nBody\r\n'
++        msg = email.message_from_bytes(source, policy=email.policy.compat32)
++        self.assertEqual(msg.as_bytes(policy=email.policy.compat32.clone(
++                            linesep='\r\n')), source)
++
+     def test_simple_surprise(self):
+         eq = self.ndiffAssertEqual
+         h = Header('Hello World!')

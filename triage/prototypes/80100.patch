@@ -1,0 +1,63 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..6c935b3d5bd 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -835,7 +835,12 @@ def _callmethod(self, methodname, args=(), kwds={}):
+             return result
+         elif kind == '#PROXY':
+             exposed, token = result
+-            proxytype = self._manager._registry[token.typeid][-1]
++            if self._manager is not None:
++                proxytype = self._manager._registry[token.typeid][-1]
++            else:
++                # The proxy was unpickled in another process and does not
++                # know the registry of its manager.
++                proxytype = AutoProxy
+             token.address = self._token.address
+             proxy = proxytype(
+                 token, self._serializer, manager=self._manager,
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..179a0ae7cfd 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3746,6 +3746,14 @@ class MyManager(BaseManager):
+ MyManager.register('Bar', callable=FooBar, exposed=('f', '_h'))
+ MyManager.register('baz', callable=baz, proxytype=IteratorProxy)
+ 
++class FooBarFactory(object):
++    def make(self):
++        return FooBar()
++
++MyManager.register('Factory', callable=FooBarFactory,
++                   method_to_typeid={'make': 'FooResult'})
++MyManager.register('FooResult', create_method=False)
++
+ 
+ class _TestMyManager(BaseTestCase):
+ 
+@@ -3784,6 +3792,18 @@ def test_mymanager_context_prestarted(self):
+             self.common(manager)
+         self.assertEqual(manager._process.exitcode, 0)
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @support.skip_if_sanitizer('TSan: leaks threads', thread=True)
++    def test_unpickled_proxy_returning_proxy(self):
++        # gh-80100: a proxy rebuilt from a pickle has no manager, but its
++        # methods can still return proxies.
++        with MyManager(shutdown_timeout=SHUTDOWN_TIMEOUT) as manager:
++            factory = manager.Factory()
++            factory = pickle.loads(pickle.dumps(factory))
++            foo = factory.make()
++            self.assertEqual(foo.f(), 'f()')
++            del foo, factory
++
+     def common(self, manager):
+         foo = manager.Foo()
+         bar = manager.Bar()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80100.Mgr0px.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80100.Mgr0px.rst
+new file mode 100644
+index 00000000000..bc0db43281e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-80100.Mgr0px.rst
+@@ -0,0 +1 @@
++Fix :exc:`AttributeError` in :mod:`multiprocessing.managers` when calling a method that returns a proxy on a proxy object passed to another process.

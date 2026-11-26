@@ -1,0 +1,66 @@
+diff --git a/Lib/plistlib.py b/Lib/plistlib.py
+index 119fa16ec64..c9c4ff6bcfc 100644
+--- a/Lib/plistlib.py
++++ b/Lib/plistlib.py
+@@ -229,7 +229,7 @@ def handle_data(self, data):
+ 
+     def add_object(self, value):
+         if self.current_key is not None:
+-            if not isinstance(self.stack[-1], dict):
++            if isinstance(self.stack[-1], list):
+                 raise ValueError("unexpected element at line %d" %
+                                  self.parser.CurrentLineNumber)
+             self.stack[-1][self.current_key] = value
+@@ -262,7 +262,7 @@ def end_dict(self):
+         self.stack.pop()
+ 
+     def end_key(self):
+-        if self.current_key or not isinstance(self.stack[-1], dict):
++        if self.current_key or isinstance(self.stack[-1], list):
+             raise ValueError("unexpected key at line %d" %
+                              self.parser.CurrentLineNumber)
+         self.current_key = self.get_data()
+diff --git a/Lib/test/test_plistlib.py b/Lib/test/test_plistlib.py
+index 22639d46474..5f37e1d246d 100644
+--- a/Lib/test/test_plistlib.py
++++ b/Lib/test/test_plistlib.py
+@@ -707,6 +707,32 @@ def test_keysort(self):
+                     else:
+                         self.assertEqual(list(pl2.keys()), ['b', 'a', 'c'])
+ 
++    def test_dict_type_not_dict_subclass(self):
++        class Mapping(collections.abc.MutableMapping):
++            def __init__(self):
++                self.data = {}
++            def __getitem__(self, key):
++                return self.data[key]
++            def __setitem__(self, key, value):
++                self.data[key] = value
++            def __delitem__(self, key):
++                del self.data[key]
++            def __iter__(self):
++                return iter(self.data)
++            def __len__(self):
++                return len(self.data)
++
++        pl = {'a': {'b': 1}, 'c': [1, {'d': 2}]}
++        for fmt in ALL_FORMATS:
++            with self.subTest(fmt=fmt):
++                data = plistlib.dumps(pl, fmt=fmt)
++                pl2 = plistlib.loads(data, dict_type=Mapping)
++                self.assertIsInstance(pl2, Mapping)
++                self.assertIsInstance(pl2['a'], Mapping)
++                self.assertIsInstance(pl2['c'][1], Mapping)
++                self.assertEqual(pl2['a']['b'], 1)
++                self.assertEqual(pl2['c'][1]['d'], 2)
++
+     def test_keys_no_string(self):
+         pl = { 42: 'aNumber' }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68228.Pl1stD.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68228.Pl1stD.rst
+new file mode 100644
+index 00000000000..81a8b831888
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-68228.Pl1stD.rst
+@@ -0,0 +1 @@
++Fix :func:`plistlib.load` for XML plists when *dict_type* is not a subclass of :class:`dict`.

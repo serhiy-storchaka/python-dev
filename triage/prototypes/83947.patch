@@ -1,0 +1,54 @@
+diff --git a/Lib/test/test_unittest/test_assertions.py b/Lib/test/test_unittest/test_assertions.py
+index df95e558949..fb6d7ab742f 100644
+--- a/Lib/test/test_unittest/test_assertions.py
++++ b/Lib/test/test_unittest/test_assertions.py
+@@ -131,6 +131,24 @@ def test_with(self):
+         gc_collect()  # For PyPy or other GCs.
+         self.assertIsNone(wr())
+ 
++    def test_assertRaises_unexpected_keeps_locals(self):
++        # gh-83947: an unexpected exception should propagate with
++        # the local variables of its traceback frames intact.
++        def foo():
++            a = 42
++            raise KeyError
++
++        try:
++            with self.assertRaises(ValueError):
++                foo()
++        except KeyError as exc:
++            tb = exc.__traceback__
++        else:
++            self.fail('KeyError not raised')
++        while tb.tb_next is not None:
++            tb = tb.tb_next
++        self.assertEqual(tb.tb_frame.f_locals, {'a': 42})
++
+     def testAssertNotRegex(self):
+         self.assertNotRegex('Ala ma kota', r'r+')
+         try:
+diff --git a/Lib/unittest/case.py b/Lib/unittest/case.py
+index a392238c85a..f9ca6929cd5 100644
+--- a/Lib/unittest/case.py
++++ b/Lib/unittest/case.py
+@@ -268,11 +268,10 @@ def __exit__(self, exc_type, exc_value, tb):
+                                                                 self.obj_name))
+             else:
+                 self._raiseFailure("{} not raised".format(exc_name))
+-        else:
+-            traceback.clear_frames(tb)
+         if not issubclass(exc_type, self.expected):
+-            # let unexpected exceptions pass through
++            # let unexpected exceptions pass through with their locals
+             return False
++        traceback.clear_frames(tb)
+         # store exception, without traceback, for later retrieval
+         self.exception = exc_value.with_traceback(None)
+         if self.expected_regex is None:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83947.Lc4lKq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83947.Lc4lKq.rst
+new file mode 100644
+index 00000000000..f768bfab2d6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83947.Lc4lKq.rst
+@@ -0,0 +1 @@
++:meth:`unittest.TestCase.assertRaises` and :meth:`~unittest.TestCase.assertRaisesRegex` used as context managers no longer clear the local variables of the traceback frames of unexpected exceptions which they let propagate.

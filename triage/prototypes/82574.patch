@@ -1,0 +1,72 @@
+diff --git a/Lib/test/test_getpath.py b/Lib/test/test_getpath.py
+index abf8913cc95..1659252c8ba 100644
+--- a/Lib/test/test_getpath.py
++++ b/Lib/test/test_getpath.py
+@@ -323,6 +323,44 @@ def test_buildpath_posix(self):
+         actual = getpath(ns, expected)
+         self.assertEqual(expected, actual)
+ 
++    def test_buildpath_inside_venv_posix(self):
++        """Test an in-build-tree layout located inside a venv on POSIX.
++
++        The pyvenv.cfg file in the parent directory must be ignored
++        (gh-82574).
++        """
++        ns = MockPosixNamespace(
++            argv0=r"/home/venv/cpython/python",
++            PREFIX="/usr/local",
++        )
++        ns.add_known_xfile("/home/venv/cpython/python")
++        ns.add_known_xfile("/usr/bin/python")
++        ns.add_known_xfile("/usr/local/bin/python")
++        ns.add_known_file("/home/venv/pyvenv.cfg", [
++            r"home = /usr/bin"
++        ])
++        ns.add_known_file("/home/venv/cpython/pybuilddir.txt",
++                          ["build/lib.linux-x86_64-9.8"])
++        ns.add_known_file("/home/venv/cpython/Lib/os.py")
++        ns.add_known_file("/usr/lib/python9.8/os.py")
++        ns.add_known_dir("/usr/lib/python9.8/lib-dynload")
++        expected = dict(
++            executable="/home/venv/cpython/python",
++            prefix="/usr/local",
++            exec_prefix="/usr/local",
++            base_executable="/home/venv/cpython/python",
++            build_prefix="/home/venv/cpython",
++            _is_python_build=1,
++            module_search_paths_set=1,
++            module_search_paths=[
++                "/usr/local/lib/python98.zip",
++                "/home/venv/cpython/Lib",
++                "/home/venv/cpython/build/lib.linux-x86_64-9.8",
++            ],
++        )
++        actual = getpath(ns, expected)
++        self.assertEqual(expected, actual)
++
+     def test_venv_posix(self):
+         "Test a venv layout on *nix."
+         ns = MockPosixNamespace(
+diff --git a/Modules/getpath.py b/Modules/getpath.py
+index 6afbe4c6898..07ed8eef1a2 100644
+--- a/Modules/getpath.py
++++ b/Modules/getpath.py
+@@ -380,6 +380,11 @@ def strip_extended_length_prefix(path):
+         # prefix2 is just to avoid calculating dirname again later,
+         # as the path in venv_prefix is the more common case.
+         venv_prefix2 = executable_dir or dirname(executable)
++        if venv_prefix2 and isfile(joinpath(venv_prefix2, BUILDDIR_TXT)):
++            # gh-82574: Python running from its build directory is never
++            # a virtual environment, even if the build directory itself
++            # is located inside a virtual environment.
++            raise FileNotFoundError
+         venv_prefix = dirname(venv_prefix2)
+         try:
+             # Read pyvenv.cfg from one level above executable
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-82574.bVeNv1.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-82574.bVeNv1.rst
+new file mode 100644
+index 00000000000..c4ab5daefc8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-82574.bVeNv1.rst
+@@ -0,0 +1 @@
++Python running from its build directory now ignores a :file:`pyvenv.cfg` file in the parent directory, so CPython can be built inside a virtual environment directory.

@@ -1,0 +1,113 @@
+diff --git a/Lib/test/test_threading.py b/Lib/test/test_threading.py
+index 96b43936be9..40b89bd8a31 100644
+--- a/Lib/test/test_threading.py
++++ b/Lib/test/test_threading.py
+@@ -848,6 +848,39 @@ def func():
+                          "current is main True\n"
+                          )
+ 
++    @skip_unless_reliable_fork
++    @unittest.skipUnless(hasattr(os, 'waitpid'), "test needs os.waitpid()")
++    def test_return_from_thread_forked_from_nonmain_thread(self):
++        # gh-50891: Returning from the thread function in the child process
++        # finalizes Python and exits the process.
++        code = """if 1:
++            import atexit, os, threading, time, warnings
++            from test import support
++
++            def daemon():
++                while True:
++                    time.sleep(0.1)
++
++            def func():
++                with warnings.catch_warnings():
++                    warnings.simplefilter("ignore", DeprecationWarning)
++                    pid = os.fork()
++                if pid == 0:
++                    atexit.register(print, "atexit", flush=True)
++                    threading.Thread(target=daemon, daemon=True).start()
++                    threading.Thread(target=print, args=("non-daemon",)).start()
++                else:
++                    support.wait_process(pid, exitcode=0)
++
++            th = threading.Thread(target=func)
++            th.start()
++            th.join()
++        """
++        _, out, err = assert_python_ok("-c", code)
++        self.assertEqual(err.decode(), "")
++        self.assertEqual(out.decode().replace('\r', ''),
++                         "non-daemon\natexit\n")
++
+     @skip_unless_reliable_fork
+     @unittest.skipUnless(hasattr(os, 'waitpid'), "test needs os.waitpid()")
+     def test_main_thread_after_fork_from_foreign_thread(self, create_dummy=False):
+diff --git a/Modules/_threadmodule.c b/Modules/_threadmodule.c
+index 2b227a4eec3..ef21a156819 100644
+--- a/Modules/_threadmodule.c
++++ b/Modules/_threadmodule.c
+@@ -308,6 +308,11 @@ _PyThread_AfterFork(struct _pythread_runtime_state *state)
+     llist_for_each_safe(node, &state->handles) {
+         ThreadHandle *handle = llist_data(node, ThreadHandle, node);
+         if (handle->ident == current) {
++            // The current thread is now the main thread of the child
++            // process.  It cannot be joined, and the interpreter shutdown
++            // must not wait for it.
++            handle->has_os_handle = 0;
++            remove_from_shutdown_handles(handle);
+             continue;
+         }
+ 
+@@ -387,6 +392,26 @@ thread_run(void *boot_raw)
+     _Py_atomic_add_ssize(&tstate->interp->threads.count, 1);
+ 
+     PyObject *res = PyObject_Call(boot->func, boot->args, boot->kwargs);
++    if (_Py_IsMainThread() && _Py_IsMainInterpreter(tstate->interp)) {
++        // gh-50891: The thread was forked and became the main thread of
++        // the child process.  Returning from it would leave the process
++        // without finalizing Python and without exiting it if other
++        // (daemon) threads are running.  Exit like the main thread does.
++        int exitcode = 0;
++        if (res == NULL) {
++            if (!_Py_HandleSystemExitAndKeyboardInterrupt(&exitcode)) {
++                PyErr_FormatUnraisable(
++                    "Exception ignored in thread started by %R", boot->func);
++                exitcode = 1;
++            }
++        }
++        else {
++            Py_DECREF(res);
++        }
++        thread_bootstate_free(boot, 1);
++        ThreadHandle_decref(handle);
++        Py_Exit(exitcode);
++    }
+     if (res == NULL) {
+         if (PyErr_ExceptionMatches(PyExc_SystemExit))
+             /* SystemExit is ignored silently */
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 619154309b4..6101f183a84 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -772,6 +772,14 @@ PyOS_AfterFork_Child(void)
+     _Py_qsbr_after_fork((_PyThreadStateImpl *)tstate);
+ #endif
+ 
++    // The thread which called fork() is now the main thread.
++    if (_Py_IsMainInterpreter(tstate->interp)) {
++        runtime->main_tstate = tstate;
++        // Interpreter finalization must not wait for it as for
++        // a non-daemon thread.
++        tstate->_whence = _PyThreadState_WHENCE_INIT;
++    }
++
+     // Ideally we could guarantee tstate is running main.
+     _PyInterpreterState_ReinitRunningMain(tstate);
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50891.Fk7rTh.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50891.Fk7rTh.rst
+new file mode 100644
+index 00000000000..7670f303d32
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-50891.Fk7rTh.rst
+@@ -0,0 +1 @@
++Returning from a thread function in a process forked from a non-main thread now finalizes Python and exits the process, even if daemon threads are still running. Signal handlers are now also run in such a process.

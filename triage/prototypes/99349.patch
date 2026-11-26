@@ -1,0 +1,68 @@
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..941b714b9b1 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -6483,6 +6483,19 @@ def testBytesAddr(self):
+         self.addCleanup(os_helper.unlink, path)
+         self.assertEqual(self.sock.getsockname(), path)
+ 
++    def testPathLikeAddr(self):
++        # gh-99349: Test binding to a path-like object.
++        path = os.path.abspath(os_helper.TESTFN)
++        self.bind(self.sock, os_helper.FakePath(path))
++        self.addCleanup(os_helper.unlink, path)
++        self.assertEqual(self.sock.getsockname(), path)
++
++    def testPathLikeBytesAddr(self):
++        path = os.path.abspath(os_helper.TESTFN)
++        self.bind(self.sock, os_helper.FakePath(self.encoded(path)))
++        self.addCleanup(os_helper.unlink, path)
++        self.assertEqual(self.sock.getsockname(), path)
++
+     def testSurrogateescapeBind(self):
+         # Test binding to a valid non-ASCII pathname, with the
+         # non-ASCII bytes supplied using surrogateescape encoding.
+diff --git a/Modules/socketmodule.c b/Modules/socketmodule.c
+index 7a76882e163..f55f51b0d2e 100644
+--- a/Modules/socketmodule.c
++++ b/Modules/socketmodule.c
+@@ -1868,12 +1868,29 @@ getsockaddrarg(PySocketSockObject *s, PyObject *args,
+ 
+         /* PEP 383.  Not using PyUnicode_FSConverter since we need to
+            allow embedded nulls on Linux. */
+-        if (PyUnicode_Check(args)) {
+-            if ((args = PyUnicode_EncodeFSDefault(args)) == NULL)
++        if (!PyUnicode_Check(args) && !PyObject_CheckBuffer(args)) {
++            /* PEP 519: accept path-like objects. */
++            PyObject *fspath = PyOS_FSPath(args);
++            if (fspath != NULL) {
++                args = fspath;
++            }
++            else if (PyErr_ExceptionMatches(PyExc_TypeError)) {
++                PyErr_Clear();
++                Py_INCREF(args);
++            }
++            else {
+                 return 0;
++            }
+         }
+-        else
++        else {
+             Py_INCREF(args);
++        }
++        if (PyUnicode_Check(args)) {
++            Py_SETREF(args, PyUnicode_EncodeFSDefault(args));
++            if (args == NULL) {
++                return 0;
++            }
++        }
+         if (!PyArg_Parse(args, "y*", &path)) {
+             Py_DECREF(args);
+             return retval;
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-99349.Ux3mPq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-99349.Ux3mPq.rst
+new file mode 100644
+index 00000000000..7484dcf89a5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-99349.Ux3mPq.rst
+@@ -0,0 +1 @@
++Addresses of :const:`~socket.AF_UNIX` sockets can now be :term:`path-like objects <path-like object>`.

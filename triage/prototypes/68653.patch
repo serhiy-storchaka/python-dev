@@ -1,0 +1,59 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..32bad677e88 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -1139,13 +1139,14 @@ def _make_zipfile(base_name, base_dir, verbose=0, dry_run=0,
+                 if root_dir is not None:
+                     arcdirpath = os.path.relpath(arcdirpath, root_dir)
+                 arcdirpath = os.path.normpath(arcdirpath)
+-                for name in sorted(dirnames):
++                dirnames.sort()
++                for name in dirnames:
+                     path = os.path.join(dirpath, name)
+                     arcname = os.path.join(arcdirpath, name)
+                     zf.write(path, arcname)
+                     if logger is not None:
+                         logger.info("adding '%s'", path)
+-                for name in filenames:
++                for name in sorted(filenames):
+                     path = os.path.join(dirpath, name)
+                     path = os.path.normpath(path)
+                     try:
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..dab2318774b 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -2060,6 +2060,33 @@ def test_make_zipfile_with_explicit_curdir(self):
+                          'dist/file1', 'dist/file2', 'dist/sub/file3',
+                          'outer'])
+ 
++    @support.requires_zlib()
++    def test_make_zipfile_sorted(self):
++        # gh-68653: entries are added in a deterministic order.
++        root_dir = self.mkdtemp()
++        for name in ('b', 'a', 'c'):
++            os.mkdir(os.path.join(root_dir, name))
++            for fname in ('y', 'x', 'z'):
++                create_file((root_dir, name, fname), 'xxx')
++        real_scandir = os.scandir
++        class ReversedScandir:
++            def __init__(self, path):
++                self._it = real_scandir(path)
++            def __enter__(self):
++                entries = sorted(self._it, key=lambda e: e.name, reverse=True)
++                return iter(entries)
++            def __exit__(self, *args):
++                self._it.close()
++        base_name = os.path.join(self.mkdtemp(), 'archive')
++        with unittest.mock.patch("os.scandir", ReversedScandir):
++            archive = make_archive(base_name, 'zip', root_dir)
++        with zipfile.ZipFile(archive) as zf:
++            self.assertEqual(zf.namelist(),
++                    ['a/', 'b/', 'c/',
++                     'a/x', 'a/y', 'a/z',
++                     'b/x', 'b/y', 'b/z',
++                     'c/x', 'c/y', 'c/z'])
++
+     @support.requires_zlib()
+     @unittest.skipUnless(shutil.which('zip'),
+                          'Need the zip command to run')

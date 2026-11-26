@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_xml_etree.py b/Lib/test/test_xml_etree.py
+index a5d4d5f65fe..d4a6a40267d 100644
+--- a/Lib/test/test_xml_etree.py
++++ b/Lib/test/test_xml_etree.py
+@@ -1005,6 +1005,23 @@ def test_tostring_default_namespace_registered_empty_prefix(self):
+             '<elem xmlns="default" />'
+         )
+ 
++    def test_tostring_registered_empty_prefix_attributes(self):
++        # gh-118416: the empty prefix cannot be used for attribute names
++        nsmap = ET.register_namespace._namespace_map
++        self.addCleanup(nsmap.pop, 'default', None)
++        ET.register_namespace('', 'default')
++        elem = ET.Element('{default}elem', {'id': 'plain', '{default}id': 'ns'})
++        xml = ET.tostring(elem, encoding='unicode')
++        self.assertEqual(
++            xml,
++            '<elem xmlns="default" xmlns:ns1="default" id="plain" ns1:id="ns" />'
++        )
++        self.assertEqual(ET.XML(xml).attrib, elem.attrib)
++        for method in 'xml', 'html':
++            elem = ET.Element('{default}elem', {'{default}id': 'ns'})
++            xml = ET.tostring(elem, encoding='unicode', method=method)
++            self.assertIn(' ns1:id="ns"', xml)
++
+     def test_tostring_no_xml_declaration(self):
+         elem = ET.XML('<body><tag/></body>')
+         self.assertEqual(
+diff --git a/Lib/xml/etree/ElementTree.py b/Lib/xml/etree/ElementTree.py
+index 3a50b1329bd..0acf573387c 100644
+--- a/Lib/xml/etree/ElementTree.py
++++ b/Lib/xml/etree/ElementTree.py
+@@ -823,15 +823,16 @@ def _namespaces(elem, default_namespace=None):
+     qnames = {None: None}
+     # The default namespace declaration does not apply to attribute names,
+     # so they are encoded separately: an unqualified name is left as is,
+-    # and a qualified name always gets a prefix.
+-    attr_qnames = {None: None} if default_namespace else qnames
++    # and a qualified name always gets a prefix.  The empty prefix can
++    # also come from register_namespace().
++    attr_qnames = {None: None}
+ 
+     # maps prefixes to uri:s
+     namespaces = {}
+     # maps uri:s to prefixes, "" is the prefix of the default namespace
+     prefixes = {}
+     # maps uri:s to prefixes usable in attribute names
+-    attr_prefixes = {} if default_namespace else prefixes
++    attr_prefixes = {}
+     if default_namespace:
+         namespaces[""] = default_namespace
+         prefixes[default_namespace] = ""
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118416.Ab3xQz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118416.Ab3xQz.rst
+new file mode 100644
+index 00000000000..6d2b20e5d14
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-118416.Ab3xQz.rst
+@@ -0,0 +1 @@
++:mod:`xml.etree.ElementTree` no longer writes namespace-qualified attribute names without a prefix when the empty prefix is registered with :func:`~xml.etree.ElementTree.register_namespace`.

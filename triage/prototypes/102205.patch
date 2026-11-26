@@ -1,0 +1,51 @@
+diff --git a/Lib/multiprocessing/pool.py b/Lib/multiprocessing/pool.py
+index ef9460ac0aa..80607f8163a 100644
+--- a/Lib/multiprocessing/pool.py
++++ b/Lib/multiprocessing/pool.py
+@@ -68,6 +68,8 @@ def __init__(self, exc, tb):
+         self.tb = '\n"""\n%s"""' % tb
+     def __reduce__(self):
+         return rebuild_exc, (self.exc, self.tb)
++    def __repr__(self):
++        return repr(self.exc)
+ 
+ def rebuild_exc(exc, tb):
+     exc.__cause__ = RemoteTraceback(tb)
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..5978ae017fc 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3516,6 +3516,9 @@ def raise_with_context(exc):
+ def unpickleable_result():
+     return lambda: 42
+ 
++def raise_unpickleable():
++    raise RuntimeError(lambda: 42)
++
+ class _TestPoolCallbackErrors(BaseTestCase):
+     ALLOWED_TYPES = ('processes', )
+ 
+@@ -3644,6 +3647,16 @@ def errback(exc):
+         p.close()
+         p.join()
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_unpickleable_exception(self):
++        # gh-102205: the error message should show the original exception
++        from multiprocessing.pool import MaybeEncodingError
++        with multiprocessing.Pool(1) as p:
++            with self.assertRaises(MaybeEncodingError) as cm:
++                p.apply(raise_unpickleable)
++            self.assertStartsWith(cm.exception.value, 'RuntimeError(')
++            self.assertIn('RuntimeError(', str(cm.exception))
++
+ class _TestPoolWorkerLifetime(BaseTestCase):
+     ALLOWED_TYPES = ('processes', )
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102205.Qw3rTy.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102205.Qw3rTy.rst
+new file mode 100644
+index 00000000000..42f7f717d77
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-102205.Qw3rTy.rst
+@@ -0,0 +1 @@
++The error message of :exc:`multiprocessing.pool.MaybeEncodingError` now shows the original exception raised in the worker when it could not be pickled.

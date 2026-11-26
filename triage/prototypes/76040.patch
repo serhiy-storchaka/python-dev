@@ -1,0 +1,55 @@
+diff --git a/Lib/multiprocessing/sharedctypes.py b/Lib/multiprocessing/sharedctypes.py
+index eee1172e6e9..bacc1d26972 100644
+--- a/Lib/multiprocessing/sharedctypes.py
++++ b/Lib/multiprocessing/sharedctypes.py
+@@ -8,6 +8,7 @@
+ #
+ 
+ import ctypes
++import operator
+ import weakref
+ 
+ from . import heap
+@@ -61,8 +62,12 @@ def RawArray(typecode_or_type, size_or_initializer):
+     Returns a ctypes array allocated from shared memory
+     '''
+     type_ = typecode_to_type.get(typecode_or_type, typecode_or_type)
+-    if isinstance(size_or_initializer, int):
+-        type_ = type_ * size_or_initializer
++    try:
++        size = operator.index(size_or_initializer)
++    except TypeError:
++        size = None
++    if size is not None:
++        type_ = type_ * size
+         obj = _new_value(type_)
+         ctypes.memset(ctypes.addressof(obj), 0, ctypes.sizeof(obj))
+         return obj
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..d16957fd9fe 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -2643,6 +2643,16 @@ def test_array_from_size(self):
+             self.assertEqual(list(arr), list(range(10)))
+             del arr
+ 
++    @unittest.skipIf(c_int is None, "requires _ctypes")
++    def test_array_from_index(self):
++        class Index:
++            def __index__(self):
++                return 5
++        arr = self.Array('i', Index())
++        self.assertEqual(list(arr), [0] * 5)
++        arr = self.RawArray('i', Index())
++        self.assertEqual(list(arr), [0] * 5)
++
+     @unittest.skipIf(c_int is None, "requires _ctypes")
+     def test_rawarray(self):
+         self.test_array(raw=True)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76040.Rq3xVb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76040.Rq3xVb.rst
+new file mode 100644
+index 00000000000..c3a3ed84efd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76040.Rq3xVb.rst
+@@ -0,0 +1 @@
++:func:`multiprocessing.Array` and :func:`multiprocessing.RawArray` now accept any object with :meth:`~object.__index__` as the size, for example NumPy integers.

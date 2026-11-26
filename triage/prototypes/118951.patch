@@ -1,0 +1,45 @@
+diff --git a/Lib/enum.py b/Lib/enum.py
+index 8a6519e0065..51927924574 100644
+--- a/Lib/enum.py
++++ b/Lib/enum.py
+@@ -1303,6 +1303,9 @@ def _missing_(cls, value):
+ 
+     def __repr__(self):
+         v_repr = self.__class__._value_repr_ or repr
++        if not isinstance(self._value_, self._member_type_):
++            # the data type's __repr__ cannot handle a value of another type
++            v_repr = repr
+         return "<%s.%s: %s>" % (self.__class__.__name__, self._name_, v_repr(self._value_))
+ 
+     def __str__(self):
+diff --git a/Lib/test/test_enum.py b/Lib/test/test_enum.py
+index 4484749eac4..66884171744 100644
+--- a/Lib/test/test_enum.py
++++ b/Lib/test/test_enum.py
+@@ -4940,6 +4940,19 @@ class Color(Enum):
+                 def _generate_next_value_(name, start, count, last):
+                     return name
+ 
++    def test_repr_value_not_of_data_type(self):
++        # gh-118951: _value_ set in __new__ to a non-bytes value
++        class Coordinate(bytes, Enum):
++            def __new__(cls, value, label):
++                obj = bytes.__new__(cls, [value])
++                obj._value_ = value
++                obj.label = label
++                return obj
++            PX = (0, 'P.X')
++            PY = (1, 'P.Y')
++        self.assertEqual(repr(Coordinate.PY), '<Coordinate.PY: 1>')
++        self.assertEqual(str(Coordinate.PY), 'Coordinate.PY')
++
+     def test_auto_order_weird(self):
+         weird_auto = auto()
+         weird_auto.value = 'pathological case'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-118951.cRp9Xw.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-118951.cRp9Xw.rst
+new file mode 100644
+index 00000000000..a171c6ec04d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-118951.cRp9Xw.rst
+@@ -0,0 +1 @@
++Fix :func:`repr` of an :class:`enum.Enum` member with a data type mixin (e.g. :class:`bytes`) whose ``_value_`` was set in ``__new__`` to an object of another type.

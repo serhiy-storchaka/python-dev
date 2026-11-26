@@ -1,0 +1,89 @@
+diff --git a/Lib/pdb.py b/Lib/pdb.py
+index 13f629ae818..e007636c407 100644
+--- a/Lib/pdb.py
++++ b/Lib/pdb.py
+@@ -642,8 +642,20 @@ def sigint_handler(self, signum, frame):
+         if self.allow_kbdint:
+             raise KeyboardInterrupt
+         self.message("\nProgram interrupted. (Use 'cont' to resume).")
++        # Restore the previous signal handler now, so that a second SIGINT
++        # received before the next trace event does not stop here.
++        self._restore_sigint_handler()
+         self.set_trace(frame)
+ 
++    def _restore_sigint_handler(self):
++        if Pdb._previous_sigint_handler:
++            try:
++                signal.signal(signal.SIGINT, Pdb._previous_sigint_handler)
++            except ValueError:  # ValueError: signal only works in main thread
++                pass
++            else:
++                Pdb._previous_sigint_handler = None
++
+     def reset(self):
+         bdb.Bdb.reset(self)
+         self.forget()
+@@ -920,13 +932,7 @@ def _get_asyncio_task(self):
+ 
+     def interaction(self, frame, tb_or_exc):
+         # Restore the previous signal handler at the Pdb prompt.
+-        if Pdb._previous_sigint_handler:
+-            try:
+-                signal.signal(signal.SIGINT, Pdb._previous_sigint_handler)
+-            except ValueError:  # ValueError: signal only works in main thread
+-                pass
+-            else:
+-                Pdb._previous_sigint_handler = None
++        self._restore_sigint_handler()
+ 
+         self._current_task = self._get_asyncio_task()
+ 
+diff --git a/Lib/test/test_pdb.py b/Lib/test/test_pdb.py
+index bc9591d05de..ddb81d10fb1 100644
+--- a/Lib/test/test_pdb.py
++++ b/Lib/test/test_pdb.py
+@@ -3036,6 +3036,37 @@ def test_pdb_sigint():
+     (Pdb) c
+     """
+ 
++def test_pdb_sigint_twice():
++    """A second SIGINT before the next trace event is not handled by pdb
++
++    >>> def interrupt_twice():
++    ...     try:
++    ...         # No trace event between the two signals.
++    ...         list(map(signal.raise_signal, [signal.SIGINT, signal.SIGINT]))
++    ...     except KeyboardInterrupt:
++    ...         print('KeyboardInterrupt')
++
++    >>> def test_function():
++    ...     import pdb; pdb.Pdb(readrc=False).set_trace()
++    ...     interrupt_twice()
++
++    >>> with PdbTestInput([
++    ...     'c',
++    ...     'c',
++    ... ]):
++    ...     test_function()
++    > <doctest test.test_pdb.test_pdb_sigint_twice[1]>(2)test_function()
++    -> import pdb; pdb.Pdb(readrc=False).set_trace()
++    (Pdb) c
++    <BLANKLINE>
++    Program interrupted. (Use 'cont' to resume).
++    KeyboardInterrupt
++    > <doctest test.test_pdb.test_pdb_sigint_twice[0]>(4)interrupt_twice()
++    -> list(map(signal.raise_signal, [signal.SIGINT, signal.SIGINT]))
++    (Pdb) c
++    KeyboardInterrupt
++    """
++
+ def test_pdb_issue_20766():
+     """Test for reference leaks when the SIGINT handler is set.
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80848.pdbSig2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80848.pdbSig2.rst
+new file mode 100644
+index 00000000000..9e6b16223cc
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-80848.pdbSig2.rst
+@@ -0,0 +1 @@
++A second SIGINT received by a program being debugged with :mod:`pdb` before it stops after the first one no longer stops in the pdb SIGINT handler.

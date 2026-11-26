@@ -1,0 +1,55 @@
+diff --git a/Lib/test/test_zipfile/test_core.py b/Lib/test/test_zipfile/test_core.py
+index ccb8b87023e..b1b5a8ae468 100644
+--- a/Lib/test/test_zipfile/test_core.py
++++ b/Lib/test/test_zipfile/test_core.py
+@@ -4005,6 +4005,23 @@ def extractall(self, ar):
+ 
+ 
+ class OtherTests(unittest.TestCase):
++    def test_append_to_file_in_append_mode(self):
++        self.addCleanup(unlink, TESTFN)
++        for filemode in 'ab', 'a+b':
++            with self.subTest(filemode=filemode):
++                unlink(TESTFN)
++                with open(TESTFN, filemode) as f:
++                    with zipfile.ZipFile(f, 'a') as zipfp:
++                        zipfp.writestr('ones', b'111')
++                with open(TESTFN, 'a+b') as f:
++                    with zipfile.ZipFile(f, 'a') as zipfp:
++                        with zipfp.open('twos', 'w') as zopen:
++                            zopen.write(b'222')
++                with zipfile.ZipFile(TESTFN) as zipfp:
++                    self.assertIsNone(zipfp.testzip())
++                    self.assertEqual(zipfp.read('ones'), b'111')
++                    self.assertEqual(zipfp.read('twos'), b'222')
++
+     def test_open_via_zip_info(self):
+         # Create the ZIP archive
+         with zipfile.ZipFile(TESTFN2, "w", zipfile.ZIP_STORED) as zipfp:
+diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
+index 4909e680621..0072d558972 100644
+--- a/Lib/zipfile/__init__.py
++++ b/Lib/zipfile/__init__.py
+@@ -2018,6 +2018,14 @@ def __init__(self, file, mode="r", compression=ZIP_STORED, allowZip64=True,
+                     # even if no files are added to the archive
+                     self._didModify = True
+                     self.start_dir = self.fp.tell()
++                mode_attr = getattr(self.fp, 'mode', '')
++                if isinstance(mode_attr, str) and 'a' in mode_attr:
++                    # A file opened in append mode ignores seek() for
++                    # writing, so write sequentially at the end, leaving
++                    # the old central directory in place.
++                    self.start_dir = self.fp.seek(0, 2)
++                    self._seekable = False
++                    self._didModify = True
+             else:
+                 raise ValueError("Mode must be 'r', 'w', 'x', or 'a'")
+         except:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-03.gh-issue-74399.Lp8sWe.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-03.gh-issue-74399.Lp8sWe.rst
+new file mode 100644
+index 00000000000..9560185b848
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-03.gh-issue-74399.Lp8sWe.rst
+@@ -0,0 +1,2 @@
++:class:`zipfile.ZipFile` in mode ``"a"`` no longer creates a corrupted archive
++when given a file object opened in append mode.

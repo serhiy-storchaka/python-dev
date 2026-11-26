@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_unittest/test_result.py b/Lib/test/test_unittest/test_result.py
+index cb591c23fc9..3508d86db05 100644
+--- a/Lib/test/test_unittest/test_result.py
++++ b/Lib/test/test_unittest/test_result.py
+@@ -475,6 +475,23 @@ def testGetDescriptionWithoutDocstring(self):
+                 'testGetDescriptionWithoutDocstring (' + __name__ +
+                 '.Test_TextTestResult.testGetDescriptionWithoutDocstring)')
+ 
++    def testRawStream(self):
++        class Test(unittest.TestCase):
++            def testSuccess(self):
++                pass
++            def testFailure(self):
++                self.fail('failed')
++
++        stream = io.StringIO()
++        result = unittest.TextTestResult(stream, True, 2)
++        unittest.defaultTestLoader.loadTestsFromTestCase(Test).run(result)
++        result.printErrors()
++        output = stream.getvalue()
++        self.assertIn('testSuccess', output)
++        self.assertIn(' ... ok\n', output)
++        self.assertIn('FAIL: testFailure', output)
++        self.assertIn('AssertionError: failed', output)
++
+     def testGetSubTestDescriptionWithoutDocstring(self):
+         with self.subTest(foo=1, bar=2):
+             result = unittest.TextTestResult(None, True, 1)
+diff --git a/Lib/unittest/runner.py b/Lib/unittest/runner.py
+index f19d7b6e446..8c4e13d8571 100644
+--- a/Lib/unittest/runner.py
++++ b/Lib/unittest/runner.py
+@@ -40,6 +40,8 @@ def __init__(self, stream, descriptions, verbosity, *, durations=None):
+         """Construct a TextTestResult. Subclasses should accept **kwargs
+         to ensure compatibility as the interface changes."""
+         super(TextTestResult, self).__init__(stream, descriptions, verbosity)
++        if stream is not None and not hasattr(stream, 'writeln'):
++            stream = _WritelnDecorator(stream)
+         self.stream = stream
+         self.showAll = verbosity > 1
+         self.dots = verbosity == 1
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-60943.Wr1tLn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-60943.Wr1tLn.rst
+new file mode 100644
+index 00000000000..aa7ed4aae9e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-60943.Wr1tLn.rst
+@@ -0,0 +1 @@
++:class:`unittest.TextTestResult` now accepts a stream without a ``writeln()`` method, such as :data:`sys.stdout`.

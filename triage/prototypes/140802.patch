@@ -1,0 +1,62 @@
+diff --git a/Lib/test/test_sys_settrace.py b/Lib/test/test_sys_settrace.py
+index a5e7bbbfad5..aee1cc28df9 100644
+--- a/Lib/test/test_sys_settrace.py
++++ b/Lib/test/test_sys_settrace.py
+@@ -2824,6 +2824,25 @@ class fake_function:
+         sys.settrace(None)
+         self.compare_jump_output([2, 3, 2, 3, 4], namespace["output"])
+ 
++    def test_jump_to_def_line_of_generator(self):
++        # gh-140802: jumping to the "def" line of a running generator
++        # must not execute its RETURN_GENERATOR prologue again.
++        def gen(output):
++            output.append(1)
++            output.append(2)
++            yield 3
++        tracer = JumpTracer(gen, 2, 0)
++        sys.settrace(tracer.trace)
++        output = []
++        output.extend(gen(output))
++        sys.settrace(None)
++        self.compare_jump_output([1, 1, 2, 3], output)
++
++    @async_jump_test(2, 0, [1, 1, 2])
++    async def test_jump_to_def_line_of_coroutine(output):
++        output.append(1)
++        output.append(2)
++
+     @jump_test(2, 3, [1], event='call', error=(ValueError, "can't jump from"
+                " the 'call' trace event of a new frame"))
+     def test_no_jump_from_call(output):
+diff --git a/Objects/frameobject.c b/Objects/frameobject.c
+index 909e5b7a270..39b21f42405 100644
+--- a/Objects/frameobject.c
++++ b/Objects/frameobject.c
+@@ -1812,6 +1812,19 @@ marklines(PyCodeObject *code, int len)
+             last_line = bounds.ar_line;
+         }
+     }
++    /* Instructions before the first traceable one (such as the
++     * RETURN_GENERATOR prologue of generators and coroutines) must only
++     * be executed once.  Use the first traceable instruction as the jump
++     * target for their line instead. */
++    int first = code->_co_firsttraceable;
++    for (int i = 0; i < first && i < len; i++) {
++        if (linestarts[i] != -1) {
++            if (first < len && linestarts[first] == -1) {
++                linestarts[first] = linestarts[i];
++            }
++            linestarts[i] = -1;
++        }
++    }
+     return linestarts;
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-140802.Jmp0Gen.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-140802.Jmp0Gen.rst
+new file mode 100644
+index 00000000000..1c8801d07a3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-140802.Jmp0Gen.rst
+@@ -0,0 +1,2 @@
++Fix a crash when a trace function sets :attr:`frame.f_lineno` to the
++``def`` line of a running generator, coroutine or asynchronous generator.

@@ -1,0 +1,50 @@
+diff --git a/Lib/dataclasses.py b/Lib/dataclasses.py
+index 5ec91cddaa3..f89375410b9 100644
+--- a/Lib/dataclasses.py
++++ b/Lib/dataclasses.py
+@@ -1375,6 +1375,9 @@ def _add_slots(cls, is_frozen, weakref_slot, defined_fields):
+ 
+     # And finally create the class.
+     qualname = getattr(cls, '__qualname__', None)
++    if qualname is not None:
++        # Pass it in the namespace, so that __init_subclass__() sees it.
++        cls_dict['__qualname__'] = qualname
+     newcls = type(cls)(cls.__name__, cls.__bases__, cls_dict)
+     if qualname is not None:
+         newcls.__qualname__ = qualname
+diff --git a/Lib/test/test_dataclasses/__init__.py b/Lib/test/test_dataclasses/__init__.py
+index 2b4defe35f8..aa591303280 100644
+--- a/Lib/test/test_dataclasses/__init__.py
++++ b/Lib/test/test_dataclasses/__init__.py
+@@ -4142,6 +4142,24 @@ class WithCorrectSuper(CorrectSuper):
+         # that we create internally.
+         self.assertEqual(CorrectSuper.args, ["default", "default"])
+ 
++    def test_slots_qualname_in_init_subclass(self):
++        # gh-129915: __qualname__ is set before calling __init_subclass__().
++        qualnames = []
++        class Base:
++            def __init_subclass__(cls):
++                qualnames.append(cls.__qualname__)
++
++        class Container:
++            @dataclass(slots=True)
++            class C(Base):
++                pass
++
++        qualname = Container.C.__qualname__
++        self.assertEqual(qualname, f'{__class__.__name__}.'
++                         'test_slots_qualname_in_init_subclass.'
++                         '<locals>.Container.C')
++        self.assertEqual(qualnames, [qualname, qualname])
++
+     def test_original_class_is_gced(self):
+         # gh-135228: Make sure when we replace the class with slots=True, the original class
+         # gets garbage collected.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-129915.qUaLnm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-129915.qUaLnm.rst
+new file mode 100644
+index 00000000000..0867feedd4d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-129915.qUaLnm.rst
+@@ -0,0 +1 @@
++The class passed to :meth:`~object.__init_subclass__` when creating a :mod:`dataclass <dataclasses>` with ``slots=True`` now has the correct :attr:`~type.__qualname__`.

@@ -1,0 +1,44 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 5bb9843eba3..32aed1bb742 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -1231,6 +1231,8 @@ def get_sequences(self):
+         with f:
+             all_keys = set(self.keys())
+             for line in f:
++                if not line.strip():
++                    continue
+                 try:
+                     name, contents = line.split(':')
+                     keys = set()
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index f1100f98ab9..4ca3a94f1a3 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1408,6 +1408,19 @@ def test_sequences(self):
+         self._box.set_sequences({'foo':[key0]})
+         self.assertEqual(self._box.get_sequences(), {'foo':[key0]})
+ 
++    def test_sequences_blank_lines(self):
++        # gh-47272: blank lines in .mh_sequences are ignored.
++        key0 = self._box.add(self._template % 0)
++        key1 = self._box.add(self._template % 1)
++        with open(os.path.join(self._path, '.mh_sequences'), 'w',
++                  encoding='ascii') as f:
++            f.write('\nunseen: %d %d  \n \n\nflagged: %d\n  \n'
++                    % (key0, key1, key1))
++        self.assertEqual(self._box.get_sequences(),
++                         {'unseen': [key0, key1], 'flagged': [key1]})
++        self.assertEqual(self._box.get_message(key1).get_sequences(),
++                         ['unseen', 'flagged'])
++
+     def test_no_dot_mh_sequences_file(self):
+         path = os.path.join(self._path, 'foo.bar')
+         os.mkdir(path)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-47272.Pq7xVb.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-47272.Pq7xVb.rst
+new file mode 100644
+index 00000000000..34120c5078c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-47272.Pq7xVb.rst
+@@ -0,0 +1 @@
++Blank lines in the :file:`.mh_sequences` file are now ignored by :meth:`mailbox.MH.get_sequences`.

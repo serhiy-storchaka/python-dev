@@ -1,0 +1,68 @@
+diff --git a/Lib/doctest.py b/Lib/doctest.py
+index a8f08868cf4..ce51a611121 100644
+--- a/Lib/doctest.py
++++ b/Lib/doctest.py
+@@ -200,6 +200,9 @@ def register_optionflag(name):
+ ## 1. Utility Functions
+ ######################################################################
+ 
++_future_features = [getattr(__future__, fname)
++                    for fname in __future__.all_feature_names]
++
+ def _extract_future_flags(globs):
+     """
+     Return the compiler-flags associated with the future features that
+@@ -1437,8 +1440,14 @@ def __run(self, test, compileflags, out):
+             # keyboard interrupts.)
+             try:
+                 # Don't blink!  This is where the user's code gets run.
+-                exec(compile(example.source, filename, "single",
+-                             compileflags, True), test.globs)
++                code = compile(example.source, filename, "single",
++                               compileflags, True)
++                # Like the interactive interpreter, make future
++                # statements affect the following examples.
++                for feature in _future_features:
++                    if code.co_flags & feature.compiler_flag:
++                        compileflags |= feature.compiler_flag
++                exec(code, test.globs)
+                 self.debugger.set_continue() # ==== Example Finished ====
+                 exc_info = None
+             except KeyboardInterrupt:
+diff --git a/Lib/test/test_doctest/test_doctest.py b/Lib/test/test_doctest/test_doctest.py
+index 776ad83ee6d..6c755cd03f8 100644
+--- a/Lib/test/test_doctest/test_doctest.py
++++ b/Lib/test/test_doctest/test_doctest.py
+@@ -2909,6 +2909,23 @@ def test_trailing_space_in_test():
+       foo \n
+     """
+ 
++def test_future_import_in_example():
++    r"""
++    A future statement in an example affects the following examples,
++    like in the interactive interpreter (gh-67232):
++
++      >>> doc = '''
++      ... >>> from __future__ import annotations
++      ... >>> def f(x: undefined_name): pass
++      ... >>> f.__annotations__
++      ... {'x': 'undefined_name'}
++      ... '''
++      >>> parser = doctest.DocTestParser()
++      >>> test = parser.get_doctest(doc, {}, 'future', 'future.txt', 0)
++      >>> doctest.DocTestRunner(verbose=False).run(test)
++      TestResults(failed=0, attempted=3)
++    """
++
+ class Wrapper:
+     def __init__(self, func):
+         self.func = func
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67232.fUtUr3.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67232.fUtUr3.rst
+new file mode 100644
+index 00000000000..50ffc025f08
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-67232.fUtUr3.rst
+@@ -0,0 +1,3 @@
++:mod:`doctest` now applies :ref:`future statements <future>` in an example
++to the following examples of the same docstring, like the interactive
++interpreter does.

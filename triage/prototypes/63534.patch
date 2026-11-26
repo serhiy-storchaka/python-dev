@@ -1,0 +1,54 @@
+diff --git a/Lib/codeop.py b/Lib/codeop.py
+index 456e45a34a4..679675eabe2 100644
+--- a/Lib/codeop.py
++++ b/Lib/codeop.py
+@@ -68,6 +68,17 @@ def _maybe_compile(compiler, source, filename, symbol, flags):
+         except SyntaxError as error:  # Let other compile() errors propagate.
+             # Preserve escape errors that a missing closing quote can hide.
+             incomplete_input = error.msg.startswith("(unicode error)")
++            # A binding later in the enclosing function can still satisfy
++            # a nonlocal declaration, so check whether the input is
++            # syntactically incomplete.
++            if error.msg.startswith("no binding for nonlocal"):
++                try:
++                    compiler(source, filename, symbol,
++                             flags=flags | PyCF_ONLY_AST)
++                except _IncompleteInputError:
++                    return None
++                except SyntaxError:
++                    pass
+ 
+     return compiler(source, filename, symbol, incomplete_input=incomplete_input)
+ 
+diff --git a/Lib/test/test_codeop.py b/Lib/test/test_codeop.py
+index 3a1584d2062..9ab127ff70f 100644
+--- a/Lib/test/test_codeop.py
++++ b/Lib/test/test_codeop.py
+@@ -296,6 +296,19 @@ def test_eof_before_nested_body(self, symbol):
+                     with self.assertRaises(_IncompleteInputError):
+                         Compile()(source + tail, '<input>', symbol)
+ 
++    @subTests('compiler', WRAPPING_COMPILERS)
++    def test_incomplete_nonlocal(self, compiler):
++        # gh-63534: the binding for a nonlocal name can follow later.
++        ai = functools.partial(self.assertIncomplete, compiler=compiler)
++        ai("def a():\n  def b():\n    nonlocal c")
++        ai("def a():\n  def b():\n    nonlocal c\n    c += 1")
++        self.assertValid("def a():\n  def b():\n    nonlocal c\n  c = 1\n",
++                         compiler=compiler)
++        for source in ("def a():\n  nonlocal c\n",
++                       "def a():\n  def b():\n    nonlocal c\n\n"):
++            with self.assertRaisesRegex(SyntaxError, "no binding for nonlocal"):
++                compiler(source, "<input>", "single")
++
+     def test_incomplete_suite_semantic_errors(self):
+         cases = (
+             ('if True: break', "'break' outside loop"),
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-63534.nLcOp1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-63534.nLcOp1.rst
+new file mode 100644
+index 00000000000..3e19e346040
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-63534.nLcOp1.rst
+@@ -0,0 +1,2 @@
++:mod:`codeop` no longer reports a :exc:`SyntaxError` for a :keyword:`nonlocal`
++declaration in incomplete input whose binding can still follow.

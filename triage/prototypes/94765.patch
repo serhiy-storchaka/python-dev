@@ -1,0 +1,85 @@
+diff --git a/Lib/multiprocessing/process.py b/Lib/multiprocessing/process.py
+index 262513f295f..e44190bf36c 100644
+--- a/Lib/multiprocessing/process.py
++++ b/Lib/multiprocessing/process.py
+@@ -62,6 +62,7 @@ def _cleanup():
+     # check for processes which have finished
+     for p in list(_children):
+         if (child_popen := p._popen) and child_popen.poll() is not None:
++            p._args_keepalive = None
+             _children.discard(p)
+ 
+ #
+@@ -120,6 +121,10 @@ def start(self):
+         _cleanup()
+         self._popen = self._Popen(self)
+         self._sentinel = self._popen.sentinel
++        # Keep the arguments alive until the child has terminated: with
++        # the spawn and forkserver start methods the child unpickles them
++        # later, and resources like semaphores must still exist (gh-94765).
++        self._args_keepalive = (self._args, self._kwargs)
+         # Avoid a refcycle if the target function holds an indirect
+         # reference to the process object (see bpo-30775)
+         del self._target, self._args, self._kwargs
+@@ -155,6 +160,7 @@ def join(self, timeout=None):
+         assert self._popen is not None, 'can only join a started process'
+         res = self._popen.wait(timeout)
+         if res is not None:
++            self._args_keepalive = None
+             _children.discard(self)
+ 
+     def is_alive(self):
+@@ -173,6 +179,7 @@ def is_alive(self):
+         if returncode is None:
+             return True
+         else:
++            self._args_keepalive = None
+             _children.discard(self)
+             return False
+ 
+@@ -189,6 +196,7 @@ def close(self):
+                                  "You should first call join() or terminate().")
+             self._popen.close()
+             self._popen = None
++            self._args_keepalive = None
+             del self._sentinel
+             _children.discard(self)
+         self._closed = True
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..d9ccdc6083c 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -842,6 +842,26 @@ def test_lose_target_ref(self):
+         self.assertEqual(q.get(), 5)
+         close_queue(q)
+ 
++    @classmethod
++    def _test_unreferenced_arg(cls, value, q):
++        q.put(value.value)
++
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    def test_unreferenced_arg(self):
++        # gh-94765: arguments only referenced by the Process object must
++        # stay alive until the child has unpickled them.
++        if self.TYPE == 'threads':
++            self.skipTest('test not appropriate for {}'.format(self.TYPE))
++        q = self.Queue()
++        p = self.Process(target=self._test_unreferenced_arg,
++                         args=(self.Value('i', 42), q))
++        p.start()
++        gc.collect()
++        self.assertEqual(q.get(timeout=support.SHORT_TIMEOUT), 42)
++        p.join()
++        self.assertEqual(p.exitcode, 0)
++        close_queue(q)
++
+     @classmethod
+     def _test_child_fd_inflation(self, evt, q):
+         q.put(os_helper.fd_count())
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94765.Kp2vXa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94765.Kp2vXa.rst
+new file mode 100644
+index 00000000000..7b124ce6932
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94765.Kp2vXa.rst
+@@ -0,0 +1 @@
++Fix :exc:`FileNotFoundError` in the child process when a :class:`multiprocessing.Process` argument (such as a :func:`multiprocessing.Value`) is only referenced by the :class:`~multiprocessing.Process` object and the *spawn* or *forkserver* start method is used.

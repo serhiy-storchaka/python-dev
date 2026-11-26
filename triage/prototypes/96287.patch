@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..9e068733a84 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -1097,6 +1097,16 @@ def test_http(self):
+             self.assertEqual(req.unredirected_hdrs["Host"], "baz")
+             self.assertEqual(req.unredirected_hdrs["Spam"], "foo")
+ 
++        # gh-96287: Host set in the opener's addheaders is used
++        o.addheaders = [("Host", "example.org")]
++        req = Request("http://example.com/")
++        h.do_request_(req)
++        self.assertEqual(req.unredirected_hdrs["Host"], "example.org")
++        req = Request("http://example.com/", headers={"Host": "example.net"})
++        h.do_request_(req)
++        self.assertEqual(req.get_header("Host"), "example.net")
++        self.assertNotIn("Host", req.unredirected_hdrs)
++
+     def test_http_header_priority(self):
+         # gh-47005: regular headers set via add_header() must override
+         # unredirected headers with the same name in do_open(), consistent
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..e01def7227f 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -1393,12 +1393,12 @@ def do_request_(self, request):
+         if request.has_proxy():
+             scheme, sel = _splittype(request.selector)
+             sel_host, sel_path = _splithost(sel)
+-        if not request.has_header('Host'):
+-            request.add_unredirected_header('Host', sel_host)
+         for name, value in self.parent.addheaders:
+             name = name.capitalize()
+             if not request.has_header(name):
+                 request.add_unredirected_header(name, value)
++        if not request.has_header('Host'):
++            request.add_unredirected_header('Host', sel_host)
+ 
+         return request
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96287.hOsT96.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96287.hOsT96.rst
+new file mode 100644
+index 00000000000..6a61fec00cd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96287.hOsT96.rst
+@@ -0,0 +1 @@
++A ``Host`` header set in the ``addheaders`` attribute of a :class:`urllib.request.OpenerDirector` is no longer overridden by the default ``Host`` header derived from the URL.

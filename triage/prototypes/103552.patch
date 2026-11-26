@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_repl.py b/Lib/test/test_repl.py
+index 3525dee8449..9af09d72fce 100644
+--- a/Lib/test/test_repl.py
++++ b/Lib/test/test_repl.py
+@@ -232,6 +232,24 @@ def test_close_stdin(self):
+         self.assertEqual(process.returncode, 0)
+         self.assertIn('before close', output)
+ 
++    def test_failing_compile_audit_hook(self):
++        # gh-103552: a failing "compile" audit hook must not make the
++        # REPL loop forever without consuming the input.
++        user_input = dedent('''
++            import sys
++            def hook(event, args):
++                if event == "compile":
++                    raise RuntimeError("blocked")
++
++            sys.addaudithook(hook)
++            print("not executed")
++        ''')
++        process = spawn_repl()
++        output = process.communicate(user_input, timeout=SHORT_TIMEOUT)[0]
++        self.assertEqual(process.returncode, 0)
++        self.assertIn('RuntimeError: blocked', output)
++        self.assertNotIn('not executed\n', output)
++
+     def test_interactive_traceback_reporting(self):
+         user_input = "1 / 0 / 3 / 4"
+         p = spawn_repl()
+diff --git a/Parser/peg_api.c b/Parser/peg_api.c
+index 6791478ba68..7689fd4434d 100644
+--- a/Parser/peg_api.c
++++ b/Parser/peg_api.c
+@@ -34,9 +34,15 @@ _PyParser_InteractiveASTFromFile(FILE *fp, PyObject *filename_ob, const char *en
+                                  PyCompilerFlags *flags, int *errcode,
+                                  PyObject **interactive_src, PyArena *arena)
+ {
+-    if (PySys_Audit("compile", "OO", Py_None, filename_ob) < 0) {
++    mod_ty result = _PyPegen_run_parser_from_file_pointer(
++        fp, mode, filename_ob, enc, ps1, ps2, flags, errcode,
++        interactive_src, arena);
++    // Raise the audit event after the input has been consumed, otherwise
++    // a failing hook would make the interactive loop retry forever.
++    if (result != NULL
++        && PySys_Audit("compile", "OO", Py_None, filename_ob) < 0)
++    {
+         return NULL;
+     }
+-    return _PyPegen_run_parser_from_file_pointer(fp, mode, filename_ob, enc, ps1, ps2,
+-                                                 flags, errcode, interactive_src, arena);
++    return result;
+ }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103552.aUdItL.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103552.aUdItL.rst
+new file mode 100644
+index 00000000000..12ef5fdc940
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-30-00.gh-issue-103552.aUdItL.rst
+@@ -0,0 +1 @@
++Fix an infinite loop in the basic interactive interpreter when a "compile" audit hook raises an exception.

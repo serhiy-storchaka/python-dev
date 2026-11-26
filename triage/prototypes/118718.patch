@@ -1,0 +1,78 @@
+diff --git a/Lib/email/generator.py b/Lib/email/generator.py
+index ba11d63fba6..27606a4b425 100644
+--- a/Lib/email/generator.py
++++ b/Lib/email/generator.py
+@@ -300,7 +300,7 @@ def _handle_multipart(self, msg):
+                 preamble = fcre.sub('>From ', msg.preamble)
+             else:
+                 preamble = msg.preamble
+-            self._write_lines(preamble)
++            self._write_lines(self._decode_8bit(preamble))
+             self.write(self._NL)
+         # dash-boundary transport-padding CRLF
+         self.write('--' + boundary + self._NL)
+@@ -322,7 +322,15 @@ def _handle_multipart(self, msg):
+                 epilogue = fcre.sub('>From ', msg.epilogue)
+             else:
+                 epilogue = msg.epilogue
+-            self._write_lines(epilogue)
++            self._write_lines(self._decode_8bit(epilogue))
++
++    def _decode_8bit(self, s):
++        # Non-ASCII bytes from a binary source are represented by
++        # surrogates; they cannot be output as text and there is no
++        # charset to decode them, so replace them as get_payload() does.
++        if _has_surrogates(s):
++            s = s.encode('ascii', 'surrogateescape').decode('ascii', 'replace')
++        return s
+ 
+     def _handle_multipart_signed(self, msg):
+         # The contents of signed parts has to stay unmodified in order to keep
+@@ -426,6 +434,10 @@ def _new_buffer(self):
+     def _encode(self, s):
+         return s.encode('ascii')
+ 
++    def _decode_8bit(self, s):
++        # Write the original bytes back out.
++        return s
++
+     def _write_headers(self, msg):
+         # This is almost the same as the string version, except for handling
+         # strings with 8bit bytes.
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..fa5e92e6732 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -4418,6 +4418,32 @@ def test_str_generator_should_not_mutate_msg_when_handling_8bit(self):
+         BytesGenerator(out).flatten(msg)
+         self.assertEqual(out.getvalue(), orig_value)
+ 
++    def test_generator_handles_8bit_preamble_and_epilogue(self):
++        # gh-118718
++        source = textwrap.dedent("""\
++            From: foo@bar.com
++            MIME-Version: 1.0
++            Content-Type: multipart/mixed; boundary="B"
++
++            pr\xe9amble
++            --B
++            Content-Type: text/plain
++
++            body
++            --B--
++            epilogu\xe9
++            """).encode('latin-1')
++        msg = email.message_from_bytes(source)
++        out = StringIO()
++        Generator(out).flatten(msg)
++        text = out.getvalue()
++        self.assertIn('\npr\ufffdamble\n', text)
++        self.assertIn('\nepilogu\ufffd\n', text)
++        text.encode('utf-8')
++        out = BytesIO()
++        BytesGenerator(out).flatten(msg)
++        self.assertEqual(out.getvalue(), source)
++
+     def test_bytes_generator_with_unix_from(self):
+         # The unixfrom contains a current date, so we can't check it
+         # literally.  Just make sure the first word is 'From' and the

@@ -1,0 +1,51 @@
+diff --git a/Lib/multiprocessing/queues.py b/Lib/multiprocessing/queues.py
+index 981599acf5e..649e9f7f880 100644
+--- a/Lib/multiprocessing/queues.py
++++ b/Lib/multiprocessing/queues.py
+@@ -141,6 +141,11 @@ def close(self):
+         if close:
+             self._close = None
+             close()
++        elif self._thread is None:
++            # The feeder thread was never started, so nothing else will
++            # close the pipe.
++            self._reader.close()
++            self._writer.close()
+ 
+     def join_thread(self):
+         debug('Queue.join_thread()')
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..9a6c07a18b4 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -1513,14 +1513,16 @@ def _on_queue_feeder_error(e, obj):
+         self.assertTrue(not_serializable_obj.on_queue_feeder_error_was_called)
+ 
+     def test_closed_queue_empty_exceptions(self):
+-        # Assert that checking the emptiness of an unused closed queue
+-        # does not raise an OSError. The rationale is that q.close() is
+-        # a no-op upon construction and becomes effective once the queue
+-        # has been used (e.g., by calling q.put()).
++        # Assert that checking the emptiness of a closed queue raises
++        # an OSError, independently of whether the queue was used or not.
++        # gh-131794: closing an unused queue closes its pipe.
+         for q in multiprocessing.Queue(), multiprocessing.JoinableQueue():
+-            q.close()  # this is a no-op since the feeder thread is None
+-            q.join_thread()  # this is also a no-op
+-            self.assertTrue(q.empty())
++            q.close()
++            q.join_thread()  # this is a no-op since the feeder thread is None
++            self.assertTrue(q._reader.closed)
++            self.assertTrue(q._writer.closed)
++            with self.assertRaisesRegex(OSError, 'is closed'):
++                q.empty()
+ 
+         for q in multiprocessing.Queue(), multiprocessing.JoinableQueue():
+             q.put('foo')  # make sure that the queue is 'used'
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131794.qFdLk2.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131794.qFdLk2.rst
+new file mode 100644
+index 00000000000..b0ab8efa306
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131794.qFdLk2.rst
+@@ -0,0 +1 @@
++Closing an unused :class:`multiprocessing.Queue` now closes its underlying pipe instead of leaking its file descriptors until the queue is garbage collected.

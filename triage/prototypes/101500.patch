@@ -1,0 +1,80 @@
+diff --git a/Lib/sysconfig/__init__.py b/Lib/sysconfig/__init__.py
+index aeb0a904e9c..e2e8e4c9fc5 100644
+--- a/Lib/sysconfig/__init__.py
++++ b/Lib/sysconfig/__init__.py
+@@ -31,7 +31,7 @@
+ _INSTALL_SCHEMES = {
+     'posix_prefix': {
+         'stdlib': '{installed_base}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
+-        'platstdlib': '{platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
++        'platstdlib': '{installed_platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
+         'purelib': '{base}/lib/{implementation_lower}{py_version_short}{abi_thread}/site-packages',
+         'platlib': '{platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}/site-packages',
+         'include':
+@@ -43,7 +43,7 @@
+         },
+     'posix_home': {
+         'stdlib': '{installed_base}/lib/{implementation_lower}',
+-        'platstdlib': '{base}/lib/{implementation_lower}',
++        'platstdlib': '{installed_base}/lib/{implementation_lower}',
+         'purelib': '{base}/lib/{implementation_lower}',
+         'platlib': '{base}/lib/{implementation_lower}',
+         'include': '{installed_base}/include/{implementation_lower}',
+@@ -53,7 +53,7 @@
+         },
+     'nt': {
+         'stdlib': '{installed_base}/Lib',
+-        'platstdlib': '{base}/Lib',
++        'platstdlib': '{installed_base}/Lib',
+         'purelib': '{base}/Lib/site-packages',
+         'platlib': '{base}/Lib/site-packages',
+         'include': '{installed_base}/Include',
+@@ -81,7 +81,7 @@
+     # leave the following schemes unchanged
+     'posix_venv': {
+         'stdlib': '{installed_base}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
+-        'platstdlib': '{platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
++        'platstdlib': '{installed_platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}',
+         'purelib': '{base}/lib/{implementation_lower}{py_version_short}{abi_thread}/site-packages',
+         'platlib': '{platbase}/{platlibdir}/{implementation_lower}{py_version_short}{abi_thread}/site-packages',
+         'include':
+@@ -93,7 +93,7 @@
+         },
+     'nt_venv': {
+         'stdlib': '{installed_base}/Lib',
+-        'platstdlib': '{base}/Lib',
++        'platstdlib': '{installed_base}/Lib',
+         'purelib': '{base}/Lib/site-packages',
+         'platlib': '{base}/Lib/site-packages',
+         'include': '{installed_base}/Include',
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..4092520771d 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -218,6 +218,19 @@ def test_nt_venv_scheme(self):
+         self.assertEqual(incpath, sysconfig.get_path('include', scheme='nt_venv', vars=vars))
+         self.assertEqual(libpath, sysconfig.get_path('purelib', scheme='nt_venv', vars=vars))
+ 
++    def test_platstdlib_in_installed_base(self):
++        # gh-101500: platstdlib, like stdlib, is part of the base installation,
++        # not of the virtual environment.
++        vars = {'base': 'venv', 'platbase': 'venv',
++                'installed_base': 'base', 'installed_platbase': 'base'}
++        for scheme in ('posix_prefix', 'posix_home', 'posix_venv',
++                       'nt', 'nt_venv'):
++            with self.subTest(scheme=scheme):
++                stdlib = sysconfig.get_path('stdlib', scheme, vars)
++                platstdlib = sysconfig.get_path('platstdlib', scheme, vars)
++                self.assertStartsWith(stdlib, 'base' + os.sep)
++                self.assertStartsWith(platstdlib, 'base' + os.sep)
++
+     def test_venv_scheme(self):
+         if sys.platform == 'win32':
+             self.assertEqual(
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101500.pLtStd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101500.pLtStd.rst
+new file mode 100644
+index 00000000000..e7b7f3209d9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-101500.pLtStd.rst
+@@ -0,0 +1 @@
++The :mod:`sysconfig` ``platstdlib`` path now points to the base installation instead of the virtual environment, like ``stdlib``.

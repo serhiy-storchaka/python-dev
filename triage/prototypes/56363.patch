@@ -1,0 +1,111 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..0734bc4c5a4 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -53,6 +53,7 @@ class or function within a module or module in a package.  If the
+ import ast
+ import __future__
+ import builtins
++import functools
+ import importlib._bootstrap
+ import importlib._bootstrap_external
+ import importlib.machinery
+@@ -195,6 +196,17 @@ def isdata(object):
+                 inspect.isroutine(object) or inspect.isframe(object) or
+                 inspect.istraceback(object) or inspect.iscode(object))
+ 
++def _ismoduledata(object):
++    """Check if an object should be documented as module-level data."""
++    # functools.partial objects are method descriptors, but unlike
++    # functions they do not have a __module__ or __name__ of their own.
++    return isdata(object) or isinstance(object, functools.partial)
++
++def _ismodulefunc(object):
++    """Check if an object should be documented as a module-level function."""
++    return (inspect.isroutine(object) and
++            not isinstance(object, functools.partial))
++
+ def replace(text, *pairs):
+     """Do a series of global replacements on a string."""
+     while pairs:
+@@ -833,7 +845,7 @@ def docmodule(self, object, name=None, mod=None, *ignored):
+                         if not key in cdict:
+                             cdict[key] = cdict[base] = modname + '.html#' + key
+         funcs, fdict = [], {}
+-        for key, value in inspect.getmembers(object, inspect.isroutine):
++        for key, value in inspect.getmembers(object, _ismodulefunc):
+             # if __all__ exists, believe it.  Otherwise use a heuristic.
+             if (all is not None
+                 or inspect.isbuiltin(value)
+@@ -843,7 +855,7 @@ def docmodule(self, object, name=None, mod=None, *ignored):
+                     fdict[key] = '#-' + key
+                     if inspect.isfunction(value): fdict[value] = fdict[key]
+         data = []
+-        for key, value in inspect.getmembers(object, isdata):
++        for key, value in inspect.getmembers(object, _ismoduledata):
+             if visiblename(key, all, object):
+                 data.append((key, value))
+ 
+@@ -1310,7 +1322,7 @@ def docmodule(self, object, name=None, mod=None, *ignored):
+                 if visiblename(key, all, object):
+                     classes.append((key, value))
+         funcs = []
+-        for key, value in inspect.getmembers(object, inspect.isroutine):
++        for key, value in inspect.getmembers(object, _ismodulefunc):
+             # if __all__ exists, believe it.  Otherwise use a heuristic.
+             if (all is not None
+                 or inspect.isbuiltin(value)
+@@ -1318,7 +1330,7 @@ def docmodule(self, object, name=None, mod=None, *ignored):
+                 if visiblename(key, all, object):
+                     funcs.append((key, value))
+         data = []
+-        for key, value in inspect.getmembers(object, isdata):
++        for key, value in inspect.getmembers(object, _ismoduledata):
+             if visiblename(key, all, object):
+                 data.append((key, value))
+ 
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..d22d287460e 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -1,4 +1,5 @@
+ import datetime
++import functools
+ import os
+ import sys
+ import contextlib
+@@ -2142,6 +2143,26 @@ def test_text_doc_routines_in_module(self):
+         else:
+             self.assertIn('    sin(object, /)', lines)
+ 
++    def test_partial_in_module(self):
++        # functools.partial objects are documented as data.
++        for all in None, ['int_partial']:
++            with self.subTest(all=all):
++                mod = types.ModuleType('mod')
++                mod.int_partial = functools.partial(int, base=2)
++                mod.int_partial.__doc__ = 'Convert base 2 string to int.'
++                if all is not None:
++                    mod.__all__ = all
++                result = clean_text(pydoc.TextDoc().docmodule(mod))
++                self.assertNotIn('FUNCTIONS', result)
++                lines = self.getsection(result, 'DATA', None)
++                self.assertIn("    int_partial = functools.partial(<class 'int'>, base=2)",
++                              lines)
++                self.assertIn('        Convert base 2 string to int.', lines)
++                result = html2text(pydoc.HTMLDoc().docmodule(mod))
++                self.assertNotIn('Functions', result)
++                self.assertIn("int_partial = functools.partial(<class 'int'>, base=2)",
++                              result)
++
+     def test_html_doc_routines_in_module(self):
+         doc = pydoc.HTMLDoc()
+         result = doc.docmodule(pydocfodder)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-56363.pDcPrt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-56363.pDcPrt.rst
+new file mode 100644
+index 00000000000..8a6f799facb
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-56363.pDcPrt.rst
+@@ -0,0 +1,2 @@
++Fix :mod:`pydoc` omitting :class:`functools.partial` objects from module
++documentation. They are listed in the data section again.

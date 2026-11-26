@@ -1,0 +1,40 @@
+diff --git a/Lib/idlelib/hyperparser.py b/Lib/idlelib/hyperparser.py
+index d1a28b274a4..9858d14b559 100644
+--- a/Lib/idlelib/hyperparser.py
++++ b/Lib/idlelib/hyperparser.py
+@@ -86,8 +86,11 @@ def set_index(self, index):
+         indexinrawtext = (len(self.rawtext) -
+                           len(self.text.get(index, self.stopatindex)))
+         if indexinrawtext < 0:
+-            raise ValueError("Index %s precedes the analyzed statement"
+-                             % index)
++            raise ValueError(
++                f"Index {index!r} ({self.text.index(index)}) precedes "
++                f"the analyzed statement ending at {self.stopatindex} "
++                f"(raw text length {len(self.rawtext)}, "
++                f"window {type(self.editwin).__name__})")
+         self.indexinrawtext = indexinrawtext
+         # find the rightmost bracket to which index belongs
+         self.indexbracket = 0
+diff --git a/Lib/idlelib/idle_test/test_hyperparser.py b/Lib/idlelib/idle_test/test_hyperparser.py
+index df61d2641d3..0af42ac8cdd 100644
+--- a/Lib/idlelib/idle_test/test_hyperparser.py
++++ b/Lib/idlelib/idle_test/test_hyperparser.py
+@@ -69,6 +69,9 @@ def test_init(self):
+             self.text.tag_add('console', '1.0', '1.end')
+             p = self.get_parser('1.5')
+         self.assertIn('precedes', str(ve.exception))
++        # gh-88329: the message gives the details needed for diagnosis.
++        self.assertIn("'1.5' (1.5)", str(ve.exception))
++        self.assertIn('DummyEditwin', str(ve.exception))
+ 
+         # test an editor
+         self.editwin.is_shell = False
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-88329.Hp4Rq2.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-88329.Hp4Rq2.rst
+new file mode 100644
+index 00000000000..6fad183398a
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-88329.Hp4Rq2.rst
+@@ -0,0 +1,2 @@
++Make the error message of the IDLE HyperParser more informative when an
++index precedes the analyzed statement.

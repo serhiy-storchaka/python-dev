@@ -1,0 +1,43 @@
+diff --git a/Lib/ssl.py b/Lib/ssl.py
+index 49eec9cde0b..e859038f8c0 100644
+--- a/Lib/ssl.py
++++ b/Lib/ssl.py
+@@ -1163,7 +1163,8 @@ def context(self):
+     @context.setter
+     def context(self, ctx):
+         self._context = ctx
+-        self._sslobj.context = ctx
++        if self._sslobj is not None:
++            self._sslobj.context = ctx
+ 
+     if HAS_ECH:
+         @property
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..4b0e8b4d81f 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -3176,6 +3176,17 @@ def test_context_setget(self):
+             self.assertIs(ss.context, ctx2)
+             self.assertIs(ss._sslobj.context, ctx2)
+ 
++    def test_context_setget_unconnected(self):
++        # gh-78928: the context of a non-connected (e.g. listening) socket
++        # can be replaced; it is used for the accepted sockets.
++        ctx1 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
++        ctx2 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
++        with ctx1.wrap_socket(socket.socket(socket.AF_INET),
++                              server_side=True) as ss:
++            self.assertIsNone(ss._sslobj)
++            ss.context = ctx2
++            self.assertIs(ss.context, ctx2)
++
+     def ssl_io_loop(self, sock, incoming, outgoing, func, *args, **kwargs):
+         # A simple IO loop. Call func(*args) depending on the error we get
+         # (WANT_READ or WANT_WRITE) move data between the socket and the BIOs.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78928.SslCtx.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78928.SslCtx.rst
+new file mode 100644
+index 00000000000..b60e7502341
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-78928.SslCtx.rst
+@@ -0,0 +1 @@
++Fix setting :attr:`ssl.SSLSocket.context` on a non-connected socket, for example a listening socket.

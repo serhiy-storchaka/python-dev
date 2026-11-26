@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_select.py b/Lib/test/test_select.py
+index a82584d6904..9c167b3eb5a 100644
+--- a/Lib/test/test_select.py
++++ b/Lib/test/test_select.py
+@@ -5,6 +5,7 @@
+ import textwrap
+ import unittest
+ from test import support
++from test.support import script_helper
+ 
+ support.requires_working_socket(module=True)
+ 
+@@ -91,6 +92,27 @@ def fileno(self):
+         a[:] = [F()] * 10
+         self.assertEqual(select.select([], a, []), ([], a[:5], []))
+ 
++    @support.requires_subprocess()
++    def test_select_recursive_fileno(self):
++        # gh-88881: deep recursion through fileno() must raise
++        # RecursionError, not crash.
++        code = textwrap.dedent('''
++            import select
++            a = []
++            def f():
++                class F:
++                    def fileno(self):
++                        f()
++                        return 1
++                a[:] = [F()]
++                select.select([], a, [])
++            try:
++                f()
++            except RecursionError:
++                pass
++        ''')
++        script_helper.assert_python_ok('-c', code)
++
+     def test_disallow_instantiation(self):
+         support.check_disallow_instantiation(self, type(select.poll()))
+ 
+diff --git a/Modules/selectmodule.c b/Modules/selectmodule.c
+index 42bf1157ccc..78ace5822ba 100644
+--- a/Modules/selectmodule.c
++++ b/Modules/selectmodule.c
+@@ -235,10 +235,11 @@ set2list(fd_set *set, pylist fd2obj[FD_SETSIZE + 1])
+     return NULL;
+ }
+ 
++/* Always allocate the fd-to-object maps on the heap: three arrays of
++   FD_SETSIZE+1 entries take about 48 KiB, which is more than the C stack
++   margin used by the recursion check (gh-88881). */
+ #undef SELECT_USES_HEAP
+-#if FD_SETSIZE > 1024
+ #define SELECT_USES_HEAP
+-#endif /* FD_SETSIZE > 1024 */
+ 
+ /*[clinic input]
+ select.select

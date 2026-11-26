@@ -1,0 +1,44 @@
+diff --git a/Lib/test/test_compile.py b/Lib/test/test_compile.py
+index b17626252fb..bd3f798902d 100644
+--- a/Lib/test/test_compile.py
++++ b/Lib/test/test_compile.py
+@@ -3223,6 +3223,18 @@ def test_method_call(self):
+             code, "CALL", line=4, end_line=5, column=5, end_column=10
+         )
+ 
++    def test_method_call_with_star_args(self):
++        # gh-89354: calls with *args or **kwargs should use the same
++        # location as other method calls.
++        source = "(\n lhs  \n   .    \n     rhs      \n       )(*a, **k)"
++        code = compile(source, "<test>", "exec")
++        self.assertOpcodeSourcePositionIs(
++            code, "LOAD_ATTR", line=4, end_line=4, column=5, end_column=8
++        )
++        self.assertOpcodeSourcePositionIs(
++            code, "CALL_FUNCTION_EX", line=4, end_line=5, column=5, end_column=17
++        )
++
+     def test_weird_attribute_position_regressions(self):
+         def f():
+             (bar.
+diff --git a/Python/codegen.c b/Python/codegen.c
+index ae60caf195f..00d8ab1a19c 100644
+--- a/Python/codegen.c
++++ b/Python/codegen.c
+@@ -4259,6 +4259,9 @@ codegen_call(compiler *c, expr_ty e)
+     location loc = LOC(e->v.Call.func);
+     ADDOP(c, loc, PUSH_NULL);
+     loc = LOC(e);
++    if (e->v.Call.func->kind == Attribute_kind) {
++        loc = update_start_location_to_match_attr(c, loc, e->v.Call.func);
++    }
+     ret = codegen_call_helper(c, loc, 0,
+                               e->v.Call.args,
+                               e->v.Call.keywords);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-89354.aB3dEf.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-89354.aB3dEf.rst
+new file mode 100644
+index 00000000000..3811e8f0080
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-89354.aB3dEf.rst
+@@ -0,0 +1 @@
++Calls of attributes with ``*args`` or ``**kwargs`` that span multiple lines now report the line of the attribute name, like other method calls.

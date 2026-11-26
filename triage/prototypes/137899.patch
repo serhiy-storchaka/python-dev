@@ -1,0 +1,156 @@
+diff --git a/Lib/dbm/dumb.py b/Lib/dbm/dumb.py
+index a080f4e8655..54eb30ea836 100644
+--- a/Lib/dbm/dumb.py
++++ b/Lib/dbm/dumb.py
+@@ -190,11 +190,13 @@ def __setitem__(self, key, val):
+         if isinstance(key, str):
+             key = key.encode('utf-8')
+         elif not isinstance(key, (bytes, bytearray)):
+-            raise TypeError("keys must be bytes or strings")
++            raise TypeError(f"keys must be bytes or strings, "
++                            f"not {type(key).__name__}")
+         if isinstance(val, str):
+             val = val.encode('utf-8')
+         elif not isinstance(val, (bytes, bytearray)):
+-            raise TypeError("values must be bytes or strings")
++            raise TypeError(f"values must be bytes or strings, "
++                            f"not {type(val).__name__}")
+         self._verify_open()
+         self._modified = True
+         if key not in self._index:
+diff --git a/Lib/test/test_dbm_gnu.py b/Lib/test/test_dbm_gnu.py
+index 6980a702694..faee2bdf4f8 100644
+--- a/Lib/test/test_dbm_gnu.py
++++ b/Lib/test/test_dbm_gnu.py
+@@ -94,6 +94,19 @@ def test_error_conditions(self):
+         # try pass an invalid open flag
+         self.assertRaises(gdbm.error, lambda: gdbm.open(filename, 'rx').close())
+ 
++    def test_invalid_types(self):
++        # gh-137899: error messages distinguish keys and values.
++        self.g = gdbm.open(filename, 'c')
++        with self.assertRaisesRegex(TypeError,
++                r'gdbm key must be bytes or string, not int'):
++            self.g[1] = b'value'
++        with self.assertRaisesRegex(TypeError,
++                r'gdbm value must be bytes or string, not NoneType'):
++            self.g[b'key'] = None
++        with self.assertRaisesRegex(TypeError,
++                r'gdbm value must be bytes or string, not list'):
++            self.g.setdefault(b'key', [])
++
+     def test_flags(self):
+         # Test the flag parameter open() by trying all supported flag modes.
+         all = set(gdbm.open_flags)
+diff --git a/Lib/test/test_dbm_ndbm.py b/Lib/test/test_dbm_ndbm.py
+index d86badfdd27..b589e77f88e 100644
+--- a/Lib/test/test_dbm_ndbm.py
++++ b/Lib/test/test_dbm_ndbm.py
+@@ -127,6 +127,19 @@ def test_bytes(self):
+             self.assertTrue(b'bytes key \xbd' in db)
+             self.assertEqual(db[b'bytes key \xbd'], b'bytes value \xbd')
+ 
++    def test_invalid_types(self):
++        # gh-137899: error messages distinguish keys and values.
++        with dbm.ndbm.open(self.filename, 'c') as db:
++            with self.assertRaisesRegex(TypeError,
++                    r'dbm key must be bytes or string, not int'):
++                db[1] = b'value'
++            with self.assertRaisesRegex(TypeError,
++                    r'dbm value must be bytes or string, not NoneType'):
++                db[b'key'] = None
++            with self.assertRaisesRegex(TypeError,
++                    r'dbm value must be bytes or string, not list'):
++                db.setdefault(b'key', [])
++
+     def test_unicode(self):
+         with dbm.ndbm.open(self.filename, 'c') as db:
+             db['Unicode key \U0001f40d'] = 'Unicode value \U0001f40d'
+diff --git a/Modules/_dbmmodule.c b/Modules/_dbmmodule.c
+index fe2d34a53b5..55fc9ddd7f9 100644
+--- a/Modules/_dbmmodule.c
++++ b/Modules/_dbmmodule.c
+@@ -236,8 +236,8 @@ dbm_ass_sub_impl(dbmobject *self, PyObject *v, PyObject *w)
+     dbmobject *dp = self;
+ 
+     if ( !PyArg_Parse(v, "s#", &krec.dptr, &tmp_size) ) {
+-        PyErr_SetString(PyExc_TypeError,
+-                        "dbm mappings have bytes or string keys only");
++        PyErr_Format(PyExc_TypeError,
++                     "dbm key must be bytes or string, not %T", v);
+         return -1;
+     }
+     _dbm_state *state = PyType_GetModuleState(Py_TYPE(dp));
+@@ -263,8 +263,8 @@ dbm_ass_sub_impl(dbmobject *self, PyObject *v, PyObject *w)
+         }
+     } else {
+         if ( !PyArg_Parse(w, "s#", &drec.dptr, &tmp_size) ) {
+-            PyErr_SetString(PyExc_TypeError,
+-                 "dbm mappings have bytes or string elements only");
++            PyErr_Format(PyExc_TypeError,
++                         "dbm value must be bytes or string, not %T", w);
+             return -1;
+         }
+         drec.dsize = tmp_size;
+@@ -451,8 +451,9 @@ _dbm_dbm_setdefault_impl(dbmobject *self, PyTypeObject *cls, const char *key,
+     }
+     else {
+         if ( !PyArg_Parse(default_value, "s#", &val.dptr, &tmp_size) ) {
+-            PyErr_SetString(PyExc_TypeError,
+-                "dbm mappings have bytes or string elements only");
++            PyErr_Format(PyExc_TypeError,
++                         "dbm value must be bytes or string, not %T",
++                         default_value);
+             return NULL;
+         }
+         val.dsize = tmp_size;
+diff --git a/Modules/_gdbmmodule.c b/Modules/_gdbmmodule.c
+index 2cec6e0a0ba..9c921e12b6e 100644
+--- a/Modules/_gdbmmodule.c
++++ b/Modules/_gdbmmodule.c
+@@ -229,12 +229,13 @@ gdbm_bool_impl(gdbmobject *self)
+ // This function is needed to support PY_SSIZE_T_CLEAN.
+ // Return 1 on success, same to PyArg_Parse().
+ static int
+-parse_datum(PyObject *o, datum *d, const char *failmsg)
++parse_datum(PyObject *o, datum *d, const char *what)
+ {
+     Py_ssize_t size;
+     if (!PyArg_Parse(o, "s#", &d->dptr, &size)) {
+-        if (failmsg != NULL) {
+-            PyErr_SetString(PyExc_TypeError, failmsg);
++        if (what != NULL) {
++            PyErr_Format(PyExc_TypeError,
++                         "gdbm %s must be bytes or string, not %T", what, o);
+         }
+         return 0;
+     }
+@@ -318,11 +319,10 @@ gdbm_ass_sub_impl(gdbmobject *self, PyObject *v, PyObject *w)
+ /*[clinic end generated code: output=b46cce6ffa309dab input=fbd980f3b49e2f91]*/
+ {
+     datum krec, drec;
+-    const char *failmsg = "gdbm mappings have bytes or string indices only";
+     gdbmobject *dp = self;
+     _gdbm_state *state = PyType_GetModuleState(Py_TYPE(dp));
+ 
+-    if (!parse_datum(v, &krec, failmsg)) {
++    if (!parse_datum(v, &krec, "key")) {
+         return -1;
+     }
+     if (dp->di_dbm == NULL) {
+@@ -343,7 +343,7 @@ gdbm_ass_sub_impl(gdbmobject *self, PyObject *v, PyObject *w)
+         }
+     }
+     else {
+-        if (!parse_datum(w, &drec, failmsg)) {
++        if (!parse_datum(w, &drec, "value")) {
+             return -1;
+         }
+         errno = 0;
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-137899.DbmMsg.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-137899.DbmMsg.rst
+new file mode 100644
+index 00000000000..d3dee54bab0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-137899.DbmMsg.rst
+@@ -0,0 +1 @@
++Improve error messages for invalid key and value types in :mod:`dbm.gnu`, :mod:`dbm.ndbm` and :mod:`dbm.dumb`.

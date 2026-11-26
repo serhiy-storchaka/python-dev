@@ -1,0 +1,73 @@
+diff --git a/Modules/_pickle.c b/Modules/_pickle.c
+index b8f9b1c92f2..2ec46043cf2 100644
+--- a/Modules/_pickle.c
++++ b/Modules/_pickle.c
+@@ -1006,14 +1006,14 @@ _write_size64(char *out, size_t value)
+     }
+ }
+ 
+-static int
++static void
+ _Pickler_CommitFrame(PicklerObject *self)
+ {
+     size_t frame_len;
+     char *qdata;
+ 
+     if (!self->framing || self->frame_start == -1)
+-        return 0;
++        return;
+     frame_len = self->output_len - self->frame_start - FRAME_HEADER_SIZE;
+     qdata = PyBytes_AS_STRING(self->output_buffer) + self->frame_start;
+     if (frame_len >= FRAME_SIZE_MIN) {
+@@ -1025,7 +1025,6 @@ _Pickler_CommitFrame(PicklerObject *self)
+         self->output_len -= FRAME_HEADER_SIZE;
+     }
+     self->frame_start = -1;
+-    return 0;
+ }
+ 
+ static PyObject *
+@@ -1035,8 +1034,7 @@ _Pickler_GetString(PicklerObject *self)
+ 
+     assert(self->output_buffer != NULL);
+ 
+-    if (_Pickler_CommitFrame(self))
+-        return NULL;
++    _Pickler_CommitFrame(self);
+ 
+     self->output_buffer = NULL;
+     /* Resize down to exact size */
+@@ -1072,9 +1070,7 @@ _Pickler_OpcodeBoundary(PicklerObject *self)
+     }
+     frame_len = self->output_len - self->frame_start - FRAME_HEADER_SIZE;
+     if (frame_len >= FRAME_SIZE_TARGET) {
+-        if(_Pickler_CommitFrame(self)) {
+-            return -1;
+-        }
++        _Pickler_CommitFrame(self);
+         /* Flush the content of the committed frame to the underlying
+          * file and reuse the pickler buffer for the next frame so as
+          * to limit memory usage when dumping large complex objects to
+@@ -2577,9 +2573,7 @@ _Pickler_write_bytes(PicklerObject *self,
+     if (bypass_buffer) {
+         assert(self->output_buffer != NULL);
+         /* Commit the previous frame. */
+-        if (_Pickler_CommitFrame(self)) {
+-            return -1;
+-        }
++        _Pickler_CommitFrame(self);
+         /* Disable framing temporarily */
+         self->framing = 0;
+     }
+@@ -5096,9 +5090,9 @@ dump(PickleState *state, PicklerObject *self, PyObject *obj)
+         goto error;
+     }
+ 
+-    if (_Pickler_Write(self, &stop_op, 1) < 0 ||
+-        _Pickler_CommitFrame(self) < 0)
++    if (_Pickler_Write(self, &stop_op, 1) < 0)
+         goto error;
++    _Pickler_CommitFrame(self);
+ 
+     // Success
+     status = 0;

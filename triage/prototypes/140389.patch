@@ -1,0 +1,60 @@
+diff --git a/Lib/idlelib/idle_test/test_util.py b/Lib/idlelib/idle_test/test_util.py
+index adf871fe439..27be472aeb4 100644
+--- a/Lib/idlelib/idle_test/test_util.py
++++ b/Lib/idlelib/idle_test/test_util.py
+@@ -100,6 +100,19 @@ def test_buttons(self):
+         self.assertEqual(self.scroll(self.event(EventType.ButtonPress, num=5)),
+                          ('scroll', 5, 'units'))
+ 
++    def test_shift(self):
++        # Shift+wheel, also sent by a touchpad, scrolls horizontally.
++        for event in (self.event(EventType.MouseWheel, 120),
++                      self.event(EventType.ButtonPress, num=4)):
++            event.state = 0x0001
++            self.assertEqual(util.wheel_event(event), 'break')
++            event.widget.xview.assert_called_once_with('scroll', -5, 'units')
++            event.widget.yview.assert_not_called()
++        event = self.event(EventType.MouseWheel, -120)
++        event.state = 0x0001
++        util.wheel_event(event)
++        event.widget.xview.assert_called_once_with('scroll', 5, 'units')
++
+     def test_widget_argument(self):
+         # A tree label scrolls the canvas, not itself.
+         event = self.event(EventType.MouseWheel, 120)
+diff --git a/Lib/idlelib/util.py b/Lib/idlelib/util.py
+index 68391d5eef2..707c27f86ff 100644
+--- a/Lib/idlelib/util.py
++++ b/Lib/idlelib/util.py
+@@ -105,13 +105,20 @@ def wheel_event(event, widget=None):
+     The widget parameter is needed so tree label bindings can pass the
+     underlying canvas.  If tree is replaced by ttk.Treeview, it can go.
+ 
+-    This function depends on widget.yview to not be overridden by
+-    a subclass.
++    With Shift held, scroll horizontally instead.  Tk reports
++    horizontal scrolling with a touchpad or a tilt wheel this way.
++
++    This function depends on widget.yview and widget.xview to not be
++    overridden by a subclass.
+     """
+     up = event.num == 4 if event.num in (4, 5) else event.delta > 0
+     lines = -5 if up else 5
+     widget = event.widget if widget is None else widget
+-    widget.yview('scroll', lines, 'units')
++    state = getattr(event, 'state', 0)
++    if isinstance(state, int) and state & 0x0001:  # Shift
++        widget.xview('scroll', lines, 'units')
++    else:
++        widget.yview('scroll', lines, 'units')
+     return 'break'
+ 
+ 
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-140389.hS7wQe.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-140389.hS7wQe.rst
+new file mode 100644
+index 00000000000..585a59a129d
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-30-00.gh-issue-140389.hS7wQe.rst
+@@ -0,0 +1,2 @@
++Scroll horizontally in IDLE when the mouse wheel is turned with Shift held,
++as Tk reports horizontal scrolling with a touchpad.

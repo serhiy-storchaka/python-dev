@@ -1,0 +1,45 @@
+diff --git a/Lib/email/message.py b/Lib/email/message.py
+index 093b9012f31..252b1ad867d 100644
+--- a/Lib/email/message.py
++++ b/Lib/email/message.py
+@@ -72,7 +72,8 @@ def _formatparam(param, value=None, quote=True):
+ 
+ def _parseparam(s):
+     # RDM This might be a Header, so for now stringify it.
+-    s = ';' + str(s)
++    # Unfold the value (the compat32 policy keeps line breaks).
++    s = ';' + re.sub(r'\r?\n(?=[ \t])', '', str(s))
+     plist = []
+     start = 0
+     while s.find(';', start) == start:
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..da5acf82c18 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -176,6 +176,19 @@ def test_get_filename_with_name_parameter(self):
+         filenames = [p.get_filename() for p in msg.get_payload()]
+         eq(filenames, ['msg.txt', 'msg.txt'])
+ 
++    def test_get_filename_folded(self):
++        # gh-84539: folded parameter values must be unfolded.
++        for nl in ('\n', '\r\n'):
++            msg = email.message_from_string(
++                'Content-Type: text/plain;' + nl +
++                '\tname="a very long' + nl + ' file name.txt"' + nl +
++                'Content-Disposition: attachment;' + nl +
++                '\tfilename="a very long' + nl + ' file name.txt"' + nl +
++                nl + 'body' + nl)
++            self.assertEqual(msg.get_filename(), 'a very long file name.txt')
++            self.assertEqual(msg.get_param('name'),
++                             'a very long file name.txt')
++
+     def test_get_boundary(self):
+         eq = self.assertEqual
+         msg = self._msgobj('msg_07.txt')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84539.uNf0Ld.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84539.uNf0Ld.rst
+new file mode 100644
+index 00000000000..77feb313ee5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-84539.uNf0Ld.rst
+@@ -0,0 +1 @@
++Folded parameter values in :mod:`email` headers parsed with the ``compat32`` policy are now unfolded, so :meth:`email.message.Message.get_filename` and :meth:`~email.message.Message.get_param` no longer return values containing line breaks.

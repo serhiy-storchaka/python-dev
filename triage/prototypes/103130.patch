@@ -1,0 +1,45 @@
+diff --git a/Lib/sysconfig/__init__.py b/Lib/sysconfig/__init__.py
+index aeb0a904e9c..14b652c62de 100644
+--- a/Lib/sysconfig/__init__.py
++++ b/Lib/sysconfig/__init__.py
+@@ -352,9 +352,10 @@ def _import_from_directory(path, name):
+ 
+ def _get_sysconfigdata_name():
+     multiarch = getattr(sys.implementation, '_multiarch', '')
++    abiflags = getattr(sys, 'abiflags', '')
+     return os.environ.get(
+         '_PYTHON_SYSCONFIGDATA_NAME',
+-        f'_sysconfigdata_{sys.abiflags}_{sys.platform}_{multiarch}',
++        f'_sysconfigdata_{abiflags}_{sys.platform}_{multiarch}',
+     )
+ 
+ 
+diff --git a/Lib/test/test_sysconfig.py b/Lib/test/test_sysconfig.py
+index af642e25ac8..febc21f81ab 100644
+--- a/Lib/test/test_sysconfig.py
++++ b/Lib/test/test_sysconfig.py
+@@ -631,6 +631,17 @@ def test_always_set_py_gil_disabled(self):
+         self.assertIn(Py_GIL_DISABLED, (0, 1))
+         self.assertEqual(Py_GIL_DISABLED, support.Py_GIL_DISABLED)
+ 
++    def test_sysconfigdata_name_without_abiflags(self):
++        # gh-103130: sys.abiflags is not defined on all platforms.
++        name = sysconfig._get_sysconfigdata_name
++        with support.swap_attr(sys, 'abiflags', ''):
++            del sys.abiflags
++            with EnvironmentVarGuard() as env:
++                env['_PYTHON_SYSCONFIGDATA_NAME'] = '_sysconfigdata_test'
++                self.assertEqual(name(), '_sysconfigdata_test')
++                del env['_PYTHON_SYSCONFIGDATA_NAME']
++                self.assertStartsWith(name(), f'_sysconfigdata__{sys.platform}_')
++
+     def test_abiflags(self):
+         # If this test fails on some platforms, maintainers should update the
+         # test to make it pass, rather than changing the definition of ABIFLAGS.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-103130.sAbiFl.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-103130.sAbiFl.rst
+new file mode 100644
+index 00000000000..9895ea71923
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-103130.sAbiFl.rst
+@@ -0,0 +1 @@
++Fix :mod:`sysconfig` failing with :exc:`AttributeError` on platforms where :data:`sys.abiflags` is not defined.

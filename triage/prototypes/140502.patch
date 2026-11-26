@@ -1,0 +1,58 @@
+diff --git a/Lib/_pyrepl/utils.py b/Lib/_pyrepl/utils.py
+index 716ac798585..2a72cd540b0 100644
+--- a/Lib/_pyrepl/utils.py
++++ b/Lib/_pyrepl/utils.py
+@@ -353,6 +353,12 @@ def disp_str(
+         if c == "\x1a":  # CTRL-Z on Windows
+             chars.append(c)
+             char_widths.append(2)
++        elif ord(c) < 32 or c == "\x7f":
++            # gh-140502: display other control characters (e.g. tabs) in
++            # caret notation, so that their width is known
++            c = "^" + chr(ord(c) ^ 0x40)
++            chars.append(c)
++            char_widths.append(2)
+         elif ord(c) < 128:
+             chars.append(c)
+             char_widths.append(1)
+diff --git a/Lib/test/test_pyrepl/test_pyrepl.py b/Lib/test/test_pyrepl/test_pyrepl.py
+index df2e0f4af1a..2c08cc4866d 100644
+--- a/Lib/test/test_pyrepl/test_pyrepl.py
++++ b/Lib/test/test_pyrepl/test_pyrepl.py
+@@ -865,7 +865,7 @@ def test_control_character(self):
+         reader = self.prepare_reader(events)
+         output = multiline_input(reader)
+         self.assertEqual(output, "c\x1d")
+-        self.assert_screen_equal(reader, "c\x1d", clean=True)
++        self.assert_screen_equal(reader, "c^]", clean=True)
+ 
+     def test_history_search_backward(self):
+         # Test <page up> history search backward with "imp" input
+diff --git a/Lib/test/test_pyrepl/test_utils.py b/Lib/test/test_pyrepl/test_utils.py
+index e91b82cfc6d..abd263f3b74 100644
+--- a/Lib/test/test_pyrepl/test_utils.py
++++ b/Lib/test/test_pyrepl/test_utils.py
+@@ -1,6 +1,8 @@
+ from unittest import TestCase
+ 
+-from _pyrepl.utils import str_width, wlen, prev_next_window, gen_colors
++from _pyrepl.utils import (
++    str_width, wlen, prev_next_window, gen_colors, disp_str
++)
+ 
+ 
+ class TestUtils(TestCase):
+@@ -47,6 +49,13 @@ def test_wlen(self):
+         self.assertEqual(wlen('e\N{COMBINING ACUTE ACCENT}'), 1)
+         self.assertEqual(wlen('a\N{ZERO WIDTH JOINER}b'), 2)
+ 
++    def test_disp_str_control_chars(self):
++        # gh-140502: tabs and other control characters are displayed
++        # in caret notation with the matching width
++        chars, widths = disp_str("\tx\x01\x7f")
++        self.assertEqual(chars, ["^I", "x", "^A", "^?"])
++        self.assertEqual(widths, [2, 1, 2, 2])
++
+     def test_wlen_with_osc_sequence(self):
+         prompt = ">>> "
+         self.assertEqual(wlen("\x1b]633;A\x07" + prompt), len(prompt))

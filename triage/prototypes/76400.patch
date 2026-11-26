@@ -1,0 +1,83 @@
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..ca78c304604 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -18,6 +18,7 @@
+ import re
+ import socket
+ import select
++import signal
+ import struct
+ import tempfile
+ import time
+@@ -4473,6 +4474,37 @@ def connector():
+         finally:
+             t.join()
+ 
++    @unittest.skipUnless(hasattr(signal, 'setitimer'), 'requires setitimer()')
++    def test_unwrap_interrupted_by_signal(self):
++        # gh-76400: a blocking unwrap() must be retried after EINTR
++        # instead of raising SSLWantReadError.
++        client_context, server_context, hostname = testing_context()
++        csock, ssock = socket.socketpair()
++        self.addCleanup(csock.close)
++        self.addCleanup(ssock.close)
++
++        def server():
++            with server_context.wrap_socket(ssock, server_side=True) as s:
++                s.do_handshake()
++                time.sleep(0.5)
++                s.unwrap()
++
++        t = threading.Thread(target=server)
++        t.start()
++        self.addCleanup(t.join)
++        s = client_context.wrap_socket(csock, server_hostname=hostname)
++        self.addCleanup(s.close)
++        signals = []
++        old_handler = signal.signal(signal.SIGALRM,
++                                    lambda *args: signals.append(1))
++        self.addCleanup(signal.signal, signal.SIGALRM, old_handler)
++        signal.setitimer(signal.ITIMER_REAL, 0.01, 0.01)
++        try:
++            s.unwrap()
++        finally:
++            signal.setitimer(signal.ITIMER_REAL, 0)
++        self.assertTrue(signals)
++
+     def test_ssl_cert_verify_error(self):
+         if support.verbose:
+             sys.stdout.write("\n")
+diff --git a/Modules/_ssl.c b/Modules/_ssl.c
+index 2e4c67b4058..81ea9e8301e 100644
+--- a/Modules/_ssl.c
++++ b/Modules/_ssl.c
+@@ -3268,6 +3268,9 @@ _ssl__SSLSocket_shutdown_impl(PySSLSocket *self)
+             continue;
+         }
+ 
++        if (PyErr_CheckSignals())
++            goto error;
++
+         if (has_timeout) {
+             timeout = _PyDeadline_Get(deadline);
+         }
+@@ -3294,7 +3297,8 @@ _ssl__SSLSocket_shutdown_impl(PySSLSocket *self)
+                             "Underlying socket too large for select().");
+             goto error;
+         }
+-        else if (sockstate != SOCKET_OPERATION_OK)
++        else if (sockstate != SOCKET_OPERATION_OK &&
++                 sockstate != SOCKET_IS_BLOCKING)
+             /* Retain the SSL error code */
+             break;
+     }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76400.Ssl7Eintr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76400.Ssl7Eintr.rst
+new file mode 100644
+index 00000000000..fa2abd155e0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-76400.Ssl7Eintr.rst
+@@ -0,0 +1,3 @@
++:meth:`ssl.SSLSocket.unwrap` on a blocking socket is now retried after being
++interrupted by a signal instead of raising :exc:`ssl.SSLWantReadError` or
++:exc:`ssl.SSLWantWriteError`.

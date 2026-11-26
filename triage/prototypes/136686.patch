@@ -1,0 +1,59 @@
+diff --git a/Lib/email/generator.py b/Lib/email/generator.py
+index ba11d63fba6..ba5d50c6586 100644
+--- a/Lib/email/generator.py
++++ b/Lib/email/generator.py
+@@ -276,7 +276,9 @@ def _handle_multipart(self, msg):
+             subparts = []
+         elif isinstance(subparts, str):
+             # e.g. a non-strict parse of a message with no starting boundary.
+-            self.write(subparts)
++            # Write it out as a text body, so that non-ASCII bytes of the
++            # original source are preserved.
++            self._handle_text(msg)
+             return
+         elif not isinstance(subparts, list):
+             # Scalar payload
+diff --git a/Lib/test/test_email/test_email.py b/Lib/test/test_email/test_email.py
+index 2a5794a5b66..a59c8b7c291 100644
+--- a/Lib/test/test_email/test_email.py
++++ b/Lib/test/test_email/test_email.py
+@@ -4177,6 +4177,30 @@ def test_unknown_8bit_CTE(self):
+         self.assertEqual(msg.get_payload(decode=True),
+                          "pöstal\n".encode('utf-8'))
+ 
++    def test_8bit_in_multipart_without_start_boundary(self):
++        # gh-136686: non-ASCII bytes in a multipart body which has no start
++        # boundary must be preserved by BytesGenerator.
++        source = textwrap.dedent("""\
++            From: foo@bar.com
++            MIME-Version: 1.0
++            Content-Type: multipart/mixed; boundary="AAA"
++
++            --AAA
++            Content-Type: multipart/related; boundary="BBB"
++
++            h\xe9llo \u4e16\u754c
++            --AAA--
++            """).encode('utf-8')
++        msg = email.message_from_bytes(source, policy=email.policy.default)
++        inner = msg.get_payload(0)
++        self.assertIsInstance(inner.defects[0],
++                              errors.StartBoundaryNotFoundDefect)
++        s = BytesIO()
++        g = email.generator.BytesGenerator(s)
++        g.flatten(msg)
++        self.assertIn('\n\nh\xe9llo \u4e16\u754c\n'.encode('utf-8'),
++                      s.getvalue())
++
+     def test_8bit_in_quopri_body(self):
+         # This is non-RFC compliant data...without 'decode' the library code
+         # decodes the body using the charset from the headers, and because the
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-136686.Mp8bRt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-136686.Mp8bRt.rst
+new file mode 100644
+index 00000000000..e8621ccfef5
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-136686.Mp8bRt.rst
+@@ -0,0 +1,3 @@
++:class:`email.generator.BytesGenerator` no longer fails with
++:exc:`UnicodeEncodeError` on a multipart part without a start boundary
++which contains non-ASCII bytes; the original bytes are now preserved.

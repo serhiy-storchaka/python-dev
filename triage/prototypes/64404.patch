@@ -1,0 +1,100 @@
+diff --git a/Lib/linecache.py b/Lib/linecache.py
+index d1391510473..ee94a530a7a 100644
+--- a/Lib/linecache.py
++++ b/Lib/linecache.py
+@@ -71,6 +71,17 @@ def _source_unavailable(filename):
+     )
+ 
+ 
++def _is_module_pseudo_file(filename, module_globals):
++    """Return True if *filename* is a "<...>" name used as the __file__ of
++    the module whose globals are *module_globals*.
++
++    The source of such a module can only be obtained from its loader.
++    """
++    return (isinstance(module_globals, dict)
++            and filename.startswith('<') and filename.endswith('>')
++            and module_globals.get('__file__') == filename)
++
++
+ def checkcache(filename=None):
+     """Discard cache entries that are out of date.
+     (This is not checked upon each call!)"""
+@@ -120,6 +131,28 @@ def updatecache(filename, module_globals=None):
+         return []
+ 
+     entry = cache.pop(filename, None)
++    lazy_entry = entry if entry is not None and len(entry) == 1 else None
++    if (_is_module_pseudo_file(filename, module_globals)
++            or (lazy_entry is not None and _source_unavailable(filename))):
++        # Not a real file: only the module loader can provide the source.
++        if lazy_entry is None:
++            lazy_entry = _make_lazycache_entry(filename, module_globals)
++        if lazy_entry is None:
++            return []
++        try:
++            data = lazy_entry[0]()
++        except (ImportError, OSError):
++            return []
++        if data is None:
++            return []
++        entry = (
++            len(data),
++            None,
++            [line + '\n' for line in data.splitlines()],
++            filename
++        )
++        cache[filename] = entry
++        return entry[2]
+     if _source_unavailable(filename):
+         return []
+ 
+@@ -268,7 +301,9 @@ def lazycache(filename, module_globals):
+ 
+ 
+ def _make_lazycache_entry(filename, module_globals):
+-    if not filename or (filename.startswith('<') and filename.endswith('>')):
++    if not filename or (filename.startswith('<') and filename.endswith('>')
++                        and not _is_module_pseudo_file(filename,
++                                                       module_globals)):
+         return None
+ 
+     if module_globals is not None and not isinstance(module_globals, dict):
+diff --git a/Lib/test/test_linecache.py b/Lib/test/test_linecache.py
+index 202e30e6f6c..af9be48cd18 100644
+--- a/Lib/test/test_linecache.py
++++ b/Lib/test/test_linecache.py
+@@ -238,6 +238,25 @@ def test_lazycache_bad_filename(self):
+         self.assertEqual(False, linecache.lazycache('', globals()))
+         self.assertEqual(False, linecache.lazycache('<foo>', globals()))
+ 
++    def test_loader_pseudo_filename(self):
++        # gh-64404: a module whose __file__ is a "<...>" name can still
++        # provide its source through its loader.
++        filename = '<pseudo module>'
++        module_globals = {'__name__': 'pseudo', '__file__': filename,
++                          '__loader__': FakeLoader()}
++        linecache.clearcache()
++        self.addCleanup(linecache.clearcache)
++        self.assertEqual(linecache.getlines(filename, module_globals),
++                         ['source for pseudo\n'])
++        linecache.clearcache()
++        self.assertTrue(linecache.lazycache(filename, module_globals))
++        self.assertEqual(linecache.getlines(filename),
++                         ['source for pseudo\n'])
++        # The name must be the module's __file__.
++        linecache.clearcache()
++        self.assertEqual(linecache.getlines('<other>', module_globals), [])
++        self.assertFalse(linecache.lazycache('<other>', module_globals))
++
+     def test_lazycache_already_cached(self):
+         linecache.clearcache()
+         lines = linecache.getlines(NONEXISTENT_FILENAME, globals())
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-64404.lPsEuD.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-64404.lPsEuD.rst
+new file mode 100644
+index 00000000000..dfcb9198319
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-64404.lPsEuD.rst
+@@ -0,0 +1,2 @@
++:mod:`linecache` and :func:`inspect.getsource` can now get the source of a
++module whose ``__file__`` is a ``<...>`` pseudo file name from its loader.

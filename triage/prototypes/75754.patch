@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_wait3.py b/Lib/test/test_wait3.py
+index eae885a6130..ffdfecbafc4 100644
+--- a/Lib/test/test_wait3.py
++++ b/Lib/test/test_wait3.py
+@@ -45,6 +45,25 @@ def test_wait3_rusage_initialized(self):
+             proc.stdin.close()
+             proc.wait()
+ 
++    def test_wait3_bad_struct_rusage(self):
++        # gh-75754: a bad resource.struct_rusage should not crash.
++        import resource
++        class NotStructSeq:
++            n_fields = 16
++            n_sequence_fields = 16
++            n_unnamed_fields = 0
++        args = [sys.executable, '-c', 'import sys; sys.stdin.read()']
++        proc = subprocess.Popen(args, stdin=subprocess.PIPE)
++        try:
++            for bad in None, NotStructSeq, 42:
++                with self.subTest(bad=bad):
++                    with support.swap_attr(resource, 'struct_rusage', bad):
++                        with self.assertRaises(TypeError):
++                            os.wait3(os.WNOHANG)
++        finally:
++            proc.stdin.close()
++            proc.wait()
++
+ 
+ def tearDownModule():
+     support.reap_children()
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 619154309b4..b7eff404099 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -10575,6 +10575,16 @@ wait_helper(PyObject *module, pid_t pid, int status, struct rusage *ru)
+     if (struct_rusage == NULL)
+         return NULL;
+ 
++    if (!PyType_Check(struct_rusage)
++        || !PyType_IsSubtype((PyTypeObject *)struct_rusage, &PyTuple_Type))
++    {
++        PyErr_Format(PyExc_TypeError,
++                     "resource.struct_rusage must be a struct sequence type, "
++                     "not %R", struct_rusage);
++        Py_DECREF(struct_rusage);
++        return NULL;
++    }
++
+     /* XXX(nnorwitz): Copied (w/mods) from resource.c, there should be only one. */
+     result = PyStructSequence_New((PyTypeObject*) struct_rusage);
+     Py_DECREF(struct_rusage);
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-75754.Rw3aQ1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-75754.Rw3aQ1.rst
+new file mode 100644
+index 00000000000..c2ed5e0ec3f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-75754.Rw3aQ1.rst
+@@ -0,0 +1 @@
++Fix a crash in :func:`os.wait3` and :func:`os.wait4` when :data:`!resource.struct_rusage` is replaced with an object that is not a tuple subclass.

@@ -1,0 +1,86 @@
+diff --git a/Lib/multiprocessing/connection.py b/Lib/multiprocessing/connection.py
+index e33d1ed800f..690270247cc 100644
+--- a/Lib/multiprocessing/connection.py
++++ b/Lib/multiprocessing/connection.py
+@@ -104,9 +104,11 @@ def address_type(address):
+     '''
+     Return the types of the address
+ 
+-    This can be 'AF_INET', 'AF_UNIX', or 'AF_PIPE'
++    This can be 'AF_INET', 'AF_INET6', 'AF_UNIX', or 'AF_PIPE'
+     '''
+     if type(address) == tuple:
++        if len(address) == 4:
++            return 'AF_INET6'
+         return 'AF_INET'
+     elif type(address) is str and address.startswith('\\\\'):
+         return 'AF_PIPE'
+@@ -550,7 +552,7 @@ def Client(address, family=None, authkey=None):
+     if family == 'AF_PIPE':
+         c = PipeClient(address)
+     else:
+-        c = SocketClient(address)
++        c = SocketClient(address, family)
+ 
+     if authkey is not None and not isinstance(authkey, bytes):
+         raise TypeError('authkey should be a byte string')
+@@ -680,11 +682,11 @@ def close(self):
+                 unlink()
+ 
+ 
+-def SocketClient(address):
++def SocketClient(address, family=None):
+     '''
+     Return a connection object connected to the socket given by `address`
+     '''
+-    family = address_type(address)
++    family = family or address_type(address)
+     with socket.socket( getattr(socket, family) ) as s:
+         s.setblocking(True)
+         s.connect(address)
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..a65454be808 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -6180,6 +6180,34 @@ def test_timeout(self):
+         finally:
+             socket.setdefaulttimeout(old_timeout)
+ 
++@unittest.skipUnless(socket_helper.IPV6_ENABLED, 'IPv6 required')
++class TestIPv6ListenerClient(unittest.TestCase):
++    def _check(self, family):
++        with multiprocessing.connection.Listener(
++                (socket_helper.HOSTv6, 0), family='AF_INET6',
++                authkey=b'key') as l:
++            self.assertEqual(len(l.address), 4)
++            def serve():
++                with l.accept() as conn:
++                    conn.send('hello')
++            t = threading.Thread(target=serve)
++            t.start()
++            try:
++                with multiprocessing.connection.Client(
++                        l.address, family=family, authkey=b'key') as c:
++                    self.assertEqual(c.recv(), 'hello')
++            finally:
++                t.join()
++
++    def test_explicit_family(self):
++        self._check('AF_INET6')
++
++    def test_address_type(self):
++        self.assertEqual(
++            multiprocessing.connection.address_type(('::1', 0, 0, 0)),
++            'AF_INET6')
++        self._check(None)
++
+ #
+ # Test what happens with no "if __name__ == '__main__'"
+ #
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99766.Ip6Cli.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99766.Ip6Cli.rst
+new file mode 100644
+index 00000000000..825b7735616
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99766.Ip6Cli.rst
+@@ -0,0 +1 @@
++:func:`multiprocessing.connection.Client` now honours the *family* argument and recognizes 4-tuple addresses as ``AF_INET6``, so it can connect to IPv6 listeners.

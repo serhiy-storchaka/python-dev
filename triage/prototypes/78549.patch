@@ -1,0 +1,65 @@
+diff --git a/Lib/ftplib.py b/Lib/ftplib.py
+index 2f092d50f31..14774430ebb 100644
+--- a/Lib/ftplib.py
++++ b/Lib/ftplib.py
+@@ -160,6 +160,10 @@ def connect(self, host='', port=0, timeout=-999, source_address=None):
+         self.af = self.sock.family
+         self.file = self.sock.makefile('r', encoding=self.encoding)
+         self.welcome = self.getresp()
++        # RFC 959: a server that is not ready yet sends a 120 reply
++        # ("expected delay") followed by 220 when it is ready.
++        while self.welcome[:3] == '120':
++            self.welcome = self.getresp()
+         return self.welcome
+ 
+     def getwelcome(self):
+diff --git a/Lib/test/test_ftplib.py b/Lib/test/test_ftplib.py
+index 795527382b2..1d389edaf20 100644
+--- a/Lib/test/test_ftplib.py
++++ b/Lib/test/test_ftplib.py
+@@ -906,6 +906,38 @@ def retr():
+         retr()
+ 
+ 
++class DummyDelayedFTPHandler(DummyFTPHandler):
++    # Send "expected delay" replies before the greeting.
++    def push(self, data):
++        if data == '220 welcome':
++            super().push('120 wait a bit')
++            super().push('120-wait\r\n120 a bit more')
++        super().push(data)
++
++
++class TestExpectedDelayWelcome(TestCase):
++    # gh-78549: a 120 reply must be followed by the real greeting.
++
++    def setUp(self):
++        self.server = DummyFTPServer((HOST, 0))
++        self.server.handler = DummyDelayedFTPHandler
++        self.server.start()
++        self.client = ftplib.FTP(timeout=TIMEOUT)
++
++    def tearDown(self):
++        self.client.close()
++        self.server.stop()
++        # Explicitly clear the attribute to prevent dangling thread
++        self.server = None
++        asyncore.close_all(ignore_all=True)
++
++    def test_welcome(self):
++        welcome = self.client.connect(self.server.host, self.server.port)
++        self.assertEqual(welcome, '220 welcome')
++        self.assertEqual(self.client.getwelcome(), '220 welcome')
++        self.assertEqual(self.client.voidcmd('noop'), '200 noop ok')
++
++
+ @skipUnless(ssl, "SSL not available")
+ @requires_subprocess()
+ class TestTLS_FTPClassMixin(TestFTPClass):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78549.Ftp120Wt.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78549.Ftp120Wt.rst
+new file mode 100644
+index 00000000000..8457af5d602
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-78549.Ftp120Wt.rst
+@@ -0,0 +1 @@
++:meth:`ftplib.FTP.connect` now waits for the ``220`` greeting if the server first sends a ``120`` (expected delay) reply.

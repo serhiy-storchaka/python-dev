@@ -1,0 +1,52 @@
+diff --git a/Lib/test/test_unittest/testmock/testhelpers.py b/Lib/test/test_unittest/testmock/testhelpers.py
+index 476e9105063..c587260d514 100644
+--- a/Lib/test/test_unittest/testmock/testhelpers.py
++++ b/Lib/test/test_unittest/testmock/testhelpers.py
+@@ -1010,6 +1010,20 @@ def test_spec_function_no_name(self):
+         self.assertEqual(mock.__name__, 'funcopy')
+ 
+ 
++    def test_spec_function_module(self):
++        def f(a): pass
++        async def g(a): pass
++        f.__module__ = g.__module__ = 'spam'
++        self.assertEqual(create_autospec(f).__module__, 'spam')
++        self.assertEqual(create_autospec(g).__module__, 'spam')
++        class Namespace:
++            pass
++        ns = Namespace()
++        ns.f = f
++        with patch.object(ns, 'f', autospec=True) as m:
++            self.assertEqual(m.__module__, 'spam')
++
++
+     def test_spec_function_assert_has_calls(self):
+         def f(a): pass
+         mock = create_autospec(f)
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..f824cdf311f 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -204,6 +204,7 @@ def checksig(*args, **kwargs):
+     return mock(*args, **kwargs)""" % name
+     exec (src, context)
+     funcopy = context[name]
++    funcopy.__module__ = getattr(original, '__module__', None)
+     _setup_func(funcopy, mock, sig)
+     return funcopy
+ 
+@@ -225,6 +226,7 @@ def checksig(*args, **kwargs):
+     return await mock(*args, **kwargs)""" % name
+     exec (src, context)
+     funcopy = context[name]
++    funcopy.__module__ = getattr(original, '__module__', None)
+     _setup_func(funcopy, mock, sig)
+     _setup_async_mock(funcopy)
+     return funcopy
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-81015.mOdUle.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-81015.mOdUle.rst
+new file mode 100644
+index 00000000000..46f68cc086b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-01.gh-issue-81015.mOdUle.rst
+@@ -0,0 +1 @@
++Functions created by :func:`unittest.mock.create_autospec` (and ``patch(..., autospec=True)``) for a function now have the :attr:`~function.__module__` of the original function instead of ``None``.

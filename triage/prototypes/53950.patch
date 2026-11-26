@@ -1,0 +1,52 @@
+diff --git a/Lib/test/test_tools/test_msgfmt.py b/Lib/test/test_tools/test_msgfmt.py
+index 0b39f509e0a..28f36ddd66f 100644
+--- a/Lib/test/test_tools/test_msgfmt.py
++++ b/Lib/test/test_tools/test_msgfmt.py
+@@ -517,6 +517,25 @@ def test_no_input_file(self):
+     def test_nonexistent_file(self):
+         assert_python_failure(msgfmt_py, 'nonexistent.po')
+ 
++    def test_multiple_input_files(self):
++        # gh-53950: messages from one file must not leak into the next one.
++        header = ('msgid ""\n'
++                  'msgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\n')
++        with temp_cwd():
++            Path('a.po').write_text(header + 'msgid "apple"\nmsgstr "pomme"\n',
++                                    encoding='utf-8')
++            Path('b.po').write_text(header + 'msgid "banana"\nmsgstr "banane"\n',
++                                    encoding='utf-8')
++            assert_python_ok(msgfmt_py, 'a.po', 'b.po')
++            with open('a.mo', 'rb') as f:
++                a = GNUTranslations(f)
++            with open('b.mo', 'rb') as f:
++                b = GNUTranslations(f)
++            self.assertEqual(a.gettext('apple'), 'pomme')
++            self.assertEqual(a.gettext('banana'), 'banana')
++            self.assertEqual(b.gettext('apple'), 'apple')
++            self.assertEqual(b.gettext('banana'), 'banane')
++
+ 
+ def update_catalog_snapshots():
+     for po_file in data_dir.glob('*.po'):
+diff --git a/Tools/i18n/msgfmt.py b/Tools/i18n/msgfmt.py
+index 0ca61a0af9e..3c051eab043 100755
+--- a/Tools/i18n/msgfmt.py
++++ b/Tools/i18n/msgfmt.py
+@@ -130,6 +130,9 @@ def make(filename, outfile):
+     if outfile is None:
+         outfile = os.path.splitext(infile)[0] + '.mo'
+ 
++    # Do not leak messages from a previously compiled file.
++    MESSAGES.clear()
++
+     try:
+         with open(infile, 'rb') as f:
+             lines = f.readlines()
+diff --git a/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-00-00.gh-issue-53950.MsgClr.rst b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-00-00.gh-issue-53950.MsgClr.rst
+new file mode 100644
+index 00000000000..bf8dd1b4fc3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-00-00.gh-issue-53950.MsgClr.rst
+@@ -0,0 +1,2 @@
++Fix :program:`msgfmt.py` leaking messages from a previously compiled ``.po``
++file into the next one when several input files are given.

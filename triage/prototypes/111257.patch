@@ -1,0 +1,54 @@
+diff --git a/Lib/_ast_unparse.py b/Lib/_ast_unparse.py
+index bf6a647d2f0..002dadab210 100644
+--- a/Lib/_ast_unparse.py
++++ b/Lib/_ast_unparse.py
+@@ -649,7 +649,7 @@ def _write_ftstring_inner(self, node, is_format_spec=False):
+                 value = value.replace("{", "{{").replace("}", "}}")
+             self.write(value)
+         elif isinstance(node, FormattedValue):
+-            self.visit_FormattedValue(node)
++            self._write_interpolation(node)
+         elif isinstance(node, Interpolation):
+             self.visit_Interpolation(node)
+         else:
+@@ -677,7 +677,8 @@ def _write_interpolation(self, node, use_str_attr=False):
+                 self._write_ftstring_inner(node.format_spec, is_format_spec=True)
+ 
+     def visit_FormattedValue(self, node):
+-        self._write_interpolation(node)
++        # A FormattedValue outside of a JoinedStr is a standalone f-string.
++        self._write_ftstring([node], "f")
+ 
+     def visit_Interpolation(self, node):
+         # If `str` is set to `None`, use the `value` to generate the source code.
+diff --git a/Lib/test/test_unparse.py b/Lib/test/test_unparse.py
+index 3025a86b3b7..ab54b6c2e6f 100644
+--- a/Lib/test/test_unparse.py
++++ b/Lib/test/test_unparse.py
+@@ -509,7 +509,18 @@ def test_fstring_backslash(self):
+                                 conversion=-1,
+                                 format_spec=None,
+                             )
+-                        ), "{'\\\\\\\\'}")
++                        ), "f\"{'\\\\\\\\'}\"")
++
++    def test_standalone_formatted_value(self):
++        # gh-111257
++        node = ast.FormattedValue(value=ast.Name(id="x", ctx=ast.Load()),
++                                  conversion=ord("r"),
++                                  format_spec=ast.JoinedStr(
++                                      [ast.Constant(value=">10")]))
++        self.assertEqual(ast.unparse(node), "f'{x!r:>10}'")
++        tree = ast.Module(body=[ast.Expr(value=node)], type_ignores=[])
++        self.assertASTEqual(ast.parse(ast.unparse(tree)).body[0].value,
++                            ast.JoinedStr(values=[node]))
+ 
+     def test_invalid_yield_from(self):
+         self.check_invalid(ast.YieldFrom(value=None))
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-111257.Fv3mQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-111257.Fv3mQa.rst
+new file mode 100644
+index 00000000000..a8781f67cbd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-111257.Fv3mQa.rst
+@@ -0,0 +1 @@
++:func:`ast.unparse` now unparses a standalone :class:`ast.FormattedValue` node as an f-string.

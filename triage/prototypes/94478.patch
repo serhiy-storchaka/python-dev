@@ -1,0 +1,73 @@
+diff --git a/Lib/test/test_unittest/testmock/testmock.py b/Lib/test/test_unittest/testmock/testmock.py
+index ffc89dc5ce1..8d1d42d503d 100644
+--- a/Lib/test/test_unittest/testmock/testmock.py
++++ b/Lib/test/test_unittest/testmock/testmock.py
+@@ -2416,6 +2416,22 @@ class Foo():
+             f'{__name__}.Typos', autospect=True, set_spec=True, auto_spec=True):
+             pass
+ 
++    def test_patch_unsafe_passed_to_mock(self):
++        # gh-94478: unsafe=True is passed to the created mock.
++        with patch(f'{__name__}.Something.meth', unsafe=True) as m:
++            m.assret_called_once()
++        with patch.object(Something, 'meth', unsafe=True) as m:
++            m.assret_called_once()
++        with patch.object(Something, 'meth') as m:
++            with self.assertRaises(AttributeError):
++                m.assret_called_once()
++
++        @patch(f'{__name__}.Something.meth', unsafe=True, autospect=True)
++        class Test:
++            def test(self, m):
++                m.assret_called_once()
++        Test().test()
++
+     def test_property_not_called_with_spec_mock(self):
+         obj = SomethingElse()
+         self.assertIsNone(obj._instance, msg='before mock')
+diff --git a/Lib/unittest/mock.py b/Lib/unittest/mock.py
+index d3d47ff81e8..1cb0ed16756 100644
+--- a/Lib/unittest/mock.py
++++ b/Lib/unittest/mock.py
+@@ -1369,6 +1369,7 @@ def __init__(
+         self.spec_set = spec_set
+         self.autospec = autospec
+         self.kwargs = kwargs
++        self.unsafe = unsafe
+         self.additional_patchers = []
+         self.is_started = False
+ 
+@@ -1377,7 +1378,8 @@ def copy(self):
+         patcher = _patch(
+             self.getter, self.attribute, self.new, self.spec,
+             self.create, self.spec_set,
+-            self.autospec, self.new_callable, self.kwargs
++            self.autospec, self.new_callable, self.kwargs,
++            unsafe=self.unsafe
+         )
+         patcher.attribute_name = self.attribute_name
+         patcher.additional_patchers = [
+@@ -1561,10 +1563,12 @@ def __enter__(self):
+             if spec_set is not None:
+                 _kwargs['spec_set'] = spec_set
+ 
+-            # add a name to mocks
+-            if (isinstance(Klass, type) and
+-                issubclass(Klass, NonCallableMock) and self.attribute):
+-                _kwargs['name'] = self.attribute
++            if isinstance(Klass, type) and issubclass(Klass, NonCallableMock):
++                # add a name to mocks
++                if self.attribute:
++                    _kwargs['name'] = self.attribute
++                if self.unsafe:
++                    _kwargs['unsafe'] = True
+ 
+             _kwargs.update(kwargs)
+             new = Klass(**_kwargs)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94478.uNsAf3.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94478.uNsAf3.rst
+new file mode 100644
+index 00000000000..047fb9bcc37
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-94478.uNsAf3.rst
+@@ -0,0 +1 @@
++:func:`unittest.mock.patch` and :func:`unittest.mock.patch.object` now pass *unsafe* to the created mock, and keep it when used as a class decorator.

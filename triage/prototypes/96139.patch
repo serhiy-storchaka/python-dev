@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_unittest/test_async_case.py b/Lib/test/test_unittest/test_async_case.py
+index fae8f0e3253..fdc566928e6 100644
+--- a/Lib/test/test_unittest/test_async_case.py
++++ b/Lib/test/test_unittest/test_async_case.py
+@@ -181,6 +181,38 @@ async def on_cleanup(self):
+         test.doCleanups()
+         self.assertEqual(events, ['asyncSetUp', 'cleanup'])
+ 
++    def test_exception_in_async_setup_calls_teardown(self):
++        class Test(unittest.IsolatedAsyncioTestCase):
++            def setUp(self):
++                events.append('setUp')
++
++            async def asyncSetUp(self):
++                events.append('asyncSetUp')
++                raise MyException()
++
++            async def test_func(self):
++                events.append('test')
++
++            async def asyncTearDown(self):
++                events.append('asyncTearDown')
++
++            def tearDown(self):
++                events.append('tearDown')
++
++        events = []
++        test = Test("test_func")
++        result = test.run()
++        self.assertEqual(events, ['setUp', 'asyncSetUp', 'tearDown'])
++        self.assertIs(result.errors[0][0], test)
++        self.assertIn('MyException', result.errors[0][1])
++
++        events = []
++        test = Test("test_func")
++        self.addCleanup(test._tearDownAsyncioRunner)
++        with self.assertRaises(MyException):
++            test.debug()
++        self.assertEqual(events, ['setUp', 'asyncSetUp', 'tearDown'])
++
+     def test_exception_in_test(self):
+         class Test(unittest.IsolatedAsyncioTestCase):
+             async def asyncSetUp(self):
+diff --git a/Lib/unittest/async_case.py b/Lib/unittest/async_case.py
+index 36128c5fb95..f485f7aa867 100644
+--- a/Lib/unittest/async_case.py
++++ b/Lib/unittest/async_case.py
+@@ -94,7 +94,12 @@ def _callSetUp(self):
+         # correct loop instance.
+         self._asyncioRunner.get_loop()
+         self._asyncioTestContext.run(self.setUp)
+-        self._callAsync(self.asyncSetUp)
++        try:
++            self._callAsync(self.asyncSetUp)
++        except BaseException:
++            # setUp() succeeded, so tearDown() must be called.
++            self._asyncioTestContext.run(self.tearDown)
++            raise
+ 
+     def _callTestMethod(self, method):
+         result = self._callMaybeAsync(method)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96139.aSyncTd.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96139.aSyncTd.rst
+new file mode 100644
+index 00000000000..2be8d2e6608
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-96139.aSyncTd.rst
+@@ -0,0 +1,3 @@
++:meth:`unittest.TestCase.tearDown` is now called in
++:class:`unittest.IsolatedAsyncioTestCase` if :meth:`~unittest.TestCase.setUp`
++succeeded but :meth:`~unittest.IsolatedAsyncioTestCase.asyncSetUp` failed.

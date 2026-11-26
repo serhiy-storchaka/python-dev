@@ -1,0 +1,36 @@
+diff --git a/Lib/test/test_ordered_dict.py b/Lib/test/test_ordered_dict.py
+index ac24110cf63..256b79d2683 100644
+--- a/Lib/test/test_ordered_dict.py
++++ b/Lib/test/test_ordered_dict.py
+@@ -426,6 +426,19 @@ def __missing__(self, key):
+                 return 0
+         self.assertEqual(Missing().setdefault(5, 9), 9)
+ 
++    def test_setdefault_unstable_hash(self):
++        # gh-132461: must not crash if the key's hash changes
++        class Key:
++            n = 0
++            def __hash__(self):
++                Key.n += 1
++                return Key.n
++        od = self.OrderedDict()
++        key = Key()
++        for i in range(10):
++            od.setdefault(key, i)
++        self.assertGreaterEqual(len(od), 1)
++
+     def test_reinsert(self):
+         OrderedDict = self.OrderedDict
+         # Given insert a, insert b, delete a, re-insert a,
+diff --git a/Objects/odictobject.c b/Objects/odictobject.c
+index 4b3b3237e82..beb0453fea7 100644
+--- a/Objects/odictobject.c
++++ b/Objects/odictobject.c
+@@ -1050,7 +1050,6 @@ OrderedDict_setdefault_impl(PyODictObject *self, PyObject *key,
+         if (result == NULL) {
+             if (PyErr_Occurred())
+                 return NULL;
+-            assert(_odict_find_node(self, key) == NULL);
+             if (PyODict_SetItem_LockHeld((PyObject *)self, key, default_value) >= 0) {
+                 result = Py_NewRef(default_value);
+             }

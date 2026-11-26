@@ -1,0 +1,75 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..abcc7088235 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -835,7 +835,12 @@ def _callmethod(self, methodname, args=(), kwds={}):
+             return result
+         elif kind == '#PROXY':
+             exposed, token = result
+-            proxytype = self._manager._registry[token.typeid][-1]
++            if self._manager is not None:
++                proxytype = self._manager._registry[token.typeid][-1]
++            else:
++                # The proxy was unpickled in another process and lost its
++                # reference to the manager (and its registry).
++                proxytype = AutoProxy
+             token.address = self._token.address
+             proxy = proxytype(
+                 token, self._serializer, manager=self._manager,
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..ec2a2ebbdef 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3732,6 +3732,10 @@ def baz():
+     for i in range(10):
+         yield i*i
+ 
++class Maker(object):
++    def make(self):
++        return FooBar()
++
+ class IteratorProxy(BaseProxy):
+     _exposed_ = ('__next__',)
+     def __iter__(self):
+@@ -3745,6 +3749,8 @@ class MyManager(BaseManager):
+ MyManager.register('Foo', callable=FooBar)
+ MyManager.register('Bar', callable=FooBar, exposed=('f', '_h'))
+ MyManager.register('baz', callable=baz, proxytype=IteratorProxy)
++MyManager.register('Maker', callable=Maker, method_to_typeid={'make': 'Made'})
++MyManager.register('Made', create_method=False)
+ 
+ 
+ class _TestMyManager(BaseTestCase):
+@@ -3807,6 +3813,25 @@ def common(self, manager):
+ 
+         self.assertEqual(list(baz), [i*i for i in range(10)])
+ 
++    @classmethod
++    def _test_proxy_method_to_typeid(cls, foo, q):
++        q.put(foo.make().f())
++
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @support.skip_if_sanitizer('TSan: leaks threads', thread=True)
++    def test_method_to_typeid_in_child(self):
++        # gh-99595: a proxy passed to another process loses its manager
++        manager = MyManager(shutdown_timeout=SHUTDOWN_TIMEOUT)
++        with manager:
++            foo = manager.Maker()
++            q = self.Queue()
++            p = self.Process(target=self._test_proxy_method_to_typeid,
++                             args=(foo, q))
++            p.start()
++            self.assertEqual(q.get(timeout=support.SHORT_TIMEOUT), 'f()')
++            p.join()
++            self.assertEqual(p.exitcode, 0)
++
+ 
+ #
+ # Test of connecting to a remote server and using xmlrpclib for serialization
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99595.mPxRgT.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99595.mPxRgT.rst
+new file mode 100644
+index 00000000000..4ff2e81477a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99595.mPxRgT.rst
+@@ -0,0 +1 @@
++Fix :exc:`AttributeError` in :mod:`multiprocessing.managers` when calling a method registered in *method_to_typeid* on a proxy passed to another process.

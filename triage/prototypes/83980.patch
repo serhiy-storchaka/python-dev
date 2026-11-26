@@ -1,0 +1,88 @@
+diff --git a/Lib/test/test_urlparse.py b/Lib/test/test_urlparse.py
+index 37e172f7f2c..e75f9e3d29f 100644
+--- a/Lib/test/test_urlparse.py
++++ b/Lib/test/test_urlparse.py
+@@ -423,7 +423,7 @@ def test_RFC1808(self):
+         self.checkJoin(RFC1808_BASE, '../../g', 'http://a/g')
+ 
+         # "abnormal" cases from RFC 1808:
+-        self.checkJoin(RFC1808_BASE, None, 'http://a/b/c/d;p?q#f')
++        self.checkJoin(RFC1808_BASE, None, 'http://a/b/c/d;p?q')
+         self.checkJoin(RFC1808_BASE, 'g.', 'http://a/b/c/g.')
+         self.checkJoin(RFC1808_BASE, '.g', 'http://a/b/c/.g')
+         self.checkJoin(RFC1808_BASE, 'g..', 'http://a/b/c/g..')
+@@ -606,7 +606,9 @@ def test_urljoins(self):
+         self.checkJoin('a', 'b', 'b')
+ 
+         # Test with empty (but defined) components.
+-        self.checkJoin(RFC1808_BASE, '', 'http://a/b/c/d;p?q#f')
++        self.checkJoin(RFC1808_BASE, '', 'http://a/b/c/d;p?q')
++        self.checkJoin('http://a/b?#', '', 'http://a/b?')
++        self.checkJoin('http://a/b#f', '', 'http://a/b')
+         self.checkJoin(RFC1808_BASE, '#', 'http://a/b/c/d;p?q#', relroundtrip=False)
+         self.checkJoin(RFC1808_BASE, '#z', 'http://a/b/c/d;p?q#z')
+         self.checkJoin(RFC1808_BASE, '?', 'http://a/b/c/d;p?', relroundtrip=False)
+@@ -617,7 +619,7 @@ def test_urljoins(self):
+         self.checkJoin(RFC1808_BASE, ';#z', 'http://a/b/c/;#z')
+         self.checkJoin(RFC1808_BASE, ';x', 'http://a/b/c/;x')
+         self.checkJoin(RFC1808_BASE, '/w', 'http://a/w')
+-        self.checkJoin(RFC1808_BASE, '//', 'http://a/b/c/d;p?q#f')
++        self.checkJoin(RFC1808_BASE, '//', 'http://a/b/c/d;p?q')
+         self.checkJoin(RFC1808_BASE, '//#z', 'http://a/b/c/d;p?q#z')
+         self.checkJoin(RFC1808_BASE, '//?y', 'http://a/b/c/d;p?y')
+         self.checkJoin(RFC1808_BASE, '//;x', 'http://;x')
+@@ -626,7 +628,7 @@ def test_urljoins(self):
+         # For backward compatibility with RFC1630, the scheme name is allowed
+         # to be present in a relative reference if it is the same as the base
+         # URI scheme.
+-        self.checkJoin(RFC1808_BASE, 'http:', 'http://a/b/c/d;p?q#f')
++        self.checkJoin(RFC1808_BASE, 'http:', 'http://a/b/c/d;p?q')
+         self.checkJoin(RFC1808_BASE, 'http:#', 'http://a/b/c/d;p?q#', relroundtrip=False)
+         self.checkJoin(RFC1808_BASE, 'http:#z', 'http://a/b/c/d;p?q#z')
+         self.checkJoin(RFC1808_BASE, 'http:?', 'http://a/b/c/d;p?', relroundtrip=False)
+@@ -637,7 +639,7 @@ def test_urljoins(self):
+         self.checkJoin(RFC1808_BASE, 'http:;#z', 'http://a/b/c/;#z')
+         self.checkJoin(RFC1808_BASE, 'http:;x', 'http://a/b/c/;x')
+         self.checkJoin(RFC1808_BASE, 'http:/w', 'http://a/w')
+-        self.checkJoin(RFC1808_BASE, 'http://', 'http://a/b/c/d;p?q#f')
++        self.checkJoin(RFC1808_BASE, 'http://', 'http://a/b/c/d;p?q')
+         self.checkJoin(RFC1808_BASE, 'http://#z', 'http://a/b/c/d;p?q#z')
+         self.checkJoin(RFC1808_BASE, 'http://?y', 'http://a/b/c/d;p?y')
+         self.checkJoin(RFC1808_BASE, 'http://;x', 'http://;x')
+diff --git a/Lib/urllib/parse.py b/Lib/urllib/parse.py
+index f6c94060054..13c42402739 100644
+--- a/Lib/urllib/parse.py
++++ b/Lib/urllib/parse.py
+@@ -722,11 +722,14 @@ def urljoin(base, url, allow_fragments=True):
+     base, url, _coerce_result = _coerce_args(base, url)
+     if not base:
+         return _coerce_result(url)
+-    if not url:
+-        return _coerce_result(base)
+ 
+     bscheme, bnetloc, bpath, bquery, bfragment = \
+             _urlsplit(base, None, allow_fragments)
++    if not url:
++        # RFC 3986, section 5.2.2: the fragment is always taken from
++        # the reference.
++        return _coerce_result(_urlunsplit(bscheme, bnetloc, bpath,
++                                          bquery, None))
+     scheme, netloc, path, query, fragment = \
+             _urlsplit(url, None, allow_fragments)
+ 
+@@ -744,8 +747,6 @@ def urljoin(base, url, allow_fragments=True):
+         path = bpath
+         if query is None:
+             query = bquery
+-            if fragment is None:
+-                fragment = bfragment
+         return _coerce_result(_urlunsplit(scheme, netloc, path,
+                                           query, fragment))
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-83980.Fr4gJn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-83980.Fr4gJn.rst
+new file mode 100644
+index 00000000000..153d65ca1d7
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-83980.Fr4gJn.rst
+@@ -0,0 +1 @@
++:func:`urllib.parse.urljoin` no longer keeps the fragment of the base URL when the reference is empty, as required by :rfc:`3986`.

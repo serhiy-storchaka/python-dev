@@ -1,0 +1,62 @@
+diff --git a/Lib/idlelib/configdialog.py b/Lib/idlelib/configdialog.py
+index 02133ce022d..3cc47c3bdf1 100644
+--- a/Lib/idlelib/configdialog.py
++++ b/Lib/idlelib/configdialog.py
+@@ -2187,7 +2187,9 @@ def helplist_item_add(self):
+         Query for name and location of new help sources and add
+         them to the list.
+         """
+-        help_source = HelpSource(self, 'New Help Source').result
++        used_names = {item[0] for item in self.user_helplist}
++        help_source = HelpSource(self, 'New Help Source',
++                                 used_names=used_names).result
+         if help_source:
+             self.user_helplist.append(help_source)
+             self.helplist.insert(END, help_source[0])
+@@ -2201,10 +2203,13 @@ def helplist_item_edit(self):
+         """
+         item_index = self.helplist.index(ANCHOR)
+         help_source = self.user_helplist[item_index]
++        used_names = {item[0] for item in self.user_helplist}
++        used_names.discard(help_source[0])
+         new_help_source = HelpSource(
+                 self, 'Edit Help Source',
+                 menuitem=help_source[0],
+                 filepath=help_source[1],
++                used_names=used_names,
+                 ).result
+         if new_help_source and new_help_source != help_source:
+             self.user_helplist[item_index] = new_help_source
+diff --git a/Lib/idlelib/idle_test/test_configdialog.py b/Lib/idlelib/idle_test/test_configdialog.py
+index 5e209287a52..a79f529380d 100644
+--- a/Lib/idlelib/idle_test/test_configdialog.py
++++ b/Lib/idlelib/idle_test/test_configdialog.py
+@@ -1548,6 +1548,8 @@ def test_helplist_item_add(self):
+         eq(fr.user_helplist, [('name1', 'file1'), ('name2', 'file2')])
+         eq(fr.upc.called, 2)
+         self.assertFalse(fr.set.called)
++        # Names already in use are passed to the query (gh-71652).
++        eq(hs.kwds['used_names'], {'name1'})
+ 
+         configdialog.HelpSource = orig_helpsource
+ 
+@@ -1565,8 +1567,12 @@ def test_helplist_item_edit(self):
+         fr.user_helplist.append(('name1', 'file1'))
+         fr.set.called = fr.upc.called = 0
+ 
++        fr.user_helplist.append(('name3', 'file3'))
+         hs.result = ''
+         fr.helplist_item_edit()
++        # The edited name itself may be kept (gh-71652).
++        eq(hs.kwds['used_names'], {'name3'})
++        fr.user_helplist.pop()
+         hs.result = ('name1', 'file1')
+         fr.helplist_item_edit()
+         eq(fr.helplist.get(0, 'end'), ('name1',))
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-71652.hS9uQe.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-71652.hS9uQe.rst
+new file mode 100644
+index 00000000000..264526b0c05
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-10-00.gh-issue-71652.hS9uQe.rst
+@@ -0,0 +1 @@
++Reject duplicate menu names when adding or editing additional help sources in the IDLE configuration dialog.

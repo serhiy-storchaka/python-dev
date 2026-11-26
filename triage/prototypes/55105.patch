@@ -1,0 +1,49 @@
+diff --git a/Lib/test/test_trace.py b/Lib/test/test_trace.py
+index 241e841d732..bea3139377c 100644
+--- a/Lib/test/test_trace.py
++++ b/Lib/test/test_trace.py
+@@ -403,6 +403,16 @@ def test_coverage_ignore(self):
+             files = os.listdir(TESTFN)
+             self.assertEqual(files, ['_importlib.cover'])  # Ignore __import__
+ 
++    def test_ignore_dir_normcase(self):
++        # gh-55105: directories are compared after os.path.normcase().
++        import ntpath
++        from unittest import mock
++        with mock.patch.object(os, 'path', ntpath), \
++             mock.patch.object(os, 'sep', '\\'):
++            ignore = trace._Ignore(dirs=['C:\\Python\\Lib'])
++            self.assertTrue(ignore.names('c:\\python\\lib\\spam.py', 'spam'))
++            self.assertFalse(ignore.names('c:\\python\\lib.py', 'lib'))
++
+     def test_issue9936(self):
+         tracer = trace.Trace(trace=0, count=1)
+         modname = 'test.tracedmodules.testmod'
+diff --git a/Lib/trace.py b/Lib/trace.py
+index 66471f45e1c..c2575503984 100644
+--- a/Lib/trace.py
++++ b/Lib/trace.py
+@@ -67,7 +67,7 @@
+ class _Ignore:
+     def __init__(self, modules=None, dirs=None):
+         self._mods = set() if not modules else set(modules)
+-        self._dirs = [] if not dirs else [os.path.normpath(d)
++        self._dirs = [] if not dirs else [os.path.normcase(os.path.normpath(d))
+                                           for d in dirs]
+         self._ignore = { '<string>': 1 }
+ 
+@@ -98,6 +98,7 @@ def names(self, filename, modulename):
+             return 1
+ 
+         # Ignore a file when it contains one of the ignorable paths
++        filename = os.path.normcase(filename)
+         for d in self._dirs:
+             # The '+ os.sep' is to ensure that d is a parent directory,
+             # as compared to cases like:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-55105.nCaseI.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-55105.nCaseI.rst
+new file mode 100644
+index 00000000000..f5c11698fc0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-55105.nCaseI.rst
+@@ -0,0 +1 @@
++The :mod:`trace` ``--ignore-dir`` option now compares directories case-insensitively on case-insensitive platforms such as Windows.

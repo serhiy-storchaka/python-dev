@@ -1,0 +1,71 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..d62bf3dd1d2 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -2252,7 +2252,8 @@ def reconfigure(self, *,
+         """
+         if (self._decoder is not None
+                 and (encoding is not None or errors is not None
+-                     or newline is not Ellipsis)):
++                     or (newline is not Ellipsis
++                         and newline != self._readnl))):
+             raise UnsupportedOperation(
+                 "It is not possible to set the encoding or newline of stream "
+                 "after the first read")
+diff --git a/Lib/test/test_io/test_textio.py b/Lib/test/test_io/test_textio.py
+index 246b2dc6087..4c8d6ebbc8a 100644
+--- a/Lib/test/test_io/test_textio.py
++++ b/Lib/test/test_io/test_textio.py
+@@ -1387,6 +1387,23 @@ def test_reconfigure_newline(self):
+         expected = 'linesep' + os.linesep + 'LF\nLF\nCR\rCRLF\r\n'
+         self.assertEqual(txt.detach().getvalue().decode('ascii'), expected)
+ 
++    def test_reconfigure_same_newline_after_read(self):
++        # gh-90853: setting the current newline after reading is a no-op.
++        data = b'a\nb\rc\r\nd'
++        for newline in None, '', '\n', '\r', '\r\n':
++            with self.subTest(newline=newline):
++                expected = self.TextIOWrapper(self.BytesIO(data), 'ascii',
++                                              newline=newline).read()
++                txt = self.TextIOWrapper(self.BytesIO(data), 'ascii',
++                                         newline=newline)
++                first = txt.readline()
++                for other in None, '', '\n', '\r', '\r\n':
++                    if other != newline:
++                        with self.assertRaises(self.UnsupportedOperation):
++                            txt.reconfigure(newline=other)
++                txt.reconfigure(newline=newline)
++                self.assertEqual(first + txt.read(), expected)
++
+     def test_issue25862(self):
+         # Assertion failures occurred in tell() after read() and write().
+         t = self.TextIOWrapper(self.BytesIO(b'test'), encoding='ascii')
+diff --git a/Modules/_io/textio.c b/Modules/_io/textio.c
+index 049f999349f..f667a2f09e3 100644
+--- a/Modules/_io/textio.c
++++ b/Modules/_io/textio.c
+@@ -1480,6 +1480,24 @@ _io_TextIOWrapper_reconfigure_impl(textio *self, PyObject *encoding,
+                 Py_TYPE(newline_obj)->tp_name);
+         return NULL;
+     }
++    /* Setting the same newline is a no-op. */
++    if (newline_obj != NULL) {
++        if (newline_obj == Py_None) {
++            if (self->readnl == NULL) {
++                newline_obj = NULL;
++            }
++        }
++        else if (self->readnl != NULL) {
++            int r = PyUnicode_Compare(newline_obj, self->readnl);
++            if (r == -1 && PyErr_Occurred()) {
++                return NULL;
++            }
++            if (r == 0) {
++                newline_obj = NULL;
++            }
++        }
++    }
++
+     /* Check if something is in the read buffer */
+     if (self->decoded_chars != NULL) {
+         if (encoding != Py_None || errors != Py_None || newline_obj != NULL) {

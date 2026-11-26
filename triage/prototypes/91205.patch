@@ -1,0 +1,52 @@
+diff --git a/Lib/shutil.py b/Lib/shutil.py
+index f6bc8e16619..b7ba9476aa7 100644
+--- a/Lib/shutil.py
++++ b/Lib/shutil.py
+@@ -594,7 +594,7 @@ def _copytree(entries, src, dst, symlinks, ignore, copy_function,
+                     copystat(srcobj, dstname, follow_symlinks=not symlinks)
+                 else:
+                     # ignore dangling symlink if the flag is on
+-                    if not os.path.exists(linkto) and ignore_dangling_symlinks:
++                    if ignore_dangling_symlinks and not os.path.exists(srcname):
+                         continue
+                     # otherwise let the copy occur. copy2 will raise an error
+                     if srcentry.is_dir():
+diff --git a/Lib/test/test_shutil.py b/Lib/test/test_shutil.py
+index 47221d1bf46..addaf1c5c51 100644
+--- a/Lib/test/test_shutil.py
++++ b/Lib/test/test_shutil.py
+@@ -1185,6 +1185,25 @@ def test_copytree_dangling_symlinks(self):
+         shutil.copytree(src_dir, dst_dir, symlinks=True)
+         self.assertIn('test.txt', os.listdir(dst_dir))
+ 
++    @os_helper.skip_unless_symlink
++    def test_copytree_relative_symlinks_ignore_dangling(self):
++        # gh-91205: relative symlinks are resolved relative to the
++        # directory containing them, not the current directory.
++        src_dir = self.mkdtemp()
++        create_file(os.path.join(src_dir, 'test.txt'), 'abc')
++        sub_dir = os.path.join(src_dir, 'sub')
++        os.mkdir(sub_dir)
++        os.symlink(os.path.join(os.pardir, 'test.txt'),
++                   os.path.join(sub_dir, 'valid'))
++        os.symlink('IDONTEXIST', os.path.join(sub_dir, 'broken'))
++        dst_dir = os.path.join(self.mkdtemp(), 'destination')
++        with os_helper.temp_cwd():
++            create_file('IDONTEXIST', 'xyz')
++            shutil.copytree(sub_dir, dst_dir, ignore_dangling_symlinks=True)
++        self.assertEqual(os.listdir(dst_dir), ['valid'])
++        self.assertFalse(os.path.islink(os.path.join(dst_dir, 'valid')))
++        self.assertEqual(read_file(os.path.join(dst_dir, 'valid')), 'abc')
++
+     @os_helper.skip_unless_symlink
+     def test_copytree_symlink_dir(self):
+         src_dir = self.mkdtemp()
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91205.Kq3xPz.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91205.Kq3xPz.rst
+new file mode 100644
+index 00000000000..174370c0cb2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-91205.Kq3xPz.rst
+@@ -0,0 +1,3 @@
++Fix :func:`shutil.copytree` with *ignore_dangling_symlinks* set to true
++skipping valid relative symbolic links (and copying dangling ones) by
++resolving them relative to the current directory.

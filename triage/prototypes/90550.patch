@@ -1,0 +1,62 @@
+diff --git a/Lib/email/_header_value_parser.py b/Lib/email/_header_value_parser.py
+index f396f4f9b32..800ac39844d 100644
+--- a/Lib/email/_header_value_parser.py
++++ b/Lib/email/_header_value_parser.py
+@@ -2180,7 +2180,7 @@ def parse_message_id(value):
+     """
+     message_id = MessageID()
+     try:
+-        token, value = get_msg_id(value)
++        token, rest = get_msg_id(value)
+         message_id.append(token)
+     except errors.HeaderParseError as ex:
+         token = get_unstructured(value)
+@@ -2189,9 +2189,13 @@ def parse_message_id(value):
+             errors.InvalidHeaderDefect("Invalid msg-id: {!r}".format(ex)))
+     else:
+         # Value after parsing a valid msg_id should be None.
+-        if value:
++        if rest:
++            # Do not lose the unparsable part of the header value.
++            defects = token.all_defects
++            message_id = InvalidMessageID(get_unstructured(value))
++            message_id.defects.extend(defects)
+             message_id.defects.append(errors.InvalidHeaderDefect(
+-                "Unexpected {!r}".format(value)))
++                "Unexpected {!r}".format(rest)))
+ 
+     return message_id
+ 
+diff --git a/Lib/test/test_email/test__header_value_parser.py b/Lib/test/test_email/test__header_value_parser.py
+index 26e9249ba9e..a419a94d7bc 100644
+--- a/Lib/test/test_email/test__header_value_parser.py
++++ b/Lib/test/test_email/test__header_value_parser.py
+@@ -2901,15 +2901,25 @@ def test_parse_message_id_with_remaining(self):
+         message_id = self._test_parse_x(
+             parser.parse_message_id,
+             "<validmessageid@example>thensomething",
+-            "<validmessageid@example>",
+-            "<validmessageid@example>",
++            "<validmessageid@example>thensomething",
++            "<validmessageid@example>thensomething",
+             [errors.InvalidHeaderDefect],
+             [],
+             )
+-        self.assertEqual(message_id.token_type, 'message-id')
++        self.assertEqual(message_id.token_type, 'invalid-message-id')
+         self.assertEqual(str(message_id.all_defects[0]),
+                          "Unexpected 'thensomething'")
+ 
++    def test_parse_message_id_with_comment_not_truncated(self):
++        # gh-90550: the unparsed rest of the header must be preserved.
++        for text in ['<A.A.A.A(A-A)@A.A.A>', '<A@A.A.A A.A>',
++                     '<A.A.A@A.A (A A)>', '<alphanum@alphanum >']:
++            with self.subTest(text=text):
++                message_id = parser.parse_message_id(text)
++                self.assertEqual(str(message_id), text)
++                self.assertEqual(message_id.token_type, 'invalid-message-id')
++                self.assertTrue(message_id.all_defects)
++
+     def test_get_msg_id_no_angle_start(self):
+         with self.assertRaises(errors.HeaderParseError):
+             parser.get_msg_id("msgwithnoankle")

@@ -1,0 +1,58 @@
+diff --git a/Lib/test/test_os/test_os.py b/Lib/test/test_os/test_os.py
+index 8b6b7deb65b..8704c8e1350 100644
+--- a/Lib/test/test_os/test_os.py
++++ b/Lib/test/test_os/test_os.py
+@@ -3619,6 +3619,15 @@ def test_spawnve_noargs(self):
+         self.assertRaises(ValueError, os.spawnve, os.P_NOWAIT, program, ('',), {})
+         self.assertRaises(ValueError, os.spawnve, os.P_NOWAIT, program, [''], {})
+ 
++    @requires_native_spawnv
++    def test_spawnv_empty_path(self):
++        with self.assertRaisesRegex(ValueError, r'^spawnv\(\) path'):
++            os.spawnv(os.P_NOWAIT, '', ['x'])
++        with self.assertRaisesRegex(ValueError, r'^spawnve\(\) path'):
++            os.spawnve(os.P_NOWAIT, '', ['x'], {})
++        with self.assertRaisesRegex(ValueError, r'^spawnv\(\) path'):
++            os.spawnl(os.P_NOWAIT, '', 'x')
++
+     @requires_native_spawnv
+     def test_spawnve_empty_first_arg_message(self):
+         with self.assertRaisesRegex(ValueError,
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 619154309b4..5a956987239 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -8207,6 +8207,12 @@ os_spawnv_impl(PyObject *module, int mode, path_t *path, PyObject *argv)
+     /* spawnv has three arguments: (mode, path, argv), where
+        argv is a list or tuple of strings. */
+ 
++    if (path->length == 0) {
++        PyErr_SetString(PyExc_ValueError,
++            "spawnv() path cannot be empty");
++        return NULL;
++    }
++
+     if (PyList_Check(argv)) {
+         argc = PyList_Size(argv);
+     }
+@@ -8328,6 +8334,12 @@ os_spawnve_impl(PyObject *module, int mode, path_t *path, PyObject *argv,
+        argv is a list or tuple of strings and env is a dictionary
+        like posix.environ. */
+ 
++    if (path->length == 0) {
++        PyErr_SetString(PyExc_ValueError,
++            "spawnve() path cannot be empty");
++        goto fail_0;
++    }
++
+     if (PyList_Check(argv)) {
+         argc = PyList_Size(argv);
+     }
+diff --git a/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-52284.sP4wnV.rst b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-52284.sP4wnV.rst
+new file mode 100644
+index 00000000000..5df9d726568
+--- /dev/null
++++ b/Misc/NEWS.d/next/Windows/2026-11-26-12-00-00.gh-issue-52284.sP4wnV.rst
+@@ -0,0 +1,2 @@
++:func:`os.spawnv` and :func:`os.spawnve` now raise :exc:`ValueError` for an empty
++*path* on Windows instead of triggering a CRT assertion in debug builds.

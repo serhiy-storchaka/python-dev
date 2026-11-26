@@ -1,0 +1,55 @@
+diff --git a/Lib/test/test_sys.py b/Lib/test/test_sys.py
+index 3b65bf5128c..3041a8588e2 100644
+--- a/Lib/test/test_sys.py
++++ b/Lib/test/test_sys.py
+@@ -1959,6 +1959,12 @@ def delx(self): del self.__x
+         class newstyleclass(object): pass
+         # Separate block for PyDictKeysObject with 8 keys and 5 entries
+         check(newstyleclass, s + calcsize(DICT_KEY_STRUCT_FORMAT) + 64 + 42*calcsize("2P"))
++        # instance with inline values (gh-128762)
++        class withslots:
++            __slots__ = ()
++        if newstyleclass.__flags__ & (1 << 2):  # Py_TPFLAGS_INLINE_VALUES
++            self.assertGreaterEqual(sys.getsizeof(newstyleclass()),
++                                    sys.getsizeof(withslots()) + 10*self.P)
+         # dict with shared keys
+         [newstyleclass() for _ in range(100)]
+         check(newstyleclass().__dict__, size('nQ2P') + self.P)
+@@ -2051,7 +2057,11 @@ def test_pythontypes(self):
+         check = self.check_sizeof
+         # _ast.AST
+         import _ast
+-        check(_ast.Module(), size('2P'))
++        if _ast.Module.__flags__ & (1 << 2):  # Py_TPFLAGS_INLINE_VALUES
++            self.assertGreater(sys.getsizeof(_ast.Module()),
++                               size('2P') + self.gc_headsize)
++        else:
++            check(_ast.Module(), size('2P'))
+         try:
+             raise TypeError
+         except TypeError as e:
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..8691f36a643 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -8481,6 +8481,13 @@ object___sizeof___impl(PyObject *self)
+         res = _PyVarObject_CAST(self)->ob_size * isize;
+     }
+     res += Py_TYPE(self)->tp_basicsize;
++    if (Py_TYPE(self)->tp_flags & Py_TPFLAGS_INLINE_VALUES) {
++        /* Inline values are allocated after the object (see
++           _PyType_AllocNoTrack()). */
++        size_t capacity = _PyObject_InlineValues(self)->capacity;
++        res += _Py_SIZE_ROUND_UP(capacity, sizeof(PyObject *))
++               + (capacity + 1) * sizeof(PyObject *);
++    }
+ 
+     return PyLong_FromSsize_t(res);
+ }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-128762.gSzInl.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-128762.gSzInl.rst
+new file mode 100644
+index 00000000000..6a8da39e304
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-128762.gSzInl.rst
+@@ -0,0 +1 @@
++Include the size of inline values in :func:`sys.getsizeof` for instances of classes with inline values.

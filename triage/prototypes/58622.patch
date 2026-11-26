@@ -1,0 +1,79 @@
+diff --git a/Lib/test/test_xmlrpc.py b/Lib/test/test_xmlrpc.py
+index 78dbb5459cf..51fd4b04d16 100644
+--- a/Lib/test/test_xmlrpc.py
++++ b/Lib/test/test_xmlrpc.py
+@@ -382,6 +382,51 @@ def run_server():
+             self.assertEqual(p.method(), 5)
+             self.assertEqual(p.method(), 5)
+ 
++    def test_keepalive_error_chunked(self):
++        # gh-58622: an error response without Content-Length must be
++        # consumed so that the connection can be reused.
++        class RequestHandler(http.server.BaseHTTPRequestHandler):
++            protocol_version = "HTTP/1.1"
++            handled = False
++
++            def do_POST(self):
++                length = int(self.headers.get("Content-Length"))
++                self.rfile.read(length)
++                if not self.handled:
++                    self.handled = True
++                    self.send_response(http.HTTPStatus.INTERNAL_SERVER_ERROR)
++                    self.send_header("Transfer-Encoding", "chunked")
++                    self.end_headers()
++                    self.wfile.write(b"5\r\nerror\r\n0\r\n\r\n")
++                else:
++                    response = xmlrpclib.dumps((5,), methodresponse=True)
++                    response = response.encode()
++                    self.send_response(http.HTTPStatus.OK)
++                    self.send_header("Content-Length", len(response))
++                    self.end_headers()
++                    self.wfile.write(response)
++                    self.close_connection = True
++
++            def log_message(self, format, *args):
++                # don't clobber sys.stderr
++                pass
++
++        def run_server():
++            server.socket.settimeout(float(1))  # Don't hang if client fails
++            server.handle_request()
++
++        server = http.server.HTTPServer((socket_helper.HOST, 0), RequestHandler)
++        self.addCleanup(server.server_close)
++        thread = threading.Thread(target=run_server)
++        thread.start()
++        self.addCleanup(thread.join)
++        url = "http://{}:{}/".format(*server.server_address)
++        with xmlrpclib.ServerProxy(url) as p:
++            with self.assertRaises(xmlrpclib.ProtocolError) as cm:
++                p.method()
++            self.assertEqual(cm.exception.errcode, 500)
++            self.assertEqual(p.method(), 5)
++
+ 
+ class SimpleXMLRPCDispatcherTestCase(unittest.TestCase):
+     class DispatchExc(Exception):
+diff --git a/Lib/xmlrpc/client.py b/Lib/xmlrpc/client.py
+index 0d26ad03c51..18c4fb21f6b 100644
+--- a/Lib/xmlrpc/client.py
++++ b/Lib/xmlrpc/client.py
+@@ -1167,8 +1167,7 @@ def single_request(self, host, handler, request_body, verbose=False):
+ 
+         #We got an error response.
+         #Discard any response data and raise exception
+-        if resp.getheader("content-length", ""):
+-            resp.read()
++        resp.read()
+         raise ProtocolError(
+             host + handler,
+             resp.status, resp.reason,
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58622.Xr7pQn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58622.Xr7pQn.rst
+new file mode 100644
+index 00000000000..76ab3f79f52
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-58622.Xr7pQn.rst
+@@ -0,0 +1,3 @@
++:mod:`xmlrpc.client` now discards the body of an error response without a
++Content-Length header (for example, a chunked one), so that the connection
++can be reused for the next request.

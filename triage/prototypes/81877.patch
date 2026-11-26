@@ -1,0 +1,70 @@
+diff --git a/Lib/_pyio.py b/Lib/_pyio.py
+index 9d1cf209622..9f4079e4f4f 100644
+--- a/Lib/_pyio.py
++++ b/Lib/_pyio.py
+@@ -1785,6 +1785,13 @@ def readall(self):
+         except BlockingIOError:
+             if not bytes_read:
+                 return None
++        except OSError as e:
++            # EIO on a terminal means that the other side of a pseudo-terminal
++            # has been closed: return the data read so far, the next read
++            # will report the error.
++            if not (e.errno == errno.EIO and bytes_read and
++                    os.isatty(self._fd)):
++                raise
+ 
+         assert len(result) - bytes_read >= 1, \
+             "os.readinto buffer size 0 will result in erroneous EOF / returns 0"
+diff --git a/Lib/test/test_io/test_fileio.py b/Lib/test/test_io/test_fileio.py
+index b89a381439b..71984f4a81e 100644
+--- a/Lib/test/test_io/test_fileio.py
++++ b/Lib/test/test_io/test_fileio.py
+@@ -610,6 +610,20 @@ def testUnicodeOpen(self):
+         f.close()
+         os.unlink(TESTFN)
+ 
++    @unittest.skipUnless(sys.platform.startswith('linux'),
++                         'EIO on hung up pty is Linux behavior')
++    def test_readall_pty_hangup(self):
++        # gh-81877: data read before EIO from a closed pty is not lost.
++        pty = import_module('pty')
++        master_fd, slave_fd = pty.openpty()
++        os.write(slave_fd, b'foo')
++        os.close(slave_fd)
++        with self.FileIO(master_fd, 'rb') as f:
++            self.assertEqual(f.readall(), b'foo')
++            with self.assertRaises(OSError) as cm:
++                f.readall()
++            self.assertEqual(cm.exception.errno, errno.EIO)
++
+     def testBytesOpen(self):
+         # Opening a bytes filename
+         fn = TESTFN_ASCII.encode("ascii")
+diff --git a/Modules/_io/fileio.c b/Modules/_io/fileio.c
+index a954bc5cd40..27bee34508d 100644
+--- a/Modules/_io/fileio.c
++++ b/Modules/_io/fileio.c
+@@ -849,6 +849,15 @@ _io_FileIO_readall_impl(fileio *self, PyTypeObject *cls)
+                 PyBytesWriter_Discard(writer);
+                 Py_RETURN_NONE;
+             }
++#ifdef EIO
++            /* EIO on a terminal means that the other side of a pseudo-terminal
++               has been closed: return the data read so far, the next read
++               will report the error. */
++            if (errno == EIO && bytes_read > 0 && isatty(self->fd)) {
++                PyErr_Clear();
++                break;
++            }
++#endif
+             PyBytesWriter_Discard(writer);
+             return NULL;
+         }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-81877.Hk2pRz.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-81877.Hk2pRz.rst
+new file mode 100644
+index 00000000000..7bc11aea110
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-81877.Hk2pRz.rst
+@@ -0,0 +1 @@
++:meth:`io.FileIO.readall` no longer discards the data read before a pseudo-terminal reports :data:`errno.EIO` because its other side was closed.

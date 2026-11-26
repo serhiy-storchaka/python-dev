@@ -1,0 +1,128 @@
+diff --git a/Lib/test/test_io/test_memoryio.py b/Lib/test/test_io/test_memoryio.py
+index 20c2777b6c3..8061da96ae6 100644
+--- a/Lib/test/test_io/test_memoryio.py
++++ b/Lib/test/test_io/test_memoryio.py
+@@ -1156,6 +1156,19 @@ class CStringIOTest(PyStringIOTest):
+     ioclass = io.StringIO
+     UnsupportedOperation = io.UnsupportedOperation
+ 
++    @support.cpython_only
++    def test_sizeof(self):
++        n = 1000  # use a variable to prevent constant folding
++        basesize = object.__sizeof__(self.ioclass())
++        # The realized buffer holds UCS4 characters.
++        memio = self.ioclass('a' * n)
++        self.assertGreaterEqual(memio.__sizeof__(), basesize + 4 * n)
++        # Accumulated writes.
++        memio = self.ioclass()
++        memio.write('a' * n)
++        memio.write('b' * n)
++        self.assertGreaterEqual(memio.__sizeof__(), basesize + 2 * n)
++
+     def test_truncate_size_closes_stream(self):
+         stream = self.ioclass()
+         stream.write("abc")
+diff --git a/Modules/_io/clinic/stringio.c.h b/Modules/_io/clinic/stringio.c.h
+index bda87205e6b..c3a423145a2 100644
+--- a/Modules/_io/clinic/stringio.c.h
++++ b/Modules/_io/clinic/stringio.c.h
+@@ -446,6 +446,30 @@ _io_StringIO_seekable(PyObject *self, PyObject *Py_UNUSED(ignored))
+     return return_value;
+ }
+ 
++PyDoc_STRVAR(_io_StringIO___sizeof____doc__,
++"__sizeof__($self, /)\n"
++"--\n"
++"\n"
++"Size of object in memory, in bytes.");
++
++#define _IO_STRINGIO___SIZEOF___METHODDEF    \
++    {"__sizeof__", (PyCFunction)_io_StringIO___sizeof__, METH_NOARGS, _io_StringIO___sizeof____doc__},
++
++static PyObject *
++_io_StringIO___sizeof___impl(stringio *self);
++
++static PyObject *
++_io_StringIO___sizeof__(PyObject *self, PyObject *Py_UNUSED(ignored))
++{
++    PyObject *return_value = NULL;
++
++    Py_BEGIN_CRITICAL_SECTION(self);
++    return_value = _io_StringIO___sizeof___impl((stringio *)self);
++    Py_END_CRITICAL_SECTION();
++
++    return return_value;
++}
++
+ PyDoc_STRVAR(_io_StringIO___getstate____doc__,
+ "__getstate__($self, /)\n"
+ "--\n"
+@@ -554,4 +578,4 @@ _io_StringIO_newlines_get(PyObject *self, void *Py_UNUSED(context))
+ 
+ #define _IO_STRINGIO_NEWLINES_GETSETDEF {"newlines", (getter)_io_StringIO_newlines_get, (setter)NULL, NULL},
+ 
+-/*[clinic end generated code: output=38a0385529d9cbef input=a9049054013a1b77]*/
++/*[clinic end generated code: output=e5bf137aaebf0ccf input=a9049054013a1b77]*/
+diff --git a/Modules/_io/stringio.c b/Modules/_io/stringio.c
+index a5687207d65..95ecc00b6db 100644
+--- a/Modules/_io/stringio.c
++++ b/Modules/_io/stringio.c
+@@ -2,6 +2,7 @@
+ #include <stddef.h>               // offsetof()
+ #include "pycore_critical_section.h"  // _Py_CRITICAL_SECTION_ASSERT_OBJECT_LOCKED()
+ #include "pycore_object.h"
++#include "pycore_sysmodule.h"     // _PySys_GetSizeOf()
+ #include "pycore_unicodeobject.h" // _PyUnicode_ResizeCompact()
+ #include "_iomodule.h"
+ 
+@@ -899,6 +900,35 @@ _io_StringIO_seekable_impl(stringio *self)
+     Py_RETURN_TRUE;
+ }
+ 
++/*[clinic input]
++@critical_section
++_io.StringIO.__sizeof__
++
++Size of object in memory, in bytes.
++[clinic start generated code]*/
++
++static PyObject *
++_io_StringIO___sizeof___impl(stringio *self)
++/*[clinic end generated code: output=0d92f6859f4f6d2c input=54bcd622c8940778]*/
++{
++    size_t res = _PyObject_SIZE(Py_TYPE(self));
++    if (self->buf != NULL) {
++        res += self->buf_size * sizeof(Py_UCS4);
++    }
++    if (self->writer != NULL) {
++        _PyUnicodeWriter *writer = (_PyUnicodeWriter *)self->writer;
++        res += sizeof(_PyUnicodeWriter);
++        if (writer->buffer != NULL && !writer->readonly) {
++            size_t s = _PySys_GetSizeOf(writer->buffer);
++            if (s == (size_t)-1) {
++                return NULL;
++            }
++            res += s;
++        }
++    }
++    return PyLong_FromSize_t(res);
++}
++
+ /* Pickling support.
+ 
+    The implementation of __getstate__ is similar to the one for BytesIO,
+@@ -1124,6 +1154,7 @@ static struct PyMethodDef stringio_methods[] = {
+     _IO_STRINGIO_READABLE_METHODDEF
+     _IO_STRINGIO_WRITABLE_METHODDEF
+ 
++    _IO_STRINGIO___SIZEOF___METHODDEF
+     _IO_STRINGIO___GETSTATE___METHODDEF
+     _IO_STRINGIO___SETSTATE___METHODDEF
+     {NULL, NULL}        /* sentinel */
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-59695.sZ5tRq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-59695.sZ5tRq.rst
+new file mode 100644
+index 00000000000..3ded0880e3a
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-59695.sZ5tRq.rst
+@@ -0,0 +1 @@
++Add :meth:`!__sizeof__` to :class:`io.StringIO` to account for its internal buffer.

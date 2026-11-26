@@ -1,0 +1,150 @@
+diff --git a/Lib/test/test_stat.py b/Lib/test/test_stat.py
+index a83f7d076f0..673438a9e55 100644
+--- a/Lib/test/test_stat.py
++++ b/Lib/test/test_stat.py
+@@ -1,6 +1,7 @@
+ import unittest
+ import os
+ import socket
++import struct
+ import sys
+ from test.support import is_apple, os_helper, socket_helper
+ from test.support.import_helper import import_fresh_module
+@@ -168,6 +169,21 @@ def test_filemode_does_not_misclassify_random_bits(self):
+         self.assertEqual(self.statmod.filemode(0o77777)[0], "?")
+         self.assertEqual(self.statmod.filemode(0o177777)[0], "?")
+ 
++    def test_foreign_mode_bits(self):
++        # gh-83910: modes from other systems can have bits beyond the
++        # local mode_t.
++        modes = [0o240755, (1 << 31) | 0o40755]
++        if struct.calcsize('L') >= 8:
++            modes.append((1 << 40) | 0o40755)
++        for mode in modes:
++            with self.subTest(mode=oct(mode)):
++                self.assertTrue(self.statmod.S_ISDIR(mode))
++                self.assertFalse(self.statmod.S_ISREG(mode))
++                self.assertEqual(self.statmod.S_IFMT(mode),
++                                 self.statmod.S_IFDIR)
++                self.assertEqual(self.statmod.S_IMODE(mode), 0o755)
++                self.assertEqual(self.statmod.filemode(mode), 'drwxr-xr-x')
++
+     @os_helper.skip_unless_working_chmod
+     def test_directory(self):
+         os.mkdir(TESTFN)
+diff --git a/Modules/_stat.c b/Modules/_stat.c
+index 1dabf2f6d5b..96fae0ccd07 100644
+--- a/Modules/_stat.c
++++ b/Modules/_stat.c
+@@ -289,11 +289,13 @@ typedef unsigned short mode_t;
+ #endif
+ 
+ 
+-static mode_t
++/* Use unsigned long rather than mode_t: mode_t can be narrower than
++   the file modes of other systems (e.g. unsigned short on Windows and
++   macOS).  The S_IS*() macros only look at the low bits. */
++static unsigned long
+ _PyLong_AsMode_t(PyObject *op)
+ {
+     unsigned long value;
+-    mode_t mode;
+ 
+     if (PyLong_Check(op)) {
+         value = PyLong_AsUnsignedLong(op);
+@@ -301,22 +303,12 @@ _PyLong_AsMode_t(PyObject *op)
+     else {
+         op = PyNumber_Index(op);
+         if (op == NULL) {
+-            return (mode_t)-1;
++            return (unsigned long)-1;
+         }
+         value = PyLong_AsUnsignedLong(op);
+         Py_DECREF(op);
+     }
+-
+-    if ((value == (unsigned long)-1) && PyErr_Occurred()) {
+-        return (mode_t)-1;
+-    }
+-
+-    mode = (mode_t)value;
+-    if ((unsigned long)mode != value) {
+-        PyErr_SetString(PyExc_OverflowError, "mode out of range");
+-        return (mode_t)-1;
+-    }
+-    return mode;
++    return value;
+ }
+ 
+ 
+@@ -324,8 +316,8 @@ _PyLong_AsMode_t(PyObject *op)
+     static PyObject *                                          \
+     stat_ ##isfunc (PyObject *self, PyObject *omode)           \
+     {                                                          \
+-       mode_t mode = _PyLong_AsMode_t(omode);                   \
+-       if ((mode == (mode_t)-1) && PyErr_Occurred())           \
++       unsigned long mode = _PyLong_AsMode_t(omode);           \
++       if ((mode == (unsigned long)-1) && PyErr_Occurred())    \
+            return NULL;                                        \
+        return PyBool_FromLong(isfunc(mode));                   \
+     }                                                          \
+@@ -378,8 +370,8 @@ PyDoc_STRVAR(stat_S_IMODE_doc,
+ static PyObject *
+ stat_S_IMODE(PyObject *self, PyObject *omode)
+ {
+-    mode_t mode = _PyLong_AsMode_t(omode);
+-    if ((mode == (mode_t)-1) && PyErr_Occurred())
++    unsigned long mode = _PyLong_AsMode_t(omode);
++    if ((mode == (unsigned long)-1) && PyErr_Occurred())
+         return NULL;
+     return PyLong_FromUnsignedLong(mode & S_IMODE);
+ }
+@@ -391,8 +383,8 @@ PyDoc_STRVAR(stat_S_IFMT_doc,
+ static PyObject *
+ stat_S_IFMT(PyObject *self, PyObject *omode)
+ {
+-    mode_t mode = _PyLong_AsMode_t(omode);
+-    if ((mode == (mode_t)-1) && PyErr_Occurred())
++    unsigned long mode = _PyLong_AsMode_t(omode);
++    if ((mode == (unsigned long)-1) && PyErr_Occurred())
+         return NULL;
+     return PyLong_FromUnsignedLong(mode & S_IFMT);
+ }
+@@ -401,7 +393,7 @@ stat_S_IFMT(PyObject *self, PyObject *omode)
+    http://en.wikibooks.org/wiki/C_Programming/POSIX_Reference/sys/stat.h */
+ 
+ static char
+-filetype(mode_t mode)
++filetype(unsigned long mode)
+ {
+     /* common cases first */
+     if (S_ISREG(mode))  return '-';
+@@ -421,7 +413,7 @@ filetype(mode_t mode)
+ }
+ 
+ static void
+-fileperm(mode_t mode, char *buf)
++fileperm(unsigned long mode, char *buf)
+ {
+     buf[0] = mode & S_IRUSR ? 'r' : '-';
+     buf[1] = mode & S_IWUSR ? 'w' : '-';
+@@ -453,10 +445,10 @@ static PyObject *
+ stat_filemode(PyObject *self, PyObject *omode)
+ {
+     char buf[10];
+-    mode_t mode;
++    unsigned long mode;
+ 
+     mode = _PyLong_AsMode_t(omode);
+-    if ((mode == (mode_t)-1) && PyErr_Occurred())
++    if ((mode == (unsigned long)-1) && PyErr_Occurred())
+         return NULL;
+ 
+     buf[0] = filetype(mode);
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83910.Xs7mQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83910.Xs7mQa.rst
+new file mode 100644
+index 00000000000..68866e312d3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-83910.Xs7mQa.rst
+@@ -0,0 +1 @@
++The C implementation of :mod:`stat` functions no longer raises :exc:`OverflowError` for file modes wider than the platform ``mode_t`` (for example, modes from other systems).

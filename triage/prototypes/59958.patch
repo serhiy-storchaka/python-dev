@@ -1,0 +1,115 @@
+diff --git a/Lib/test/test_super.py b/Lib/test/test_super.py
+index 193c8b7d7f3..72b49d1d0e2 100644
+--- a/Lib/test/test_super.py
++++ b/Lib/test/test_super.py
+@@ -286,6 +286,27 @@ class A(metaclass=Meta):
+                 def f(self):
+                     return __class__
+ 
++    def test_varargs(self):
++        class A:
++            def f(self):
++                return 'A'
++        class B(A):
++            def f(*args):
++                return super().f() + 'B' + repr(args[1:])
++            def g(*args, **kwargs):
++                return super().f() + 'B' + repr((args[1:], kwargs))
++            def h(*args):
++                def inner():
++                    return args
++                return super().f() + 'B'
++            def k(*args, key=None):
++                return super().f() + 'B' + repr(key)
++        self.assertEqual(B().f(), "AB()")
++        self.assertEqual(B().f(1, 2), "AB(1, 2)")
++        self.assertEqual(B().g(1, self=2), "AB((1,), {'self': 2})")
++        self.assertEqual(B().h(), "AB")
++        self.assertEqual(B().k(key=1), "AB1")
++
+     def test_obscure_super_errors(self):
+         def f():
+             super()
+@@ -304,6 +325,19 @@ def f(x):
+         with self.assertRaisesRegex(RuntimeError, r"arg\[0\] deleted"):
+             f(None)
+ 
++        class C:
++            def f(*args):
++                super()
++        with self.assertRaisesRegex(RuntimeError, r"no arguments"):
++            C.f()
++
++        class C:
++            def f(*args):
++                args = 1
++                super()
++        with self.assertRaisesRegex(RuntimeError, r"no arguments"):
++            C().f()
++
+         class X:
+             def f(x):
+                 nonlocal __class__
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..a6109a27afb 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -12969,14 +12969,20 @@ super_init_without_args(_PyInterpreterFrame *cframe, PyTypeObject **type_p,
+                         PyObject **obj_p)
+ {
+     PyCodeObject *co = _PyFrame_GetCode(cframe);
++    // Index of the local containing the first argument, or, for
++    // "def f(*args)", the tuple of positional arguments.
++    int argindex = 0;
+     if (co->co_argcount == 0) {
+-        PyErr_SetString(PyExc_RuntimeError,
+-                        "super(): no arguments");
+-        return -1;
++        if (!(co->co_flags & CO_VARARGS)) {
++            PyErr_SetString(PyExc_RuntimeError,
++                            "super(): no arguments");
++            return -1;
++        }
++        argindex = co->co_kwonlyargcount;
+     }
+ 
+-    assert(_PyFrame_GetCode(cframe)->co_nlocalsplus > 0);
+-    PyObject *firstarg = PyStackRef_AsPyObjectBorrow(_PyFrame_GetLocalsArray(cframe)[0]);
++    assert(_PyFrame_GetCode(cframe)->co_nlocalsplus > argindex);
++    PyObject *firstarg = PyStackRef_AsPyObjectBorrow(_PyFrame_GetLocalsArray(cframe)[argindex]);
+     if (firstarg == NULL) {
+         PyErr_SetString(PyExc_RuntimeError, "super(): arg[0] deleted");
+         return -1;
+@@ -12984,7 +12990,7 @@ super_init_without_args(_PyInterpreterFrame *cframe, PyTypeObject **type_p,
+     // The first argument might be a cell.
+     // "firstarg" is a cell here unless (very unlikely) super()
+     // was called from the C-API before the first MAKE_CELL op.
+-    if ((_PyLocals_GetKind(co->co_localspluskinds, 0) & CO_FAST_CELL) &&
++    if ((_PyLocals_GetKind(co->co_localspluskinds, argindex) & CO_FAST_CELL) &&
+             (_PyInterpreterFrame_LASTI(cframe) >= 0)) {
+         // MAKE_CELL and COPY_FREE_VARS have no quickened forms, so no need
+         // to use _PyOpcode_Deopt here:
+@@ -13000,6 +13006,16 @@ super_init_without_args(_PyInterpreterFrame *cframe, PyTypeObject **type_p,
+     else {
+         Py_INCREF(firstarg);
+     }
++    if (co->co_argcount == 0) {
++        // Take the first item of the *args tuple.
++        if (!PyTuple_Check(firstarg) || PyTuple_GET_SIZE(firstarg) == 0) {
++            PyErr_SetString(PyExc_RuntimeError,
++                            "super(): no arguments");
++            Py_DECREF(firstarg);
++            return -1;
++        }
++        Py_SETREF(firstarg, Py_NewRef(PyTuple_GET_ITEM(firstarg, 0)));
++    }
+ 
+     // Look for __class__ in the free vars.
+     PyTypeObject *type = NULL;
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-59958.sUpVaR.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-59958.sUpVaR.rst
+new file mode 100644
+index 00000000000..0773b0fb500
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-00-00-00.gh-issue-59958.sUpVaR.rst
+@@ -0,0 +1 @@
++The zero-argument form of :func:`super` now works in methods that take only variable positional arguments (``def f(*args)``), using the first positional argument as the instance.

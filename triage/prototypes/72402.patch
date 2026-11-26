@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..ef0d0d00b64 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -1050,6 +1050,14 @@ def testSendtoErrors(self):
+             s.sendto(b'foo', 0, sockname, 4)
+         self.assertIn('(4 given)', str(cm.exception))
+ 
++    def testUnsignedConstants(self):
++        # gh-72402: constants >= 2**31 must not wrap when C long is 32-bit
++        if hasattr(socket, 'CAN_EFF_FLAG'):
++            self.assertEqual(socket.CAN_EFF_FLAG, 0x80000000)
++        if hasattr(socket, 'VMADDR_CID_ANY'):
++            self.assertEqual(socket.VMADDR_CID_ANY, 0xffffffff)
++            self.assertEqual(socket.VMADDR_PORT_ANY, 0xffffffff)
++
+     def testCrucialConstants(self):
+         # Testing for mission critical constants
+         socket.AF_INET
+diff --git a/Modules/socketmodule.c b/Modules/socketmodule.c
+index 7a76882e163..82f34fb9711 100644
+--- a/Modules/socketmodule.c
++++ b/Modules/socketmodule.c
+@@ -7767,6 +7767,18 @@ socket_exec(PyObject *m)
+     }                                                   \
+ } while (0)
+ 
++#define ADD_UINT_MACRO(MOD, INT) do {                               \
++    if (PyModule_Add(MOD, #INT, PyLong_FromUnsignedLong(INT)) < 0) { \
++        goto error;                                                 \
++    }                                                               \
++} while (0)
++
++#define ADD_UINT_CONST(MOD, NAME, INT) do {                         \
++    if (PyModule_Add(MOD, NAME, PyLong_FromUnsignedLong(INT)) < 0) { \
++        goto error;                                                 \
++    }                                                               \
++} while (0)
++
+ #define ADD_INT_CONST(MOD, NAME, INT) do {              \
+     if (PyModule_AddIntConstant(MOD, NAME, INT) < 0) {  \
+         goto error;                                     \
+@@ -7877,8 +7889,8 @@ socket_exec(PyObject *m)
+     ADD_INT_CONST(m, "SO_VM_SOCKETS_BUFFER_SIZE", 0);
+     ADD_INT_CONST(m, "SO_VM_SOCKETS_BUFFER_MIN_SIZE", 1);
+     ADD_INT_CONST(m, "SO_VM_SOCKETS_BUFFER_MAX_SIZE", 2);
+-    ADD_INT_CONST(m, "VMADDR_CID_ANY", 0xffffffff);
+-    ADD_INT_CONST(m, "VMADDR_PORT_ANY", 0xffffffff);
++    ADD_UINT_CONST(m, "VMADDR_CID_ANY", 0xffffffffUL);
++    ADD_UINT_CONST(m, "VMADDR_PORT_ANY", 0xffffffffUL);
+     ADD_INT_CONST(m, "VMADDR_CID_LOCAL", 1);
+     ADD_INT_CONST(m, "VMADDR_CID_HOST", 2);
+     ADD_INT_CONST(m, "VM_SOCKETS_INVALID_VERSION", 0xffffffff);
+@@ -8519,7 +8531,7 @@ socket_exec(PyObject *m)
+     ADD_INT_MACRO(m, CAN_RAW);
+ #endif
+ #if defined(HAVE_LINUX_CAN_H) || defined(HAVE_NETCAN_CAN_H)
+-    ADD_INT_MACRO(m, CAN_EFF_FLAG);
++    ADD_UINT_MACRO(m, CAN_EFF_FLAG);
+     ADD_INT_MACRO(m, CAN_RTR_FLAG);
+     ADD_INT_MACRO(m, CAN_ERR_FLAG);
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-72402.Xk3pQ1.rst b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-72402.Xk3pQ1.rst
+new file mode 100644
+index 00000000000..e27862dcbef
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-00-00-00.gh-issue-72402.Xk3pQ1.rst
+@@ -0,0 +1 @@
++Fix :data:`socket.CAN_EFF_FLAG`, :data:`socket.VMADDR_CID_ANY` and :data:`socket.VMADDR_PORT_ANY` being negative on platforms with 32-bit C ``long``.

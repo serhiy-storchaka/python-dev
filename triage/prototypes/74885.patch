@@ -1,0 +1,76 @@
+diff --git a/Lib/fileinput.py b/Lib/fileinput.py
+index 34cb7943c9f..51b312b7020 100644
+--- a/Lib/fileinput.py
++++ b/Lib/fileinput.py
+@@ -205,6 +205,7 @@ def __init__(self, files=None, inplace=False, backup="", *,
+         self._file = None
+         self._isstdin = False
+         self._backupfilename = None
++        self._readfailed = False
+         self._encoding = encoding
+         self._errors = errors
+ 
+@@ -248,7 +249,7 @@ def __iter__(self):
+ 
+     def __next__(self):
+         while True:
+-            line = self._readline()
++            line = self._readline_keep_backup()
+             if line:
+                 self._filelineno += 1
+                 return line
+@@ -283,15 +284,27 @@ def nextfile(self):
+                 self._backupfilename = None
+                 # If the output file could not be created, the backup file
+                 # is the only copy of the data: keep it.
+-                if backupfilename and not self._backup and output:
++                # Keep it also if reading the input failed.
++                if (backupfilename and not self._backup and output
++                        and not self._readfailed):
+                     try: os.unlink(backupfilename)
+                     except OSError: pass
++                self._readfailed = False
+ 
+                 self._isstdin = False
+ 
++    def _readline_keep_backup(self):
++        try:
++            return self._readline()
++        except BaseException:
++            # The input could not be read (e.g. a decoding error): the
++            # output file is incomplete, so keep the backup file.
++            self._readfailed = True
++            raise
++
+     def readline(self):
+         while True:
+-            line = self._readline()
++            line = self._readline_keep_backup()
+             if line:
+                 self._filelineno += 1
+                 return line
+diff --git a/Lib/test/test_fileinput.py b/Lib/test/test_fileinput.py
+index a11e43714da..b0a105d8040 100644
+--- a/Lib/test/test_fileinput.py
++++ b/Lib/test/test_fileinput.py
+@@ -407,6 +407,20 @@ def test_inplace_backup_kept_if_output_not_created(self):
+             self.check_inplace_backup_kept(temp_file, FileNotFoundError)
+         self.check_inplace_backup_kept(temp_file, FileNotFoundError)
+ 
++    def test_inplace_backup_kept_on_decode_error(self):
++        temp_file = self.writeTmp(b'abc\n\xff\n', mode='wb')
++        self.addCleanup(os_helper.unlink, temp_file + '.bak')
++        for read in (lambda fi: fi.readline(), next):
++            with self.subTest(read=read):
++                with FileInput(temp_file, inplace=True,
++                               encoding='utf-8') as fi:
++                    with self.assertRaises(UnicodeDecodeError):
++                        while True:
++                            read(fi)
++                with open(temp_file + '.bak', 'rb') as f:
++                    self.assertEqual(f.read(), b'abc\n\xff\n')
++                os.replace(temp_file + '.bak', temp_file)
++
+     @os_helper.skip_unless_symlink
+     @unittest.skipUnless(os.chmod in os.supports_fd,
+                          "os.chmod() does not support file descriptors")

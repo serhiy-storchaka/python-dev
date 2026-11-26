@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_weakref.py b/Lib/test/test_weakref.py
+index 5b4ace36c46..ea8f47d01fe 100644
+--- a/Lib/test/test_weakref.py
++++ b/Lib/test/test_weakref.py
+@@ -548,6 +548,28 @@ def __reversed__(self):
+         obj = MyObj()
+         self.assertEqual("".join(reversed(weakref.proxy(obj))), "cba")
+ 
++        # gh-63558: sequences without __reversed__().
++        class MySeq:
++            def __len__(self):
++                return 3
++            def __getitem__(self, i):
++                if i >= 3:
++                    raise IndexError(i)
++                return 'abc'[i]
++
++        obj = MySeq()
++        self.assertEqual("".join(reversed(weakref.proxy(obj))), "cba")
++        class MyList(list):
++            pass
++        obj = MyList('abc')
++        self.assertEqual("".join(reversed(weakref.proxy(obj))), "cba")
++
++        class NotSeq:
++            pass
++        obj = NotSeq()
++        with self.assertRaises(TypeError):
++            reversed(weakref.proxy(obj))
++
+     def test_proxy_hash(self):
+         class MyObj:
+             def __hash__(self):
+diff --git a/Objects/weakrefobject.c b/Objects/weakrefobject.c
+index 0156d0165b3..b8cdb85e7a2 100644
+--- a/Objects/weakrefobject.c
++++ b/Objects/weakrefobject.c
+@@ -832,7 +832,17 @@ proxy_iternext(PyObject *proxy)
+ 
+ 
+ WRAP_METHOD(proxy_bytes, __bytes__)
+-WRAP_METHOD(proxy_reversed, __reversed__)
++
++static PyObject *
++proxy_reversed(PyObject *proxy, PyObject *Py_UNUSED(ignored))
++{
++    UNWRAP(proxy);
++    /* Use reversed() rather than __reversed__() to support
++       the sequence protocol fallback. */
++    PyObject *res = PyObject_CallOneArg((PyObject *)&PyReversed_Type, proxy);
++    Py_DECREF(proxy);
++    return res;
++}
+ 
+ 
+ static PyMethodDef proxy_methods[] = {
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-00-00.gh-issue-63558.Rv3pXa.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-00-00.gh-issue-63558.Rv3pXa.rst
+new file mode 100644
+index 00000000000..f9fb3c2419b
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-13-00-00.gh-issue-63558.Rv3pXa.rst
+@@ -0,0 +1 @@
++:func:`reversed` now works with a :func:`weakref.proxy` to a sequence that does not define :meth:`~object.__reversed__`.

@@ -1,0 +1,38 @@
+diff --git a/Lib/_pyrepl/commands.py b/Lib/_pyrepl/commands.py
+index a3b541525ae..c8558d5fca6 100644
+--- a/Lib/_pyrepl/commands.py
++++ b/Lib/_pyrepl/commands.py
+@@ -65,7 +65,7 @@ def kill_range(self, start: int, end: int) -> None:
+         b = r.buffer
+         text = b[start:end]
+         del b[start:end]
+-        if is_kill(r.last_command):
++        if is_kill(r.last_command) and r.kill_ring:
+             if start < r.pos:
+                 r.kill_ring[-1] = text + r.kill_ring[-1]
+             else:
+diff --git a/Lib/test/test_pyrepl/test_reader.py b/Lib/test/test_pyrepl/test_reader.py
+index fd9900d9a32..de36494b3fa 100644
+--- a/Lib/test/test_pyrepl/test_reader.py
++++ b/Lib/test/test_pyrepl/test_reader.py
+@@ -321,6 +321,13 @@ def _prepare_console(events):
+ 
+         self.assertEqual(len(input_hook.mock_calls), 4)
+ 
++    def test_kill_after_empty_kill(self):
++        # gh-131430: an empty backward-kill-word (^W) followed by
++        # kill-line (^K) used to raise IndexError.
++        events = code_to_events("\x17\x0bab\x01\x0b\x19\x19")
++        reader, _ = handle_all_events(events)
++        self.assert_screen_equal(reader, "abab")
++
+     def test_keyboard_interrupt_clears_screen(self):
+         namespace = {"itertools": itertools}
+         code = "import itertools\nitertools."
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131430.Kx7pRw.rst b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131430.Kx7pRw.rst
+new file mode 100644
+index 00000000000..278f6aa9ea9
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-13-00-00.gh-issue-131430.Kx7pRw.rst
+@@ -0,0 +1 @@
++Fix a crash in the :term:`REPL` when a kill command (such as :kbd:`Ctrl-K`) follows a kill command that deleted nothing.

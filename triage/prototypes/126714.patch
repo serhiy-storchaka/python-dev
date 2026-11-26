@@ -1,0 +1,62 @@
+diff --git a/Lib/concurrent/futures/interpreter.py b/Lib/concurrent/futures/interpreter.py
+index be26b40628e..766c28ff7c9 100644
+--- a/Lib/concurrent/futures/interpreter.py
++++ b/Lib/concurrent/futures/interpreter.py
+@@ -22,6 +22,10 @@ def do_call(results, func, args, kwargs):
+         raise  # re-raise
+ 
+ 
++def _set_sys_path(path):
++    sys.path[:] = path
++
++
+ class WorkerContext(_thread.WorkerContext):
+ 
+     @classmethod
+@@ -62,6 +66,9 @@ def initialize(self):
+         try:
+             maxsize = 0
+             self.results = interpreters.create_queue(maxsize)
++            # Like the other executors, let the worker see the current
++            # sys.path of the parent interpreter.
++            self.interp.call(_set_sys_path, list(sys.path))
+ 
+             if self.initdata:
+                 self.run(self.initdata)
+diff --git a/Lib/test/test_concurrent_futures/test_interpreter_pool.py b/Lib/test/test_concurrent_futures/test_interpreter_pool.py
+index e319849adf3..f99117b4c64 100644
+--- a/Lib/test/test_concurrent_futures/test_interpreter_pool.py
++++ b/Lib/test/test_concurrent_futures/test_interpreter_pool.py
+@@ -13,6 +13,7 @@
+ from concurrent.interpreters import _queues as queues
+ import _interpreters
+ from test import support
++from test.support import import_helper
+ from test.support import os_helper
+ from test.support import script_helper
+ import test.test_asyncio.utils as testasyncio_utils
+@@ -497,6 +498,17 @@ def test_import_interpreter_pool_executor(self):
+         self.assertEqual(p.stdout.decode(), '')
+         self.assertEqual(p.stderr.decode(), '')
+ 
++    def test_inherit_sys_path(self):
++        def get_sys_path():
++            import sys
++            return sys.path
++
++        dirname = os.path.join(os.getcwd(), 'nonexistent-sys-path-entry')
++        with import_helper.DirsOnSysPath(dirname):
++            with self.executor_type(1) as executor:
++                path = executor.submit(get_sys_path).result()
++            self.assertEqual(path, sys.path)
++
+     def test_thread_name_prefix(self):
+         self.assertStartsWith(self.executor._thread_name_prefix,
+                               "InterpreterPoolExecutor-")
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126714.SysP4t.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126714.SysP4t.rst
+new file mode 100644
+index 00000000000..1c91a572e82
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-126714.SysP4t.rst
+@@ -0,0 +1 @@
++Workers of :class:`~concurrent.futures.InterpreterPoolExecutor` now inherit the parent interpreter's :data:`sys.path`, like the other executors.

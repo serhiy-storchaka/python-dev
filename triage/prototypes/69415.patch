@@ -1,0 +1,89 @@
+diff --git a/Lib/http/cookies.py b/Lib/http/cookies.py
+index 57ee1bd12f6..0b0c5088f72 100644
+--- a/Lib/http/cookies.py
++++ b/Lib/http/cookies.py
+@@ -587,6 +587,7 @@ def __parse_string(self, str, patt=_CookiePattern):
+         n = len(str)          # Length of string
+         parsed_items = []     # Parsed (type, key, value) triples
+         morsel_seen = False   # A key=value pair was previously encountered
++        skipping = False      # An invalid cookie-pair is being skipped
+ 
+         TYPE_ATTRIBUTE = 1
+         TYPE_KEYVALUE = 2
+@@ -598,8 +599,14 @@ def __parse_string(self, str, patt=_CookiePattern):
+             # Start looking for a cookie
+             match = patt.match(str, i)
+             if not match:
+-                # No more cookies
+-                break
++                # Skip an invalid cookie-pair up to the next semicolon
++                # together with its attributes.
++                i = str.find(";", i)
++                if i < 0:
++                    break
++                i += 1
++                skipping = True
++                continue
+ 
+             key, value = match.group("key"), match.group("val")
+             i = match.end(0)
+@@ -610,11 +617,15 @@ def __parse_string(self, str, patt=_CookiePattern):
+                     # mechanism as a whole, such as "$Version".
+                     # See RFC 2965. (Does anyone care?)
+                     continue
++                if skipping:
++                    continue
+                 parsed_items.append((TYPE_ATTRIBUTE, key[1:], value))
+             elif key.lower() in Morsel._reserved:
+                 if not morsel_seen:
+                     # Invalid cookie string
+                     return
++                if skipping:
++                    continue
+                 if value is None:
+                     if key.lower() in Morsel._flags:
+                         parsed_items.append((TYPE_ATTRIBUTE, key, True))
+@@ -626,6 +637,7 @@ def __parse_string(self, str, patt=_CookiePattern):
+             elif value is not None:
+                 parsed_items.append((TYPE_KEYVALUE, key, self.value_decode(value)))
+                 morsel_seen = True
++                skipping = False
+             else:
+                 # Invalid cookie string
+                 return
+diff --git a/Lib/test/test_http_cookies.py b/Lib/test/test_http_cookies.py
+index 6632c391598..7605392e121 100644
+--- a/Lib/test/test_http_cookies.py
++++ b/Lib/test/test_http_cookies.py
+@@ -301,6 +301,24 @@ def test_invalid_cookies(self):
+             self.assertEqual(dict(C), {})
+             self.assertEqual(C.output(), '')
+ 
++    def test_skip_invalid_cookie_pair(self):
++        # gh-69415: an invalid cookie-pair does not stop parsing.
++        C = cookies.SimpleCookie()
++        C.load('a=b; messages=[""]; c=d;')
++        self.assertEqual(sorted(C), ['a', 'c'])
++        self.assertEqual(C['c'].value, 'd')
++        C = cookies.SimpleCookie()
++        C.load('a=b; c={"key":"value"}; Path=/x; d=e')
++        self.assertEqual(sorted(C), ['a', 'd'])
++        self.assertEqual(C['a']['path'], '')
++        C = cookies.SimpleCookie()
++        C.load('a=b; c=c"c; d=d')
++        self.assertEqual(sorted(C), ['a', 'd'])
++        # The rest of an invalid value is not parsed as a new cookie-pair.
++        C = cookies.SimpleCookie()
++        C.load('a=b; messages=[""]c=d;')
++        self.assertEqual(sorted(C), ['a'])
++
+     def test_pickle(self):
+         rawdata = 'Customer="WILE_E_COYOTE"; Path=/acme; Version=1'
+         expected_output = 'Set-Cookie: %s' % rawdata
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69415.Ck4sKp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69415.Ck4sKp.rst
+new file mode 100644
+index 00000000000..55ae8aac597
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-69415.Ck4sKp.rst
+@@ -0,0 +1 @@
++An invalid cookie-pair no longer stops parsing of the rest of the cookie string in :mod:`http.cookies`; it is skipped up to the next semicolon.

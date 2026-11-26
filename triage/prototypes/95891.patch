@@ -1,0 +1,58 @@
+diff --git a/Lib/logging/handlers.py b/Lib/logging/handlers.py
+index 4435e8e7b18..26773f00ec3 100644
+--- a/Lib/logging/handlers.py
++++ b/Lib/logging/handlers.py
+@@ -1061,7 +1061,14 @@ def emit(self, record):
+             elif self.socktype == socket.SOCK_DGRAM:
+                 self.socket.sendto(msg, self.address)
+             else:
+-                self.socket.sendall(msg)
++                try:
++                    self.socket.sendall(msg)
++                except OSError:
++                    # The connection may have been closed by the server;
++                    # reconnect and try again.
++                    self.socket.close()
++                    self.createSocket()
++                    self.socket.sendall(msg)
+         except Exception:
+             self.handleError(record)
+ 
+diff --git a/Lib/test/test_logging.py b/Lib/test/test_logging.py
+index 4c61019fc4f..4688b207afa 100644
+--- a/Lib/test/test_logging.py
++++ b/Lib/test/test_logging.py
+@@ -2129,6 +2129,26 @@ def test_udp_reconnection(self):
+         self.handled.wait(support.LONG_TIMEOUT)
+         self.assertEqual(self.log_output, b'<11>sp\xc3\xa4m\x00')
+ 
++    def test_tcp_reconnection(self):
++        # gh-95891: reconnect if the TCP connection was closed.
++        with socket.create_server(('localhost', 0)) as srv:
++            srv.settimeout(support.SHORT_TIMEOUT)
++            h = logging.handlers.SysLogHandler(srv.getsockname()[:2],
++                                               socktype=socket.SOCK_STREAM)
++            self.addCleanup(h.close)
++            r = logging.makeLogRecord({'msg': 'sp\xe4m', 'levelname': 'ERROR'})
++            conn, _ = srv.accept()
++            with conn:
++                h.emit(r)
++                self.assertEqual(conn.recv(100), b'<11>sp\xc3\xa4m\x00')
++            # Make the next send fail.
++            h.socket.shutdown(socket.SHUT_WR)
++            with support.swap_attr(logging, 'raiseExceptions', True):
++                h.emit(r)
++            conn, _ = srv.accept()
++            with conn:
++                self.assertEqual(conn.recv(100), b'<11>sp\xc3\xa4m\x00')
++
+     @patch('socket.socket')
+     def test_tcp_timeout(self, mock_socket):
+         instance_mock_sock = mock_socket.return_value
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-95891.Rc0nTp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-95891.Rc0nTp.rst
+new file mode 100644
+index 00000000000..72ff8e6c006
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-95891.Rc0nTp.rst
+@@ -0,0 +1 @@
++:class:`logging.handlers.SysLogHandler` now reconnects if sending a message over a TCP connection fails.

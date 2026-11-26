@@ -1,0 +1,65 @@
+diff --git a/Lib/test/test_ctypes/test_parameters.py b/Lib/test/test_ctypes/test_parameters.py
+index ba3de0e5908..69430c87a0c 100644
+--- a/Lib/test/test_ctypes/test_parameters.py
++++ b/Lib/test/test_ctypes/test_parameters.py
+@@ -273,6 +273,19 @@ def test_abstract(self):
+         self.assertRaises(TypeError, _Pointer.from_param, 42)
+         self.assertRaises(TypeError, _SimpleCData.from_param, 42)
+ 
++    def test_mismatched_callback_type(self):
++        # gh-125788: the error message shows both signatures.
++        A = ctypes.CFUNCTYPE(c_int, c_void_p)
++        B = ctypes.CFUNCTYPE(c_double, c_short)
++        func = B(lambda x: 0)
++        with self.assertRaises(TypeError) as cm:
++            A.from_param(func)
++        msg = str(cm.exception)
++        self.assertIn(repr(c_int), msg)
++        self.assertIn(repr((c_void_p,)), msg)
++        self.assertIn(repr(c_double), msg)
++        self.assertIn(repr((c_short,)), msg)
++
+     @test.support.cpython_only
+     def test_issue31311(self):
+         # __setstate__ should neither raise a SystemError nor crash in case
+diff --git a/Modules/_ctypes/_ctypes.c b/Modules/_ctypes/_ctypes.c
+index 301c28d2eb2..73a068c1495 100644
+--- a/Modules/_ctypes/_ctypes.c
++++ b/Modules/_ctypes/_ctypes.c
+@@ -1179,6 +1179,29 @@ CDataType_from_param_impl(PyObject *type, PyTypeObject *cls, PyObject *value)
+         _Py_LeaveRecursiveCall();
+         return value;
+     }
++    if (PyCFuncPtrTypeObject_Check(st, type) &&
++        PyCFuncPtrObject_Check(st, value))
++    {
++        StgInfo *expected, *actual;
++        if (PyStgInfo_FromType(st, type, &expected) < 0 ||
++            PyStgInfo_FromObject(st, value, &actual) < 0)
++        {
++            return NULL;
++        }
++        if (expected && actual) {
++            PyErr_Format(PyExc_TypeError,
++                         "expected %s instance with restype %R and "
++                         "argtypes %R instead of %s instance with "
++                         "restype %R and argtypes %R",
++                         ((PyTypeObject *)type)->tp_name,
++                         expected->restype ? expected->restype : Py_None,
++                         expected->argtypes ? expected->argtypes : Py_None,
++                         Py_TYPE(value)->tp_name,
++                         actual->restype ? actual->restype : Py_None,
++                         actual->argtypes ? actual->argtypes : Py_None);
++            return NULL;
++        }
++    }
+     PyErr_Format(PyExc_TypeError,
+                  "expected %s instance instead of %s",
+                  ((PyTypeObject *)type)->tp_name,
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-125788.cbSig1.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-125788.cbSig1.rst
+new file mode 100644
+index 00000000000..47c02947f97
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-125788.cbSig1.rst
+@@ -0,0 +1 @@
++Improve the :exc:`TypeError` message of :mod:`ctypes` for a callback of the wrong function prototype: it now shows the return and argument types of both prototypes.

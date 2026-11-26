@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_codeccallbacks.py b/Lib/test/test_codeccallbacks.py
+index 7ab8eea0142..3b15ebcbbc5 100644
+--- a/Lib/test/test_codeccallbacks.py
++++ b/Lib/test/test_codeccallbacks.py
+@@ -1208,6 +1208,26 @@ def check(input, expected, msg):
+         check(br'\x5z', '\u0404\\z', r'"\z" is an invalid escape sequence')
+         check(memoryview(br'\x5zy')[:-1], '\u0404\\z', r'"\z" is an invalid escape sequence')
+ 
++    def test_rewinding_decode_handler_unicode_escape(self):
++        # gh-141336: the error handler moves the position backward.
++        count = 0
++        def rewinding(exc):
++            nonlocal count
++            count += 1
++            if count <= 3:
++                return ('\u0404', 0)
++            return ('?', exc.end)
++        codecs.register_error('test.rewinding', rewinding)
++
++        count = 0
++        self.assertEqual(
++            codecs.unicode_escape_decode(br'\x0nz', 'test.rewinding'),
++            ('\u0404\u0404\u0404?nz', 5))
++        count = 0
++        self.assertEqual(
++            codecs.raw_unicode_escape_decode(br'\u00nz', 'test.rewinding'),
++            ('\u0404\u0404\u0404?nz', 6))
++
+     # issue32583
+     def test_crashing_decode_handler(self):
+         # better generating one more character to fill the extra space slot
+diff --git a/Objects/unicodeobject.c b/Objects/unicodeobject.c
+index 309621acdaa..4678281f394 100644
+--- a/Objects/unicodeobject.c
++++ b/Objects/unicodeobject.c
+@@ -6772,7 +6772,12 @@ _PyUnicode_DecodeUnicodeEscapeInternal2(const char *s,
+                 &writer)) {
+             goto onError;
+         }
+-        assert(end - s <= writer.size - writer.pos);
++        /* The error handler can move the position backward. */
++        if (end - s > writer.size - writer.pos &&
++            _PyUnicodeWriter_Prepare(&writer, end - s, 127) < 0)
++        {
++            goto onError;
++        }
+ 
+ #undef WRITE_ASCII_CHAR
+ #undef WRITE_CHAR
+@@ -7062,7 +7067,12 @@ _PyUnicode_DecodeRawUnicodeEscapeStateful(const char *s,
+                 &writer)) {
+             goto onError;
+         }
+-        assert(end - s <= writer.size - writer.pos);
++        /* The error handler can move the position backward. */
++        if (end - s > writer.size - writer.pos &&
++            _PyUnicodeWriter_Prepare(&writer, end - s, 127) < 0)
++        {
++            goto onError;
++        }
+ 
+ #undef WRITE_CHAR
+     }

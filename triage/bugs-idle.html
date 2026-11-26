@@ -1,0 +1,1206 @@
+<title>CPython Issue Triage: Confirmed bugs — idle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — idle</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="idle">idle (54)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (43)</option><option value="docs">docs (1)</option><option value="feature">feature (2)</option><option value="meta">meta (2)</option><option value="performance">performance (1)</option><option value="tests">tests (5)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">37</span></h2><details class="t" id="gh-140389" data-s="#140389 idle: touchpad horizontal scrolling not working type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140389</span><span class="yr">2025</span><span class="ti">IDLE: touchpad horizontal scrolling not working</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/140389.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140389">Open issue #140389</a> · opened 2025-10-20 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/util.py wheel_event, bind_wheel (moved from tree.py by <a class="h" href="https://github.com/python/cpython/issues/154511">gh-154511</a>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 on X11 with Tk 8.6.17 (generated <code>&lt;Shift-Button-4/5&gt;</code> on an editor-like Text scrolls vertically); Windows/macOS (<code>&lt;Shift-MouseWheel&gt;</code> hits the <code>&lt;MouseWheel&gt;</code> binding) by code reading
+</li>
+<li><span class="k">Cause</span> IDLE binds <code>&lt;MouseWheel&gt;</code> (or <code>&lt;Button-4/5&gt;</code> on X11 Tk &lt; 8.7) on the widget and wheel_event always calls yview and returns 'break'. These bindings also match the Shift variants, which Tk uses for horizontal touchpad/tilt scrolling, so the Text class bindings for horizontal scrolling never run.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140390">#140390</a> open: still needed, but must be rebased onto the <a class="h" href="https://github.com/python/cpython/issues/154511">gh-154511</a> refactoring (wheel_event now lives in idlelib.util)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/140389.patch">140389.patch</a> (26 changed lines, test test_util.WheelEventTest.test_shift)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> wheel_event ignores the Shift modifier, which Tk uses to report horizontal wheel/touchpad scrolling, and its 'break' also blocks the Text class bindings. Checking <code>event.state &amp; 1</code> and calling xview instead fixes it for the editor and the tree (see the patch); <a class="h" href="https://github.com/python/cpython/issues/140390">gh-140390</a> needs rebasing onto idlelib.util.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140390">PR #140390</a> open: gh-140389: fixed touchpad horizontal scrolling in IDLE editor</li></ul></div></details><details class="t" id="gh-140334" data-s="#140334 idle: wrong highlighting when previous line ends with backslash type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140334</span><span class="yr">2025</span><span class="ti">IDLE: Wrong highlighting when previous line ends with backslash</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140334">Open issue #140334</a> · opened 2025-10-19 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/colorizer.py make_pat
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (colorizer <code>prog</code> on the reporter's examples: <code>format</code> after <code>str. \</code> + newline is BUILTIN, the last <code>match</code> after a <code>\</code> continuation is MATCH_SOFTKW); same patterns on 3.15/3.13 by code reading
+</li>
+<li><span class="k">Cause</span> the regexes in make_pat treat every physical line start (<code>^</code> with MULTILINE) as a statement start and only look at the immediately preceding character for the attribute check, so backslash continuations are ignored.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140335">#140335</a> open: still needed (regex-based fix for continuations); <a class="h" href="https://github.com/python/cpython/issues/140337">#140337</a> closed, moved to <a class="h" href="features-idle.html#gh-140347">#140347</a> (replace with the tokenizer-based colorizer)
+</li>
+<li><span class="k">Prototype</span> none (non-trivial regex change; an open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. <a class="h" href="https://github.com/python/cpython/issues/140335">gh-140335</a> is the targeted fix and can be reviewed independently of the larger tokenizer-based rewrite in <a class="h" href="features-idle.html#gh-140347">gh-140347</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140335">PR #140335</a> open: gh-140334: Fix IDLE syntax highlighting after line continuations</li><li><a href="https://github.com/python/cpython/pull/140337">PR #140337</a> closed: gh-140347: Use pyrepl&#x27;s colorizer in IDLE</li></ul></div></details><details class="t" id="gh-135052" data-s="#135052 idle colorizer - properly highlight function/class names  type-feature stdlib topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135052</span><span class="yr">2025</span><span class="ti">IDLE colorizer - Properly highlight function/class names</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/135052.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135052">Open issue #135052</a> · opened 2025-06-02 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/colorizer.py idprog, ColorDelegator._add_tags_in_section
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (colorizer test with <code>def 4545():</code> and <code>class MID·DOT():</code>); same <code>idprog</code> on all branches by code reading
+</li>
+<li><span class="k">Cause</span> the name after <code>def</code>/<code>class</code> is matched with <code>\s+(\w+)</code>: <code>\w</code> matches a leading digit, and it misses identifier characters that are not alphanumeric (combining marks, connector punctuation other than <code>_</code>, U+00B7 MIDDLE DOT …), so the highlight stops in the middle of the name.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/137612">#137612</a> open: still needed (addresses the XID_Continue part); the prototype is an alternative that also covers the leading digit
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/135052.patch">135052.patch</a> (28 changed lines, test test_colorizer.ColorDelegatorTest.test_def_statement) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/84564.patch">84564.patch</a> (<a class="h" href="#gh-84564">#84564</a>); review together.
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>idprog</code> (<code>\s+(\w+)</code>) accepts a leading digit and stops at identifier characters that <code>\w</code> does not match (e.g. U+00B7, combining marks). A small fix is to require a non-digit first character (<code>[^\W\d]\w*</code>) and extend the match with characters for which <code>('_' + c).isidentifier()</code>; see the patch, or review <a class="h" href="https://github.com/python/cpython/issues/137612">gh-137612</a> along these lines.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-84564">#84564</a> (colorizer.idprog def/class name regex)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/137612">PR #137612</a> open: gh-135052: Fix bug that XID_Continue Unicode characters in function/class names highlighted incorrectly (colorizer.py)</li></ul></div></details><details class="t" id="gh-117743" data-s="#117743 idle/pyclbr failures for __main__ type-bug topic-idle idle issues idle bug reproduced (3.16, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117743</span><span class="yr">2024</span><span class="ti">IDLE/pyclbr failures for __main__</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117743.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117743">Open issue #117743</a> · opened 2024-04-11 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/browser.py:ModuleBrowserTreeItem.listchildren
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: listing a module-browser item for <code>__main__.py</code> raises <code>ValueError: __main__.__spec__ is None</code>, <code>bad.py</code> with a syntax error raises <code>SyntaxError</code> (uncaught in the Tk callback, so the browser stays empty/broken), <code>a.b.py</code> silently shows nothing
+</li>
+<li><span class="k">Cause</span> browser.py:listchildren goes through <code>pyclbr.readmodule_ex(name, ...)</code>, which resolves the file by module name (fails for <code>__main__</code> (<a class="h" href="close-not-planned-importlib.html#gh-117742">#117742</a>) and for dotted file names) and lets SyntaxError/ValueError through; only ImportError is caught.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117743.patch">117743.patch</a> (33 changed lines, test test_browser.ModuleBrowserTreeItemTest.test_listchildren_unimportable_files): parse <code>__main__</code>/dotted files directly with <code>pyclbr._create_tree</code>, and return an empty list on SyntaxError/ValueError/OSError; NEWS entry
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>__main__.py</code> and files with a syntax error make the Module Browser raise, and dotted file names show nothing. Since the browser is about a specific file, falling back to parsing that file directly fixes the first two (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117743.patch">117743.patch</a>); a syntax error could also be reported in the tree instead of being shown as empty.
+</li></ul></div></details><details class="t" id="gh-112569" data-s="#112569 htest closing failure type-bug topic-idle idle issues idle tests reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112569</span><span class="yr">2023</span><span class="ti">Htest closing failure</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112569.patch">patch</a></span><span class="vd"><span class="ty">tests · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112569">Open issue #112569</a> · opened 2023-12-01 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py:EditorWindow.postwindowsmenu, _editor_window
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, Xvfb, htest driven by a script (run the editor test, then destroy the htest root): first <code>ModuleNotFoundError: No module named 'util'</code>; with that fixed, <code>warning: callback failed in WindowList ... invalid command name ".+menu.window"</code>
+</li>
+<li><span class="k">Cause</span> (1) regression: <a class="h" href="https://github.com/python/cpython/commit/53ca52ddb0c">53ca52ddb0</a> (<a class="h" href="https://github.com/python/cpython/issues/152728">gh-152728</a>, 2026-07-01, backported to 3.13–3.15, in v3.16.0a1) changed <code>_editor_window</code> to <code>from util import fix_word_breaks</code>, so the editor htest no longer starts; (2) the editor's menubar is a child of the root, so <code>root.destroy()</code> destroys the menu before the ListedToplevel, whose destroy calls <code>registry.call_callbacks()</code> -&gt; <code>postwindowsmenu()</code> on the dead menu.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112569.patch">112569.patch</a> (22 changed lines, test test_editor.EditorWindowTest.test_destroy_root_with_open_editor): fix the import; postwindowsmenu() unregisters itself and returns if the Window menu no longer exists; NEWS entry
+</li>
+<li><span class="k">Labels</span> -type-bug +tests +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The editor htest is currently broken on all branches by <code>from util import fix_word_breaks</code> (should be <code>idlelib.util</code>, from <a class="h" href="https://github.com/python/cpython/issues/152728">gh-152728</a>). The closing warning comes from <code>postwindowsmenu</code> running after the root has destroyed the Window menu; a fix with a test is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112569.patch">112569.patch</a>. The multicall <code>__del__</code> errors from the second comment did not show up in this scenario.
+</li></ul></div></details><details class="t" id="gh-96560" data-s="#96560 idle: in the shell, when a long line of output is written progressively, there is a big delay type-bug performance topic-idle idle issues idle performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#96560</span><span class="yr">2022</span><span class="ti">IDLE: In the shell, when a long line of output is written progressively, there is a big delay</span><span class="bd"></span><span class="vd"><span class="ty">performance · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96560">Open issue #96560</a> · opened 2022-09-04 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:PyShell.write / Tk text widget
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, Xvfb: 4000 small inserts with <code>see()</code>+<code>update()</code> into a wrap='char' Text widget take ~4.5 s when they form one long line versus ~0.16 s when broken into lines; IDLE's write path is unchanged since 2022
+</li>
+<li><span class="k">Cause</span> each RPC write is inserted separately and Tk relayouts the whole wrapped logical line on every insert (quadratic in line length); the RPC chunking proposed in the old patch would not address this.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs design: coalescing writes or squeezing long lines earlier)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The delay is mostly Tk re-laying out a long wrapped line on every insert, not RPC. Possible remedies: coalesce consecutive writes in the shell (e.g. flush via <code>after_idle</code>) or auto-squeeze lines past a length threshold while they grow.
+</li></ul></div></details><details class="t" id="gh-89723" data-s="#89723 sys.last_* not set for syntaxerrors with idle type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89723</span><span class="yr">2021</span><span class="ti">sys.last_* not set for SyntaxErrors with IDLE</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89723">Open issue #89723</a> · opened 2021-10-21 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py ModifiedInterpreter.showsyntaxerror
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13). Compile errors are caught in the GUI process, and showsyntaxerror only colours and prints, with no base-class call and no runcommand to the subprocess. sys.last_type/last_value/last_traceback/last_exc are set only in run.py:print_exception, for runtime errors.
+</li>
+<li><span class="k">Cause</span> pyshell.py:showsyntaxerror never sets sys.last_* in the user's process.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/152763">#152763</a> open: still needed, no equivalent change on main.
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: SyntaxErrors in the Shell do not set <code>sys.last_exc</code>/<code>last_*</code> in the user process. <a class="h" href="https://github.com/python/cpython/issues/152763">#152763</a> addresses this and is ready for review.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152763">PR #152763</a> open: gh-89723: Set sys.last_* for SyntaxErrors in the IDLE Shell</li></ul></div></details><details class="t" id="gh-88491" data-s="#88491 idle: fix shell comment anomalies type-bug topic-idle idle issues idle bug reproduced (3.16, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88491</span><span class="yr">2021</span><span class="ti">IDLE: Fix shell comment anomalies</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88491">Open issue #88491</a> · opened 2021-06-06 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py PyShell.enter_callback/runit, editor.py newline_and_indent_event
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: a Shell driven under Xvfb (-n mode) with <code>#a</code>, <code># a</code>, <code> #a</code>, <code> # a</code>, then <code>if 1:</code> / <code>print(2)</code> / empty line. <code>codeop.compile_command</code> now treats all the comment-only inputs as complete on 3.12–3.16, so the 3.10 "Mystery 2/3" compile differences are gone. But <code> # a</code> still leaves an orphan <code> </code> line with a <code>...</code> prompt before the next <code>&gt;&gt;&gt;</code>, and ending an indented block leaves an extra <code>...</code> line holding the auto-indent.
+</li>
+<li><span class="k">Cause</span> on Return, newline_and_indent_event inserts the next line's indent (copied from a line with leading whitespace, or the block indent) before runit submits the input. When runsource reports the input complete, that indented line is left behind as a stray continuation line.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on where to drop the auto-indent of a completed statement in the Shell; output timing differs between subprocess and -n modes)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The compile-level differences are gone on current versions. The remaining anomaly is in the Shell: the auto-indent inserted on Return stays as a stray <code>...</code> line once the statement turns out to be complete (input with leading whitespace, or ending a block). runit could remove a whitespace-only last line when runsource returns complete.
+</li></ul></div></details><details class="t" id="gh-87820" data-s="#87820 idle: fix tab completion after settings and some keys type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87820</span><span class="yr">2021</span><span class="ti">IDLE: Fix tab completion after settings and some keys</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87820.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87820">Open issue #87820</a> · opened 2021-03-29 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py EditorWindow.RemoveKeybindings/ApplyKeybindings
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 under Xvfb: in an EditorWindow, <code>i&lt;Tab&gt;</code> does not insert spaces before Remove/ApplyKeybindings (what the Settings dialog's Apply calls), and inserts an indent afterwards.
+</li>
+<li><span class="k">Cause</span> <code>&lt;&lt;autocomplete&gt;&gt;</code> is bound to <code>&lt;Key-Tab&gt;</code> once in <code>EditorWindow.__init__</code>, while the configurable <code>&lt;&lt;smart-indent&gt;&gt;</code> (also <code>&lt;Key-Tab&gt;</code>) is deleted and re-added on Apply, so it now comes first and returns "break" before completion runs. The side issue in the comments (non-str keys in globals break <code>dir()</code>) is a separate, consenting-adults case.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/26403">#26403</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/26421">#26421</a>); <a class="h" href="https://github.com/python/cpython/issues/26421">#26421</a> open: still needed in principle (makes Tab/BackSpace/Return pseudo-events fixed and removes them from config-keys.def), but it is a user-visible config change awaiting the maintainer's decision and is likely stale.
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87820.patch">87820.patch</a> (27 changed lines, test test_editor.EditorWindowTest.test_tab_completion_after_reapplying_keybindings): minimal alternative that re-adds the fixed <code>&lt;&lt;autocomplete&gt;&gt;</code> Tab binding at the end of ApplyKeybindings, keeping the configurable keys untouched.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.9 -3.10 -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: after Apply in Settings, <code>&lt;&lt;smart-indent&gt;&gt;</code> is re-added after the fixed <code>&lt;&lt;autocomplete&gt;&gt;</code> Tab binding and wins. Either decide on <a class="h" href="https://github.com/python/cpython/issues/26421">#26421</a> (make Tab/BackSpace/Return fixed keys) or take the minimal fix of re-adding <code>&lt;&lt;autocomplete&gt;&gt;</code> in <code>ApplyKeybindings</code> (sketch available).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/26403">PR #26403</a> closed: gh-87820: IDLE: fix config disabling tab completion</li><li><a href="https://github.com/python/cpython/pull/26421">PR #26421</a> open: gh-87820: IDLE: fix config disabling tab completion</li></ul></div></details><details class="t" id="gh-86997" data-s="#86997 idle fix colors for macos dark mode type-bug os-mac topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14) — confirmed on macos 14 in 2024 in the issue; main still sets only the background of the debugger error label and stack list; the fix is in open pr #157679, verified on macos 26 / tk 9.1 by a tester in 2026-10" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86997</span><span class="yr">2021</span><span class="ti">IDLE fix colors for MacOS dark mode</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14) — confirmed on macOS 14 in 2024 in the issue; main still sets only the background of the debugger error label and stack list; the…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86997">Open issue #86997</a> · opened 2021-01-05 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14) — confirmed on macOS 14 in 2024 in the issue; main still sets only the background of the debugger error label and stack list; the fix is in open <a href="https://github.com/python/cpython/pull/157679">PR <a class="h" href="https://github.com/python/cpython/issues/157679">#157679</a></a>, verified on macOS 26 / Tk 9.1 by a tester in 2026-10</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/debugger.py, stackviewer.py, squeezer.py (widgets setting only one of fg/bg)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main); dark mode not testable on Linux
+</li>
+<li><span class="k">Cause</span> Widgets that set one color explicitly and inherit the other from the system theme become unreadable when the system theme is dark. Per the issue analysis these are the debugger stack list, the stack viewer, the squeezed-text button and the debugger error label. "About IDLE" and Help already set both colors.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157679">#157679</a> open: still needed, verified on macOS by a tester, awaiting core review (Terry asked about buttons); <a class="h" href="https://github.com/python/cpython/issues/121772">#121772</a> closed: superseded by <a class="h" href="https://github.com/python/cpython/issues/157679">#157679</a>
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The tester confirmed that <a class="h" href="https://github.com/python/cpython/issues/157679">#157679</a> fixes all four affected widgets on macOS dark and light appearance with both IDLE themes. It looks ready to merge (and backport), and this issue can then be closed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/121772">PR #121772</a> closed: gh-86997: IDLE fix colors for MacOS dark mode</li><li><a href="https://github.com/python/cpython/pull/157679">PR #157679</a> open: gh-86997: Fix IDLE widget colors in macOS dark mode</li></ul></div></details><details class="t" id="gh-86405" data-s="#86405 idle: restore or keep calltip when needed type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86405</span><span class="yr">2020</span><span class="ti">IDLE: Restore or keep calltip when needed</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86405">Open issue #86405</a> · opened 2020-11-02 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/calltip.py:Calltip.refresh_calltip_event
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>refresh_calltip_event</code> still re-opens a calltip only if one is currently shown, so after <code>int(f(</code> where f has no calltip, typing <code>)</code> does not restore the int calltip)
+</li>
+<li><span class="k">Cause</span> calltip.py:refresh_calltip_event is bound to ')' and calls open_calltip only when an active calltip window exists. An inner call with no tip has already dropped the outer one.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23098">#23098</a> open: still relevant (adds calltip tests, which Terry wanted first; needs rebase); <a class="h" href="https://github.com/python/cpython/issues/23100">#23100</a> open: still needed (always re-open on ')'), but Terry had performance concerns about running HyperParser on every ')' that are unresolved
+</li>
+<li><span class="k">Prototype</span> none (open PRs exist; the remaining question is a design choice between them)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (or retype as type-feature for 3.16 only, since this is a UX improvement); project Status "In Progress" is stale
+</li>
+<li><span class="k">Suggested action</span> Still applies: <code>refresh_calltip_event()</code> only refreshes an already-visible calltip. <a class="h" href="https://github.com/python/cpython/issues/23100">#23100</a> (always re-open on <code>)</code>) is the simplest fix; HyperParser runs only on <code>)</code> within the current statement context, so the cost should be negligible. Suggest reviewing <a class="h" href="https://github.com/python/cpython/issues/23098">#23098</a> (tests) first and then <a class="h" href="https://github.com/python/cpython/issues/23100">#23100</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23098">PR #23098</a> open: gh-86405: IDLE - Add tests for calltip</li><li><a href="https://github.com/python/cpython/pull/23100">PR #23100</a> open: gh-86405: IDLE - re-open calltips when closing internal parens</li></ul></div></details><details class="t" id="gh-85585" data-s="#85585 idle: exit at input() prompt is not complete topic-idle type-crash idle issues idle bug reproduced (3.16, 3.14)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85585</span><span class="yr">2020</span><span class="ti">IDLE: exit at input() prompt is not complete</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85585.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85585">Open issue #85585</a> · opened 2020-07-27 · <span class="lbl">topic-IDLE</span> <span class="lbl">type-crash</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:PyShell.readline / close
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.14 under Xvfb with a driver script (run <code>input()</code> in Shell, then close the Shell and answer OK to "Kill?"): the IDLE GUI process never leaves its main loop (hangs until killed), both with the subprocess and with -n
+</li>
+<li><span class="k">Cause</span> readline() waits in a nested <code>top.mainloop()</code>. When the Shell is closed at the prompt, stop_readline() calls quit() and then FileList.unregister_maybe_terminate() calls root.quit() for the main loop. Tk has a single quit flag, which the nested loop consumes when it exits, so the outer mainloop() keeps running with no windows.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85585.patch">85585.patch</a> (43 changed lines, test test_pyshell.InputStatementlTest.test_readline_keeps_quit_request, NEWS) — readline() waits with <code>top.wait_variable()</code> on a BooleanVar instead of a nested mainloop(), and the four <code>self.top.quit()</code> calls that ended readline now set the variable (new <code>_exit_readline()</code>). A quit() request for the main loop is then left pending and IDLE exits. Input, EOF (Ctrl-D) and closing at a prompt checked manually. The -n mode now exits too but still prints a pre-existing traceback to the console. Terry's <code>after(1, EditorWindow.close)</code> workaround also works, but in -n mode it destroys the text widget while the traceback is being written.
+</li>
+<li><span class="k">Labels</span> type-crash → type-bug (it is a hang/zombie process, not a crash); +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible. The nested <code>mainloop()</code> in <code>PyShell.readline()</code> consumes the <code>root.quit()</code> issued when the last window closes, so IDLE never exits. A prototype that waits with <code>wait_variable()</code> instead of a nested mainloop is ready to become a PR.
+</li></ul></div></details><details class="t" id="gh-85438" data-s="#85438 idle call hints and completions confused by ints and floats type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85438</span><span class="yr">2020</span><span class="ti">IDLE call hints and completions confused by ints and floats</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85438.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85438">Open issue #85438</a> · opened 2020-07-10 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/hyperparser.py:HyperParser.get_expression
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> HyperParser on main and 3.14 under Xvfb: <code>1.3.hex(</code> gives expression <code>hex</code> (so the builtin hex() calltip is shown), <code>1.3.list(</code> gives <code>list</code>, <code>1 .bit_length(</code> gives <code>bit_length</code>, and <code>1.3.</code> gives <code>''</code> for completions
+</li>
+<li><span class="k">Cause</span> get_expression() only steps back over identifiers, dots and brackets, so a numeric literal ends the scan and only the trailing attribute name is returned. The calltip then evaluates it as a global name.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/85438.patch">85438.patch</a> (64 changed lines incl. ~30 test lines and NEWS, test test_hyperparser.HyperParserTest.test_get_expression_number) — adds HyperParser._eat_number (validated with tokenize.Number) so a numeric literal before a dot (or at the start index) becomes the start of the expression. A decimal integer directly followed by a dot (<code>1.bit_length</code>, <code>1.</code>) is not treated as a literal because the dot is part of the float token, so typing <code>1.</code> does not pop up int completions.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. <code>HyperParser.get_expression()</code> doesn't recognise numeric literals, so <code>1.3.hex(</code> shows the builtin <code>hex()</code> tip. A prototype that teaches get_expression to accept a numeric literal as the start of an expression (<code>1.5.hex</code>, <code>1 .real</code>, <code>0x1f.real</code>, <code>1e-5.hex</code>) is ready to become a PR.
+</li></ul></div></details><details class="t" id="gh-84564" data-s="#84564 idle: wrong highlighting when \n follows def/class type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84564</span><span class="yr">2020</span><span class="ti">IDLE: Wrong highlighting when \n follows def/class</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/84564.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84564">Open issue #84564</a> · opened 2020-04-25 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/colorizer.py:idprog
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (Xvfb, ColorDelegator driven directly): with <code>def</code> alone on a line followed by <code>variable = 5</code>, <code>variable</code> is tagged DEFINITION when both lines are colorized in one chunk. A name after <code>class\</code> + newline is not tagged.
+</li>
+<li><span class="k">Cause</span> <code>idprog = re.compile(r"\s+(\w+)")</code> lets a bare newline separate def/class from the name (a syntax error in Python), but does not accept a backslash continuation (valid Python).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/84564.patch">84564.patch</a> (25 changed lines incl. NEWS; idprog → <code>(?:[ \t\f]|\\\n)+(\w+)</code>; tests in test_colorizer test_idprog and test_def_statement) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/135052.patch">135052.patch</a> (<a class="h" href="#gh-135052">#135052</a>); review together.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The regex in <code>colorizer.idprog</code> lets a newline (but not a backslash continuation) separate <code>def</code>/<code>class</code> from the name. Changing it to <code>(?:[ \t\f]|\\\n)+(\w+)</code> fixes both cases (the fix suggested in the 2025 comment); a PR with tests could be opened. A backslash-continued name is still highlighted only when both lines are recolorized together.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-135052">#135052</a> (colorizer.idprog def/class name regex)
+</li></ul></div></details><details class="t" id="gh-83905" data-s="#83905 idle shell - input() blocks output from another thread type-bug topic-idle idle issues threading issues 🧵 idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83905</span><span class="yr">2020</span><span class="ti">IDLE Shell - input() blocks output from another thread</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83905">Open issue #83905</a> · opened 2020-02-22 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues, Threading issues 🧵</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:PyShell.readline (nested mainloop), Lib/idlelib/rpc.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux (Xvfb), with a script driving a real PyShell with subprocess: a thread prints 'alive' every 0.1 s while the main thread waits in input(). After 4 s only 1 'alive' line had been shown; 13 more appeared as soon as the input was answered.
+</li>
+<li><span class="k">Cause</span> while the run process's stdin.readline() RPC request is served, PyShell.readline() runs a nested <code>self.top.mainloop()</code>. RPC requests from other threads (stdout writes) are not dispatched until that request returns. The nested mainloop dates from IDLE's initial revision.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs rework of the readline/RPC interplay, not a small change)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all maintained branches: output from other threads is held back until a pending <code>input()</code> is answered. The core devs in the thread agreed this should be fixed (match the plain REPL); the starting point is the nested mainloop in <code>PyShell.readline</code> and how rpc.py dispatches requests while one is still pending.
+</li></ul></div></details><details class="t" id="gh-83637" data-s="#83637 make idle calltip tests work when there are no docstrings type-bug topic-idle idle issues idle tests reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83637</span><span class="yr">2020</span><span class="ti">Make IDLE calltip tests work when there are no docstrings</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">tests · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83637">Open issue #83637</a> · opened 2020-01-26 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/idle_test/test_calltip.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> <code>python -OO -m test test_idle -m '*calltip*'</code> on main, 3.15, 3.14, 3.13: 4 failures each (test_bound_methods, test_builtins, test_methods, test_properly_formatted)
+</li>
+<li><span class="k">Cause</span> the expected tips in Get_argspecTest include user-class docstrings, which -OO removes; only the builtin tests are skipped (MISSING_C_DOCSTRINGS) and that does not cover -OO for Python code.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/152746">#152746</a> open: still needed (no equivalent change on main)
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +tests -type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> test_calltip still fails 4 tests under <code>-OO</code> on all maintained branches; <a class="h" href="https://github.com/python/cpython/issues/152746">#152746</a> should fix this and can be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152746">PR #152746</a> open: gh-83637: Make IDLE calltip tests pass without docstrings</li></ul></div></details><details class="t" id="gh-82876" data-s="#82876 idle should restart instead of hanging when subprocess exits type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82876</span><span class="yr">2019</span><span class="ti">IDLE should restart instead of hanging when subprocess exits</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82876">Open issue #82876</a> · opened 2019-11-05 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/rpc.py:SocketIO._getresponse, pyshell.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no timeout in remotecall/_getresponse; the dead-subprocess case was already handled, as noted in the 2026-09 comments)
+</li>
+<li><span class="k">Cause</span> synchronous RPC requests (calltips, completions) block the Tk event loop in <code>_getresponse()</code> without a timeout when user code in the execution process blocks.
+</li>
+<li><span class="k">Linked PRs</span> none (the earlier <a class="h" href="https://github.com/python/cpython/issues/17152">#17152</a> fixed only one cause)
+</li>
+<li><span class="k">Prototype</span> none (work in progress by an assignee: status-bar "Not responding" indicator with timeout)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider retitling to "IDLE GUI hangs when the execution process does not respond"
+</li>
+<li><span class="k">Suggested action</span> The crash/exit case is handled; what remains is the GUI hanging on unresponsive synchronous requests. The in-progress timeout + status-bar indicator approach addresses that; keep open until it lands.
+</li></ul></div></details><details class="t" id="gh-81947" data-s="#81947 idle autocomplete: revise fetch_completions, add htest type-feature topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81947</span><span class="yr">2019</span><span class="ti">IDLE autocomplete: revise fetch_completions, add htest</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81947.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81947">Open issue #81947</a> · opened 2019-08-05 · <span class="lbl">type-feature</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/autocomplete.py:AutoComplete.fetch_completions
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (fetch_completions with <code>__all__ = [sys]</code> returns an unpicklable result, with <code>__all__ = ['x', 1]</code> raises TypeError in sorted())
+</li>
+<li><span class="k">Cause</span> fetch_completions uses <code>sorted(__all__)</code> unfiltered, so non-string entries either make the RPC reply unpicklable (crash/restart of the execution process) or raise TypeError. The refactoring/htest part of the issue is still open too.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81947.patch">81947.patch</a> (16 changed lines, test test_autocomplete.AutoCompleteTest.test_fetch_completions; NEWS)
+</li>
+<li><span class="k">Labels</span> +type-bug -type-feature +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Completion crashes the execution process when <code>__all__</code> contains non-strings (e.g. <code>__all__ = [modname]</code>), because the list is passed through <code>sorted()</code> and pickled unfiltered. Filter <code>__all__</code> to <code>str</code> items in both branches of <code>fetch_completions()</code> (prototype available); the rename of <code>smalll</code>/<code>bigl</code> and the htest could follow separately.
+</li></ul></div></details><details class="t" id="gh-81740" data-s="#81740 idle: scrolling issues with code context shown type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81740</span><span class="yr">2019</span><span class="ti">IDLE: Scrolling issues with code context shown</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81740">Open issue #81740</a> · opened 2019-07-11 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/codecontext.py:CodeContext.update_code_context
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main; visual flashing not checked on a real display)
+</li>
+<li><span class="k">Cause</span> update_code_context still sets the context widget height to the number of context lines (<code>self.context['height'] = len(context_strings) - showfirst</code>), so the text area and scrollbar slider move whenever the context depth changes while scrolling.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (UI design choice: fixed vs. min/max height, or pausing updates while dragging)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The variable-height behaviour is unchanged since the report. Options discussed: a minimum context height setting, or suspending context updates while the scrollbar is being dragged; needs a decision before a PR.
+</li></ul></div></details><details class="t" id="gh-79648" data-s="#79648 idle: unrequested pasting into shell after restart type-bug topic-idle idle issues idle bug reproduced (3.16, 3.14; same code on 3.15, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79648</span><span class="yr">2018</span><span class="ti">IDLE: unrequested pasting into Shell after restart</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79648.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79648">Open issue #79648</a> · opened 2018-12-12 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py <code>PyShell.enter_callback</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.14 IDLE under Xvfb: select earlier output <code>'ab'</code>, put the cursor at the prompt, type <code>1+1</code>, press Return → input becomes <code>1+1'ab'</code> and is not run (exactly the reported pattern, e.g. <code>import re'0x2118'</code>).
+</li>
+<li><span class="k">Cause</span> <code>enter_callback()</code> recalls any selection that ends before <code>iomark</code>, even when the insert cursor is at the prompt; a selection left over from copying (it survives keyboard focus changes, F5 and typing) is therefore appended on Return. The documented recall is only "Return while the cursor is on a previous statement".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79648.patch">79648.patch</a> (37 changed lines, tests test_pyshell.test_enter_selection_and_cursor_at_prompt and test_enter_recall_selection) — recall the selection only when the insert cursor is also before <code>iomark</code>; NEWS entry.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.7 -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Found the cause: <code>PyShell.enter_callback</code> recalls a selection lying before the I/O mark even when the cursor is at the prompt, so text selected/copied earlier is appended when Return is pressed. Requiring the cursor to be before the I/O mark too fixes it; patch ready for a PR.
+</li></ul></div></details><details class="t" id="gh-79038" data-s="#79038 idle: module warnings misplaced. type-bug topic-idle idle issues idle bug reproduced (3.16, 3.14; same code on 3.15, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79038</span><span class="yr">2018</span><span class="ti">IDLE: Module warnings misplaced.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79038.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79038">Open issue #79038</a> · opened 2018-09-30 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/runscript.py <code>ScriptBinding.checksyntax</code> / <code>run_module_event</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.14 IDLE under Xvfb, Run Module on a file containing <code>x = 0 is 0</code>: the SyntaxWarning appears in Shell (followed by a stray <code>&gt;&gt;&gt; </code>) before the <code>RESTART</code> line. The Shell half (SyntaxWarning turned into an error) was fixed by <a href="https://bugs.python.org/issue37824">bpo-37824</a> <a class="h" href="https://github.com/python/cpython/commit/1039f39c9c">1039f39c9c</a> (3.8).
+</li>
+<li><span class="k">Cause</span> <code>checksyntax()</code> compiles in the GUI process with the warning stream redirected to the Shell, and <code>run_module_event()</code> calls <code>restart_subprocess()</code> only afterwards.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79038.patch">79038.patch</a> (77 changed lines incl. ~35 test lines, tests test_runscript.test_checksyntax_warnings and test_run_module_event_warnings_after_restart) — collects compile warnings with <code>warnings.catch_warnings(record=True)</code> and writes them after the restart (no prompt), or immediately for Check Module/early returns; <code>idle_showwarning</code> gets a <code>prompt</code> parameter; NEWS entry.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; drop EOL labels
+</li>
+<li><span class="k">Suggested action</span> Compile warnings from Run Module are still printed before the RESTART line, because <code>checksyntax()</code> runs before <code>restart_subprocess()</code>. A patch that collects them and prints them after the restart is ready for a PR.
+</li></ul></div></details><details class="t" id="gh-77099" data-s="#77099 idle: make smart indent after comment line consistent type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77099</span><span class="yr">2018</span><span class="ti">IDLE: make smart indent after comment line consistent</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77099.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77099">Open issue #77099</a> · opened 2018-02-23 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyparse.py <code>_junkre</code> / <code>Parser._study2</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with <code>pyparse.Parser.get_base_indent_string()</code> on the reporter's example: after <code>    #x</code> the indent is 8 columns, after <code>    #</code> and <code>    # x</code> it is 4; <code>#x</code> at the margin gives 8, <code>#</code> gives 0.
+</li>
+<li><span class="k">Cause</span> <code>_junkre</code> treats a comment with a non-space after <code>#</code> as junk, so <code>_study2</code> skips it and uses the previous code line's indent.
+</li>
+<li><span class="k">Linked PRs</span> none open (<a href="https://github.com/python/cpython/pull/5755">PR <a class="h" href="https://github.com/python/cpython/issues/5755">#5755</a></a> in the bpo field was <a href="https://bugs.python.org/issue32874">bpo-32874</a>'s test PR, merged)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77099.patch">77099.patch</a> (20 changed lines, test test_pyparse.test_get_base_indent_string and test_study2) — implements Terry's proposed <code>_junkre = (?:[ \t]*|##.*)\n</code>: only blank lines and <code>##</code> commented-out code are skipped; NEWS entry included.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.7 -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>_junkre</code> still special-cases <code>#x</code> comments, so smart indent after <code>    #x</code> differs from <code>    # x</code>. A patch implementing the proposed regex (only skip blank lines and <code>##</code> lines) is ready for a PR.
+</li></ul></div></details><details class="t" id="gh-75465" data-s="#75465 idle: make gui test teardown less fragile type-feature tests topic-idle idle issues (todo) idle tests reproduced (3.16, 3.15, 3.14, 3.13: destroying root without calling editorwindow.close() still prints `warning: callback failed in windowlist &lt;class &#x27;_tkinter.tclerror&#x27;&gt; : invalid command name &quot;.!menu.window&quot;`)" data-a="idle" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75465</span><span class="yr">2017</span><span class="ti">IDLE: Make GUI test teardown less fragile</span><span class="bd"></span><span class="vd"><span class="ty">tests · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13: destroying root without calling EditorWindow.close() still prints `warning: callback failed in WindowList &lt;class '_tkinter.…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75465">Open issue #75465</a> · opened 2017-08-26 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13: destroying root without calling EditorWindow.close() still prints <code>warning: callback failed in WindowList &lt;class '_tkinter.TclError'&gt; : invalid command name ".!menu.window"</code>)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/window.py:ListedToplevel.destroy / WindowList.delete; editor.py:EditorWindow.postwindowsmenu
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 under Xvfb with the OutputWindow snippet from the thread (<code>root.update_idletasks(); root.destroy()</code>)
+</li>
+<li><span class="k">Cause</span> The menubar is a child of root, so <code>root.destroy()</code> destroys it before the ListedToplevel. ListedToplevel.destroy then calls <code>registry.delete()</code>, which runs every registered callback, including <code>postwindowsmenu</code> for the already destroyed Window menu. The callback is only unregistered in EditorWindow.close(), which nothing calls on this path.
+</li>
+<li><span class="k">Linked PRs</span> none (2017 PR was closed)
+</li>
+<li><span class="k">Prototype</span> none (the right fix is a design choice: skip callbacks for dead widgets in postwindowsmenu, unregister in destroy, or keep requiring close() in tests)
+</li>
+<li><span class="k">Labels</span> +3.16; project IDLE Issues ok
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: destroying root without <code>EditorWindow.close()</code> makes <code>WindowList.delete</code> call <code>postwindowsmenu</code> on a destroyed menu. A small robust fix is for <code>postwindowsmenu</code> to return early when <code>not menu.winfo_exists()</code>, or for ListedToplevel.destroy to skip callbacks while root is being destroyed. Keep open as a test-robustness enhancement.
+</li></ul></div></details><details class="t" id="gh-71862" data-s="#71862 idle file completion has 2 bugs depending on open quote used type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14 on windows with tk 9.0.4 (3.14.7+), in a new form: every closing quote and &quot;/&quot; fails; the original one-quote bug is gone with tk 8.6.15 (3.13))" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71862</span><span class="yr">2016</span><span class="ti">IDLE file completion has 2 bugs depending on open quote used</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/71862.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14 on Windows with Tk 9.0.4 (3.14.7+), in a new form: every closing quote and "/" fails; the original one-quote bug is gone with Tk 8…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71862">Open issue #71862</a> · opened 2016-08-03 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14 on Windows with Tk 9.0.4 (3.14.7+), in a new form: every closing quote and "/" fails; the original one-quote bug is gone with Tk 8.6.15 (3.13))</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/autocomplete_w.py AutoCompleteWindow.keypress_event
+</li>
+<li><span class="k">Platform</span> OS-windows (the remaining half)
+</li>
+<li><span class="k">Tested</span> main, 3.13 on Linux/Xvfb with Tk 8.6.17: with the file completion box open after <code>'Ga</code>, <code>"Ga</code>, <code>'''Ga</code>, <code>"""Ga</code>, typing the closing quote completes to <code>Games</code> and closes the box for all four quotes. The coloring bug was already reported gone in 2018. The maintainer saw the completion bug only on Windows; repro script vm/Windows/71862.py
+</li>
+<li><span class="k">Cause</span> keypress_event closes the box on keysyms "quotedbl"/"apostrophe"; if Tk on Windows reports the ' key with another keysym (e.g. "quoteright"), it falls through to the generic branch — unconfirmed
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not reproduced on Linux)
+</li>
+<li><span class="k">Labels</span> +OS-windows (if confirmed); otherwise +pending
+</li>
+<li><span class="k">Suggested action</span> Cannot reproduce on Linux: a closing <code>'</code> or <code>"</code> completes and closes the file completion box for all quote types, and the coloring problem was already gone in 2018. Needs a re-check on Windows; if it still fails there, the likely cause is the keysym Tk reports for the apostrophe key.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/autocomplete_w.py AutoCompleteWindow.keypress_event
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14 on Windows with Tk 9.0.4 (3.14.7+), in a new form: every closing quote and "/" fails; the original one-quote bug is gone with Tk 8.6.15 (3.13))
+</li>
+<li><span class="k">Tested</span> Windows 11 interactive desktop, real key presses (keybd_event, US layout) in an EditorWindow with the file completion box open after <code>'Ga</code>/<code>"Ga</code>: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (Tk 9.0.4) reports keysyms <code>'</code>, <code>"</code>, <code>/</code> instead of <code>apostrophe</code>, <code>quotedbl</code>, <code>slash</code>, so the box stays open and the key is taken as part of the name (<code>x = 'Ga'</code>, <code>x = 'Ga/</code>); 3.13.14 (Tk 8.6.15) completes to <code>Games</code> and closes the box for <code>'</code>, <code>"</code> and <code>/</code>. With the prototype applied, main behaves like 3.13. Windows builds use Tk 9.0.4 since 3.14.7 (<a class="h" href="https://github.com/python/cpython/commit/29a9a3d8ce4">29a9a3d8ce</a>, <a class="h" href="https://github.com/python/cpython/issues/124111">gh-124111</a>).
+</li>
+<li><span class="k">Cause</span> Tk 9 on Windows reports punctuation keys by their character rather than their keysym name; keypress_event compares keysyms with names (<code>apostrophe</code>, <code>quotedbl</code>, <code>slash</code>, <code>period</code>, <code>parenleft</code> …) and treats any one-character keysym as part of the identifier. Attribute completion (<code>.</code>, <code>(</code>, <code>[</code>, space) is affected the same way.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/71862.patch">71862.patch</a> (29 changed lines incl. NEWS, test idle_test.test_autocomplete_w.AutoCompleteWindowTest.test_file_completion_closing_key): maps the character keysyms to their names at the top of keypress_event; also checked with real key presses on the Windows VM.
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The original problem no longer occurs with Tk 8.6.15, but with Tk 9.0.4 (Windows installers since 3.14.7) no closing quote or slash completes a file name any more, and (by code reading) <code>.</code>/<code>(</code> no longer finish attribute completion, because Tk reports these keys as <code>'</code>, <code>"</code>, <code>/</code> … instead of <code>apostrophe</code>, <code>quotedbl</code>, <code>slash</code>. Normalizing the keysym in <code>AutoCompleteWindow.keypress_event()</code> fixes it (draft patch available).
+</li></ul></div></div></details><details class="t" id="gh-71808" data-s="#71808 finish idle query dialog appearance and behavior. type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71808</span><span class="yr">2016</span><span class="ti">Finish IDLE Query dialog appearance and behavior.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71808">Open issue #71808</a> · opened 2016-07-26 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/query.py Query.__init__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): Query still binds <code>&lt;Key-Return&gt;</code> (and KP_Enter) to self.ok, so Return with the focus on [Cancel] still invokes OK. The appearance part and inline error messages were done in 2016 (<a href="https://bugs.python.org/issue27621">bpo-27621</a>)
+</li>
+<li><span class="k">Cause</span> query.py:Query.__init__ — <code>self.bind('&lt;Key-Return&gt;', self.ok)</code> ignores the focused button. tkinter.simpledialog.Dialog on main (<a class="h" href="https://github.com/python/cpython/issues/59396">gh-59396</a>, <a class="h" href="https://github.com/python/cpython/commit/ad38cf82926">ad38cf8292</a>, 2026-06-23, main only) now has a Return binding that invokes the focused button, following ::tk::MessageBox
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/152773">#152773</a> open: rebuilds the IDLE query dialogs on tkinter.simpledialog.Dialog, which would fix this on main; still relevant (depends on the main-only simpledialog change, so not backportable as is)
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.16 ( +3.14 +3.15 if a small backportable fix is wanted)
+</li>
+<li><span class="k">Suggested action</span> Still present: Return always invokes OK even when Cancel has the focus. On main, <a class="h" href="https://github.com/python/cpython/issues/152773">#152773</a> fixes it by basing Query on the modernized <code>simpledialog.Dialog</code>, which invokes the focused button. For the bugfix branches, a small <code>_return_event</code> that checks the focused button would do.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152773">PR #152773</a> open: gh-71808: Rebuild IDLE query dialogs on tkinter.simpledialog.Dialog</li></ul></div></details><details class="t" id="gh-71211" data-s="#71211 idle shutdown glitch when started by import type-bug topic-tkinter topic-idle idle issues idle bug reproduced (3.16, 3.13; 3.10 too)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71211</span><span class="yr">2016</span><span class="ti">IDLE shutdown glitch when started by import</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/71211.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.13; 3.10 too)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71211">Open issue #71211</a> · opened 2016-05-15 · <span class="lbl">type-bug</span> <span class="lbl">topic-tkinter</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.10 too)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/codecontext.py CodeContext.timer_event, editor.py EditorWindow._close
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13, 3.10 on Xvfb: start IDLE via <code>import idlelib.idle</code>, open an editor with Code Context shown, close Shell then editor, then process Tcl events: <code>invalid command name "...timer_event"</code> ("after" script). The original font_timer_event and the bgerror variants are gone (font timer removed), and without Code Context shown nothing is printed
+</li>
+<li><span class="k">Cause</span> EditorWindow._close() never cancels CodeContext's repeating <code>after</code> timer; only CodeContext.__del__ does, which does not run in time (the Tcl command holds a reference to the bound method). Destroying the text widget deletes the Tcl command, but the after event stays queued and fires once Tcl events are processed again (the interactive prompt's input hook). The ttk::ThemeChanged messages from the test suite in later comments are a Tk bug (Tk tickets 2958768/310c74ecf440), separate
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/71211.patch">71211.patch</a> (14 changed lines, test test_codecontext.CodeContextTest.test_close_with_timer) — adds CodeContext.close() and calls it from EditorWindow._close()
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -topic-tkinter (the general tkinter fix from the 2016 patch could be a separate issue)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible with Code Context shown: closing an editor leaves CodeContext's <code>after</code> timer pending, and it fires after the widget is destroyed. Cancelling the timer in <code>EditorWindow._close()</code> fixes it; PR welcome.
+</li></ul></div></details><details class="t" id="gh-69184" data-s="#69184 idle: disable edits of debugger local/global vars that are not propagated. type-bug stdlib topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69184</span><span class="yr">2015</span><span class="ti">IDLE: disable edits of debugger local/global vars that are not propagated.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69184.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69184">Open issue #69184</a> · opened 2015-09-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/debugger.py NamespaceViewer.load_dict
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main/3.13 (values still shown in editable <code>Entry</code> widgets); prototype tested on main under Xvfb
+</li>
+<li><span class="k">Cause</span> debugger.py:NamespaceViewer.load_dict creates a normal-state <code>Entry</code> per value; edits are never sent to the execution subprocess.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157029">#157029</a> open (replaces the namespace viewer with a read-only ttk.Treeview): still relevant and would fix this on main
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69184.patch">69184.patch</a> (10 changed lines, test NameSpaceTest.test_values_readonly) — minimal backportable fix: set the entries to <code>state='readonly'</code> (keeps horizontal scrolling and selection/copy)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Value entries in the debugger's Locals/Globals panes accept edits that have no effect. <a class="h" href="https://github.com/python/cpython/issues/157029">#157029</a> fixes this on main by switching to a read-only Treeview; for bugfix branches a one-line <code>state='readonly'</code> on the Entry is enough.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157029">PR #157029</a> open: gh-75733: Show IDLE&#x27;s trees in a ttk.Treeview</li></ul></div></details><details class="t" id="gh-68440" data-s="#68440 idle removes elements from tracebacks. type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68440</span><span class="yr">2015</span><span class="ti">IDLE removes elements from tracebacks.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68440.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68440">Open issue #68440</a> · opened 2015-05-21 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/run.py:cleanup_traceback
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main/3.13 (exclude tuple unchanged) plus unit test of cleanup_traceback on main
+</li>
+<li><span class="k">Cause</span> <code>print_exception()</code> passes <code>exclude = ("run.py", "rpc.py", "threading.py", "queue.py", "debugger_r.py", "bdb.py")</code> and <code>cleanup_traceback()</code> removes leading/trailing frames whose filename merely *contains* one of those names, so trailing <code>queue.py</code>/<code>threading.py</code>/<code>bdb.py</code> frames (e.g. <code>queue.Empty</code> from <code>get_nowait()</code>, pdb errors) and user modules named <code>rpc.py</code>/<code>run.py</code> are hidden.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68440.patch">68440.patch</a> (73 changed lines incl. test, test test_run.ExceptionTest.test_cleanup_traceback) — compares normalized full paths of idlelib's run.py/rpc.py/debugger_r.py and stdlib bdb.py, drops threading.py/queue.py, and hides bdb frames only when the IDLE debugger (debugger_r) is in the traceback.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>run.cleanup_traceback()</code> still trims frames by filename substring, including stdlib <code>queue.py</code>/<code>threading.py</code>/<code>bdb.py</code>, so legitimate frames are lost. A fix matching exact IDLE file paths (and stdlib bdb only under the IDLE debugger) is small; PR welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-59540">#59540</a> (IDLE filename-substring matching of its own frames)
+</li></ul></div></details><details class="t" id="gh-67804" data-s="#67804 idle: conflict between loop execution and undo shortcut. type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13) (by code reading: shell output is inserted through the undo delegator, so undo during execution removes output and the entered statement)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67804</span><span class="yr">2015</span><span class="ti">Idle: conflict between loop execution and undo shortcut.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) (by code reading: shell output is inserted through the undo delegator, so Undo during execution removes output and the ente…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67804">Open issue #67804</a> · opened 2015-03-09 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) (by code reading: shell output is inserted through the undo delegator, so Undo during execution removes output and the entered statement)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:PyShell.write / ModifiedUndoDelegator
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> pyshell.py:PyShell.write inserts output via OutputWindow.write into the text with the UndoDelegator in the chain; the undo stack is only reset at the prompt (reset_undo in showprompt), not when code is submitted.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157697">#157697</a> open: still needed, makes output non-undoable and resets the undo stack on output
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: output written during execution goes through the undo delegator. <a class="h" href="https://github.com/python/cpython/issues/157697">#157697</a> inserts output below the undo delegator and resets the stack on output; it should be reviewed and backported.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157697">PR #157697</a> open: gh-67804: Do not let Undo delete output in the IDLE Shell</li></ul></div></details><details class="t" id="gh-66136" data-s="#66136 idle interactive window doesn&#x27;t display unsaved-indicator type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66136</span><span class="yr">2014</span><span class="ti">IDLE interactive window doesn&#x27;t display unsaved-indicator</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66136">Open issue #66136</a> · opened 2014-07-08 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:PyShell.showprompt, undo.py:reset_undo
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, unchanged in 3.13–3.15)
+</li>
+<li><span class="k">Cause</span> The title-bar <code>*</code> reflects UndoDelegator.get_saved(); PyShell.showprompt() calls io.reset_undo() at every new prompt, which calls set_saved(1), so after each executed statement Shell looks "saved" even when the saved file is out of date.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/3701">#3701</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (needs a separate "modified since save" flag for Shell, independent of the undo buffer; design choice)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project Status → Todo (the only PR is closed)
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>showprompt()</code> calls <code>reset_undo()</code>, which marks the Shell as saved after every statement. A fix needs Shell to track the saved state separately from undo history; <a class="h" href="https://github.com/python/cpython/issues/3701">#3701</a> was closed, so this is open for a new PR.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/3701">PR #3701</a> closed: gh-66136: IDLE: Fix use of unsaved indicator in titlebar of shell window</li></ul></div></details><details class="t" id="gh-65986" data-s="#65986 idle: make 3.x  hyperparser.get_expression recognize ... type-feature topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65986</span><span class="yr">2014</span><span class="ti">Idle: make 3.x  Hyperparser.get_expression recognize ...</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65986.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65986">Open issue #65986</a> · opened 2014-06-17 · <span class="lbl">type-feature</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/hyperparser.py:HyperParser.get_expression
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (get_expression() at the end of <code>x = ...</code> returns '')
+</li>
+<li><span class="k">Cause</span> get_expression() only accepts identifiers, strings and brackets as atoms; the <code>...</code> literal (dots) is never eaten.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65986.patch">65986.patch</a> (14 changed lines, test test_hyperparser.HyperParserTest.test_get_expression; also handles <code>....__class__</code>; with NEWS)
+</li>
+<li><span class="k">Labels</span> +type-bug -type-feature +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>HyperParser.get_expression()</code> still returns '' for <code>...</code>. A small fix is to treat <code>...</code> as an atom that ends the backward scan, so <code>...</code> and <code>....__class__</code> are recognized (e.g. for attribute completion); a PR would be welcome.
+</li></ul></div></details><details class="t" id="gh-65955" data-s="#65955 idle - parenmatch fails to find closing paren of multi-line statements type-bug topic-idle idle issues (in progress) idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65955</span><span class="yr">2014</span><span class="ti">IDLE - ParenMatch fails to find closing paren of multi-line statements</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65955">Open issue #65955</a> · opened 2014-06-14 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/hyperparser.py:HyperParser.__init__, parenmatch.py:flash_paren_event
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (HyperParser on <code>(3  +\n 4 -   1)</code> at 1.1 under Xvfb: get_surrounding_brackets() returns ('1.0', '1.end'))
+</li>
+<li><span class="k">Cause</span> HyperParser parses only up to the end of the current line (stopatindex = "%d.end" % lno), so get_surrounding_brackets() stops at end of line when the closer is on a later line. Documented behaviour, but makes Ctrl-0 ("Show surrounding parens") of little use for multi-line brackets.
+</li>
+<li><span class="k">Linked PRs</span> none in the cache; the 2020 PR referenced in the comments (based on the end_at_eol patch) was abandoned as not promising
+</li>
+<li><span class="k">Prototype</span> none (needs forward parsing in HyperParser/pyparse; not a small change)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches: <code>flash_paren_event</code> highlights only to the end of the opener's line. A fix needs HyperParser to optionally parse forward past the current line (only for flash, not calltips).
+</li></ul></div></details><details class="t" id="gh-62644" data-s="#62644 idle: revise macos key bindings, make new one. type-bug os-mac topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13; code reading: the classic osx keyset still binds `beginning-of-line` only to `&lt;control-key-left&gt;`, which macos takes for mission control. no new macos keyset exists)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62644</span><span class="yr">2013</span><span class="ti">IDLE: Revise macOS key bindings, make new one.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/62644.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; code reading: the Classic OSX keyset still binds <code>beginning-of-line</code> only to <code>&lt;Control-Key-Left&gt;</code>, which macOS takes for Mi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62644">Open issue #62644</a> · opened 2013-07-14 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; code reading: the Classic OSX keyset still binds <code>beginning-of-line</code> only to <code>&lt;Control-Key-Left&gt;</code>, which macOS takes for Mission Control. No new macOS keyset exists)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/config-keys.def [IDLE Classic OSX]
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main config-keys.def); prototype checked on Linux with <code>idleConf.GetKeySet('IDLE Classic OSX')</code> and test_config
+</li>
+<li><span class="k">Cause</span> Lib/idlelib/config-keys.def: <code>[IDLE Classic OSX] beginning-of-line = &lt;Control-Key-Left&gt;</code>, so Home/fn-Left use Tk's default binding and move before the <code>&gt;&gt;&gt;</code> prompt instead of calling <code>home_callback</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/62644.patch">62644.patch</a> (5 changed lines incl. NEWS, no test; adds <code>&lt;Key-Home&gt;</code> to <code>beginning-of-line</code> in the Classic OSX keyset. This fixes only the immediate symptom; the larger "new macOS keyset" request remains)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project IDLE Issues ok
+</li>
+<li><span class="k">Suggested action</span> The Home-key part can be fixed now by adding <code>&lt;Key-Home&gt;</code> to <code>beginning-of-line</code> in <code>[IDLE Classic OSX]</code> (needs a check on macOS). The new macOS keyset (a chart of events × keysets first) is still a separate, larger task.
+</li></ul></div></details><details class="t" id="gh-59540" data-s="#59540 idle - debugger steps into print and over rpc.py code type-bug topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59540</span><span class="yr">2012</span><span class="ti">IDLE - debugger steps into print and over rpc.py code</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59540">Open issue #59540</a> · opened 2012-07-12 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/debugger.py:_in_rpc_code
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13); debugger.py unchanged in this respect
+</li>
+<li><span class="k">Cause</span> <code>_in_rpc_code()</code> skips any frame whose filename contains the substring <code>'rpc.py'</code> (so a user's own <code>rpc.py</code>/<code>myrpc.py</code> cannot be debugged), but does not skip <code>idlelib/run.py</code>, where <code>StdOutputFile.write</code>/<code>StdInputFile.readline</code> now live, so stepping into <code>print()</code>/<code>input()</code> shows IDLE internals.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (the maintainer wants a design decision: skip all idlelib frames, possibly with an option; a narrow fix would compare against the real <code>idlelib/rpc.py</code> and <code>idlelib/run.py</code> paths)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project IDLE Issues ok
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>_in_rpc_code()</code> matches <code>'rpc.py'</code> as a substring of any filename and does not skip <code>idlelib/run.py</code>. A simple fix is to skip frames whose <code>co_filename</code> is inside the <code>idlelib</code> package directory (comparing real paths) instead of the substring check.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-68440">#68440</a> (IDLE filename-substring matching of its own frames)
+</li></ul></div></details><details class="t" id="gh-59518" data-s="#59518 idle - remove all bare excepts type-bug stdlib topic-idle idle issues (done) idle meta reproduced (3.16, 3.15, 3.14, 3.13 — code-quality task still open: 28 bare `except:` remain in lib/idlelib/*.py on main, 11 of them in pyshell.py)" data-a="idle" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59518</span><span class="yr">2012</span><span class="ti">IDLE - remove all bare excepts</span><span class="bd"></span><span class="vd"><span class="ty">meta · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — code-quality task still open: 28 bare <code>except:</code> remain in Lib/idlelib/*.py on main, 11 of them in pyshell.py)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59518">Open issue #59518</a> · opened 2012-07-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (Done)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — code-quality task still open: 28 bare <code>except:</code> remain in Lib/idlelib/*.py on main, 11 of them in pyshell.py)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib (autocomplete, debugger, debugobj, editor, pyshell, rpc, run, stackviewer, window)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (<code>git grep 'except:'</code> on main, excluding idle_test)
+</li>
+<li><span class="k">Cause</span> n/a (each site needs individual analysis; some intentionally catch everything around Tk/RPC calls)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138625">#138625</a> closed — mislinked (it is <a class="h" href="https://github.com/python/cpython/issues/125522">gh-125522</a> about Lib/_pyio.py, not IDLE)
+</li>
+<li><span class="k">Prototype</span> none (28 sites, each needs analysis of the exceptions really raised; better done module by module)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (or code cleanup); project Status "Done" is wrong → In Progress/Todo
+</li>
+<li><span class="k">Suggested action</span> Still 28 bare excepts in idlelib on main (the 2025 "none found" comment used a non-recursive grep in the wrong directory). Refine them in small per-module PRs, replacing with the specific exceptions (e.g. <code>ValueError</code> for <code>list.remove</code>, <code>TclError</code> for Tk calls), and keep <code>except BaseException</code> only where everything must really be caught.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138625">PR #138625</a> closed: gh-125522: remove bare `except` usage in `Lib/_pyio.py`</li></ul></div></details><details class="t" id="gh-57528" data-s="#57528 idle: menu accelerator conflict between format and options type-feature topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13 — by code reading: menu_specs still has `(&quot;format&quot;, &quot;f_ormat&quot;)` and `(&quot;options&quot;, &quot;_options&quot;)`, both underlining &quot;o&quot;)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57528</span><span class="yr">2011</span><span class="ti">IDLE: Menu accelerator conflict between Format and Options</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: menu_specs still has <code>("format", "F_ormat")</code> and <code>("options", "_Options")</code>, both underlining "o")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57528">Open issue #57528</a> · opened 2011-11-02 · <span class="lbl">type-feature</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: menu_specs still has <code>("format", "F_ormat")</code> and <code>("options", "_Options")</code>, both underlining "o")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py (EditorWindow.menu_specs)
+</li>
+<li><span class="k">Platform</span> OS-windows, OS-linux (X11; not Aqua)
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> editor.py:EditorWindow.menu_specs; Alt-T, the maintainer's preferred alternative for Format, is taken by <code>&lt;&lt;toggle-tabs&gt;&gt;</code> in config-keys.def (classic Windows/Unix keysets).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (choice of letter undecided: maintainer prefers moving toggle-tabs to Alt-7 and using Forma_t; others suggested Alt-a or renaming the menu)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. A minimal fix is <code>("format", "Form_at")</code> (only free letter); the maintainer's 2014 preference was to rebind toggle-tabs from Alt-T to Alt-7 and use <code>Forma_t</code>. Needs a decision, then a ~5-line PR (editor.py, config-keys.def, help.html/idle.rst menu docs).
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py (EditorWindow.menu_specs)
+</li>
+<li><span class="k">Platform</span> OS-windows, OS-linux (X11; not Aqua)
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: menu_specs still has <code>("format", "F_ormat")</code> and <code>("options", "_Options")</code>, both underlining "o")
+</li>
+<li><span class="k">Tested</span> code reading (main); not exercised on the VM (keyboard menu navigation not scripted)
+</li>
+<li><span class="k">Cause</span> editor.py:EditorWindow.menu_specs; Alt-T, the maintainer's preferred alternative for Format, is taken by <code>&lt;&lt;toggle-tabs&gt;&gt;</code> in config-keys.def.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (choice of letter undecided)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present. A minimal fix is <code>("format", "Form_at")</code>; the maintainer's 2014 preference was to rebind toggle-tabs from Alt-T to Alt-7 and use <code>Forma_t</code>. Needs a decision, then a ~5-line PR (editor.py, config-keys.def, idle.rst/help.html).
+</li></ul></div></div></details><details class="t" id="gh-56029" data-s="#56029 idle3 shell os.system swallows shell command output type-bug interpreter-core topic-idle idle issues idle bug reproduced (3.16, 3.15, 3.14, 3.13 — by code reading: run.py/pyshell.py only replace sys.stdout/sys.stderr with rpc proxies; nothing captures os-level fds 1/2, so output of os.system(), subprocess.call(), os.write(1, ...), multiprocessing children and subinterpreters still goes to the console idle was started from, or is lost)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56029</span><span class="yr">2011</span><span class="ti">idle3 shell os.system swallows shell command output</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: run.py/pyshell.py only replace sys.stdout/sys.stderr with RPC proxies; nothing captures OS-level fds 1/2,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56029">Open issue #56029</a> · opened 2011-04-10 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: run.py/pyshell.py only replace sys.stdout/sys.stderr with RPC proxies; nothing captures OS-level fds 1/2, so output of os.system(), subprocess.call(), os.write(1, ...), multiprocessing children and subinterpreters still goes to the console IDLE was started from, or is lost)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/run.py, Lib/idlelib/pyshell.py (user-process fd 1/2 not forwarded)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main; no dup2/pipe/fileno redirection anywhere in idlelib run/pyshell/rpc)
+</li>
+<li><span class="k">Cause</span> Lib/idlelib/run.py: MyHandler.handle sets sys.stdout etc. to PseudoOutputFile proxies over the RPC socket; the C-level stdout/stderr of the execution subprocess are inherited from the GUI process.
+</li>
+<li><span class="k">Linked PRs</span> none (2014 patch idle_handle_subprocess_output.patch on bpo used Tk.createfilehandler, which does not exist on Windows, and mixed two channels)
+</li>
+<li><span class="k">Prototype</span> none (needs cross-platform design: redirect fds 1/2 of the user process to pipes and forward via a reader thread over RPC; &gt; small)
+</li>
+<li><span class="k">Labels</span> -interpreter-core (IDLE-only); +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches. A cross-platform fix would dup2 pipes onto fds 1 and 2 in the user subprocess and forward what is read (in a thread) through the existing RPC stdout/stderr channel, keeping one channel as the maintainer requested. Keep open; <a class="h" href="https://github.com/python/cpython/issues/139383">#139383</a> was closed as duplicate of this.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">17</span></h2><details class="t" id="gh-112898" data-s="#112898 idle on macos will close without warning when there are open unsaved files type-bug os-mac topic-tkinter topic-idle idle issues idle bug partly (the data loss is fixed (3.13.0a3, 3.12.2, 3.11.8; 3251ba8f1af, gh-pr 112939, 2023-12-11) by defining `::tk::mac::quit`; follow-ups remain: the doubled &quot;save on close&quot; dialog after cancel on cmd-q (`close-all-windows = &lt;command-key-q&gt;` is still bound in config-keys.def) and the misleading cancel when quitting)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112898</span><span class="yr">2023</span><span class="ti">IDLE on macOS will close without warning when there are open unsaved files</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (the data loss is FIXED (3.13.0a3, 3.12.2, 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/3251ba8f1af">3251ba8f1a</a>, <a href="https://github.com/python/cpython/pull/112939">PR <a class="h" href="https://github.com/python/cpython/issues/112939">#112939</a></a>, 2023-12-11) by defining <code>::tk::mac::Quit</code>; follow-ups remain: the doubled …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112898">Open issue #112898</a> · opened 2023-12-09 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">topic-tkinter</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (the data loss is FIXED (3.13.0a3, 3.12.2, 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/3251ba8f1af">3251ba8f1a</a>, <a href="https://github.com/python/cpython/pull/112939">PR <a class="h" href="https://github.com/python/cpython/issues/112939">#112939</a></a>, 2023-12-11) by defining <code>::tk::mac::Quit</code>; follow-ups remain: the doubled "Save On Close" dialog after Cancel on Cmd-Q (<code>close-all-windows = &lt;Command-Key-q&gt;</code> is still bound in config-keys.def) and the misleading Cancel when quitting)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/macosx.py:overrideRootMenu, config-keys.def [IDLE Modern Mac / Classic Mac] close-all-windows
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main); needs macOS for behaviour
+</li>
+<li><span class="k">Cause</span> Cmd-Q triggers both the <code>&lt;&lt;close-all-windows&gt;&gt;</code> key binding and <code>::tk::mac::Quit</code>, so close_all_callback() runs twice when the first prompt is cancelled.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/112939">#112939</a>/#112960/#112961 merged: fixed the main bug; <a class="h" href="https://github.com/python/cpython/issues/113513">#113513</a> open: still needed (double dialog; reporter confirmed it works); <a class="h" href="https://github.com/python/cpython/issues/112994">#112994</a> open: alternative about the Cancel button, probably obsolete if Cancel really works (reporter says IDLE keeps running)
+</li>
+<li><span class="k">Prototype</span> none (needs macOS testing; PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.11 -3.12 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Quitting now asks about unsaved files (<a class="h" href="https://github.com/python/cpython/issues/112939">gh-112939</a>, 3.12.2/3.13.0a3). What remains is the duplicated prompt after Cancel on Cmd-Q; <a class="h" href="https://github.com/python/cpython/issues/113513">gh-113513</a> addresses it and needs review on macOS. Close <a class="h" href="https://github.com/python/cpython/issues/112994">gh-112994</a> if Cancel is confirmed to keep IDLE running.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/112939">PR #112939</a> merged: gh-112898: warn about unsaved files when quitting IDLE on macOS</li><li><a href="https://github.com/python/cpython/pull/112960">PR #112960</a> merged: [3.12] gh-112898: warn about unsaved files when quitting IDLE on macOS (GH-112939)</li><li><a href="https://github.com/python/cpython/pull/112961">PR #112961</a> merged: [3.11] gh-112898: warn about unsaved files when quitting IDLE on macOS (GH-112939)</li><li><a href="https://github.com/python/cpython/pull/112994">PR #112994</a> open: gh-112898: Remove the false &quot;Cancel&quot; button in the &quot;Save On Close&quot; msgbox</li><li><a href="https://github.com/python/cpython/pull/113513">PR #113513</a> open: gh-112898: Fix double close dialog with warning about unsafed files</li></ul></div></details><details class="t" id="gh-103423" data-s="#103423 idle: unwanted submodule imports in &#x27;run&#x27; type-bug topic-idle idle issues idle bug partly (tkinter submodules are scrubbed (gh-69693/gh-156896) and on 3.13/3.14 `idlelib.run` and its helpers no longer leave `importlib.util`; on 3.15+ `traceback` itself imports `importlib.util` at top level, so it is present again in the idle user process, as in any program importing traceback)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103423</span><span class="yr">2023</span><span class="ti">IDLE: unwanted submodule imports in &#x27;run&#x27;</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (tkinter submodules are scrubbed (<a class="h" href="https://github.com/python/cpython/issues/69693">gh-69693</a>/gh-156896) and on 3.13/3.14 <code>idlelib.run</code> and its helpers no longer leave <code>importlib.util</code>; on 3.15+ `traceba…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103423">Open issue #103423</a> · opened 2023-04-10 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (tkinter submodules are scrubbed (<a class="h" href="https://github.com/python/cpython/issues/69693">gh-69693</a>/gh-156896) and on 3.13/3.14 <code>idlelib.run</code> and its helpers no longer leave <code>importlib.util</code>; on 3.15+ <code>traceback</code> itself imports <code>importlib.util</code> at top level, so it is present again in the IDLE user process, as in any program importing traceback)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/run.py (user-process imports), Lib/traceback.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (and 3.12/3.11 for comparison): submodule attributes added by importing idlelib.run, debugger_r, autocomplete, calltip, iomenu, stackviewer and calling scrub_tkinter_submodules; not a real IDLE session
+</li>
+<li><span class="k">Cause</span> Lib/traceback.py has <code>import importlib.util</code> at module level since <a class="h" href="https://github.com/python/cpython/commit/f282f7aed91">f282f7aed9</a> (<a class="h" href="https://github.com/python/cpython/issues/134872">gh-134872</a>, ModuleNotFoundError suggestions, 3.15.0a3); remaining extras (collections.abc, importlib.machinery, tkinter.constants) also appear in the plain REPL or are intentional.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (the remaining leak is a stdlib-wide import choice in traceback, not IDLE)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 ( +3.14 only if a real session still shows it)
+</li>
+<li><span class="k">Suggested action</span> IDLE-specific leaks are mostly gone (tkinter submodules are scrubbed in <code>run.main</code>). <code>importlib.util</code> is back on 3.15+ because <code>traceback</code> imports it eagerly; making that import lazy (it is only used for suggestions) would fix both IDLE and other programs. The doc notes about <code>idlelib</code> attributes from the issue are still to do.
+</li></ul></div></details><details class="t" id="gh-85604" data-s="#85604 idle: handle bad highlight tab color config type-bug topic-idle idle issues idle bug partly (missing theme elements are already replaced by defaults with a warning in getthemedict; invalid color strings still raise tclerror in the settings dialog, and open pr #157620 addresses that)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85604</span><span class="yr">2020</span><span class="ti">IDLE: Handle bad highlight tab color config</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (missing theme elements are already replaced by defaults with a warning in GetThemeDict; invalid color strings still raise TclError in the Settings dial…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85604">Open issue #85604</a> · opened 2020-07-29 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (missing theme elements are already replaced by defaults with a warning in GetThemeDict; invalid color strings still raise TclError in the Settings dialog, and open <a href="https://github.com/python/cpython/pull/157620">PR <a class="h" href="https://github.com/python/cpython/issues/157620">#157620</a></a> addresses that)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/configdialog.py:HighPage.paint_theme_sample, config.py:GetThemeDict
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main); relies on the 2026-09 analysis in the issue
+</li>
+<li><span class="k">Cause</span> configdialog passes user theme colors straight to <code>tag_config()</code> without validation, so an invalid color name raises TclError and the dialog fails to open.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157620">#157620</a> open: still needed (checks user theme colors at startup, warns, falls back to defaults); <a class="h" href="https://github.com/python/cpython/issues/152747">#152747</a> merged: related only (<a class="h" href="https://github.com/python/cpython/issues/55646">gh-55646</a>, invalid key bindings), not a fix for this issue
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The missing-element half is fixed (<code>GetThemeDict()</code> substitutes defaults). The invalid-color half is handled by the open <a class="h" href="https://github.com/python/cpython/issues/157620">#157620</a>, which needs review. Close this issue when it is merged.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152747">PR #152747</a> merged: gh-55646: Do not crash IDLE on an invalid key binding</li><li><a href="https://github.com/python/cpython/pull/157620">PR #157620</a> open: gh-85604: Check IDLE theme colors at startup</li></ul></div></details><details class="t" id="gh-83653" data-s="#83653 idle: improve handling of int entry in settings dialog type-bug topic-idle idle issues idle bug partly (blank entry no longer saved, fixed in 3.13.15/3.14.7; 3428762f33, gh-pr 152743, 2026-08-05; integer entries still traced on every keystroke and have no range check, so e.g. width/indent 0 are saved)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83653</span><span class="yr">2020</span><span class="ti">IDLE: improve handling of int entry in settings dialog</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (blank entry no longer saved, fixed in 3.13.15/3.14.7; <a class="h" href="https://github.com/python/cpython/commit/3428762f33">3428762f33</a>, <a href="https://github.com/python/cpython/pull/152743">PR <a class="h" href="https://github.com/python/cpython/issues/152743">#152743</a></a>, 2026-08-05; integer entries still traced on every keystroke and have no…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83653">Open issue #83653</a> · opened 2020-01-27 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (blank entry no longer saved, fixed in 3.13.15/3.14.7; <a class="h" href="https://github.com/python/cpython/commit/3428762f33">3428762f33</a>, <a href="https://github.com/python/cpython/pull/152743">PR <a class="h" href="https://github.com/python/cpython/issues/152743">#152743</a></a>, 2026-08-05; integer entries still traced on every keystroke and have no range check, so e.g. width/indent 0 are saved)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/configdialog.py:VarTrace.make_callback
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main (configdialog.py); fix present on main, 3.15, 3.14, 3.13
+</li>
+<li><span class="k">Cause</span> VarTrace.make_callback now skips '' values; the int entries still use StringVar with a digits-only key validator and no range checking or validate-on-focus-out, which was the "deeper problem" the issue asked to check.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/152743">#152743</a> merged (+ backports <a class="h" href="https://github.com/python/cpython/issues/152827">#152827</a>, <a class="h" href="https://github.com/python/cpython/issues/152828">#152828</a>, <a class="h" href="https://github.com/python/cpython/issues/152829">#152829</a>): fixed the reported blank-entry case fully, the redesign part is untouched
+</li>
+<li><span class="k">Prototype</span> none (remaining part is a design change: IntVar plus validate-on-leave with ranges)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The concrete bug (a blank entry written to config-main.cfg) was fixed by <a class="h" href="https://github.com/python/cpython/issues/152743">#152743</a> in 3.13.15 and 3.14.7. What is left is optional: validate on focus-out and check ranges. Either retitle the issue to that, or close it as completed and open a new enhancement issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152743">PR #152743</a> merged: gh-83653: Do not save a blank int entry in IDLE Settings</li><li><a href="https://github.com/python/cpython/pull/152827">PR #152827</a> merged: [3.15] gh-83653: Do not save a blank int entry in IDLE Settings (GH-152743)</li><li><a href="https://github.com/python/cpython/pull/152828">PR #152828</a> merged: [3.14] gh-83653: Do not save a blank int entry in IDLE Settings (GH-152743)</li><li><a href="https://github.com/python/cpython/pull/152829">PR #152829</a> merged: [3.13] gh-83653: Do not save a blank int entry in IDLE Settings (GH-152743)</li></ul></div></details><details class="t" id="gh-82005" data-s="#82005 idle: handle shell input syntaxwarning &amp; deprecationwarning type-bug topic-idle idle issues (in progress) idle bug partly (duplicate warnings fixed by bpo-40807 (052d3fc0907, 3.10); syntaxwarning→syntaxerror conversion fixed by bpo-37824 (1039f39c9c6, gh-15500, 3.9); shell input warnings still go to the console stderr instead of the shell on 3.13–3.16)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82005</span><span class="yr">2019</span><span class="ti">IDLE: Handle Shell input SyntaxWarning &amp; DeprecationWarning</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (duplicate warnings fixed by <a href="https://bugs.python.org/issue40807">bpo-40807</a> (<a class="h" href="https://github.com/python/cpython/commit/052d3fc0907">052d3fc090</a>, 3.10); SyntaxWarning→SyntaxError conversion fixed by <a href="https://bugs.python.org/issue37824">bpo-37824</a> (<a class="h" href="https://github.com/python/cpython/commit/1039f39c9c6">1039f39c9c</a>, <a href="https://github.com/python/cpython/pull/15500">GH-15500</a>, 3.9); Shell …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82005">Open issue #82005</a> · opened 2019-08-11 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (duplicate warnings fixed by <a href="https://bugs.python.org/issue40807">bpo-40807</a> (<a class="h" href="https://github.com/python/cpython/commit/052d3fc0907">052d3fc090</a>, 3.10); SyntaxWarning→SyntaxError conversion fixed by <a href="https://bugs.python.org/issue37824">bpo-37824</a> (<a class="h" href="https://github.com/python/cpython/commit/1039f39c9c6">1039f39c9c</a>, <a href="https://github.com/python/cpython/pull/15500">GH-15500</a>, 3.9); Shell input warnings still go to the console stderr instead of the Shell on 3.13–3.16)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py:idle_showwarning / warning_stream
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (simulated ModifiedInterpreter path: code.InteractiveInterpreter.runsource with IDLE's capture_warnings(True); each warning now emitted once, written to sys.__stderr__)
+</li>
+<li><span class="k">Cause</span> pyshell.warning_stream is <code>sys.__stderr__</code> and is only redirected to the Shell during check_syntax, so compile-time warnings for Shell input are lost when IDLE has no console (e.g. started from a GUI launcher on Windows).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/15311">#15311</a> open: still needed for the remaining part (print warnings in Shell); needs rebase on the many 2026 pyshell changes; <a href="https://github.com/python/cpython/pull/15500">GH-15500</a> (<a href="https://bugs.python.org/issue37824">bpo-37824</a>) merged: fixed the SyntaxError part only
+</li>
+<li><span class="k">Prototype</span> none (output placement in Shell was the unresolved design point)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Two of the three reported problems are fixed (triplicated warnings, <a href="https://bugs.python.org/issue40807">bpo-40807</a>; SyntaxWarning turned into SyntaxError, <a href="https://bugs.python.org/issue37824">bpo-37824</a>). Compile warnings for Shell input still go to the console instead of the Shell; <a href="https://github.com/python/cpython/pull/15311">PR <a class="h" href="https://github.com/python/cpython/issues/15311">#15311</a></a> (or a fresh one) should redirect <code>warning_stream</code> to the Shell, ideally with the shorter one-line format.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/15311">PR #15311</a> open:  gh-82005: Properly handle user input warnings in IDLE shell.</li></ul></div></details><details class="t" id="gh-77061" data-s="#77061 idle: fix and update and cleanup pyparse type-bug topic-idle idle issues idle meta partly (all four dependency issues are done: bpo-32905 451d1edaf4, bpo-32916 c29c03a34a, bpo-32940 f0daa880a4, bpo-32989 ec64640a2c/f9e07e116c; `lastopenbracketpos` is now always set in `_study2`; still open ideas: `_synchre` lacks `if`/`for`/`async`, the `xxxx` squashing via repeated `str.replace`, `_junkre` comment handling (#77099), doc of smart indent)" data-a="idle" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77061</span><span class="yr">2018</span><span class="ti">IDLE: Fix and update and cleanup pyparse</span><span class="bd"></span><span class="vd"><span class="ty">meta · IDLE</span> PARTLY (all four dependency issues are done: <a href="https://bugs.python.org/issue32905">bpo-32905</a> <a class="h" href="https://github.com/python/cpython/commit/451d1edaf4">451d1edaf4</a>, <a href="https://bugs.python.org/issue32916">bpo-32916</a> <a class="h" href="https://github.com/python/cpython/commit/c29c03a34a">c29c03a34a</a>, <a href="https://bugs.python.org/issue32940">bpo-32940</a> <a class="h" href="https://github.com/python/cpython/commit/f0daa880a4">f0daa880a4</a>, <a href="https://bugs.python.org/issue32989">bpo-32989</a> <a class="h" href="https://github.com/python/cpython/commit/ec64640a2c">ec64640a2c</a>/f9e07e116c; `lastopenbracke…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77061">Open issue #77061</a> · opened 2018-02-20 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (all four dependency issues are done: <a href="https://bugs.python.org/issue32905">bpo-32905</a> <a class="h" href="https://github.com/python/cpython/commit/451d1edaf4">451d1edaf4</a>, <a href="https://bugs.python.org/issue32916">bpo-32916</a> <a class="h" href="https://github.com/python/cpython/commit/c29c03a34a">c29c03a34a</a>, <a href="https://bugs.python.org/issue32940">bpo-32940</a> <a class="h" href="https://github.com/python/cpython/commit/f0daa880a4">f0daa880a4</a>, <a href="https://bugs.python.org/issue32989">bpo-32989</a> <a class="h" href="https://github.com/python/cpython/commit/ec64640a2c">ec64640a2c</a>/f9e07e116c; <code>lastopenbracketpos</code> is now always set in <code>_study2</code>; still open ideas: <code>_synchre</code> lacks <code>if</code>/<code>for</code>/<code>async</code>, the <code>xxxx</code> squashing via repeated <code>str.replace</code>, <code>_junkre</code> comment handling (<a class="h" href="#gh-77099">#77099</a>), doc of smart indent)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyparse.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main pyparse.py and git history
+</li>
+<li><span class="k">Cause</span> umbrella issue; the remaining items are small cleanups/ideas rather than bugs.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (umbrella issue)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (cleanup); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> All the dependency sub-issues (<a href="https://bugs.python.org/issue32905">bpo-32905</a>, 32916, 32940, 32989) were merged in 2018–2020. The remaining ideas (missing <code>if</code>/<code>for</code> in <code>_synchre</code>, comment-line handling tracked in <a class="h" href="#gh-77099">#77099</a>, smart-indent docs) could be spun off; suggest closing this umbrella as completed.
+</li></ul></div></details><details class="t" id="gh-75710" data-s="#75710 idle: add docstrings and tests for editor.py reload functions type-feature tests topic-idle idle issues (in progress) idle tests partly (docstrings done in 3.12.0b1 / 3.11 backport by 46f1c78eeb, gh-75710 pr #104446, 2023-05-13; there are still no unit tests for the reload/menu functions in test_editor.py)" data-a="idle" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75710</span><span class="yr">2017</span><span class="ti">IDLE: Add docstrings and tests for editor.py reload functions</span><span class="bd"></span><span class="vd"><span class="ty">tests · IDLE</span> PARTLY (docstrings done in 3.12.0b1 / 3.11 backport by <a class="h" href="https://github.com/python/cpython/commit/46f1c78eeb">46f1c78eeb</a>, <a class="h" href="#gh-75710">gh-75710</a> <a href="https://github.com/python/cpython/pull/104446">PR <a class="h" href="https://github.com/python/cpython/issues/104446">#104446</a></a>, 2023-05-13; there are still no unit tests for the reload/menu functions…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75710">Open issue #75710</a> · opened 2017-09-20 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (docstrings done in 3.12.0b1 / 3.11 backport by <a class="h" href="https://github.com/python/cpython/commit/46f1c78eeb">46f1c78eeb</a>, <a class="h" href="#gh-75710">gh-75710</a> <a href="https://github.com/python/cpython/pull/104446">PR <a class="h" href="https://github.com/python/cpython/issues/104446">#104446</a></a>, 2023-05-13; there are still no unit tests for the reload/menu functions in test_editor.py)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py (ResetColorizer, ResetFont, RemoveKeybindings, ApplyKeybindings, reset_help_menu_entries, createmenubar, fill_menus)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main test_editor.py has no tests for ResetColorizer, ResetFont, RemoveKeybindings, ApplyKeybindings, reset_help_menu_entries or createmenubar; test_configdialog only mocks them)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/3669">#3669</a> closed (original tests PR, not merged); <a class="h" href="https://github.com/python/cpython/issues/104446">#104446</a> + <a class="h" href="https://github.com/python/cpython/issues/104450">#104450</a> merged (docstrings/comments only, so partly)
+</li>
+<li><span class="k">Prototype</span> none (test-writing project, not a fix)
+</li>
+<li><span class="k">Labels</span> +3.16; project IDLE Issues ok
+</li>
+<li><span class="k">Suggested action</span> The docstring half was done in <a class="h" href="https://github.com/python/cpython/issues/104446">#104446</a>. Tests for the editor reload functions called from configdialog (<code>ResetColorizer</code>, <code>ResetFont</code>, <code>RemoveKeybindings</code>/<code>ApplyKeybindings</code>, <code>reset_help_menu_entries</code>) are still missing. Keep open for that part, or retitle it as tests only.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/3669">PR #3669</a> closed: gh-75710: IDLE: Add tests to some editor.py functions</li><li><a href="https://github.com/python/cpython/pull/104446">PR #104446</a> merged: gh-75710: IDLE - add docstrings and comments to editor module</li><li><a href="https://github.com/python/cpython/pull/104450">PR #104450</a> merged: [3.11] gh-75710: IDLE - add docstrings and comments to editor module (GH-104446)</li></ul></div></details><details class="t" id="gh-75052" data-s="#75052 idle: don&#x27;t touch .idlerc when testing. type-bug tests topic-idle idle issues (in progress) idle tests partly (in-process tests skip .idlerc since bpo-38183 (3.9; 0048afc16a7, gh-16198, 2019-09-16), but a 2026 test regressed it: test_shadowed_stdlib runs `python -m idlelib -h` in a subprocess without `idlelib.testing`, and that creates `$home/.idlerc`; on main, 3.15, 3.14, 3.13)" data-a="idle" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75052</span><span class="yr">2017</span><span class="ti">IDLE: Don&#x27;t touch .idlerc when testing.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75052.patch">patch</a></span><span class="vd"><span class="ty">tests · IDLE</span> PARTLY (in-process tests skip .idlerc since <a href="https://bugs.python.org/issue38183">bpo-38183</a> (3.9; <a class="h" href="https://github.com/python/cpython/commit/0048afc16a7">0048afc16a</a>, <a href="https://github.com/python/cpython/pull/16198">GH-16198</a>, 2019-09-16), but a 2026 test regressed it: test_shadowed_stdlib runs `python…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75052">Open issue #75052</a> · opened 2017-07-07 · <span class="lbl">type-bug</span> <span class="lbl">tests</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (in-process tests skip .idlerc since <a href="https://bugs.python.org/issue38183">bpo-38183</a> (3.9; <a class="h" href="https://github.com/python/cpython/commit/0048afc16a7">0048afc16a</a>, <a href="https://github.com/python/cpython/pull/16198">GH-16198</a>, 2019-09-16), but a 2026 test regressed it: test_shadowed_stdlib runs <code>python -m idlelib -h</code> in a subprocess without <code>idlelib.testing</code>, and that creates <code>$HOME/.idlerc</code>; on main, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/idle_test/test_pyshell.py:test_shadowed_stdlib; Lib/idlelib/config.py:IdleConf.CreateConfigHandlers
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>HOME=&lt;empty dir&gt; python -m test test_idle -u gui</code> under Xvfb leaves <code>$HOME/.idlerc</code>; strace shows the mkdir comes from the child <code>python -m idlelib -h</code>); code reading for 3.15/3.14/3.13 (same backported test)
+</li>
+<li><span class="k">Cause</span> 68933263500 (<a class="h" href="https://github.com/python/cpython/issues/70331">gh-70331</a>, <a href="https://github.com/python/cpython/pull/157643">GH-157643</a>, 2026-09-23; backported to 3.15/3.14/3.13) added <code>test_pyshell.test_shadowed_stdlib</code>, which starts IDLE in a child process. Importing idlelib.config there calls GetUserCfgDir(), which creates <code>~/.idlerc</code>. Separately, pyshell.PyShellEditorWindow still has a "TODO: don't read/write this from/to .idlerc when testing" for breakpoints.lst (when testing, userdir is '', so the path is relative to the cwd).
+</li>
+<li><span class="k">Linked PRs</span> none (old <a href="https://github.com/python/cpython/pull/2614">PR <a class="h" href="https://github.com/python/cpython/issues/2614">#2614</a></a> was closed in 2019)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75052.patch">75052.patch</a> (5 changed lines, test test_pyshell.test_shadowed_stdlib: passes HOME/USERPROFILE=temp cwd to the child)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.7 -3.8 (EOL); project IDLE Issues ok
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://bugs.python.org/issue38183">bpo-38183</a>, test_idle no longer reads or creates <code>.idlerc</code> in-process. But <a class="h" href="https://github.com/python/cpython/issues/70331">gh-70331</a>'s new <code>test_shadowed_stdlib</code> runs <code>python -m idlelib -h</code> as a subprocess, and that creates <code>~/.idlerc</code> again. Passing <code>HOME=cwd, USERPROFILE=cwd</code> to <code>assert_python_ok</code> fixes it (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75052.patch">75052.patch</a>); backport to 3.15 and 3.14, then close.
+</li></ul></div></details><details class="t" id="gh-71807" data-s="#71807 idle: add keyboard equivalents for mouse actions. type-bug topic-idle idle issues (in progress) idle feature partly (query dialogs got escape/return/default button in 2016 (bpo-27620); the config dialog still has its escape/alt-a/f1 bindings commented out, and the search dialogs still have no key equivalents for their options)" data-a="idle" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71807</span><span class="yr">2016</span><span class="ti">IDLE: Add keyboard equivalents for mouse actions.</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">feature · IDLE</span> PARTLY (Query dialogs got Escape/Return/default button in 2016 (<a href="https://bugs.python.org/issue27620">bpo-27620</a>); the config dialog still has its Escape/Alt-a/F1 bindings commented out, and the sea…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71807">Open issue #71807</a> · opened 2016-07-26 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (Query dialogs got Escape/Return/default button in 2016 (<a href="https://bugs.python.org/issue27620">bpo-27620</a>); the config dialog still has its Escape/Alt-a/F1 bindings commented out, and the search dialogs still have no key equivalents for their options)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/configdialog.py ConfigDialog.__init__, searchbase.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> configdialog.py lines with <code># self.bind('&lt;Escape&gt;', self.Cancel)</code> etc. are still commented out; searchbase binds only &lt;Return&gt; and &lt;Escape&gt;
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/19706">#19706</a> open: Escape closes the config dialog as cancelled, still needed (main has no equivalent); <a class="h" href="https://github.com/python/cpython/issues/152773">#152773</a> open: rebuilds the query dialogs on the modernized tkinter.simpledialog.Dialog (focus-following default, Alt accelerators), relevant to the query part
+</li>
+<li><span class="k">Prototype</span> none (<a href="https://github.com/python/cpython/pull/19706">PR <a class="h" href="https://github.com/python/cpython/issues/19706">#19706</a></a> exists)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Query dialogs are done; Escape for the Settings dialog is <a class="h" href="https://github.com/python/cpython/issues/19706">#19706</a>, which is still needed and could be reviewed. Keyboard access to the search dialogs' checkboxes and radio buttons (Alt accelerators) remains.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/19706">PR #19706</a> open: gh-71807: The escape key closes IDLE&#x27;s config dialog as canceled</li><li><a href="https://github.com/python/cpython/pull/152773">PR #152773</a> open: gh-71808: Rebuild IDLE query dialogs on tkinter.simpledialog.Dialog</li></ul></div></details><details class="t" id="gh-71136" data-s="#71136 idle restarts when one debugs code raising systemexit type-bug topic-idle idle issues (in progress) idle bug partly (keyboardinterrupt hang fixed in 3.13.16/3.14.8/3.15.1 by ee1bbf037ff, gh-pr 157566, 2026-09-25; `raise systemexit` under the debugger still restarts the shell)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71136</span><span class="yr">2016</span><span class="ti">IDLE restarts when one debugs code raising SystemExit</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (KeyboardInterrupt hang fixed in 3.13.16/3.14.8/3.15.1 by <a class="h" href="https://github.com/python/cpython/commit/ee1bbf037ff">ee1bbf037f</a>, <a href="https://github.com/python/cpython/pull/157566">PR <a class="h" href="https://github.com/python/cpython/issues/157566">#157566</a></a>, 2026-09-25; <code>raise SystemExit</code> under the debugger still restarts th…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71136">Open issue #71136</a> · opened 2016-05-04 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (KeyboardInterrupt hang fixed in 3.13.16/3.14.8/3.15.1 by <a class="h" href="https://github.com/python/cpython/commit/ee1bbf037ff">ee1bbf037f</a>, <a href="https://github.com/python/cpython/pull/157566">PR <a class="h" href="https://github.com/python/cpython/issues/157566">#157566</a></a>, 2026-09-25; <code>raise SystemExit</code> under the debugger still restarts the Shell)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/run.py main()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): run.main() still has <code>except SystemExit: capture_warnings(False); raise</code>, so a SystemExit escaping a debugged request exits the subprocess, and the Shell restarts
+</li>
+<li><span class="k">Cause</span> idlelib/run.py:main — code run under the debugger bypasses Executive.runcode() (which swallows SystemExit), so the exception reaches the request loop, which re-raises it
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157566">#157566</a> merged (+ backports <a class="h" href="https://github.com/python/cpython/issues/158204">#158204</a>–#158206): fixed the KeyboardInterrupt half; <a class="h" href="https://github.com/python/cpython/issues/1711">#1711</a>, <a class="h" href="https://github.com/python/cpython/issues/141328">#141328</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/157566">#157566</a>)
+</li>
+<li><span class="k">Prototype</span> none (maintainer deferred the SystemExit half to a general debugger review; GUI-only behaviour)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project IDLE Issues Status In Progress → Todo/Backlog
+</li>
+<li><span class="k">Suggested action</span> The KeyboardInterrupt hang is fixed by <a href="https://github.com/python/cpython/pull/157566">GH-157566</a>. What remains is the title issue: <code>raise SystemExit</code> in debugged code restarts the Shell; run.main() could reply to the pending request (as runcode() does) instead of re-raising when a request is in progress and IDLE is not quitting. Keep open.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/1711">PR #1711</a> closed: gh-71136: IDLE: Fix hanging when raise KeyboardInterrupt with debugger open</li><li><a href="https://github.com/python/cpython/pull/141328">PR #141328</a> closed: gh-71136: IDLE: Fix hanging when raise KeyboardInterrupt with debugger open</li><li><a href="https://github.com/python/cpython/pull/157566">PR #157566</a> merged: gh-71136: Fix IDLE Shell hang after KeyboardInterrupt under the debugger</li><li><a href="https://github.com/python/cpython/pull/158204">PR #158204</a> merged: [3.15] gh-71136: Fix IDLE Shell hang after KeyboardInterrupt under the debugger (GH-157566)</li><li><a href="https://github.com/python/cpython/pull/158205">PR #158205</a> merged: [3.14] gh-71136: Fix IDLE Shell hang after KeyboardInterrupt under the debugger (GH-157566)</li><li><a href="https://github.com/python/cpython/pull/158206">PR #158206</a> merged: [3.13] gh-71136: Fix IDLE Shell hang after KeyboardInterrupt under the debugger (GH-157566)</li></ul></div></details><details class="t" id="gh-69674" data-s="#69674 idle: remove &#x27;&#x27;, user_dir, and idlelib from sys.path when added type-bug topic-idle idle issues idle bug partly (idlelib removed from the user process path and cwd no longer shadows idle&#x27;s own imports; the absolute startup directory is still added after &#x27;&#x27; in the shell&#x27;s user process on 3.16 and 3.14)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69674</span><span class="yr">2015</span><span class="ti">IDLE: Remove &#x27;&#x27;, user_dir, and idlelib from sys.path when added</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (idlelib removed from the user process path and cwd no longer shadows IDLE's own imports; the absolute startup directory is still added after '' in the …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69674">Open issue #69674</a> · opened 2015-10-27 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (idlelib removed from the user process path and cwd no longer shadows IDLE's own imports; the absolute startup directory is still added after '' in the Shell's user process on 3.16 and 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py main / ModifiedInterpreter.transfer_path
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 under Xvfb: <code>python -m idlelib -s</code> gives user <code>sys.path[:2] == ['', '&lt;cwd&gt;']</code> (plain <code>python -i</code> gives only <code>''</code>); with <code>-c</code> only <code>''</code>
+</li>
+<li><span class="k">Cause</span> pyshell.py:main inserts <code>os.getcwd()</code> into the GUI process sys.path when no file arguments are given, and transfer_path(with_cwd=True) sends <code>['']</code> plus that sys.path to the user process. The idlelib part was fixed by <a class="h" href="https://github.com/python/cpython/commit/3f5491a0922">3f5491a092</a> (<a class="h" href="https://github.com/python/cpython/issues/134300">gh-134300</a>, <a href="https://github.com/python/cpython/pull/152739">GH-152739</a>; 3.13.15, 3.14.7, 3.15.0b4, 3.16.0a1, 2026-07-01); GUI-process shadowing by 68933263500 (<a class="h" href="https://github.com/python/cpython/issues/70331">gh-70331</a>, <a href="https://github.com/python/cpython/pull/157643">GH-157643</a>; backported to 3.13/3.14/3.15, 2026-09-23); the duplicate entry from idle.py by <a href="https://bugs.python.org/issue25488">bpo-25488</a> in 2016.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/152739">#152739</a> merged: fixed the idlelib part fully
+</li>
+<li><span class="k">Prototype</span> none (whether the absolute cwd should be dropped from the user path, given it may also be on PYTHONPATH and '' changes meaning after os.chdir, is a design choice)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The idlelib entry was removed by <a href="https://github.com/python/cpython/pull/152739">GH-152739</a> (<a class="h" href="https://github.com/python/cpython/issues/134300">gh-134300</a>) and IDLE's own imports are protected by <a href="https://github.com/python/cpython/pull/157643">GH-157643</a> (<a class="h" href="https://github.com/python/cpython/issues/70331">gh-70331</a>). What remains is that the Shell's user process gets both <code>''</code> and the absolute startup directory, unlike <code>python -i</code>; either drop the added absolute directory in <code>transfer_path(with_cwd=True)</code> or close this as completed if that duplicate is acceptable.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/152739">PR #152739</a> merged: gh-134300: Remove idlelib from the path of the IDLE user process</li></ul></div></details><details class="t" id="gh-69000" data-s="#69000 all standard keystrokes not recognized in idle dialogs on mac type-bug topic-idle idle issues idle bug partly (query.query binds `&lt;kp_enter&gt;` and `&lt;command-.&gt;` since bpo-27621 (65db8544bf, 3.6); search dialogs, about, textview, config dialog and the tkinter.simpledialog dialogs idle still uses (askinteger in format.py/editor.py, askstring in iomenu.py) bind only `&lt;return&gt;`/`&lt;escape&gt;` (simpledialog only `&lt;return&gt;`))" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69000</span><span class="yr">2015</span><span class="ti">All standard keystrokes not recognized in IDLE dialogs on Mac</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (query.Query binds <code>&lt;KP_Enter&gt;</code> and <code>&lt;Command-.&gt;</code> since <a href="https://bugs.python.org/issue27621">bpo-27621</a> (<a class="h" href="https://github.com/python/cpython/commit/65db8544bf">65db8544bf</a>, 3.6); search dialogs, About, textview, config dialog and the tkinter.simp…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69000">Open issue #69000</a> · opened 2015-08-07 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (query.Query binds <code>&lt;KP_Enter&gt;</code> and <code>&lt;Command-.&gt;</code> since <a href="https://bugs.python.org/issue27621">bpo-27621</a> (<a class="h" href="https://github.com/python/cpython/commit/65db8544bf">65db8544bf</a>, 3.6); search dialogs, About, textview, config dialog and the tkinter.simpledialog dialogs IDLE still uses (askinteger in format.py/editor.py, askstring in iomenu.py) bind only <code>&lt;Return&gt;</code>/<code>&lt;Escape&gt;</code> (SimpleDialog only <code>&lt;Return&gt;</code>))</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/searchbase.py, help_about.py, textview.py, Lib/tkinter/simpledialog.py
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Bindings for keypad Enter and Cmd-period exist only in idlelib/query.py.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (adding the bindings is easy, but can only be checked on macOS; tkinter.simpledialog part affects all tkinter users)
+</li>
+<li><span class="k">Labels</span> +OS-mac +easy
+</li>
+<li><span class="k">Suggested action</span> Query dialogs got <code>&lt;KP_Enter&gt;</code> and <code>&lt;Command-.&gt;</code> in <a href="https://bugs.python.org/issue27621">bpo-27621</a>. The search dialogs (searchbase.py), About/textview and the remaining tkinter.simpledialog uses still lack them. A small PR adding the same bindings (Command-. only on macOS) would finish this.
+</li></ul></div></details><details class="t" id="gh-65116" data-s="#65116 idle: enhance font change notification system type-feature topic-idle idle issues idle feature partly (the motivating case is fixed: codecontext&#x27;s font polling was removed in 3.7/3.8 (4e033c5aa12 / de6516264e7, bpo-33679, gh-7199, 2018-06-01) and resetfont now notifies code_context and line_numbers directly (bpo-17535); no callback registry or virtual event for third-party extensions exists)" data-a="idle" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65116</span><span class="yr">2014</span><span class="ti">Idle: Enhance font change notification system</span><span class="bd"></span><span class="vd"><span class="ty">feature · IDLE</span> PARTLY (the motivating case is fixed: CodeContext's font polling was removed in 3.7/3.8 (<a class="h" href="https://github.com/python/cpython/commit/4e033c5aa12">4e033c5aa1</a> / <a class="h" href="https://github.com/python/cpython/commit/de6516264e7">de6516264e</a>, <a href="https://bugs.python.org/issue33679">bpo-33679</a>, <a href="https://github.com/python/cpython/pull/7199">GH-7199</a>, 2018-06-01) and ResetFo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65116">Open issue #65116</a> · opened 2014-03-13 · <span class="lbl">type-feature</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (the motivating case is fixed: CodeContext's font polling was removed in 3.7/3.8 (<a class="h" href="https://github.com/python/cpython/commit/4e033c5aa12">4e033c5aa1</a> / <a class="h" href="https://github.com/python/cpython/commit/de6516264e7">de6516264e</a>, <a href="https://bugs.python.org/issue33679">bpo-33679</a>, <a href="https://github.com/python/cpython/pull/7199">GH-7199</a>, 2018-06-01) and ResetFont now notifies code_context and line_numbers directly (<a href="https://bugs.python.org/issue17535">bpo-17535</a>); no callback registry or virtual event for third-party extensions exists)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/editor.py:EditorWindow.ResetFont, codecontext.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Lib/idlelib/editor.py:ResetFont hard-codes the built-in components to update.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design of a registry/event for extensions)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> CodeContext and line numbers no longer poll; ResetFont updates them directly. What remains is a hook for external extensions (e.g. a <code>&lt;&lt;font-changed&gt;&gt;</code> virtual event); close as completed unless that is still wanted.
+</li></ul></div></details><details class="t" id="gh-61783" data-s="#61783 idle howto type-feature docs topic-idle docs issues (todo) idle issues (in progress) idle docs partly (the concrete gap raised later in the thread, &quot;how to start idle on linux&quot;, was addressed by #130003 (555ee43d929, gh-59149, 2025-02-12, linux install section + idle entry in &quot;editors and ides&quot;); there is still no beginner howto or tutorial page for idle)" data-a="idle" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61783</span><span class="yr">2013</span><span class="ti">IDLE HOWTO</span><span class="bd"></span><span class="vd"><span class="ty">docs · IDLE</span> PARTLY (the concrete gap raised later in the thread, "how to start IDLE on Linux", was addressed by <a class="h" href="https://github.com/python/cpython/issues/130003">#130003</a> (<a class="h" href="https://github.com/python/cpython/commit/555ee43d929">555ee43d92</a>, <a class="h" href="https://github.com/python/cpython/issues/59149">gh-59149</a>, 2025-02-12, Linux install s…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61783">Open issue #61783</a> · opened 2013-03-30 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">topic-IDLE</span> · projects: docs issues (Todo), IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (the concrete gap raised later in the thread, "how to start IDLE on Linux", was addressed by <a class="h" href="https://github.com/python/cpython/issues/130003">#130003</a> (<a class="h" href="https://github.com/python/cpython/commit/555ee43d929">555ee43d92</a>, <a class="h" href="https://github.com/python/cpython/issues/59149">gh-59149</a>, 2025-02-12, Linux install section + IDLE entry in "Editors and IDEs"); there is still no beginner HOWTO or tutorial page for IDLE)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> IDLE · Doc/library/idle.rst, Doc/using/
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc tree on main)
+</li>
+<li><span class="k">Cause</span> n/a (missing documentation; the 2013 draft attachment is unavailable and outdated)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/130003">#130003</a> merged: fixed part of it (Linux setup docs)
+</li>
+<li><span class="k">Prototype</span> none (a HOWTO is a large writing task)
+</li>
+<li><span class="k">Labels</span> -type-feature (docs); project +docs issues
+</li>
+<li><span class="k">Suggested action</span> The Linux setup part was added in <a class="h" href="https://github.com/python/cpython/issues/130003">gh-130003</a>. A full IDLE HOWTO or tutorial section is still missing; keep open if the IDLE maintainer wants one (possibly as part of the planned tutorial rework), otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/130003">PR #130003</a> merged: gh-59149: Setup documentation for IDLE on Linux and add section in Editors</li></ul></div></details><details class="t" id="gh-58781" data-s="#58781 idle: inconsistent use of homedrive, homepath, and userprofile on windows type-bug os-windows topic-idle idle issues idle bug partly (inconsistent home lookup fixed in 3.8 (bpo-36264: expanduser on windows uses userprofile, ignores home); still present on 3.16, 3.15, 3.14, 3.13: idle exits at import when `.idlerc` cannot be created — open pr #157636 fixes that)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58781</span><span class="yr">2012</span><span class="ti">IDLE: inconsistent use of HOMEDRIVE, HOMEPATH, and USERPROFILE on Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (inconsistent home lookup fixed in 3.8 (<a href="https://bugs.python.org/issue36264">bpo-36264</a>: expanduser on Windows uses USERPROFILE, ignores HOME); still present on 3.16, 3.15, 3.14, 3.13: IDLE …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58781">Open issue #58781</a> · opened 2012-04-14 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (inconsistent home lookup fixed in 3.8 (<a href="https://bugs.python.org/issue36264">bpo-36264</a>: expanduser on Windows uses USERPROFILE, ignores HOME); still present on 3.16, 3.15, 3.14, 3.13: IDLE exits at import when <code>.idlerc</code> cannot be created — open <a href="https://github.com/python/cpython/pull/157636">PR <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a></a> fixes that)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/config.py (IdleConf.GetUserCfgDir)
+</li>
+<li><span class="k">Platform</span> generic (originally OS-windows)
+</li>
+<li><span class="k">Tested</span> main and 3.14 on Linux: <code>HOME=/nonexistent</code> with an unwritable cwd prints "unable to create user config directory ... Exiting!" and <code>import idlelib.config</code> raises SystemExit
+</li>
+<li><span class="k">Cause</span> config.py:GetUserCfgDir falls back to os.getcwd() and raises SystemExit if mkdir fails (silently under pythonw).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a> open: still needed (makes IDLE start with default settings and warn instead of exiting)
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Review and merge <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a>, then close this issue as completed; the home-directory inconsistency itself was fixed in 3.8.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/config.py (IdleConf.GetUserCfgDir)
+</li>
+<li><span class="k">Platform</span> generic (originally OS-windows)
+</li>
+<li><span class="k">Verdict</span> PARTLY (inconsistent home lookup fixed in 3.8 (<a href="https://bugs.python.org/issue36264">bpo-36264</a>: expanduser on Windows uses USERPROFILE, ignores HOME); still present on 3.16, 3.15, 3.14, 3.13: IDLE exits at import when <code>.idlerc</code> cannot be created — open <a href="https://github.com/python/cpython/pull/157636">PR <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a></a> fixes that)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a>: with HOME/HOMEDRIVE/HOMEPATH removed and <code>USERPROFILE=Z:\nonexistent-profile</code>, <code>import idlelib.config</code> prints the "expanduser points to … does not exist" warning and falls back to <code>&lt;cwd&gt;\.idlerc</code>, same as on Linux (the unwritable-cwd exit was confirmed on Linux).
+</li>
+<li><span class="k">Cause</span> config.py:GetUserCfgDir falls back to os.getcwd() and raises SystemExit if mkdir fails (silently under pythonw).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a> open: still needed (start with default settings and warn instead of exiting)
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Review and merge <a class="h" href="https://github.com/python/cpython/issues/157636">#157636</a>, then close as completed; the home-directory inconsistency itself was fixed in 3.8.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157636">PR #157636</a> open: gh-58781: Do not exit IDLE if the user config directory cannot be created</li></ul></div></details><details class="t" id="gh-58319" data-s="#58319 idle debugger should handle interrupts type-bug os-windows topic-idle idle issues (in progress) idle bug partly (the hang after `raise keyboardinterrupt` under the debugger was fixed by ee1bbf037f, gh-71136 / gh-157566, 2026-09-26, backported to 3.15/3.14/3.13; still present on 3.16, 3.15, 3.14, 3.13: ctrl-c while the debugger is on restarts the subprocess instead of interrupting it)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58319</span><span class="yr">2012</span><span class="ti">IDLE Debugger should handle interrupts</span><span class="bd"></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (the hang after <code>raise KeyboardInterrupt</code> under the debugger was fixed by <a class="h" href="https://github.com/python/cpython/commit/ee1bbf037f">ee1bbf037f</a>, <a class="h" href="#gh-71136">gh-71136</a> / <a href="https://github.com/python/cpython/pull/157566">GH-157566</a>, 2026-09-26, backported to 3.15/3.14/3.13; st…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58319">Open issue #58319</a> · opened 2012-02-24 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (the hang after <code>raise KeyboardInterrupt</code> under the debugger was fixed by <a class="h" href="https://github.com/python/cpython/commit/ee1bbf037f">ee1bbf037f</a>, <a class="h" href="#gh-71136">gh-71136</a> / <a href="https://github.com/python/cpython/pull/157566">GH-157566</a>, 2026-09-26, backported to 3.15/3.14/3.13; still present on 3.16, 3.15, 3.14, 3.13: Ctrl-C while the debugger is on restarts the subprocess instead of interrupting it)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py (PyShell.cancel_callback), Lib/idlelib/debugger_r.py
+</li>
+<li><span class="k">Platform</span> generic (not Windows-specific)
+</li>
+<li><span class="k">Tested</span> code reading (main and branches)
+</li>
+<li><span class="k">Cause</span> pyshell.py:PyShell.cancel_callback chooses restart_subprocess() instead of interrupt_subprocess() when a debugger is active; the debugger cannot show an interrupt as a stop.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/1821">#1821</a> closed (unmerged; port of the 2012 bpo patch, would need redoing against the current debugger)
+</li>
+<li><span class="k">Prototype</span> none (needs debugger/RPC design: interrupt while stopped in interaction vs. while running under trace; maintainer wants a Stop button in the revised debugger UI)
+</li>
+<li><span class="k">Labels</span> -OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>raise KeyboardInterrupt</code> hang is fixed by <a href="https://github.com/python/cpython/pull/157566">GH-157566</a> (all maintained branches). What is left is the original request: Ctrl-C (and a Stop button) under the debugger should interrupt the user code and show the stopped frame, not restart the shell. Keep open; a fresh PR is needed since <a class="h" href="https://github.com/python/cpython/issues/1821">#1821</a> was closed.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/pyshell.py (PyShell.cancel_callback), Lib/idlelib/debugger_r.py
+</li>
+<li><span class="k">Platform</span> generic (not Windows-specific)
+</li>
+<li><span class="k">Verdict</span> PARTLY (the hang after <code>raise KeyboardInterrupt</code> under the debugger was fixed by <a class="h" href="https://github.com/python/cpython/commit/ee1bbf037f">ee1bbf037f</a>, <a class="h" href="#gh-71136">gh-71136</a> / <a href="https://github.com/python/cpython/pull/157566">GH-157566</a>, 2026-09-26, backported to 3.15/3.14/3.13; still present on 3.16, 3.15, 3.14, 3.13: Ctrl-C while the debugger is on restarts the subprocess instead of interrupting it)
+</li>
+<li><span class="k">Tested</span> code reading (main and branches); nothing Windows-specific to check on the VM
+</li>
+<li><span class="k">Cause</span> pyshell.py:PyShell.cancel_callback calls restart_subprocess() instead of interrupt_subprocess() whenever <code>getdebugger()</code> is true.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/1821">#1821</a> closed (unmerged; would need redoing against the current debugger)
+</li>
+<li><span class="k">Prototype</span> none (needs debugger/RPC design)
+</li>
+<li><span class="k">Labels</span> -OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>raise KeyboardInterrupt</code> hang is fixed by <a href="https://github.com/python/cpython/pull/157566">GH-157566</a>. What is left is the original request: Ctrl-C (and a Stop button) under the debugger should interrupt the user code and show the stopped frame, not restart the shell. Keep open.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/1821">PR #1821</a> closed: gh-58319: IDLE: Add interrupt handle when open debugger</li></ul></div></details><details class="t" id="gh-50342" data-s="#50342 idle: changed shortcuts don&#x27;t show up in menu type-bug topic-idle idle issues idle bug partly (menu part fixed in 3.6.3/3.7.0 by bpo-27099, 58fc71c4470 (gh-pr 2494), 2017-09-10: run-module/check-module are now regular keys in config-keys.def and menu accelerators are updated by applykeybindings; remaining: the settings dialog label &quot;at start of run (f5)&quot; still hardcodes f5)" data-a="idle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#50342</span><span class="yr">2009</span><span class="ti">IDLE: Changed Shortcuts don&#x27;t show up in menu</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/50342.patch">patch</a></span><span class="vd"><span class="ty">bug · IDLE</span> PARTLY (menu part FIXED in 3.6.3/3.7.0 by <a href="https://bugs.python.org/issue27099">bpo-27099</a>, <a class="h" href="https://github.com/python/cpython/commit/58fc71c4470">58fc71c447</a> (<a href="https://github.com/python/cpython/pull/2494">PR <a class="h" href="https://github.com/python/cpython/issues/2494">#2494</a></a>), 2017-09-10: run-module/check-module are now regular keys in config-keys.def and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/50342">Open issue #50342</a> · opened 2009-05-23 · <span class="lbl">type-bug</span> <span class="lbl">topic-IDLE</span> · projects: IDLE Issues</p><div class="lab">Verdict</div><p>PARTLY (menu part FIXED in 3.6.3/3.7.0 by <a href="https://bugs.python.org/issue27099">bpo-27099</a>, <a class="h" href="https://github.com/python/cpython/commit/58fc71c4470">58fc71c447</a> (<a href="https://github.com/python/cpython/pull/2494">PR <a class="h" href="https://github.com/python/cpython/issues/2494">#2494</a></a>), 2017-09-10: run-module/check-module are now regular keys in config-keys.def and menu accelerators are updated by ApplyKeybindings; remaining: the Settings dialog label "At Start of Run (F5)" still hardcodes F5)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> IDLE · Lib/idlelib/configdialog.py (create_page_windows/editor frame label), editor.py ApplyKeybindings
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14); prototype checked with test_idle configdialog tests under Xvfb
+</li>
+<li><span class="k">Cause</span> configdialog.py: <code>Label(frame_save, text='At Start of Run (F5)  ')</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/50342.patch">50342.patch</a> (4 changed lines incl. NEWS; no test, label text only)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://bugs.python.org/issue27099">bpo-27099</a> (3.6.3) Run/Check Module are built-in features, so rebinding them updates the menu. Only the hardcoded "(F5)" in Settings &gt; Windows "At Start of Run (F5)" remains; drop it (e.g. "At Start of Run Module") and close.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

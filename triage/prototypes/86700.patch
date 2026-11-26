@@ -1,0 +1,63 @@
+diff --git a/Lib/test/test_venv.py b/Lib/test/test_venv.py
+index eded0e5040d..ad85132219a 100644
+--- a/Lib/test/test_venv.py
++++ b/Lib/test/test_venv.py
+@@ -671,6 +671,32 @@ def test_install_scripts_honors_umask(self):
+         finally:
+             os.umask(old_umask)
+ 
++    def test_scripts_from_zip(self):
++        """
++        gh-86700: Test that activation scripts are installed when the venv
++        package is imported from a zip file.
++        """
++        import zipfile
++        with tempfile.TemporaryDirectory() as tmpdir:
++            zip_path = os.path.join(tmpdir, 'venv.zip')
++            venv_dir = os.path.dirname(venv.__file__)
++            with zipfile.ZipFile(zip_path, 'w') as zf:
++                for root, dirs, files in os.walk(venv_dir):
++                    dirs[:] = [d for d in dirs if d != '__pycache__']
++                    for name in files:
++                        path = os.path.join(root, name)
++                        arcname = os.path.relpath(path,
++                                                  os.path.dirname(venv_dir))
++                        zf.write(path, arcname)
++            code = ('import sys; sys.path.insert(0, sys.argv[1]); '
++                    'import venv; '
++                    'assert venv.__file__.startswith(sys.argv[1]), venv.__file__; '
++                    'venv.create(sys.argv[2], with_pip=False)')
++            subprocess.check_call([sys.executable, '-I', '-c', code,
++                                   zip_path, self.env_dir])
++        self.assertTrue(os.path.isfile(self.get_env_file(self.bindir,
++                                                         'activate')))
++
+     def test_overwrite_existing(self):
+         """
+         Test creating environment in an existing directory.
+diff --git a/Lib/venv/__init__.py b/Lib/venv/__init__.py
+index 0e9ee18892b..a361b904640 100644
+--- a/Lib/venv/__init__.py
++++ b/Lib/venv/__init__.py
+@@ -483,7 +483,13 @@ def setup_scripts(self, context):
+         """
+         path = os.path.abspath(os.path.dirname(__file__))
+         path = os.path.join(path, 'scripts')
+-        self.install_scripts(context, path)
++        if os.path.isdir(path):
++            self.install_scripts(context, path)
++        else:
++            # The venv package may be imported from a zip file (gh-86700).
++            from importlib.resources import as_file, files
++            with as_file(files(__package__) / 'scripts') as path:
++                self.install_scripts(context, os.fspath(path))
+ 
+     def post_setup(self, context):
+         """
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86700.zVeNv2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86700.zVeNv2.rst
+new file mode 100644
+index 00000000000..c6255fd41ab
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-86700.zVeNv2.rst
+@@ -0,0 +1 @@
++Fix :mod:`venv` not installing activation scripts when the :mod:`!venv` package is imported from a zip file.

@@ -1,0 +1,253 @@
+diff --git a/Lib/test/test_itertools.py b/Lib/test/test_itertools.py
+index d47f9acf019..d772f0ade4f 100644
+--- a/Lib/test/test_itertools.py
++++ b/Lib/test/test_itertools.py
+@@ -2398,6 +2398,68 @@ def test_repeat_with_negative_times(self):
+ 
+ class RegressionTests(unittest.TestCase):
+ 
++    def test_zip_longest_reentrant_next(self):
++        # gh-142732: a reentrant call must not free the iterator in use.
++        class Reenter:
++            def __iter__(self):
++                return self
++            def __next__(self):
++                z = self.zip_longest
++                if z is None:
++                    raise StopIteration
++                self.zip_longest = None
++                next(z, None)
++                raise StopIteration
++
++        driver = Reenter()
++        z = itertools.zip_longest(itertools.chain(driver),
++                                  itertools.repeat(None))
++        driver.zip_longest = z
++        self.assertEqual(next(z), (None, None))
++        self.assertEqual(next(z), (None, None))
++
++    def test_islice_reentrant_next(self):
++        # gh-142732: a reentrant call must not free the iterator in use.
++        class Trigger:
++            armed = False
++            def __iter__(self):
++                return self
++            def __next__(self):
++                if self.armed:
++                    raise StopIteration
++                self.armed = True
++                list(s)
++                self.armed = False
++                return None
++
++        s = itertools.islice(Trigger(), 2, 4)
++        list(s)  # must not crash
++
++    def test_batched_reentrant_next(self):
++        # gh-142732: a reentrant call must not free the iterator in use.
++        class Evil:
++            state = 0
++            reenter = False
++            def __iter__(self):
++                return self
++            def __next__(self):
++                if self.reenter:
++                    raise StopIteration
++                if self.state < 2:
++                    self.state += 1
++                    if self.state == 2:
++                        self.reenter = True
++                        next(b, None)
++                        self.reenter = False
++                    return self.state
++                raise StopIteration
++
++        src = Evil()
++        b = itertools.batched(src, 3)
++        del src
++        self.assertEqual(next(b), (1, 2))
++        self.assertRaises(StopIteration, next, b)
++
+     def test_sf_793826(self):
+         # Fix Armin Rigo's successful efforts to wreak havoc
+ 
+diff --git a/Modules/itertoolsmodule.c b/Modules/itertoolsmodule.c
+index 636b28fa06e..61bc14f635d 100644
+--- a/Modules/itertoolsmodule.c
++++ b/Modules/itertoolsmodule.c
+@@ -216,6 +216,8 @@ batched_next(PyObject *op)
+     if (result == NULL) {
+         return NULL;
+     }
++    /* Keep the iterator alive: a reentrant call can clear bo->it. */
++    Py_INCREF(it);
+     iternextfunc iternext = *Py_TYPE(it)->tp_iternext;
+     PyObject **items = _PyTuple_ITEMS(result);
+     for (i=0 ; i < n ; i++) {
+@@ -225,6 +227,7 @@ batched_next(PyObject *op)
+         }
+         items[i] = item;
+     }
++    Py_DECREF(it);
+     return result;
+ 
+  null_item:
+@@ -236,6 +239,7 @@ batched_next(PyObject *op)
+             Py_CLEAR(bo->it);
+ #endif
+             Py_DECREF(result);
++            Py_DECREF(it);
+             return NULL;
+         }
+         PyErr_Clear();
+@@ -246,6 +250,7 @@ batched_next(PyObject *op)
+         Py_CLEAR(bo->it);
+ #endif
+         Py_DECREF(result);
++        Py_DECREF(it);
+         return NULL;
+     }
+     if (bo->strict) {
+@@ -254,9 +259,11 @@ batched_next(PyObject *op)
+         Py_CLEAR(bo->it);
+ #endif
+         Py_DECREF(result);
++        Py_DECREF(it);
+         PyErr_SetString(PyExc_ValueError, "batched(): incomplete batch");
+         return NULL;
+     }
++    Py_DECREF(it);
+     _PyTuple_Resize(&result, i);
+     return result;
+ }
+@@ -1718,6 +1725,8 @@ islice_next(PyObject *op)
+     if (it == NULL)
+         return NULL;
+ 
++    /* Keep the iterator alive: a reentrant call can clear lz->it. */
++    Py_INCREF(it);
+     iternext = *Py_TYPE(it)->tp_iternext;
+     while (lz->cnt < lz->next) {
+         item = iternext(it);
+@@ -1738,10 +1747,12 @@ islice_next(PyObject *op)
+     lz->next += (size_t)lz->step;
+     if (lz->next < oldnext || (stop != -1 && lz->next > stop))
+         lz->next = stop;
++    Py_DECREF(it);
+     return item;
+ 
+ empty:
+     Py_CLEAR(lz->it);
++    Py_DECREF(it);
+     return NULL;
+ }
+ 
+@@ -3943,6 +3954,37 @@ zip_longest_traverse(PyObject *op, visitproc visit, void *arg)
+     return 0;
+ }
+ 
++/* Return a new reference to the next item of the i-th iterator, or the fill
++   value if it is exhausted.  Return NULL if all iterators are exhausted or
++   on error. */
++static PyObject *
++zip_longest_next_item(ziplongestobject *lz, Py_ssize_t i)
++{
++    PyObject *it = PyTuple_GET_ITEM(lz->ittuple, i);
++    if (it == NULL) {
++        return Py_NewRef(lz->fillvalue);
++    }
++    /* Keep the iterator alive: a reentrant call can remove it from
++       lz->ittuple. */
++    Py_INCREF(it);
++    PyObject *item = PyIter_Next(it);
++    if (item == NULL) {
++        if (PyTuple_GET_ITEM(lz->ittuple, i) == it) {
++            lz->numactive -= 1;
++            PyTuple_SET_ITEM(lz->ittuple, i, NULL);
++            Py_DECREF(it);
++        }
++        if (lz->numactive <= 0 || PyErr_Occurred()) {
++            lz->numactive = 0;
++            Py_DECREF(it);
++            return NULL;
++        }
++        item = Py_NewRef(lz->fillvalue);
++    }
++    Py_DECREF(it);
++    return item;
++}
++
+ /*[clinic input]
+ @critical_section
+ itertools.zip_longest.__next__ as zip_longest_next
+@@ -3956,7 +3998,6 @@ zip_longest_next_impl(ziplongestobject *self)
+     Py_ssize_t i;
+     Py_ssize_t tuplesize = lz->tuplesize;
+     PyObject *result = lz->result;
+-    PyObject *it;
+     PyObject *item;
+     PyObject *olditem;
+ 
+@@ -3967,23 +4008,10 @@ zip_longest_next_impl(ziplongestobject *self)
+     if (_PyObject_IsUniquelyReferenced(result)) {
+         Py_INCREF(result);
+         for (i=0 ; i < tuplesize ; i++) {
+-            it = PyTuple_GET_ITEM(lz->ittuple, i);
+-            if (it == NULL) {
+-                item = Py_NewRef(lz->fillvalue);
+-            } else {
+-                item = PyIter_Next(it);
+-                if (item == NULL) {
+-                    lz->numactive -= 1;
+-                    if (lz->numactive == 0 || PyErr_Occurred()) {
+-                        lz->numactive = 0;
+-                        Py_DECREF(result);
+-                        return NULL;
+-                    } else {
+-                        item = Py_NewRef(lz->fillvalue);
+-                        PyTuple_SET_ITEM(lz->ittuple, i, NULL);
+-                        Py_DECREF(it);
+-                    }
+-                }
++            item = zip_longest_next_item(lz, i);
++            if (item == NULL) {
++                Py_DECREF(result);
++                return NULL;
+             }
+             olditem = PyTuple_GET_ITEM(result, i);
+             PyTuple_SET_ITEM(result, i, item);
+@@ -3997,23 +4025,10 @@ zip_longest_next_impl(ziplongestobject *self)
+         if (result == NULL)
+             return NULL;
+         for (i=0 ; i < tuplesize ; i++) {
+-            it = PyTuple_GET_ITEM(lz->ittuple, i);
+-            if (it == NULL) {
+-                item = Py_NewRef(lz->fillvalue);
+-            } else {
+-                item = PyIter_Next(it);
+-                if (item == NULL) {
+-                    lz->numactive -= 1;
+-                    if (lz->numactive == 0 || PyErr_Occurred()) {
+-                        lz->numactive = 0;
+-                        Py_DECREF(result);
+-                        return NULL;
+-                    } else {
+-                        item = Py_NewRef(lz->fillvalue);
+-                        PyTuple_SET_ITEM(lz->ittuple, i, NULL);
+-                        Py_DECREF(it);
+-                    }
+-                }
++            item = zip_longest_next_item(lz, i);
++            if (item == NULL) {
++                Py_DECREF(result);
++                return NULL;
+             }
+             PyTuple_SET_ITEM(result, i, item);
+         }
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-142732.ReEnTr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-142732.ReEnTr.rst
+new file mode 100644
+index 00000000000..d65f7ee1984
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-142732.ReEnTr.rst
+@@ -0,0 +1 @@
++Fix use-after-free crashes in :func:`itertools.zip_longest`, :func:`itertools.islice` and :func:`itertools.batched` when the underlying iterator calls :func:`next` on the itertools object reentrantly.

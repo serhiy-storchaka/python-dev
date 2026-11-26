@@ -1,0 +1,64 @@
+diff --git a/Lib/inspect.py b/Lib/inspect.py
+index 81ea5372eec..f5676bf4681 100644
+--- a/Lib/inspect.py
++++ b/Lib/inspect.py
+@@ -894,6 +894,7 @@ def getsourcefile(object):
+     """Return the filename that can be used to locate an object's source.
+     Return None if no way can be identified to get the source.
+     """
++    object = unwrap(object)
+     filename = getfile(object)
+     all_bytecode_suffixes = importlib.machinery.BYTECODE_SUFFIXES[:]
+     if any(filename.endswith(s) for s in all_bytecode_suffixes):
+@@ -990,6 +991,7 @@ def findsource(object):
+     in the file and the line number indexes a line in that list.  An OSError
+     is raised if the source code cannot be retrieved."""
+ 
++    object = unwrap(object)
+     file = getsourcefile(object)
+     if file:
+         # Invalidate cache if needed.
+@@ -1046,6 +1048,7 @@ def getcomments(object):
+ 
+     Returns None when source can't be found.
+     """
++    object = unwrap(object)
+     try:
+         lines, lnum = findsource(object)
+     except (OSError, TypeError):
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..795dfd8228a 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -902,6 +902,11 @@ def test_getcomments(self):
+         # If the object has been defined in C, return None.
+         self.assertIsNone(inspect.getcomments(list))
+ 
++    def test_getcomments_wrapped(self):
++        # gh-78486: decorated functions use the wrapped function's source
++        self.assertEqual(inspect.getcomments(identity_wrapper(mod.spam)),
++                         '# line 7\n')
++
+     def test_getmodule(self):
+         # Check actual module
+         self.assertEqual(inspect.getmodule(mod), mod)
+@@ -948,6 +953,12 @@ def test_getsourcefile(self):
+         finally:
+             del linecache.cache[co.co_filename]
+ 
++    def test_getsourcefile_wrapped(self):
++        # gh-78486: decorated functions use the wrapped function's file
++        wrapped = identity_wrapper(mod.spam)
++        self.assertEqual(normcase(inspect.getsourcefile(wrapped)), modfile)
++        self.assertEqual(inspect.findsource(wrapped), inspect.findsource(mod.spam))
++
+     def test_getsource_empty_file(self):
+         with temp_cwd() as cwd:
+             with open('empty_file.py', 'w'):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78486.Uw4pQr.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78486.Uw4pQr.rst
+new file mode 100644
+index 00000000000..8a38f5dc67d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-78486.Uw4pQr.rst
+@@ -0,0 +1 @@
++:func:`inspect.getsourcefile`, :func:`inspect.findsource` and :func:`inspect.getcomments` now unwrap decorated functions (following ``__wrapped__``), consistently with :func:`inspect.getsourcelines`.

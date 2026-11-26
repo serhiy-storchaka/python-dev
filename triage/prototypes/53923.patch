@@ -1,0 +1,45 @@
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..c933b73b9ab 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -2047,6 +2047,20 @@ def test_digest_auth_uses_full_url(self):
+         self.assertEqual(password_manager.target_realm, realm)
+         self.assertEqual(password_manager.target_url, request_url)
+ 
++    def test_digest_auth_qop_list(self):
++        handler = urllib.request.HTTPDigestAuthHandler()
++        handler.add_password("r", "http://acme.example.com/", "wile", "coyote")
++        req = Request("http://acme.example.com/protected")
++        for qop in ("auth", "auth,auth-int", "auth-int,auth",
++                    "auth, auth-int", "auth-int, auth", " auth "):
++            with self.subTest(qop=qop):
++                auth = handler.get_authorization(
++                    req, {"realm": "r", "nonce": "abc", "qop": qop})
++                self.assertIn("qop=auth,", auth)
++        with self.assertRaises(urllib.error.URLError):
++            handler.get_authorization(
++                req, {"realm": "r", "nonce": "abc", "qop": "auth-int"})
++
+     def test_digest_auth_empty_path(self):
+         # gh-53089: the digest-uri must match the Request-URI, which is
+         # '/' for a URL with an empty path
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..e4ddce7c834 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -1250,7 +1250,7 @@ def get_authorization(self, req, chal):
+         #     or `auth-int` to the response back. we use `auth` to send the response back.
+         if qop is None:
+             respdig = KD(H(A1), "%s:%s" % (nonce, H(A2)))
+-        elif 'auth' in qop.split(','):
++        elif 'auth' in [q.strip() for q in qop.split(',')]:
+             if nonce == self.last_nonce:
+                 self.nonce_count += 1
+             else:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-53923.qOpWsp.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-53923.qOpWsp.rst
+new file mode 100644
+index 00000000000..c12d6522ee0
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-53923.qOpWsp.rst
+@@ -0,0 +1 @@
++Fix :class:`urllib.request.HTTPDigestAuthHandler` for a ``qop`` list with whitespace after commas, such as ``qop="auth-int, auth"``.

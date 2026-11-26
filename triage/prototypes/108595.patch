@@ -1,0 +1,70 @@
+diff --git a/Lib/test/test_capi/test_misc.py b/Lib/test/test_capi/test_misc.py
+index b8f78144a38..c83b5725a6e 100644
+--- a/Lib/test/test_capi/test_misc.py
++++ b/Lib/test/test_capi/test_misc.py
+@@ -852,6 +852,19 @@ class Base(metaclass=metaclass):
+         with self.assertRaisesRegex(TypeError, msg):
+             sub = _testcapi.make_type_with_base(Base)
+ 
++    def test_heaptype_secondary_base_with_managed_dict(self):
++        # gh-108595: tp_dictoffset == -1 (managed dict) must not be
++        # inherited from a secondary base without Py_TPFLAGS_MANAGED_DICT.
++        class PyBase:
++            pass
++
++        Sub = _testcapi.make_type_with_base((HeapCTypeSubclass, PyBase))
++        self.assertNotEqual(Sub.__dictoffset__, -1)
++        obj = Sub()
++        self.assertNotHasAttr(obj, '__dict__')
++        with self.assertRaises(AttributeError):
++            obj.attr = 1
++
+     def test_heaptype_with_tp_vectorcall(self):
+         tp = _testcapi.HeapCTypeVectorcall
+         v0 = tp.__new__(tp)
+diff --git a/Modules/_testcapi/heaptype.c b/Modules/_testcapi/heaptype.c
+index 963f464c47b..6702f39831b 100644
+--- a/Modules/_testcapi/heaptype.c
++++ b/Modules/_testcapi/heaptype.c
+@@ -388,10 +388,12 @@ make_immutable_type_with_base(PyObject *self, PyObject *base)
+ static PyObject *
+ make_type_with_base(PyObject *self, PyObject *base)
+ {
+-    assert(PyType_Check(base));
++    // base is a type or a tuple of types (the first one is the primary base)
++    PyObject *first = PyTuple_Check(base) ? PyTuple_GET_ITEM(base, 0) : base;
++    assert(PyType_Check(first));
+     PyType_Spec ImmutableSubclass_spec = {
+         .name = "_testcapi.Subclass",
+-        .basicsize = (int)((PyTypeObject*)base)->tp_basicsize,
++        .basicsize = (int)((PyTypeObject*)first)->tp_basicsize,
+         .slots = empty_type_slots,
+         .flags = Py_TPFLAGS_DEFAULT,
+     };
+diff --git a/Objects/typeobject.c b/Objects/typeobject.c
+index 68908c3f0ba..051a6e2f3c9 100644
+--- a/Objects/typeobject.c
++++ b/Objects/typeobject.c
+@@ -9005,7 +9005,14 @@ inherit_slots(PyTypeObject *type, PyTypeObject *base)
+             type_add_flags(type, Py_TPFLAGS_METHOD_DESCRIPTOR);
+         }
+         COPYSLOT(tp_descr_set);
+-        COPYSLOT(tp_dictoffset);
++        /* A managed dict (tp_dictoffset == -1) can only be inherited
++           together with Py_TPFLAGS_MANAGED_DICT, which comes from the
++           primary base (see inherit_special()). */
++        if (!(base->tp_flags & Py_TPFLAGS_MANAGED_DICT)
++            || (type->tp_flags & Py_TPFLAGS_MANAGED_DICT))
++        {
++            COPYSLOT(tp_dictoffset);
++        }
+         COPYSLOT(tp_init);
+         COPYSLOT(tp_alloc);
+         COPYSLOT(tp_is_gc);
+diff --git a/Misc/NEWS.d/next/C_API/2026-11-26-13-00-00.gh-issue-108595.Tq7mWd.rst b/Misc/NEWS.d/next/C_API/2026-11-26-13-00-00.gh-issue-108595.Tq7mWd.rst
+new file mode 100644
+index 00000000000..a3dc0b0a8f3
+--- /dev/null
++++ b/Misc/NEWS.d/next/C_API/2026-11-26-13-00-00.gh-issue-108595.Tq7mWd.rst
+@@ -0,0 +1 @@
++Fix :c:func:`PyType_FromSpecWithBases` inheriting a managed ``tp_dictoffset`` of -1 from a secondary base without the :c:macro:`Py_TPFLAGS_MANAGED_DICT` flag, which led to invalid memory accesses.

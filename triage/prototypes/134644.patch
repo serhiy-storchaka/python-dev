@@ -1,0 +1,30 @@
+diff --git a/Python/bltinmodule.c b/Python/bltinmodule.c
+index 72f2e356c34..ce6f59580f8 100644
+--- a/Python/bltinmodule.c
++++ b/Python/bltinmodule.c
+@@ -2490,9 +2490,14 @@ builtin_input_impl(PyObject *module, PyObject *prompt)
+         }
+         s = PyOS_Readline(stdin, stdout, promptstr);
+         if (s == NULL) {
+-            PyErr_CheckSignals();
+-            if (!PyErr_Occurred())
+-                PyErr_SetNone(PyExc_KeyboardInterrupt);
++            /* PyOS_Readline() can fail with an exception set (for example,
++               if a signal handler raised), or without one if interrupted. */
++            if (!PyErr_Occurred()) {
++                PyErr_CheckSignals();
++                if (!PyErr_Occurred()) {
++                    PyErr_SetNone(PyExc_KeyboardInterrupt);
++                }
++            }
+             goto _readline_errors;
+         }
+ 
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-134644.Rl8kQm.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-134644.Rl8kQm.rst
+new file mode 100644
+index 00000000000..8d84296389d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-134644.Rl8kQm.rst
+@@ -0,0 +1,2 @@
++Fix an assertion failure in :func:`input` when :c:func:`PyOS_Readline` fails
++with an exception set and another signal is pending.

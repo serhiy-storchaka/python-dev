@@ -1,0 +1,48 @@
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..be855523a55 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -86,21 +86,19 @@ class TestServerThread(threading.Thread):
+     def __init__(self, test_object, request_handler, tls=None):
+         threading.Thread.__init__(self)
+         self.request_handler = request_handler
+-        self.test_object = test_object
+-        self.tls = tls
+-
+-    def run(self):
+-        if self.tls:
+-            certfile, keyfile, password = self.tls
++        # Create the server in the calling thread, so that a failure
++        # (e.g. on an IPv6-only host) is reported instead of hanging.
++        if tls:
++            certfile, keyfile, password = tls
+             self.server = create_https_server(
+                 certfile, keyfile, password,
+-                request_handler=self.request_handler,
++                request_handler=request_handler,
+             )
+         else:
+-            self.server = HTTPServer(('localhost', 0), self.request_handler)
+-        self.test_object.HOST, self.test_object.PORT = self.server.socket.getsockname()
+-        self.test_object.server_started.set()
+-        self.test_object = None
++            self.server = HTTPServer(('localhost', 0), request_handler)
++        test_object.HOST, test_object.PORT = self.server.socket.getsockname()
++
++    def run(self):
+         try:
+             self.server.serve_forever(0.05)
+         finally:
+@@ -118,11 +116,9 @@ class BaseTestCase(unittest.TestCase):
+ 
+     def setUp(self):
+         self._threads = threading_helper.threading_setup()
+-        os.environ = os_helper.EnvironmentVarGuard()
+-        self.server_started = threading.Event()
+         self.thread = TestServerThread(self, self.request_handler, self.tls)
++        os.environ = os_helper.EnvironmentVarGuard()
+         self.thread.start()
+-        self.server_started.wait()
+ 
+     def tearDown(self):
+         self.thread.stop()

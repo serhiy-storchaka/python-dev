@@ -1,0 +1,53 @@
+diff --git a/Lib/ssl.py b/Lib/ssl.py
+index 49eec9cde0b..28356d43e3a 100644
+--- a/Lib/ssl.py
++++ b/Lib/ssl.py
+@@ -1404,18 +1404,18 @@ def recv(self, buflen=1024, flags=0):
+     def recv_into(self, buffer, nbytes=None, flags=0):
+         self._checkClosed()
+         if nbytes is None:
+-            if buffer is not None:
+-                with memoryview(buffer) as view:
+-                    nbytes = view.nbytes
+-                if not nbytes:
+-                    nbytes = 1024
+-            else:
++            with memoryview(buffer) as view:
++                nbytes = view.nbytes
++            if not nbytes:
+                 nbytes = 1024
+         if self._sslobj is not None:
+             if flags != 0:
+                 raise ValueError(
+                   "non-zero flags not allowed in calls to recv_into() on %s" %
+                   self.__class__)
++            if buffer is None:
++                raise TypeError("recv_into() argument 'buffer' must be "
++                                "a writable bytes-like object, not None")
+             return self.read(nbytes, buffer)
+         else:
+             return super().recv_into(buffer, nbytes, flags)
+diff --git a/Lib/test/test_ssl.py b/Lib/test/test_ssl.py
+index 837445dc06d..25e3160d107 100644
+--- a/Lib/test/test_ssl.py
++++ b/Lib/test/test_ssl.py
+@@ -4890,6 +4890,11 @@ def __len__(self):
+         self.assertEqual(s.recv_into(buf), 4)
+         self.assertEqual(bytes(buf), b"data\0\0")
+ 
++        s.send(b"data")
++        self.assertRaises(TypeError, s.recv_into, None)
++        self.assertRaises(TypeError, s.recv_into, None, 4)
++        self.assertEqual(s.recv(4), b"data")
++
+     def test_nonblocking_send(self):
+         server = ThreadedEchoServer(CERTFILE,
+                                     certreqs=ssl.CERT_NONE,
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-112457.Rv7nTq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-112457.Rv7nTq.rst
+new file mode 100644
+index 00000000000..8f25dd3749d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-112457.Rv7nTq.rst
+@@ -0,0 +1,2 @@
++:meth:`ssl.SSLSocket.recv_into` now raises :exc:`TypeError` if *buffer* is
++``None`` instead of returning a :class:`bytes` object.

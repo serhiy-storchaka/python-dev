@@ -1,0 +1,110 @@
+diff --git a/Lib/compression/_common/_streams.py b/Lib/compression/_common/_streams.py
+index 0e3308c0c6e..3405bdecc8f 100644
+--- a/Lib/compression/_common/_streams.py
++++ b/Lib/compression/_common/_streams.py
+@@ -41,6 +41,11 @@ def __init__(self, fp, decomp_factory, trailing_error=(), *,
+         self._fp = fp
+         self._eof = False
+         self._pos = 0  # Current offset in decompressed stream
++        # Position of the beginning of the data stream in fp, for rewinding.
++        try:
++            self._fp_start = fp.tell()
++        except (AttributeError, OSError):
++            self._fp_start = 0
+ 
+         # Set to size of decompressed stream once it is known, for SEEK_END
+         self._size = -1
+@@ -131,7 +136,7 @@ def readall(self):
+ 
+     # Rewind the file to the beginning of the data stream.
+     def _rewind(self):
+-        self._fp.seek(0)
++        self._fp.seek(self._fp_start)
+         self._eof = False
+         self._pos = 0
+         self._decompressor = self._decomp_factory(**self._decomp_args)
+diff --git a/Lib/gzip.py b/Lib/gzip.py
+index 48c4ae4920f..52d3a1208d3 100644
+--- a/Lib/gzip.py
++++ b/Lib/gzip.py
+@@ -119,6 +119,11 @@ def seek(self, off):
+         self._buffer = None
+         return self.file.seek(off)
+ 
++    def tell(self):
++        if self._read is None:
++            return self.file.tell()
++        return self.file.tell() - (self._length - self._read)
++
+     def seekable(self):
+         return True  # Allows fast-forwarding even in unseekable streams
+ 
+diff --git a/Lib/test/test_bz2.py b/Lib/test/test_bz2.py
+index 6e0a1207ddf..e025418c1b3 100644
+--- a/Lib/test/test_bz2.py
++++ b/Lib/test/test_bz2.py
+@@ -345,6 +345,15 @@ def testSeekBackwards(self):
+             bz2f.seek(-150, 1)
+             self.assertEqual(bz2f.read(), self.TEXT[500-150:])
+ 
++    def testSeekBackwardsWithOffsetFileobj(self):
++        # gh-105426
++        with BytesIO(b'prefix' + self.DATA) as bio:
++            bio.seek(6)
++            with BZ2File(bio) as bz2f:
++                bz2f.read(500)
++                bz2f.seek(150)
++                self.assertEqual(bz2f.read(), self.TEXT[150:])
++
+     def testSeekBackwardsAcrossStreams(self):
+         self.createTempFile(streams=2)
+         with BZ2File(self.filename) as bz2f:
+diff --git a/Lib/test/test_gzip.py b/Lib/test/test_gzip.py
+index b0706fdcabf..15802ce47a8 100644
+--- a/Lib/test/test_gzip.py
++++ b/Lib/test/test_gzip.py
+@@ -285,6 +285,17 @@ def test_readlines(self):
+                 L = f.readlines(150)
+                 if L == []: break
+ 
++    def test_seek_backward_with_offset_fileobj(self):
++        # gh-105426: rewinding must return to the start of the gzip stream,
++        # not to the start of the underlying file.
++        data = data1 * 100
++        buf = io.BytesIO(b'prefix' + gzip.compress(data))
++        buf.seek(6)
++        with gzip.GzipFile(fileobj=buf) as f:
++            f.read(1000)
++            f.seek(500)
++            self.assertEqual(f.read(), data[500:])
++
+     def test_seek_read(self):
+         self.test_write()
+         # Try seek, read test
+diff --git a/Lib/test/test_lzma.py b/Lib/test/test_lzma.py
+index c14b3ebf586..214a883d268 100644
+--- a/Lib/test/test_lzma.py
++++ b/Lib/test/test_lzma.py
+@@ -1373,6 +1373,15 @@ def test_seek_backward(self):
+             f.seek(211)
+             self.assertEqual(f.read(), INPUT[211:])
+ 
++    def test_seek_backward_with_offset_fileobj(self):
++        # gh-105426
++        with BytesIO(b'prefix' + COMPRESSED_XZ) as bio:
++            bio.seek(6)
++            with LZMAFile(bio) as f:
++                f.read(1001)
++                f.seek(211)
++                self.assertEqual(f.read(), INPUT[211:])
++
+     def test_seek_backward_across_streams(self):
+         with LZMAFile(BytesIO(COMPRESSED_XZ * 2)) as f:
+             f.read(len(INPUT) + 333)
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105426.Rw1ndP.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105426.Rw1ndP.rst
+new file mode 100644
+index 00000000000..30dd9d078b3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-105426.Rw1ndP.rst
+@@ -0,0 +1 @@
++Backward seeking in :class:`gzip.GzipFile`, :class:`bz2.BZ2File`, :class:`lzma.LZMAFile` and :class:`compression.zstd.ZstdFile` now rewinds the underlying file object to the position where the compressed stream started, rather than to position 0.

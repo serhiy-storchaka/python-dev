@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_sax.py b/Lib/test/test_sax.py
+index b1cbbce72e3..547b695e715 100644
+--- a/Lib/test/test_sax.py
++++ b/Lib/test/test_sax.py
+@@ -1324,6 +1324,34 @@ def test_expat_locator_withinfo_nonascii(self):
+         self.assertEqual(parser.getSystemId(), fname)
+         self.assertEqual(parser.getPublicId(), None)
+ 
++    def test_expat_locator_set_incremental(self):
++        # gh-41935: setDocumentLocator() must be called before
++        # startDocument() also when using feed().
++        events = []
++        class Handler(ContentHandler):
++            def setDocumentLocator(self, locator):
++                events.append(('locator', locator))
++            def startDocument(self):
++                events.append(('start', None))
++            def startElement(self, name, attrs):
++                locator = events[0][1]
++                events.append((name, locator.getLineNumber()))
++
++        for use_parse in False, True:
++            with self.subTest(use_parse=use_parse):
++                events.clear()
++                parser = create_parser()
++                parser.setContentHandler(Handler())
++                if use_parse:
++                    parser.parse(BytesIO(b"<doc>\n<e/></doc>"))
++                else:
++                    parser.feed("<doc>\n")
++                    parser.feed("<e/></doc>")
++                    parser.close()
++                self.assertEqual([e[0] for e in events],
++                                 ['locator', 'start', 'doc', 'e'])
++                self.assertEqual(events[3][1], 2)
++
+ 
+ # ===========================================================================
+ #
+diff --git a/Lib/xml/sax/expatreader.py b/Lib/xml/sax/expatreader.py
+index 37b1add2848..5e90fd65b6a 100644
+--- a/Lib/xml/sax/expatreader.py
++++ b/Lib/xml/sax/expatreader.py
+@@ -99,7 +99,6 @@ def parse(self, source):
+         self._source = source
+         try:
+             self.reset()
+-            self._cont_handler.setDocumentLocator(ExpatLocator(self))
+             xmlreader.IncrementalParser.parse(self, source)
+         except:
+             # bpo-30264: Close the source on error to not leak resources:
+@@ -199,6 +198,7 @@ def feed(self, data, isFinal=False):
+         if not self._parsing:
+             self.reset()
+             self._parsing = True
++            self._cont_handler.setDocumentLocator(ExpatLocator(self))
+             self._cont_handler.startDocument()
+ 
+         try:

@@ -1,0 +1,60 @@
+diff --git a/Lib/tarfile.py b/Lib/tarfile.py
+index ca6aea8396a..4af0661be13 100644
+--- a/Lib/tarfile.py
++++ b/Lib/tarfile.py
+@@ -2864,6 +2864,12 @@ def makelink_with_filter(self, tarinfo, targetpath,
+         except symlink_exception:
+             keyerror_to_extracterror = True
+ 
++        if isinstance(self.fileobj, _Stream):
++            # The link target would have to be re-read from the archive,
++            # which is not possible in a non-seekable stream.
++            raise ExtractError("cannot emulate link %r in stream mode"
++                               % tarinfo.name)
++
+         try:
+             unfiltered = self._find_link_target(tarinfo)
+         except KeyError:
+diff --git a/Lib/test/test_tarfile.py b/Lib/test/test_tarfile.py
+index 1927ff227d5..d6c5df96b77 100644
+--- a/Lib/test/test_tarfile.py
++++ b/Lib/test/test_tarfile.py
+@@ -3644,6 +3644,31 @@ def test_symlink_extraction2(self):
+         self._test_link_extraction("./ustar/linktest2/symtype")
+ 
+ 
++class StreamLinkFallbackTest(unittest.TestCase):
++
++    def test_hardlink_fallback_in_stream_mode(self):
++        # gh-106980: emulating a hard link requires seeking backwards,
++        # which is impossible in stream mode.
++        fobj = io.BytesIO()
++        with tarfile.open(fileobj=fobj, mode="w") as tar:
++            t = tarfile.TarInfo("a")
++            t.size = 3
++            tar.addfile(t, io.BytesIO(b"abc"))
++            t = tarfile.TarInfo("b")
++            t.type = tarfile.LNKTYPE
++            t.linkname = "a"
++            tar.addfile(t)
++        fobj.seek(0)
++        dest = os.path.join(TEMPDIR, "streamlink")
++        self.addCleanup(os_helper.rmtree, dest)
++        with tarfile.open(fileobj=fobj, mode="r|", errorlevel=2) as tar, \
++             unittest.mock.patch("os.link", side_effect=OSError):
++            with self.assertRaisesRegex(tarfile.ExtractError, "stream mode"):
++                tar.extractall(dest, filter="data")
++        with open(os.path.join(dest, "a"), "rb") as f:
++            self.assertEqual(f.read(), b"abc")
++
++
+ class Bz2PartialReadTest(Bz2Test, unittest.TestCase):
+     # Issue5068: The _BZ2Proxy.read() method loops forever
+     # on an empty or partial bzipped file.
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-106980.Zp4mWc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-106980.Zp4mWc.rst
+new file mode 100644
+index 00000000000..84363f72956
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-106980.Zp4mWc.rst
+@@ -0,0 +1 @@
++Extracting a hard link or symbolic link from a :mod:`tarfile` stream (``r|*`` mode) on a system that cannot create it now raises :exc:`tarfile.ExtractError` instead of failing with :exc:`tarfile.StreamError`.

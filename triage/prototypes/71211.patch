@@ -1,0 +1,55 @@
+diff --git a/Lib/idlelib/codecontext.py b/Lib/idlelib/codecontext.py
+index f2f44f5f8d4..92a67f2f045 100644
+--- a/Lib/idlelib/codecontext.py
++++ b/Lib/idlelib/codecontext.py
+@@ -82,6 +82,10 @@ def reload(cls):
+                                                default=15)
+ 
+     def __del__(self):
++        "Cancel scheduled events."
++        self.close()
++
++    def close(self):
+         "Cancel scheduled events."
+         if self.t1 is not None:
+             try:
+diff --git a/Lib/idlelib/editor.py b/Lib/idlelib/editor.py
+index 95ae8f450fa..1f8f90f60ce 100644
+--- a/Lib/idlelib/editor.py
++++ b/Lib/idlelib/editor.py
+@@ -1103,6 +1103,8 @@ def _close(self):
+             self.update_recent_files_list(new_file=self.io.filename)
+         window.unregister_callback(self.postwindowsmenu)
+         self.unload_extensions()
++        if self.code_context is not None:
++            self.code_context.close()
+         self.io.close()
+         self.io = None
+         self.undo = None
+diff --git a/Lib/idlelib/idle_test/test_codecontext.py b/Lib/idlelib/idle_test/test_codecontext.py
+index 13465d5c98c..316f0046b0b 100644
+--- a/Lib/idlelib/idle_test/test_codecontext.py
++++ b/Lib/idlelib/idle_test/test_codecontext.py
+@@ -132,6 +132,14 @@ def test_del_with_timer(self):
+             self.root.after_info(timer)
+         self.assertIn("doesn't exist", str(cm.exception))
+ 
++    def test_close_with_timer(self):
++        timer = self.cc.t1 = self.text.after(10000, lambda: None)
++        self.cc.close()
++        self.assertIsNone(self.cc.t1)
++        with self.assertRaises(TclError):
++            self.root.after_info(timer)
++        self.cc.close()  # Second call is harmless.
++
+     def test_reload(self):
+         codecontext.CodeContext.reload()
+         self.assertEqual(self.cc.context_depth, 15)
+diff --git a/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-71211.Cc1x5Q.rst b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-71211.Cc1x5Q.rst
+new file mode 100644
+index 00000000000..467d527aaaf
+--- /dev/null
++++ b/Misc/NEWS.d/next/IDLE/2026-11-26-12-00-00.gh-issue-71211.Cc1x5Q.rst
+@@ -0,0 +1,2 @@
++Cancel the code context update timer when closing an editor window, to avoid
++an "invalid command name" error when IDLE is started by import.

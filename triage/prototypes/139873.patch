@@ -1,0 +1,42 @@
+diff --git a/Lib/test/test_tools/test_i18n.py b/Lib/test/test_tools/test_i18n.py
+index 2dafdd3d059..a0cb711e857 100644
+--- a/Lib/test/test_tools/test_i18n.py
++++ b/Lib/test/test_tools/test_i18n.py
+@@ -170,6 +170,16 @@ def test_output_option(self):
+                 res = assert_python_ok(self.script, f'{opt}-')
+                 self.assertIn(b'Project-Id-Version: PACKAGE VERSION', res.out)
+ 
++    def test_output_encoding(self):
++        # gh-139873: the output file is UTF-8 regardless of the locale.
++        with temp_cwd(None):
++            Path('test.py').write_text('_("caf\u00e9 \u2705")\n',
++                                       encoding='utf-8')
++            assert_python_ok('-Xutf8=0', self.script, 'test.py')
++            data = Path('messages.pot').read_text(encoding='utf-8')
++        self.assertIn('charset=utf-8', data)
++        self.assertIn('caf\u00e9 \u2705', self.get_msgids(data))
++
+     def test_funcdocstring(self):
+         for doc in ('"""doc"""', "r'''doc'''", "R'doc'", 'u"doc"'):
+             with self.subTest(doc):
+diff --git a/Tools/i18n/pygettext.py b/Tools/i18n/pygettext.py
+index 9d0fc184b84..be107c50ec1 100755
+--- a/Tools/i18n/pygettext.py
++++ b/Tools/i18n/pygettext.py
+@@ -848,7 +848,7 @@ class Options:
+     else:
+         if options.outpath:
+             options.outfile = os.path.join(options.outpath, options.outfile)
+-        fp = open(options.outfile, 'w')
++        fp = open(options.outfile, 'w', encoding='utf-8')
+         closep = 1
+     try:
+         write_pot_file(visitor.messages, options, fp)
+diff --git a/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-139873.PotUtf.rst b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-139873.PotUtf.rst
+new file mode 100644
+index 00000000000..c814c0d85ee
+--- /dev/null
++++ b/Misc/NEWS.d/next/Tools-Demos/2026-11-26-12-30-00.gh-issue-139873.PotUtf.rst
+@@ -0,0 +1,2 @@
++:program:`pygettext.py` now always writes the output ``.pot`` file in UTF-8
++instead of the locale encoding.

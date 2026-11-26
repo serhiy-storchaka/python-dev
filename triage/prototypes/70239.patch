@@ -1,0 +1,57 @@
+diff --git a/Lib/pydoc.py b/Lib/pydoc.py
+index e1efe8fc0a1..942b9ade4c4 100644
+--- a/Lib/pydoc.py
++++ b/Lib/pydoc.py
+@@ -1462,8 +1462,12 @@ def spill(msg, attrs, predicate):
+                         # (bug #1785)
+                         push(self.docdata(value, name, mod))
+                     else:
+-                        push(self.document(value,
+-                                        name, mod, object, homecls))
++                        doc = self.document(value, name, mod, object, homecls)
++                        # Non-routine values (e.g. returned by a non-data
++                        # descriptor) are documented without a final newline.
++                        if not doc.endswith('\n'):
++                            doc += '\n'
++                        push(doc)
+             return attrs
+ 
+         def spilldescriptors(msg, attrs, predicate):
+diff --git a/Lib/test/test_pydoc/test_pydoc.py b/Lib/test/test_pydoc/test_pydoc.py
+index 552b0c7d075..b2fd1c4d684 100644
+--- a/Lib/test/test_pydoc/test_pydoc.py
++++ b/Lib/test/test_pydoc/test_pydoc.py
+@@ -1934,6 +1934,26 @@ class X:
+     Custom descriptor
+ """)
+ 
++    def test_non_data_descriptor_returning_data(self):
++        # gh-70239: a method-like non-data descriptor returning a non-routine
++        # is followed by an empty line.
++        class Descr:
++            def __init__(self, func):
++                pass
++            def __get__(self, obj, cls=None):
++                return None
++        class X:
++            def bar(self):
++                pass
++            @Descr
++            def foo(self):
++                pass
++            def quux(self):
++                pass
++
++        doc = pydoc.plain(pydoc.render_doc(X))
++        self.assertIn(' |  foo = None\n |\n |  quux(self)\n', doc)
++
+     @requires_docstrings
+     def test_custom_data_descriptor(self):
+         class Descr:
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-70239.nDdEsC.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-70239.nDdEsC.rst
+new file mode 100644
+index 00000000000..d1386c625bd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-20-00.gh-issue-70239.nDdEsC.rst
+@@ -0,0 +1 @@
++Fix a missing empty line after a value returned by a non-data descriptor in the "Methods defined here" section of :mod:`pydoc` text output.

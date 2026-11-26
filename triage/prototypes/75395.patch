@@ -1,0 +1,122 @@
+diff --git a/Lib/_pydatetime.py b/Lib/_pydatetime.py
+index b974887fbe0..c0608a66a59 100644
+--- a/Lib/_pydatetime.py
++++ b/Lib/_pydatetime.py
+@@ -74,6 +74,14 @@ def _ymd2ord(year, month, day):
+             _days_before_month(year, month) +
+             day)
+ 
++def _local_seconds(u):
++    "POSIX timestamp -> local time as seconds since 01-Jan-0001 00:00:00."
++    # The result may be in year MINYEAR-1 or MAXYEAR+1.
++    y, m, d, hh, mm, ss = _time.localtime(u)[:6]
++    return ((_ymd2ord(y, m, d) * 24 + hh) * 60 + mm) * 60 + ss
++
++_EPOCH_SECONDS = _ymd2ord(1970, 1, 1) * 24 * 3600
++
+ _DI400Y = _days_before_year(401)    # number of days in 400 years
+ _DI100Y = _days_before_year(101)    #    "    "   "   " 100   "
+ _DI4Y   = _days_before_year(5)      #    "    "   "   "   4   "
+@@ -1818,13 +1826,13 @@ def _fromtimestamp(cls, t, utc, tz):
+             if t < max_fold_seconds and sys.platform.startswith("win"):
+                 return result
+ 
+-            y, m, d, hh, mm, ss = converter(t - max_fold_seconds)[:6]
+-            probe1 = cls(y, m, d, hh, mm, ss, us, tz)
+-            trans = result - probe1 - timedelta(0, max_fold_seconds)
+-            if trans.days < 0:
+-                y, m, d, hh, mm, ss = converter(t + trans // timedelta(0, 1))[:6]
+-                probe2 = cls(y, m, d, hh, mm, ss, us, tz)
+-                if probe2 == result:
++            result_seconds = (((_ymd2ord(y, m, d) * 24 + hh) * 60 + mm) * 60
++                              + ss)
++            probe1 = _local_seconds(t - max_fold_seconds)
++            trans = result_seconds - probe1 - max_fold_seconds
++            if trans < 0:
++                probe2 = _local_seconds(t + trans)
++                if probe2 == result_seconds:
+                     result._fold = 1
+         elif tz is not None:
+             result = tz.fromutc(result)
+@@ -1956,8 +1964,7 @@ def _mktime(self):
+         max_fold_seconds = 24 * 3600
+         t = (self - epoch) // timedelta(0, 1)
+         def local(u):
+-            y, m, d, hh, mm, ss = _time.localtime(u)[:6]
+-            return (datetime(y, m, d, hh, mm, ss) - epoch) // timedelta(0, 1)
++            return _local_seconds(u) - _EPOCH_SECONDS
+ 
+         # Our goal is to solve t = local(u) for u.
+         a = local(t) - t
+diff --git a/Lib/test/datetimetester.py b/Lib/test/datetimetester.py
+index 323bf192177..dd86258c8a9 100644
+--- a/Lib/test/datetimetester.py
++++ b/Lib/test/datetimetester.py
+@@ -3082,6 +3082,27 @@ def test_timestamp_limits(self):
+             # If that assumption changes, this value can change as well
+             self.assertEqual(max_ts, 253402300799.0)
+ 
++    @unittest.skipIf(sys.platform == "win32", "Windows doesn't support min timestamp")
++    def test_naive_timestamp_limits(self):
++        # gh-75395: the local time near the limits, or of the probes used
++        # for fold detection, can be in year 0 or 10000.
++        min_ts = -62135596800
++        max_ts = 253402300799
++        min_dt = self.theclass.min
++        max_dt = self.theclass.max.replace(microsecond=0)
++        def check(offset):
++            if offset <= 0:
++                self.assertEqual(min_dt.timestamp(), min_ts - offset)
++                self.assertEqual(self.theclass.fromtimestamp(min_ts - offset),
++                                 min_dt)
++            if offset >= 0:
++                self.assertEqual(max_dt.timestamp(), max_ts - offset)
++                self.assertEqual(self.theclass.fromtimestamp(max_ts - offset),
++                                 max_dt)
++        for tz, hours in ('UTC0', 0), ('JST-9', 9), ('EST+05', -5):
++            with self.subTest(tz=tz):
++                support.run_with_tz(tz)(check)(hours * 3600)
++
+     @unittest.skipIf(sys.platform == "win32", "Windows doesn't support min timestamp")
+     def test_fromtimestamp_limits(self):
+         try:
+diff --git a/Modules/_datetimemodule.c b/Modules/_datetimemodule.c
+index a06b8670490..85641fafe58 100644
+--- a/Modules/_datetimemodule.c
++++ b/Modules/_datetimemodule.c
+@@ -5596,14 +5596,21 @@ utc_to_seconds(int year, int month, int day,
+ {
+     long long ordinal;
+ 
+-    /* ymd_to_ord() doesn't support year <= 0 */
+-    if (year < MINYEAR || year > MAXYEAR) {
++    /* The local time of datetime.min or datetime.max (or of a probe
++     * max_fold_seconds away) can be in year MINYEAR-1 or MAXYEAR+1. */
++    if (year < MINYEAR - 1 || year > MAXYEAR + 1) {
+         PyErr_Format(PyExc_ValueError,
+                      "year must be in %d..%d, not %d", MINYEAR, MAXYEAR, year);
+         return -1;
+     }
+ 
+-    ordinal = ymd_to_ord(year, month, day);
++    if (year < MINYEAR) {
++        /* ymd_to_ord() doesn't support year <= 0; shift by 400 years. */
++        ordinal = ymd_to_ord(year + 400, month, day) - DI400Y;
++    }
++    else {
++        ordinal = ymd_to_ord(year, month, day);
++    }
+     return ((ordinal * 24 + hour) * 60 + minute) * 60 + second;
+ }
+ 
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-75395.Lm4sTq.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-75395.Lm4sTq.rst
+new file mode 100644
+index 00000000000..2af2df47bc8
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-75395.Lm4sTq.rst
+@@ -0,0 +1,5 @@
++Fix :meth:`datetime.datetime.timestamp` and
++:meth:`datetime.datetime.fromtimestamp` for naive datetimes near
++:attr:`datetime.datetime.min` and :attr:`datetime.datetime.max`, which
++raised :exc:`ValueError` when the local time (or the fold detection probe)
++fell in year 0 or 10000.

@@ -1,0 +1,60 @@
+diff --git a/Doc/using/configure.rst b/Doc/using/configure.rst
+index 4f2e4dfc88d..b988b4a8deb 100644
+--- a/Doc/using/configure.rst
++++ b/Doc/using/configure.rst
+@@ -1701,6 +1701,16 @@ Compiler flags
+ 
+    .. versionadded:: 3.12
+ 
++.. envvar:: COMPILEALL_OPTLEVELS
++
++   :mod:`compileall` options selecting the optimization levels of the PYC
++   files built in ``make install``.
++   Default: ``-o 0 -o 1 -o 2`` (``.pyc``, ``.opt-1.pyc`` and ``.opt-2.pyc``).
++   For example, ``make install COMPILEALL_OPTLEVELS="-o 0"`` only builds the
++   non-optimized PYC files.
++
++   .. versionadded:: next
++
+ .. envvar:: EXTRA_CFLAGS
+ 
+    Extra C compiler flags.
+diff --git a/Makefile.pre.in b/Makefile.pre.in
+index c265f9b3e1e..385c5ebdf2b 100644
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -2834,6 +2834,7 @@ TESTSUBDIRS=	idlelib/idle_test \
+ 		test/zipimport_data
+ 
+ COMPILEALL_OPTS=-j0
++COMPILEALL_OPTLEVELS=-o 0 -o 1 -o 2
+ 
+ TEST_MODULES=@TEST_MODULES@
+ 
+@@ -2915,15 +2916,15 @@ libinstall:	all $(srcdir)/Modules/xxmodule.c
+ 		echo "Applying app store compliance patch"; \
+ 		patch --force --reject-file "$(abs_builddir)/app-store-compliance.rej" --strip 2 --directory "$(DESTDIR)$(LIBDEST)" --input "$(abs_srcdir)/$(APP_STORE_COMPLIANCE_PATCH)" || true ; \
+ 	fi
+-	@ # Build PYC files for the 3 optimization levels (0, 1, 2)
++	@ # Build PYC files, by default for the 3 optimization levels (0, 1, 2)
+ 	-PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
+ 		$(PYTHON_FOR_BUILD) -Wi $(DESTDIR)$(LIBDEST)/compileall.py \
+-		-o 0 -o 1 -o 2 $(COMPILEALL_OPTS) -d $(LIBDEST) -f \
++		$(COMPILEALL_OPTLEVELS) $(COMPILEALL_OPTS) -d $(LIBDEST) -f \
+ 		-x 'bad_coding|badsyntax|site-packages' \
+ 		$(DESTDIR)$(LIBDEST)
+ 	-PYTHONPATH=$(DESTDIR)$(LIBDEST) $(RUNSHARED_FOR_BUILD) \
+ 		$(PYTHON_FOR_BUILD) -Wi $(DESTDIR)$(LIBDEST)/compileall.py \
+-		-o 0 -o 1 -o 2 $(COMPILEALL_OPTS) -d $(LIBDEST)/site-packages -f \
++		$(COMPILEALL_OPTLEVELS) $(COMPILEALL_OPTS) -d $(LIBDEST)/site-packages -f \
+ 		-x badsyntax $(DESTDIR)$(LIBDEST)/site-packages
+ 
+ # bpo-21536: Misc/python-config.sh is generated in the build directory
+diff --git a/Misc/NEWS.d/next/Build/2026-11-26-13-00-00.gh-issue-88263.Hc4nRt.rst b/Misc/NEWS.d/next/Build/2026-11-26-13-00-00.gh-issue-88263.Hc4nRt.rst
+new file mode 100644
+index 00000000000..eb895c77f6d
+--- /dev/null
++++ b/Misc/NEWS.d/next/Build/2026-11-26-13-00-00.gh-issue-88263.Hc4nRt.rst
+@@ -0,0 +1,2 @@
++Add the ``COMPILEALL_OPTLEVELS`` :file:`Makefile` variable to select the
++optimization levels of the PYC files built by ``make install``.

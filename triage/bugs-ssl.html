@@ -1,0 +1,422 @@
+<title>CPython Issue Triage: Confirmed bugs — ssl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — ssl</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-interpreter-core.html"><span class="n">184</span> interpreter-core</a><a class="navchip" href="bugs-extension-modules.html"><span class="n">93</span> extension-modules</a><a class="navchip" href="bugs-multiprocessing.html"><span class="n">79</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-io.html"><span class="n">20</span> io</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-asyncio.html"><span class="n">16</span> asyncio</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-inspect.html"><span class="n">16</span> inspect</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-ssl.html"><span class="n">15</span> ssl</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-other-areas.html"><span class="n">497</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="ssl">ssl (15)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="feature">feature (1)</option><option value="performance">performance (1)</option><option value="security">security (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">13</span></h2><details class="t" id="gh-130304" data-s="#130304 sslcontext loads certificates from the &quot;ca&quot; intermediate certificate store. type-bug stdlib topic-ssl  ssl security reproduced (3.16, 3.15, 3.14, 3.13; by code reading)" data-a="ssl" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130304</span><span class="yr">2025</span><span class="ti">SSLContext loads certificates from the &quot;CA&quot; Intermediate certificate store.</span><span class="bd"></span><span class="vd"><span class="ty">security · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130304">Open issue #130304</a> · opened 2025-02-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLContext.load_default_certs / _windows_cert_stores
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13); not run on Windows (a repro would need importing certificates into the Windows certificate store, i.e. changing system settings)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py: <code>_windows_cert_stores = ("CA", "ROOT")</code> loads both the Intermediate and Trusted Root stores via <code>load_verify_locations(cadata=)</code> into the single OpenSSL trust store, so self-signed certs in "Intermediate Certification Authorities" become trust anchors; since 3.13 the default context also sets <code>VERIFY_X509_PARTIAL_CHAIN</code> (<a class="h" href="https://github.com/python/cpython/commit/0876b921b28">0876b921b2</a>, <a class="h" href="https://github.com/python/cpython/issues/107361">gh-107361</a>, v3.13.0a5), so any intermediate from the "CA" store becomes a trust anchor too, even if its root is absent or distrusted (the detailed client comparison in the 2026-11-18 comment).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: drop "CA", or verify "CA" certs chain to "ROOT" before loading, or clear partial-chain trust for them)
+</li>
+<li><span class="k">Labels</span> +type-security -type-bug +OS-windows +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed by code reading: <code>load_default_certs()</code> puts Windows "CA" (intermediate) store certs into OpenSSL's trust store, and with <code>VERIFY_X509_PARTIAL_CHAIN</code> (default since 3.13) they act as trust anchors. Options: load only "ROOT" (losing intermediate fill-in), or only load "CA" certs that verify against "ROOT". Needs a decision from the ssl maintainers / PSRT given the fail-open behaviour.
+</li></ul></div></details><details class="t" id="gh-122962" data-s="#122962 sslsocket.getpeercert returns none if cert isn&#x27;t valid type-bug stdlib topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13: after `connect()` fails with sslcertverificationerror, `getpeercert()` raises `attributeerror: &#x27;nonetype&#x27; object has no attribute &#x27;getpeercert&#x27;`)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122962</span><span class="yr">2024</span><span class="ti">SSLSocket.getpeercert returns none if cert isn&#x27;t valid</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122962.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13: after <code>connect()</code> fails with SSLCertVerificationError, <code>getpeercert()</code> raises `AttributeError: 'NoneType' object has no att…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122962">Open issue #122962</a> · opened 2024-08-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13: after <code>connect()</code> fails with SSLCertVerificationError, <code>getpeercert()</code> raises <code>AttributeError: 'NoneType' object has no attribute 'getpeercert'</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLSocket.getpeercert / get_verified_chain / get_unverified_chain
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a local self-signed TLS server
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py SSLSocket._real_connect sets <code>self._sslobj = None</code> when the handshake fails, but the TCP socket stays connected, so <code>_check_connected()</code> passes and the methods dereference None. The underlying wish (getting the certificate that failed verification) is by design: use <code>CERT_NONE</code> plus <code>getpeercert(binary_form=True)</code> (the dict form is empty for unverified certs, as documented), or <code>get_unverified_chain()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122994">#122994</a> merged: unrelated (iOS test re-runs, wrong cross-reference)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/122962.patch">122962.patch</a> (15 changed lines, test test_ssl SimpleBackgroundTests.test_connect_fail, NEWS): raise ValueError like read()/write() do
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> After a failed handshake the SSL object is discarded, so <code>getpeercert()</code> (and <code>get_verified_chain()</code>/<code>get_unverified_chain()</code>) fail with a confusing <code>AttributeError</code>. They should raise <code>ValueError</code> like <code>read()</code> and <code>write()</code> do (patch available). To inspect an invalid certificate, connect with <code>CERT_NONE</code> and use <code>getpeercert(binary_form=True)</code> or <code>get_unverified_chain()</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122994">PR #122994</a> merged: Ensure that iOS test re-runs don&#x27;t try to spawn a process.</li></ul></div></details><details class="t" id="gh-112457" data-s="#112457 sslsocket.recv_into(none) returns a bytes object topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112457</span><span class="yr">2023</span><span class="ti">SSLSocket.recv_into(None) returns a bytes object</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112457.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112457">Open issue #112457</a> · opened 2023-11-27 · <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLSocket.recv_into
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main (recv_into with buffer=None falls back to nbytes=1024 and calls self.read(nbytes, None), which returns bytes); unconnected sockets raise TypeError from socket.recv_into
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py SSLSocket.recv_into treats a None buffer as "allocate", inherited from SSLSocket.read()'s optional buffer
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112457.patch">112457.patch</a> (18 changed lines, test test_ssl ThreadedTests.test_recv_into_buffer_protocol_len, NEWS)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.16 (behaviour change, probably main only)
+</li>
+<li><span class="k">Suggested action</span> <code>recv_into(None)</code> (with or without *nbytes*) silently behaves like <code>read()</code>. The proposed change raises <code>TypeError</code>, like <code>socket.recv_into(None)</code>, on main only since it changes behaviour.
+</li></ul></div></details><details class="t" id="gh-95341" data-s="#95341 ssl module incorrectly supports tls-unique channel binding for tls 1.3 type-bug type-security topic-ssl  ssl security reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95341</span><span class="yr">2022</span><span class="ti">ssl module incorrectly supports tls-unique channel binding for TLS 1.3</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">security · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95341">Open issue #95341</a> · opened 2022-07-27 · <span class="lbl">type-bug</span> <span class="lbl">type-security</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLSocket_get_channel_binding_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main (<code>get_channel_binding('tls-unique')</code> uses SSL_get_finished/SSL_get_peer_finished regardless of protocol version; <code>CHANNEL_BINDING_TYPES == ['tls-unique']</code>)
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c get_channel_binding returns Finished data for TLS 1.3 too, where tls-unique is undefined (RFC 8446 C.5); tls-exporter (RFC 9266) is not implemented. Docs do not mention the TLS 1.3 limitation (test_ssl even skips checking it for TLSv1.3).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/95366">#95366</a> open: still needed (implements tls-exporter + export keying material), needs review/rebase; <a class="h" href="https://github.com/python/cpython/issues/25255">#25255</a> open: related (export_keying_material, <a class="h" href="features-ssl.html#gh-82133">gh-82133</a>), overlaps <a class="h" href="https://github.com/python/cpython/issues/95366">#95366</a>
+</li>
+<li><span class="k">Prototype</span> none (proper fix is new API tls-exporter; returning None/raising for TLS 1.3 is a behaviour change that needs a decision)
+</li>
+<li><span class="k">Labels</span> +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>get_channel_binding("tls-unique")</code> returns Finished-message data on TLS 1.3 connections, where tls-unique is undefined. At minimum it should raise/return None for TLS 1.3 and the docs should say so; the full fix is tls-exporter (<a class="h" href="https://github.com/python/cpython/issues/95366">#95366</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/25255">PR #25255</a> open: gh-82133: SSL: add support for export_keying_material</li><li><a href="https://github.com/python/cpython/pull/95366">PR #95366</a> open: gh-95341: Implement tls-exporter channel bindings and export key materials</li></ul></div></details><details class="t" id="gh-90906" data-s="#90906 some code paths in ssl and _socket still import idna unconditionally performance interpreter-core stdlib topic-ssl 3.12  ssl performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90906</span><span class="yr">2022</span><span class="ti">some code paths in ssl and _socket still import idna unconditionally</span><span class="bd"></span><span class="vd"><span class="ty">performance · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90906">Open issue #90906</a> · opened 2022-02-14 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py SSLContext._encode_hostname; Modules/socketmodule.c socket_getaddrinfo
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>wrap_bio(..., server_hostname='www.example.org')</code> and <code>socket.getaddrinfo('127.0.0.1', 80)</code> both import <code>encodings.idna</code>
+</li>
+<li><span class="k">Cause</span> <code>SSLContext._encode_hostname()</code> always does <code>hostname.encode('idna')</code>; <code>getaddrinfo</code> encodes str hosts with the idna codec instead of using <code>idna_converter</code>'s ASCII fast path. The cost is a one-time import (~ms incl. unicodedata/stringprep); the SSL maintainer questioned the benefit and noted the codec also validates labels.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/31328">#31328</a> closed (not merged): would still be needed if the optimization is wanted
+</li>
+<li><span class="k">Prototype</span> none (disputed micro-optimization with semantic change for invalid labels)
+</li>
+<li><span class="k">Labels</span> -interpreter-core +extension-modules -3.12 (EOL) +3.16 (as an optimization: main only)
+</li>
+<li><span class="k">Suggested action</span> Still present on main. An ASCII fast path in <code>_encode_hostname()</code> and <code>getaddrinfo</code> would avoid importing <code>encodings.idna</code> for plain-ASCII hosts, but it would stop rejecting some invalid labels before the DNS lookup. A core dev needs to decide whether that is acceptable (cf. <a href="https://bugs.python.org/issue22127">bpo-22127</a>); if not, close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/31328">PR #31328</a> closed: gh-90906: only import idna when required on several common code paths</li></ul></div></details><details class="t" id="gh-90676" data-s="#90676 ssl socket timeout not set after client connects via accept type-bug extension-modules 3.11 3.10 (eol)  ssl bug reproduced (3.16, 3.15, 3.14: one idle tcp client blocks `http.server.threadinghttpsserver` for every other client)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90676</span><span class="yr">2022</span><span class="ti">SSL socket timeout not set after client connects via accept</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90676.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14: one idle TCP client blocks <code>http.server.ThreadingHTTPSServer</code> for every other client)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90676">Open issue #90676</a> · opened 2022-01-25 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14: one idle TCP client blocks <code>http.server.ThreadingHTTPSServer</code> for every other client)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLSocket.accept; Lib/http/server.py:HTTPSServer
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 (local 127.0.0.1 server with <code>ThreadingHTTPSServer</code>, an idle raw TCP client, then a real HTTPS request with a 3 s timeout: the request times out in the handshake); attachment unavailable
+</li>
+<li><span class="k">Cause</span> The title's claim is documented behaviour. The socket returned by <code>accept()</code> is in blocking mode unless <code>setdefaulttimeout()</code> is set (socket docs, "Timeouts and the accept method"), and the timeout belongs on the handler (<code>StreamRequestHandler.timeout</code>). The real problem is that <code>SSLSocket.accept()</code> runs the server-side TLS handshake with <code>do_handshake_on_connect=True</code> in the accepting thread. When the listening socket is wrapped, as 3.14's <code>HTTPSServer.server_activate()</code> does, a client that connects and sends nothing blocks <code>serve_forever()</code>, even with <code>ThreadingMixIn</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90676.patch">90676.patch</a> (38 changed lines, test test_httpservers.BaseHTTPSServerTestCase.test_idle_client_does_not_block_server): <code>HTTPSServer</code> wraps the listening socket with <code>do_handshake_on_connect=False</code> and does the handshake in <code>finish_request()</code> (in the worker thread for <code>ThreadingHTTPSServer</code>), ignoring handshake <code>OSError</code>s just as accept() failures were ignored before.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.10 -3.11 (EOL) +stdlib +topic-SSL
+</li>
+<li><span class="k">Suggested action</span> A socket returned by <code>accept()</code> has no timeout by design (documented); use <code>StreamRequestHandler.timeout</code>. However, <code>SSLSocket.accept()</code> performs the TLS handshake in the accepting thread, so with <code>http.server.HTTPSServer</code> (3.14+) one idle client blocks all others, even with <code>ThreadingHTTPSServer</code>. A fix is to postpone the handshake to <code>finish_request()</code>; a prototype is available. The <code>ssl.SSLSocket.accept()</code> docs could also recommend <code>do_handshake_on_connect=False</code> for servers.
+</li></ul></div></details><details class="t" id="gh-90225" data-s="#90225 sslcontext.set_npn_protocols broken in python 3.10, tries to call non-existing _set_npn_protocols build 3.10 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90225</span><span class="yr">2021</span><span class="ti">SSLContext.set_npn_protocols broken in Python 3.10, tries to call non-existing _set_npn_protocols</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90225.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90225">Open issue #90225</a> · opened 2021-12-13 · <span class="lbl">build</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py SSLContext.set_npn_protocols
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>AttributeError: 'SSLContext' object has no attribute '_set_npn_protocols'</code> after the DeprecationWarning
+</li>
+<li><span class="k">Cause</span> PEP 644 (<a href="https://bugs.python.org/issue43669">bpo-43669</a>, <a class="h" href="https://github.com/python/cpython/commit/39258d3595">39258d3595</a>) removed <code>_SSLContext._set_npn_protocols</code> and hard-coded <code>HAS_NPN = False</code>, but <code>Lib/ssl.py</code> still calls it; the docs say the method raises <code>NotImplementedError</code> when <code>HAS_NPN</code> is false. <code>test_npn_protocols</code> never calls the method.
+</li>
+<li><span class="k">Linked PRs</span> none in cache
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90225.patch">90225.patch</a> (9 changed lines, test test_ssl.ThreadedTests.test_npn_protocols, NEWS): raise <code>NotImplementedError</code> as documented.
+</li>
+<li><span class="k">Labels</span> -build +type-bug -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>set_npn_protocols()</code> still calls the <code>_set_npn_protocols()</code> C method that was removed with PEP 644. It should raise <code>NotImplementedError</code>, as the docs say it does when <code>HAS_NPN</code> is false (which is now always the case). A PR can be made from the prototype.
+</li></ul></div></details><details class="t" id="gh-78928" data-s="#78928 sslsocket.context cannot be changed on non-connected sockets type-bug stdlib 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78928</span><span class="yr">2018</span><span class="ti">SSLSocket.context cannot be changed on non-connected sockets</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78928.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78928">Open issue #78928</a> · opened 2018-09-20 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:SSLSocket.context setter
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (listening server socket, assign new context → AttributeError, although <code>_context</code> is updated)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py:SSLSocket.context setter unconditionally does <code>self._sslobj.context = ctx</code>; <code>_sslobj</code> is None for unconnected/listening sockets.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78928.patch">78928.patch</a> (14 changed lines, test test_context_setget_unconnected)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>SSLSocket.context</code> setter still raises <code>AttributeError</code> when the socket is not connected (e.g. a listening socket, used to reload certificates). Guard with <code>if self._sslobj is not None:</code>; a PR with a test is welcome.
+</li></ul></div></details><details class="t" id="gh-76400" data-s="#76400 sslwantwriteerror being raised by blocking ssl socket type-bug stdlib 3.7 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76400</span><span class="yr">2017</span><span class="ti">SSLWantWriteError being raised by blocking SSL socket</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76400.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76400">Open issue #76400</a> · opened 2017-12-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLSocket_shutdown_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux: a blocking <code>SSLSocket.unwrap()</code> that is interrupted by a signal (SIGALRM handler via <code>setitimer</code>) while it waits for the peer's close_notify raises <code>SSLWantReadError</code> (<code>SSLWantWriteError</code> if interrupted while sending). With a timeout, or without signals, it works.
+</li>
+<li><span class="k">Cause</span> When a blocking BIO is interrupted, OpenSSL returns SSL_ERROR_WANT_READ/WRITE. <code>read()</code>, <code>write()</code> and <code>do_handshake()</code> then loop (they only stop for <code>SOCKET_IS_NONBLOCKING</code> and call <code>PyErr_CheckSignals()</code>), but <code>shutdown()</code> breaks out for any sockstate other than <code>SOCKET_OPERATION_OK</code>, including <code>SOCKET_IS_BLOCKING</code>, and raises the WANT error. It also never calls <code>PyErr_CheckSignals()</code>. The reporter's intermittent macOS failure fits this (a signal delivered to the thread in <code>unwrap()</code>); not confirmed on macOS.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76400.patch">76400.patch</a> (37 changed lines incl. NEWS; C change 4 lines; test <code>ThreadedTests.test_unwrap_interrupted_by_signal</code>)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>SSLSocket.unwrap()</code> on a blocking socket does not retry after EINTR: <code>_ssl__SSLSocket_shutdown_impl</code> treats <code>SOCKET_IS_BLOCKING</code> as a failure and raises <code>SSLWantReadError</code>/<code>SSLWantWriteError</code>. Fix: keep looping for blocking sockets and call <code>PyErr_CheckSignals()</code>, as <code>read()</code>/<code>write()</code> do (PEP 475). A PR with a regression test can follow.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-76456">#76456</a>, <a class="h" href="#gh-74622">#74622</a>, <a class="h" href="features-ssl.html#gh-73599">#73599</a>, <a class="h" href="features-asyncio.html#gh-86366">#86366</a> (ssl unwrap/shutdown)
+</li></ul></div></details><details class="t" id="gh-74622" data-s="#74622 ssl_shutdown needs ssl_read() until ssl_error_zero_return 3.8 (eol) 3.7 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74622</span><span class="yr">2017</span><span class="ti">SSL_shutdown needs SSL_read() until SSL_ERROR_ZERO_RETURN</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74622">Open issue #74622</a> · opened 2017-05-23 · <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLSocket_shutdown_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (OpenSSL 3.5.5), memory-BIO repro, TLS 1.2 and 1.3: when the peer has sent application data that the client has not read yet, <code>SSLObject.unwrap()</code> fails with <code>SSLError: [SSL: APPLICATION_DATA_AFTER_CLOSE_NOTIFY]</code> (with OpenSSL 1.1.0 it was <code>SSLSyscallError</code>).
+</li>
+<li><span class="k">Cause</span> <code>shutdown()</code> calls <code>SSL_shutdown()</code> twice but never drains pending application data with <code>SSL_read()</code> between the calls, as the OpenSSL docs recommend. The ret==0 SYSCALL part is already handled (errors are only taken for ret &lt; 0 since <a class="h" href="https://github.com/python/cpython/commit/c6fd1c1c3a6">c6fd1c1c3a</a>). The TLS 1.3 session-ticket case was fixed in OpenSSL.
+</li>
+<li><span class="k">Linked PRs</span> none in cpython's linked list (bpo <a href="https://github.com/python/cpython/pull/6977">PR <a class="h" href="https://github.com/python/cpython/issues/6977">#6977</a></a> was never merged)
+</li>
+<li><span class="k">Prototype</span> none (draining means silently discarding application data, or returning it to the caller; that is a behaviour/API decision)
+</li>
+<li><span class="k">Labels</span> +type-bug -3.7 -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible with OpenSSL 3.x: <code>unwrap()</code> raises <code>APPLICATION_DATA_AFTER_CLOSE_NOTIFY</code> if the peer sent data before its close_notify. The fix would be to <code>SSL_read()</code> and discard (or return) the data between the two <code>SSL_shutdown()</code> calls; this needs a decision on what to do with the data.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-76400">#76400</a>, <a class="h" href="#gh-76456">#76456</a>, <a class="h" href="features-ssl.html#gh-73599">#73599</a>, <a class="h" href="features-asyncio.html#gh-86366">#86366</a> (ssl unwrap/shutdown)
+</li></ul></div></details><details class="t" id="gh-70658" data-s="#70658 load_verify_locations(cadata) should load aux asn.1 to supported trusted certs type-security extension-modules 3.8 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70658</span><span class="yr">2016</span><span class="ti">load_verify_locations(cadata) should load AUX ASN.1 to supported trusted certs</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70658.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70658">Open issue #70658</a> · opened 2016-03-02 · <span class="lbl">type-security</span> <span class="lbl">extension-modules</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_add_ca_certs
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (a "TRUSTED CERTIFICATE" PEM of a test CA: <code>cafile=</code> loads it, <code>cadata=</code> raises <code>SSLError: no start line: cadata does not contain a certificate</code>)
+</li>
+<li><span class="k">Cause</span> Modules/_ssl.c:_add_ca_certs uses <code>PEM_read_bio_X509()</code>, which neither accepts <code>-----BEGIN TRUSTED CERTIFICATE-----</code> blocks nor keeps trust/reject settings, unlike the cafile/capath loaders (PEM_X509_INFO_read_bio).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70658.patch">70658.patch</a> (39 changed lines, test test_ssl.ThreadedTests.test_load_verify_cadata_trusted_certificate: trusted-for-serverAuth CA verifies, rejected-for-serverAuth CA fails verification)
+</li>
+<li><span class="k">Labels</span> -type-security +type-bug -3.8 (EOL) +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>cadata</code> still uses <code>PEM_read_bio_X509()</code>, so OpenSSL "TRUSTED CERTIFICATE" PEM blocks are rejected while <code>cafile</code> accepts them and honours their trust settings. Switching to <code>PEM_read_bio_X509_AUX()</code> makes cadata consistent with cafile (prototype available); DER cadata stays plain X.509. Probably main-only since it can change which certs are accepted.
+</li></ul></div></details><details class="t" id="gh-67776" data-s="#67776 errno conflicts in ssl.sslerror type-bug 3.7 (eol) topic-ssl  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67776</span><span class="yr">2015</span><span class="ti">Errno conflicts in ssl.SSLError</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67776">Open issue #67776</a> · opened 2015-03-05 · <span class="lbl">type-bug</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:fill_and_set_sslerror (py_ssl_error enum)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (all <code>SSL_ERROR_*</code> values 1–10 collide with POSIX errnos, e.g. <code>SSL_ERROR_WANT_X509_LOOKUP == EINTR == 4</code>, <code>SSL_ERROR_WANT_READ == ENOENT == 2</code>; <code>SSLWantReadError(...).errno == 2</code>); same code on 3.13–3.15
+</li>
+<li><span class="k">Cause</span> SSLError subclasses OSError but stores <code>py_ssl_error</code> codes (values from OpenSSL's SSL_get_error) in <code>errno</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (any fix is a compatibility change: renumbering the codes or no longer setting errno breaks code that compares <code>e.errno</code> with <code>ssl.SSL_ERROR_*</code> or with literal values; needs a decision)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still true: <code>SSLError.errno</code> holds SSL error codes that collide with POSIX errno values, so generic <code>except OSError: if e.errno == errno.X</code> code can misfire. Since Python 3.3 dedicated subclasses (<code>SSLWantReadError</code> etc.) exist; a low-risk step is to document that <code>SSLError.errno</code> is not a POSIX errno, otherwise close as not planned (changing the values breaks compatibility).
+</li></ul></div></details><details class="t" id="gh-65224" data-s="#65224 if check_hostname is true, context can&#x27;t be used for server purposes type-bug stdlib  ssl bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65224</span><span class="yr">2014</span><span class="ti">if check_hostname is true, context can&#x27;t be used for server purposes</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65224.patch">patch</a></span><span class="vd"><span class="ty">bug · ssl</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65224">Open issue #65224</a> · opened 2014-03-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · <code>_check_sslobject_params</code> (Lib/ssl.py), used by <code>SSLSocket._create</code> and <code>SSLObject._create</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: <code>ctx.check_hostname = True; ctx.wrap_bio(..., server_side=True)</code> raises <code>ValueError: check_hostname requires server_hostname</code> (same for <code>wrap_socket(server_side=True)</code>)
+</li>
+<li><span class="k">Cause</span> Lib/ssl.py: the "check_hostname requires server_hostname" check is applied regardless of <code>server_side</code>, although <code>server_hostname</code> is forbidden in server mode and hostname checking only applies to clients (<code>Modules/_ssl.c</code> only sets the verify host when a server_hostname is given). On main the check was moved into <code>_check_sslobject_params</code> by <a class="h" href="https://github.com/python/cpython/commit/1697ea386c7">1697ea386c</a> (<a class="h" href="https://github.com/python/cpython/issues/156793">gh-156793</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65224.patch">65224.patch</a> (12 changed lines, test test_ssl.SSLObjectTests.test_check_hostname_server_side; NEWS entry)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Only require <code>server_hostname</code> for client-side connections (<code>if not server_side and context.check_hostname and not server_hostname</code>), so a context with <code>check_hostname=True</code> can also wrap server sockets/BIOs; alternatively, as suggested in the last comment, give a clearer server-specific error and document that <code>check_hostname</code> is client-only. A PR with the first approach is welcome.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">2</span></h2><details class="t" id="gh-76456" data-s="#76456 ssl socket methods don&#x27;t retry on eintr? type-bug 3.7 (eol) topic-ssl  ssl bug partly (only `unwrap()`/`shutdown()` still fails on eintr, see #76400; read, write, sendall, recv and the handshake are retried on maintained branches)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76456</span><span class="yr">2017</span><span class="ti">SSL socket methods don&#x27;t retry on EINTR?</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> PARTLY (only <code>unwrap()</code>/<code>shutdown()</code> still fails on EINTR, see <a class="h" href="#gh-76400">#76400</a>; read, write, sendall, recv and the handshake are retried on maintained branches)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76456">Open issue #76456</a> · opened 2017-12-11 · <span class="lbl">type-bug</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>PARTLY (only <code>unwrap()</code>/<code>shutdown()</code> still fails on EINTR, see <a class="h" href="#gh-76400">#76400</a>; read, write, sendall, recv and the handshake are retried on maintained branches)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c (read/write/do_handshake/shutdown loops)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: blocking and timeout sockets with a 10 ms SIGALRM itimer; <code>recv()</code>, <code>sendall()</code> of 20 MB and the handshake succeed (200+ signals). Blocking <code>unwrap()</code> raises <code>SSLWantReadError</code>.
+</li>
+<li><span class="k">Cause</span> OpenSSL socket BIOs turn EINTR into a retryable WANT_READ/WRITE. The read/write/handshake loops call <code>PyErr_CheckSignals()</code> and retry, and <code>PySSL_select()</code> treats an interrupted poll() as ready and recomputes the deadline. <code>shutdown()</code> lacks both.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76400.patch">76400.patch</a> (covers the remaining case)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Most methods already handle EINTR as PEP 475 requires; the only remaining case is <code>unwrap()</code> on a blocking socket, tracked in <a class="h" href="#gh-76400">#76400</a> (fix drafted there). Close this one as a duplicate of <a class="h" href="#gh-76400">#76400</a>, or close both with the same PR.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-76400">#76400</a>, <a class="h" href="#gh-74622">#74622</a>, <a class="h" href="features-ssl.html#gh-73599">#73599</a>, <a class="h" href="features-asyncio.html#gh-86366">#86366</a> (ssl unwrap/shutdown)
+</li></ul></div></details><details class="t" id="gh-62569" data-s="#62569 x509 cert class for ssl module type-feature extension-modules 3.8 (eol) topic-ssl  ssl feature partly (an internal `_ssl.certificate` type with `get_info()`/`public_bytes()` exists since 3.10, 666991fc598 bpo-18233; public `sslsocket.get_verified_chain()`/`get_unverified_chain()` since 3.13, 5a740cd06ec gh-109109, but they return der bytes; no public certificate/privatekey classes or loading from objects)" data-a="ssl" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62569</span><span class="yr">2013</span><span class="ti">X509 cert class for ssl module</span><span class="bd"></span><span class="vd"><span class="ty">feature · ssl</span> PARTLY (an internal <code>_ssl.Certificate</code> type with <code>get_info()</code>/<code>public_bytes()</code> exists since 3.10, <a class="h" href="https://github.com/python/cpython/commit/666991fc598">666991fc59</a> <a href="https://bugs.python.org/issue18233">bpo-18233</a>; public `SSLSocket.get_verified_chain()…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62569">Open issue #62569</a> · opened 2013-07-05 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>PARTLY (an internal <code>_ssl.Certificate</code> type with <code>get_info()</code>/<code>public_bytes()</code> exists since 3.10, <a class="h" href="https://github.com/python/cpython/commit/666991fc598">666991fc59</a> <a href="https://bugs.python.org/issue18233">bpo-18233</a>; public <code>SSLSocket.get_verified_chain()</code>/<code>get_unverified_chain()</code> since 3.13, <a class="h" href="https://github.com/python/cpython/commit/5a740cd06ec">5a740cd06e</a> <a class="h" href="https://github.com/python/cpython/issues/109109">gh-109109</a>, but they return DER bytes; no public Certificate/PrivateKey classes or loading from objects)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl/cert.c (_ssl.Certificate)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>_ssl.Certificate</code> present, methods get_info, public_bytes)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/5162">#5162</a> closed (not merged): the certificate/private key types PR; the internal part landed separately
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Part of this landed: <code>_ssl.Certificate</code> (3.10, <a href="https://bugs.python.org/issue18233">bpo-18233</a>) and public chain getters returning DER bytes (3.13, <a class="h" href="https://github.com/python/cpython/issues/109109">gh-109109</a>). Making <code>Certificate</code> public and accepting it in <code>load_cert_chain()</code>/<code>load_verify_locations()</code> is still open; it needs a new owner and API discussion, otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/5162">PR #5162</a> closed: gh-62569: Add certificate and private key types</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

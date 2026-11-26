@@ -1,0 +1,47 @@
+diff --git a/Lib/test/test_exceptions.py b/Lib/test/test_exceptions.py
+index 3883c0efb9a..7fd5ba58d87 100644
+--- a/Lib/test/test_exceptions.py
++++ b/Lib/test/test_exceptions.py
+@@ -2806,6 +2806,20 @@ def test_syntax_error_memory_leak(self):
+         self.assertIsNone(e.end_lineno)
+         self.assertIsNone(e.end_offset)
+ 
++    def test_compile_string_with_existing_filename(self):
++        # gh-127927: the error text and offset must come from the compiled
++        # string, not from an existing file with the same name.
++        self.addCleanup(unlink, TESTFN)
++        with open(TESTFN, 'w', encoding='utf-8') as f:
++            f.write('import ast\n')
++        for source, offset in [('x y', 3), (' ' * 37 + 'x y', 37)]:
++            with self.subTest(source=source):
++                with self.assertRaises(SyntaxError) as cm:
++                    compile(source, TESTFN, 'exec')
++                self.assertEqual(cm.exception.text, source + '\n')
++                self.assertEqual(cm.exception.lineno, 1)
++                self.assertEqual(cm.exception.offset, offset)
++
+ 
+ class TestInvalidExceptionMatcher(unittest.TestCase):
+     def test_except_star_invalid_exception_type(self):
+diff --git a/Parser/pegen_errors.c b/Parser/pegen_errors.c
+index f5dce5ded18..852854137e4 100644
+--- a/Parser/pegen_errors.c
++++ b/Parser/pegen_errors.c
+@@ -321,7 +321,7 @@ _PyPegen_raise_error_known_location(Parser *p, PyObject *errtype,
+     if (info.is_interactive && _PyTokenizer_RetainedSource(p->tok) != NULL) {
+         error_line = get_error_line_from_source(p, lineno);
+     }
+-    else if (p->start_rule == Py_file_input) {
++    else if (p->start_rule == Py_file_input && info.is_file) {
+         error_line = _PyErr_ProgramDecodedTextObject(info.filename,
+                                                      (int) lineno, info.encoding);
+     }
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-127927.Xq3bTz.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-127927.Xq3bTz.rst
+new file mode 100644
+index 00000000000..41b49776dfa
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-127927.Xq3bTz.rst
+@@ -0,0 +1,3 @@
++Fix the :attr:`~SyntaxError.text` and :attr:`~SyntaxError.offset` attributes
++of :exc:`SyntaxError` raised when compiling a string with the *filename*
++of an existing file: the source line is now taken from the string.

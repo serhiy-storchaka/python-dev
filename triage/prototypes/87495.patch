@@ -1,0 +1,84 @@
+diff --git a/Lib/multiprocessing/managers.py b/Lib/multiprocessing/managers.py
+index 11c6e21de90..9763e26e270 100644
+--- a/Lib/multiprocessing/managers.py
++++ b/Lib/multiprocessing/managers.py
+@@ -828,8 +828,16 @@ def _callmethod(self, methodname, args=(), kwds={}):
+             self._connect()
+             conn = self._tls.connection
+ 
+-        conn.send((self._id, methodname, args, kwds))
+-        kind, result = conn.recv()
++        try:
++            conn.send((self._id, methodname, args, kwds))
++            kind, result = conn.recv()
++        except (OSError, EOFError):
++            # The connection is broken (e.g. the manager was restarted).
++            # Forget it, so that the next call makes a new connection.
++            if getattr(self._tls, 'connection', None) is conn:
++                del self._tls.connection
++            conn.close()
++            raise
+ 
+         if kind == '#RETURN':
+             return result
+diff --git a/Lib/test/_test_multiprocessing.py b/Lib/test/_test_multiprocessing.py
+index 540189147cb..cb4f9d41960 100644
+--- a/Lib/test/_test_multiprocessing.py
++++ b/Lib/test/_test_multiprocessing.py
+@@ -3933,6 +3933,48 @@ def test_rapid_restart(self):
+             if hasattr(manager, "shutdown"):
+                 self.addCleanup(manager.shutdown)
+ 
++    @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
++    @support.skip_if_sanitizer("TSan: leaks threads", thread=True)
++    def test_reconnect_after_restart(self):
++        # gh-87495: a broken cached connection must not be reused
++        # by proxies after reconnecting to a restarted manager.
++        authkey = os.urandom(32)
++        manager = QueueManager(
++            address=(socket_helper.HOST, 0), authkey=authkey,
++            shutdown_timeout=SHUTDOWN_TIMEOUT)
++        manager.start()
++        self.addCleanup(manager.shutdown)
++        addr = manager.address
++        client = QueueManager2(address=addr, authkey=authkey)
++        client.connect()
++        queue = client.get_queue()
++        self.assertEqual(queue.qsize(), 0)
++        # Simulate a crash of the server.
++        manager._process.kill()
++        manager._process.join()
++        with self.assertRaises((OSError, EOFError)):
++            queue.qsize()
++        # Keep the old proxy alive, so that its cached connection is not
++        # dropped by the decref.
++        old_queue = queue
++
++        manager2 = QueueManager(
++            address=addr, authkey=authkey,
++            shutdown_timeout=SHUTDOWN_TIMEOUT)
++        for _ in support.sleeping_retry(support.SHORT_TIMEOUT):
++            try:
++                manager2.start()
++                break
++            except OSError as e:
++                if e.errno != errno.EADDRINUSE:
++                    raise
++        self.addCleanup(manager2.shutdown)
++        client = QueueManager2(address=addr, authkey=authkey)
++        client.connect()
++        queue = client.get_queue()
++        self.assertEqual(queue.qsize(), 0)
++        del queue, old_queue
++
+ 
+ class FakeConnection:
+     def send(self, payload):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87495.Rc0nNc.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87495.Rc0nNc.rst
+new file mode 100644
+index 00000000000..e48aa92663f
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-87495.Rc0nNc.rst
+@@ -0,0 +1,2 @@
++Fix :mod:`multiprocessing` manager proxies reusing a broken cached connection
++after the manager server was restarted, which made reconnecting impossible.

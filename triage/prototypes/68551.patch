@@ -1,0 +1,59 @@
+diff --git a/Lib/http/client.py b/Lib/http/client.py
+index c05d7d93302..18afad81692 100644
+--- a/Lib/http/client.py
++++ b/Lib/http/client.py
+@@ -161,6 +161,9 @@
+ # definitions to allow for backwards compatibility
+ _is_legal_header_name = re.compile(rb'[^:\s][^:\r\n]*').fullmatch
+ _is_illegal_header_value = re.compile(rb'\n(?![ \t])|\r(?![ \t\n])').search
++# A line that the email parser accepts as a header field or continuation line
++# (see email.feedparser.headerRE).
++_is_header_line = re.compile(rb'From |[\041-\071\073-\176]*:|[\t ]').match
+ 
+ # These characters are not allowed within HTTP URL paths.
+ #  See https://tools.ietf.org/html/rfc3986#section-3.3 and the
+@@ -268,6 +271,11 @@ def _parse_header_lines(header_lines, _class=HTTPMessage):
+     to parse.
+ 
+     """
++    # All lines before the empty line belong to the header section.  Treat
++    # a malformed line as an incorrectly folded continuation line, so that
++    # the email parser does not end the header section early.
++    header_lines = [line if _is_header_line(line) else b' ' + line
++                    for line in header_lines]
+     hstring = b''.join(header_lines).decode('iso-8859-1')
+     return email.parser.Parser(_class=_class).parsestr(hstring)
+ 
+diff --git a/Lib/test/test_httplib.py b/Lib/test/test_httplib.py
+index eb604bd2c44..4320324f887 100644
+--- a/Lib/test/test_httplib.py
++++ b/Lib/test/test_httplib.py
+@@ -330,6 +330,28 @@ def test_malformed_headers_coped_with(self):
+         self.assertEqual(resp.getheader('First'), 'val')
+         self.assertEqual(resp.getheader('Second'), 'val')
+ 
++    def test_malformed_header_line(self):
++        # gh-68551: a line without a colon must not end the header section.
++        body = (
++            b'HTTP/1.1 200 OK\r\n'
++            b'Set-Cookie: a=; HttpOnly;\r\n'
++            b'Secure\r\n'
++            b'Set-Cookie: b=; HttpOnly; Secure\r\n'
++            b'Content-Length: 4\r\n'
++            b'\r\n'
++            b'body'
++        )
++        sock = FakeSocket(body)
++        resp = client.HTTPResponse(sock)
++        resp.begin()
++        cookies = [v.replace('\r\n', '')
++                   for v in resp.msg.get_all('Set-Cookie')]
++        self.assertEqual(cookies, ['a=; HttpOnly; Secure',
++                                   'b=; HttpOnly; Secure'])
++        self.assertEqual(resp.getheader('Content-Length'), '4')
++        self.assertEqual(resp.msg.get_payload(), '')
++        self.assertEqual(resp.read(), b'body')
++
+     def test_parse_all_octets(self):
+         # Ensure no valid header field octet breaks the parser
+         body = (

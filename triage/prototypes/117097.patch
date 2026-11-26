@@ -1,0 +1,33 @@
+diff --git a/Lib/test/test_functools.py b/Lib/test/test_functools.py
+index 7727cba4f55..71170bfb862 100644
+--- a/Lib/test/test_functools.py
++++ b/Lib/test/test_functools.py
+@@ -2433,6 +2433,28 @@ def __call__(self):
+                                  c.Collection, c.Sized, c.Iterable,
+                                  c.Container, object])
+ 
++    def test_register_protocol(self):
++        # gh-117097: every class matches an empty protocol.
++        class EmptyProtocol(typing.Protocol):
++            pass
++        @typing.runtime_checkable
++        class HasFoo(typing.Protocol):
++            def foo(self): ...
++        class A:
++            pass
++        class B:
++            def foo(self): pass
++
++        g = functools.singledispatch(lambda x: "default")
++        g.register(HasFoo, lambda x: "HasFoo")
++        self.assertEqual(g(A()), "default")
++        self.assertEqual(g(B()), "HasFoo")
++        self.assertEqual(g(42), "default")
++        g.register(EmptyProtocol, lambda x: "empty")
++        self.assertEqual(g(A()), "empty")
++        self.assertEqual(g(B()), "HasFoo")
++        self.assertEqual(g(42), "empty")
++
+     def test_register_abc(self):
+         c = collections.abc
+         d = {"a": "b"}

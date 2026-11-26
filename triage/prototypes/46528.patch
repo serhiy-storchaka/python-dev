@@ -1,0 +1,110 @@
+diff --git a/Doc/library/urllib.request.rst b/Doc/library/urllib.request.rst
+index d032ab16250..149ea536612 100644
+--- a/Doc/library/urllib.request.rst
++++ b/Doc/library/urllib.request.rst
+@@ -636,6 +636,9 @@ request.
+    Return whether the instance has the named header (checks both regular and
+    unredirected).
+ 
++   .. versionchanged:: next
++      The header name is now case-insensitive.
++
+ 
+ .. method:: Request.remove_header(header)
+ 
+@@ -644,6 +647,9 @@ request.
+ 
+    .. versionadded:: 3.4
+ 
++   .. versionchanged:: next
++      The header name is now case-insensitive.
++
+ 
+ .. method:: Request.get_full_url()
+ 
+@@ -666,6 +672,9 @@ request.
+    Return the value of the given header. If the header is not present, return
+    the default value.
+ 
++   .. versionchanged:: next
++      The header name is now case-insensitive.
++
+ 
+ .. method:: Request.header_items()
+ 
+diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
+index be1da0735b9..f9bac20f29d 100644
+--- a/Lib/test/test_urllib2.py
++++ b/Lib/test/test_urllib2.py
+@@ -152,9 +152,8 @@ def test_request_headers_methods(self):
+         .title()-case is done by urllib2 before sending headers to
+         http.client).
+ 
+-        Note that e.g. r.has_header("spam-EggS") is currently False, and
+-        r.get_header("spam-EggS") returns None, but that could be changed in
+-        future.
++        Methods r.has_header, r.get_header and r.remove_header are
++        case-insensitive.
+ 
+         Method r.remove_header should remove items both from r.headers and
+         r.unredirected_hdrs dictionaries
+@@ -180,6 +179,19 @@ def test_request_headers_methods(self):
+         req.remove_header("Unredirected-spam")
+         self.assertFalse(req.has_header("Unredirected-spam"))
+ 
++    def test_request_headers_methods_case_insensitive(self):
++        req = Request("http://example.com", headers={"content-TYPE": "a"})
++        req.add_unredirected_header("X-SPAM", "b")
++        for name in "Content-Type", "content-type", "CONTENT-TYPE":
++            self.assertTrue(req.has_header(name))
++            self.assertEqual(req.get_header(name), "a")
++        self.assertEqual(req.get_header("x-spam"), "b")
++        req.remove_header("CONTENT-type")
++        req.remove_header("X-Spam")
++        self.assertFalse(req.has_header("Content-type"))
++        self.assertFalse(req.has_header("X-spam"))
++        self.assertEqual(req.header_items(), [])
++
+     def test_password_manager(self):
+         mgr = urllib.request.HTTPPasswordMgr()
+         add = mgr.add_password
+diff --git a/Lib/urllib/request.py b/Lib/urllib/request.py
+index 26c27fd5b2c..923b0a0e5a6 100644
+--- a/Lib/urllib/request.py
++++ b/Lib/urllib/request.py
+@@ -379,16 +379,22 @@ def add_unredirected_header(self, key, val):
+ 
+     def has_header(self, header_name):
+         return (header_name in self.headers or
+-                header_name in self.unredirected_hdrs)
++                header_name in self.unredirected_hdrs or
++                header_name.capitalize() in self.headers or
++                header_name.capitalize() in self.unredirected_hdrs)
+ 
+     def get_header(self, header_name, default=None):
+-        return self.headers.get(
+-            header_name,
+-            self.unredirected_hdrs.get(header_name, default))
++        for name in (header_name, header_name.capitalize()):
++            if name in self.headers:
++                return self.headers[name]
++            if name in self.unredirected_hdrs:
++                return self.unredirected_hdrs[name]
++        return default
+ 
+     def remove_header(self, header_name):
+-        self.headers.pop(header_name, None)
+-        self.unredirected_hdrs.pop(header_name, None)
++        for name in (header_name, header_name.capitalize()):
++            self.headers.pop(name, None)
++            self.unredirected_hdrs.pop(name, None)
+ 
+     def header_items(self):
+         hdrs = {**self.unredirected_hdrs, **self.headers}
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-46528.hDrCaS.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-46528.hDrCaS.rst
+new file mode 100644
+index 00000000000..fc710c94a69
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-46528.hDrCaS.rst
+@@ -0,0 +1 @@
++Make :meth:`urllib.request.Request.has_header`, :meth:`~urllib.request.Request.get_header` and :meth:`~urllib.request.Request.remove_header` case-insensitive.

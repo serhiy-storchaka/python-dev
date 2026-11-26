@@ -1,0 +1,78 @@
+diff --git a/Lib/test/test_pulldom.py b/Lib/test/test_pulldom.py
+index 3c8ed251aca..ccb6a752f39 100644
+--- a/Lib/test/test_pulldom.py
++++ b/Lib/test/test_pulldom.py
+@@ -174,9 +174,8 @@ def test_thorough_parse(self):
+         """Test some of the hard-to-reach parts of PullDOM."""
+         self._test_thorough(pulldom.parse(None, parser=SAXExerciser()))
+ 
+-    @unittest.expectedFailure
+-    def test_sax2dom_fail(self):
+-        """SAX2DOM can"t handle a PI before the root element."""
++    def test_sax2dom_before_root(self):
++        """SAX2DOM handles a PI and a comment before the root element."""
+         pd = SAX2DOMTestHelper(None, SAXExerciser(), 12)
+         self._test_thorough(pd)
+ 
+@@ -344,6 +343,25 @@ def testSAX2DOM(self):
+         self.assertIs(text3.parentNode, elm1)
+         doc.unlink()
+ 
++    def test_pi_and_comment_before_root(self):
++        # gh-53698: processing instructions and comments outside the
++        # root element are added to the document node.
++        sax2dom = pulldom.SAX2DOM()
++        sax2dom.startDocument()
++        sax2dom.processingInstruction("pi", "before")
++        sax2dom.comment("before")
++        sax2dom.startElement("doc", {})
++        sax2dom.comment("inside")
++        sax2dom.endElement("doc")
++        sax2dom.processingInstruction("pi", "after")
++        sax2dom.endDocument()
++
++        doc = sax2dom.document
++        self.assertEqual(doc.toxml(),
++                         '<?xml version="1.0" ?><?pi before?><!--before-->'
++                         '<doc><!--inside--></doc><?pi after?>')
++        doc.unlink()
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/Lib/xml/dom/pulldom.py b/Lib/xml/dom/pulldom.py
+index 9d33d83458e..7fa90d8f8c5 100644
+--- a/Lib/xml/dom/pulldom.py
++++ b/Lib/xml/dom/pulldom.py
+@@ -306,11 +306,28 @@ def startElement(self, name, attrs):
+         parentNode = self.elementStack[-2]
+         parentNode.appendChild(curNode)
+ 
++    def buildDocument(self, uri, tagname):
++        pending_events = self.pending_events
++        root = PullDOM.buildDocument(self, uri, tagname)
++        # Comments and processing instructions which precede the root
++        # element have been converted to nodes by PullDOM.buildDocument().
++        for e in pending_events:
++            self.document.insertBefore(e[0][1], root)
++        return root
++
+     def processingInstruction(self, target, data):
+         PullDOM.processingInstruction(self, target, data)
+-        node = self.lastEvent[0][1]
+-        parentNode = self.elementStack[-1]
+-        parentNode.appendChild(node)
++        if self.document:
++            node = self.lastEvent[0][1]
++            parentNode = self.elementStack[-1]
++            parentNode.appendChild(node)
++
++    def comment(self, s):
++        PullDOM.comment(self, s)
++        if self.document:
++            node = self.lastEvent[0][1]
++            parentNode = self.elementStack[-1]
++            parentNode.appendChild(node)
+ 
+     def ignorableWhitespace(self, chars):
+         PullDOM.ignorableWhitespace(self, chars)

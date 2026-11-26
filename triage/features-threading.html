@@ -1,0 +1,465 @@
+<title>CPython Issue Triage: Open feature requests — threading</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — threading</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-11-26): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-interpreter-core.html"><span class="n">281</span> interpreter-core</a><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-extension-modules.html"><span class="n">115</span> extension-modules</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">41</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-ssl.html"><span class="n">29</span> ssl</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-io.html"><span class="n">20</span> io</a><a class="navchip" href="features-json.html"><span class="n">20</span> json</a><a class="navchip" href="features-os.html"><span class="n">20</span> os</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-threading.html"><span class="n">18</span> threading</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-other-areas.html"><span class="n">548</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="threading">threading (18)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (18)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">18</span></h2><details class="t" id="gh-141460" data-s="#141460 change rlock from factory function to actual type, remove dead python rlock implementation type-feature stdlib threading issues 🧵 threading feature rfe-open (not done: `threading.rlock` is still a factory function and `_rlock`/`_pyrlock` still exist on main; needs a decision because gevent monkey-patches `threading._crlock = none` to get the pure-python rlock built on its patched lock)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141460</span><span class="yr">2025</span><span class="ti">Change RLock from factory function to actual type, remove dead Python RLock implementation</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not done: <code>threading.RLock</code> is still a factory function and <code>_RLock</code>/<code>_PyRLock</code> still exist on main; needs a decision because gevent monkey-patches `…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141460">Open issue #141460</a> · opened 2025-11-12 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not done: <code>threading.RLock</code> is still a factory function and <code>_RLock</code>/<code>_PyRLock</code> still exist on main; needs a decision because gevent monkey-patches <code>threading._CRLock = None</code> to get the pure-Python RLock built on its patched lock)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:RLock, _PyRLock
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/threading.py), and the subclassing check from <a class="h" href="duplicates.html#gh-94077">#94077</a> (<code>class X(RLock)</code> still fails with the cryptic "function() argument 'code' must be code, not str")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141462">#141462</a> closed (remove dead <code>_RLock</code>); <a class="h" href="https://github.com/python/cpython/issues/142977">#142977</a> closed (make RLock a class)
+</li>
+<li><span class="k">Prototype</span> none (compatibility decision; both PRs were closed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Both PRs were closed without merging. Removing <code>_PyRLock</code> breaks gevent's monkey-patching (vstinner suggested gevent copy it), and making <code>RLock</code> the <code>_thread.RLock</code> class would also resolve <a class="h" href="duplicates.html#gh-94077">#94077</a>. A core dev needs to decide whether the gevent breakage is acceptable; if yes, <a class="h" href="https://github.com/python/cpython/issues/142977">#142977</a> could be reopened.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141462">PR #141462</a> closed: gh-141460: Simplify threading.RLock implementation by removing dead code</li><li><a href="https://github.com/python/cpython/pull/142977">PR #142977</a> closed: gh-141460: make RLock a class instead of a factory function</li></ul></div></details><details class="t" id="gh-125928" data-s="#125928 keep track of where each python thread was started type-feature stdlib  threading feature rfe-open (not implemented; needs a design — always-on capture has a cost and a core dev suggested doing it in profiler/debugger tools on demand)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125928</span><span class="yr">2024</span><span class="ti">Keep Track of Where Each Python Thread Was Started</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented; needs a design — always-on capture has a cost and a core dev suggested doing it in profiler/debugger tools on demand)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125928">Open issue #125928</a> · opened 2024-10-24 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; needs a design — always-on capture has a cost and a core dev suggested doing it in profiler/debugger tools on demand)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py <code>Thread.start</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>Lib/threading.py</code> stores no start-site information)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, design undecided)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. It needs a decision between an opt-in, lightweight capture in <code>Thread.start()</code> (e.g. behind a <code>-X</code> option, like asyncio's coroutine origin tracking) and leaving it to debugging tools as suggested in the discussion; a short Discourse thread would help.
+</li></ul></div></details><details class="t" id="gh-125500" data-s="#125500 adding context manger to threading.timer type-feature stdlib  threading feature rfe-open (not implemented on main; trivial, but no core dev has endorsed it on the issue; the semantics (start on enter, cancel without join on exit) need a decision)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125500</span><span class="yr">2024</span><span class="ti">Adding Context Manger to threading.Timer</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented on main; trivial, but no core dev has endorsed it on the issue; the semantics (start on enter, cancel without join on exit) need a de…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125500">Open issue #125500</a> · opened 2024-10-15 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; trivial, but no core dev has endorsed it on the issue; the semantics (start on enter, cancel without join on exit) need a decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:Timer
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Timer has only __init__/cancel/run)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/125501">#125501</a> open: still applicable, but waits for a decision on the feature
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>Timer</code> still has no context-manager support. It is a few lines, but someone has to decide whether <code>__exit__</code> should only <code>cancel()</code> or also <code>join()</code>, and whether a two-line subclass is enough. A core dev needs to accept or decline it before <a class="h" href="https://github.com/python/cpython/issues/125501">gh-125501</a> is reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/125501">PR #125501</a> open: gh-125500: threading.py Timer context manager</li></ul></div></details><details class="t" id="gh-124366" data-s="#124366 thread-safe atomic counters type-feature topic-free-threading  threading feature rfe-open (not implemented; api shape (counter vs. general atomic int/bool, lock-free semantics) is undecided, needs discussion on discourse)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124366</span><span class="yr">2024</span><span class="ti">Thread-safe atomic counters</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented; API shape (counter vs. general atomic int/bool, lock-free semantics) is undecided, needs discussion on Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124366">Open issue #124366</a> · opened 2024-09-23 · <span class="lbl">type-feature</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; API shape (counter vs. general atomic int/bool, lock-free semantics) is undecided, needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py (new API)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main has no counter class; the closest is the new <code>threading.serialize_iterator()</code>/<code>synchronized_iterator()</code>, whose docstrings show <code>itertools.count()</code> wrapped as an "atomic counter")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129183">#129183</a> closed (AtomicCounter in threading, not merged)
+</li>
+<li><span class="k">Prototype</span> none (new API needs design agreement)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available. <code>threading.serialize_iterator(itertools.count())</code> on main covers the plain counter use case; a lock-free atomic type would need a Discourse discussion first.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129183">PR #129183</a> closed: Add AtomicCounter class to threading module</li></ul></div></details><details class="t" id="gh-117991" data-s="#117991 release() function for threading.barrier type-feature  threading feature rfe-open (not implemented; a core dev argued it is unneeded (catch `brokenbarriererror` after `reset()`/`abort()`) and error-prone; no support since 2024, so likely close as not planned)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117991</span><span class="yr">2024</span><span class="ti">release() function for threading.Barrier</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented; a core dev argued it is unneeded (catch <code>BrokenBarrierError</code> after <code>reset()</code>/<code>abort()</code>) and error-prone; no support since 2024, so l…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117991">Open issue #117991</a> · opened 2024-04-17 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; a core dev argued it is unneeded (catch <code>BrokenBarrierError</code> after <code>reset()</code>/<code>abort()</code>) and error-prone; no support since 2024, so likely close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:Barrier
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>Barrier</code> has only wait/reset/abort)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +stdlib +topic-threading (if exists)
+</li>
+<li><span class="k">Suggested action</span> <code>Barrier.reset()</code>/<code>abort()</code> already let other threads pass, and they get <code>BrokenBarrierError</code> so they can tell a forced pass from a normal one. A silent release would break code that relies on the barrier. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-115981" data-s="#115981 can we make the `_thread` module truly private? (remove docs, deprecate things we don&#x27;t expose via `threading`) type-feature threading issues 🧵 threading feature rfe-open (nothing done: `_thread` is still documented on main (recently updated, e.g. e37ce569773) and nothing is deprecated; a pypi search found 114 of the top 8k projects importing `_thread`, so this needs a discourse discussion and per-function replacements first)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115981</span><span class="yr">2024</span><span class="ti">Can we make the `_thread` module truly private? (remove docs, deprecate things we don&#x27;t expose via `threading`)</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (nothing done: <code>_thread</code> is still documented on main (recently updated, e.g. <a class="h" href="https://github.com/python/cpython/commit/e37ce569773">e37ce56977</a>) and nothing is deprecated; a PyPI search found 114 of the to…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115981">Open issue #115981</a> · opened 2024-02-26 · <span class="lbl">type-feature</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (nothing done: <code>_thread</code> is still documented on main (recently updated, e.g. <a class="h" href="https://github.com/python/cpython/commit/e37ce569773">e37ce56977</a>) and nothing is deprecated; a PyPI search found 114 of the top 8k projects importing <code>_thread</code>, so this needs a Discourse discussion and per-function replacements first)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Modules/_threadmodule.c, Doc/library/_thread.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (policy decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant, but heavily used by third parties (gevent, Django, cffi, debugpy …). A first step could be a docs note steering users to <code>threading</code> for each <code>_thread</code> function that has an equivalent there; deprecation needs a Discourse thread.
+</li></ul></div></details><details class="t" id="gh-93293" data-s="#93293 threading.thread.start should return self type-feature docs stdlib threading issues 🧵 threading feature rfe-open (not implemented; returning self from a mutating method goes against the stdlib convention, and the proposed alternative, a *start* parameter for `thread` in gh-155334, has no commit on main yet; small but needs a decision)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93293</span><span class="yr">2022</span><span class="ti">threading.Thread.start should return self</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented; returning self from a mutating method goes against the stdlib convention, and the proposed alternative, a *start* parameter for `Thr…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93293">Open issue #93293</a> · opened 2022-05-27 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; returning self from a mutating method goes against the stdlib convention, and the proposed alternative, a *start* parameter for <code>Thread</code> in <a class="h" href="https://github.com/python/cpython/issues/155334">gh-155334</a>, has no commit on main yet; small but needs a decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:Thread.start
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>Thread.start()</code> still returns None; <code>git log --grep=gh-155334</code> empty)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> -docs +3.16
+</li>
+<li><span class="k">Suggested action</span> Returning <code>self</code> from <code>start()</code> was objected to (mutating methods return None; a list comprehension loses already started threads if one <code>start()</code> fails). Suggest closing as not planned in favour of <a class="h" href="https://github.com/python/cpython/issues/155334">gh-155334</a> (a <code>start</code> parameter of <code>Thread</code>), or as a duplicate of it.
+</li></ul></div></details><details class="t" id="gh-93213" data-s="#93213 expose `threading.semaphore._value` type-feature stdlib threading issues 🧵 threading feature rfe-open (still only private `_value` (shown in `repr()` since 3.11); small/easy, but needs a decision on the api: `locked()` (matching `asyncio.semaphore.locked()`) is uncontroversial, while a `value` getter is racy by nature)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93213</span><span class="yr">2022</span><span class="ti">Expose `threading.Semaphore._value`</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (still only private <code>_value</code> (shown in <code>repr()</code> since 3.11); small/easy, but needs a decision on the API: <code>locked()</code> (matching `asyncio.Semaphore.lock…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93213">Open issue #93213</a> · opened 2022-05-25 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still only private <code>_value</code> (shown in <code>repr()</code> since 3.11); small/easy, but needs a decision on the API: <code>locked()</code> (matching <code>asyncio.Semaphore.locked()</code>) is uncontroversial, while a <code>value</code> getter is racy by nature)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py Semaphore
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/threading.py: Semaphore has only acquire/release/__enter__/__exit__/__repr__)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none listed in the cache
+</li>
+<li><span class="k">Prototype</span> none (feature, API undecided)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not public. Adding <code>threading.Semaphore.locked()</code> for parity with <code>asyncio.Semaphore</code> and <code>threading.Lock</code> is a small, low-risk change; exposing the raw counter is better discussed on Discourse first since it is out of date as soon as it is read.
+</li></ul></div></details><details class="t" id="gh-91220" data-s="#91220 thread qos attribute on macos type-feature os-mac interpreter-core 3.11 threading issues 🧵 threading feature rfe-open (not implemented on main; macos-only api, moderate size; needs agreement on the api shape (thread kwarg/property vs. a `_thread`/`os` function) before a pr)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91220</span><span class="yr">2022</span><span class="ti">thread QOS attribute on macOS</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented on main; macOS-only API, moderate size; needs agreement on the API shape (Thread kwarg/property vs. a <code>_thread</code>/<code>os</code> function) before…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91220">Open issue #91220</a> · opened 2022-03-19 · <span class="lbl">type-feature</span> <span class="lbl">OS-mac</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; macOS-only API, moderate size; needs agreement on the API shape (Thread kwarg/property vs. a <code>_thread</code>/<code>os</code> function) before a PR)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading / extension-modules/_thread · Modules/_threadmodule.c (pthread_set_qos_class_self_np)
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (no QoS support anywhere in Modules/ or Lib/ on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, platform API design)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available. A minimal first step could be a low-level <code>os</code>/<code>_thread</code> wrapper for <code>pthread_set_qos_class_self_np()</code> (callable at the start of a thread's <code>run()</code>), leaving a higher-level <code>threading.Thread</code> option for later.
+</li></ul></div></details><details class="t" id="gh-90968" data-s="#90968 thread starvation with threading.condition type-bug stdlib 3.10 (eol) threading issues 🧵 threading feature rfe-open (no fairness guarantee is documented for condition or lock; a fair handoff would need lock-level &quot;reparking&quot; support in the c lock implementation (modules/_threadmodule.c / python/lock.c); needs discussion)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90968</span><span class="yr">2022</span><span class="ti">Thread starvation with threading.Condition</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (no fairness guarantee is documented for Condition or Lock; a fair handoff would need lock-level "reparking" support in the C lock implementation (Mod…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90968">Open issue #90968</a> · opened 2022-02-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (no fairness guarantee is documented for Condition or Lock; a fair handoff would need lock-level "reparking" support in the C lock implementation (Modules/_threadmodule.c / Python/lock.c); needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py Condition.wait/notify (also queue.Queue)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/threading.py: <code>Condition</code> still wakes a waiter's private lock, which must then compete for the condition's lock again); a later comment confirms the same starvation in the free-threaded build
+</li>
+<li><span class="k">Cause</span> <code>notify()</code> only releases the waiter's lock; the woken thread must then re-acquire the underlying lock, which the notifying thread can take back first (with the GIL, nearly always)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Works as designed: <code>threading.Condition</code> doesn't promise fair handoff, and starvation follows from re-acquiring the lock after wakeup. Options are a docs note that Condition/Queue are not fair, or a new private lock API that hands the lock straight to a waiter; the latter needs discussion on Discourse.
+</li></ul></div></details><details class="t" id="gh-86756" data-s="#86756 something like rust&#x27;s std::sync::mutex – combining a mutex primitive and a piece of data it&#x27;s protecting type-feature stdlib 3.10 (eol)  threading feature rfe-open (no response in 6 years; easy to write as a third-party helper and cannot enforce rust-like guarantees in python; would need a discourse (ideas) discussion; likely close as not planned)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86756</span><span class="yr">2020</span><span class="ti">Something like Rust&#x27;s std::sync::Mutex – combining a mutex primitive and a piece of data it&#x27;s protecting</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (no response in 6 years; easy to write as a third-party helper and cannot enforce Rust-like guarantees in Python; would need a Discourse (Ideas) discu…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86756">Open issue #86756</a> · opened 2020-12-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (no response in 6 years; easy to write as a third-party helper and cannot enforce Rust-like guarantees in Python; would need a Discourse (Ideas) discussion; likely close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no such wrapper in threading on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> No core developer has shown interest, and the wrapper is a few lines of user code that cannot stop references escaping the <code>with</code> block. Suggest raising it on Discourse (Ideas) if still wanted, otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-86609" data-s="#86609 provide thread creation hook support type-feature stdlib threading issues 🧵 threading feature rfe-open (still not implemented: only `settrace`/`setprofile` (+ `_all_threads`) hooks exist in `_bootstrap_inner`; small, but needs a decision on api shape (single hook vs. registry, start/end hooks))" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86609</span><span class="yr">2020</span><span class="ti">Provide Thread creation hook support</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (still not implemented: only <code>settrace</code>/<code>setprofile</code> (+ <code>_all_threads</code>) hooks exist in <code>_bootstrap_inner</code>; small, but needs a decision on API shape (s…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86609">Open issue #86609</a> · opened 2020-11-23 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: only <code>settrace</code>/<code>setprofile</code> (+ <code>_all_threads</code>) hooks exist in <code>_bootstrap_inner</code>; small, but needs a decision on API shape (single hook vs. registry, start/end hooks))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py Thread._bootstrap_inner
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/threading.py)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23477">#23477</a> closed unmerged (stale, would need rebasing, docs and tests)
+</li>
+<li><span class="k">Prototype</span> none (feature, API design undecided)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available on main; the closed <a href="https://github.com/python/cpython/pull/23477">PR <a class="h" href="https://github.com/python/cpython/issues/23477">#23477</a></a> was close to the agreed design (hook called in the new thread with the Thread object, after trace/profile hooks). Needs a champion to revive it with docs/tests, or a Discourse thread if a multi-hook API is preferred.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23477">PR #23477</a> closed: gh-86609: Add Thread Creation Hook to Threading.py</li></ul></div></details><details class="t" id="gh-86128" data-s="#86128 make threading._register_atexit public? stdlib 3.9 (eol) threading issues 🧵 threading feature rfe-open (`_register_atexit` is still private; the docs part was done by gh-94008; reporter no longer needs it — needs discussion on discourse, otherwise close as not planned)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86128</span><span class="yr">2020</span><span class="ti">Make threading._register_atexit public?</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (<code>_register_atexit</code> is still private; the docs part was done by <a href="https://github.com/python/cpython/pull/94008">GH-94008</a>; reporter no longer needs it — needs discussion on Discourse, otherwise close…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86128">Open issue #86128</a> · opened 2020-10-07 · <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (<code>_register_atexit</code> is still private; the docs part was done by <a href="https://github.com/python/cpython/pull/94008">GH-94008</a>; reporter no longer needs it — needs discussion on Discourse, otherwise close as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py (_register_atexit), Lib/concurrent/futures/thread.py (_python_exit)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: still private, used only by concurrent.futures; warning present in concurrent.futures.rst)
+</li>
+<li><span class="k">Cause</span> since 3.9 (<a href="https://bugs.python.org/issue39812">bpo-39812</a>) executors join their workers from a threading-level exit hook that runs before <code>atexit</code> callbacks, so an <code>atexit</code> handler cannot stop long-running tasks.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/94008">#94008</a> merged (+ backports <a class="h" href="https://github.com/python/cpython/issues/95404">#95404</a>, <a class="h" href="https://github.com/python/cpython/issues/95405">#95405</a>): added the docs warning about the exit-handler order — fixes the docs side only; <a class="h" href="https://github.com/python/cpython/issues/141834">#141834</a> open: unrelated (ProactorEventLoop add_reader, <a class="h" href="features-asyncio.html#gh-81554">gh-81554</a>), mis-linked
+</li>
+<li><span class="k">Prototype</span> none (API decision)
+</li>
+<li><span class="k">Labels</span> +type-feature -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The behaviour is now documented (<a href="https://github.com/python/cpython/pull/94008">GH-94008</a>) and the reporter worked around it. Making <code>threading._register_atexit()</code> public (a hook run before non-daemon threads are joined) is a reasonable but footgun-prone API; it needs a Discourse discussion. Otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/94008">PR #94008</a> merged: gh-86128: Add warning to ThreadPoolExecutor docs</li><li><a href="https://github.com/python/cpython/pull/95404">PR #95404</a> merged: [3.10] gh-86128: Add warning to ThreadPoolExecutor docs about atexit behaviour (GH-94008)</li><li><a href="https://github.com/python/cpython/pull/95405">PR #95405</a> merged: [3.11] gh-86128: Add warning to ThreadPoolExecutor docs about atexit behaviour (GH-94008)</li><li><a href="https://github.com/python/cpython/pull/141834">PR #141834</a> open: gh-81554: Add add_reader support to ProactorEventLoop</li></ul></div></details><details class="t" id="gh-85048" data-s="#85048 threading.event.wait_unset() type-feature stdlib 3.10 (eol) threading issues 🧵 threading feature rfe-open (not implemented; small to implement for threading but would also need multiprocessing.event and asyncio.event parity — needs discussion on discourse; a `condition` with `wait_for(lambda: not flag)` already covers the use case)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85048</span><span class="yr">2020</span><span class="ti">threading.Event.wait_unset()</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (not implemented; small to implement for threading but would also need multiprocessing.Event and asyncio.Event parity — needs discussion on Discourse;…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85048">Open issue #85048</a> · opened 2020-06-05 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; small to implement for threading but would also need multiprocessing.Event and asyncio.Event parity — needs discussion on Discourse; a <code>Condition</code> with <code>wait_for(lambda: not flag)</code> already covers the use case)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py (Event)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>threading.Event</code> has only is_set/set/clear/wait)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature needing API agreement)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not available. The pattern can be written today with a <code>threading.Condition</code> and <code>wait_for(lambda: not state)</code>; adding <code>Event.wait_unset()</code> (or <code>wait(value=False)</code>) would need agreement on Discourse, including the multiprocessing and asyncio counterparts. Otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-79752" data-s="#79752 parallel timeout class type-feature extension-modules 3.8 (eol)  threading feature rfe-open (low value: `threading.timer` already passes `args`/`kwargs`; &quot;reset&quot; is `cancel()` plus a new `timer`; no discussion since 2018 — would need a discourse ideas proposal; recommend closing as not planned)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79752</span><span class="yr">2018</span><span class="ti">Parallel Timeout Class</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (low value: <code>threading.Timer</code> already passes <code>args</code>/<code>kwargs</code>; "reset" is <code>cancel()</code> plus a new <code>Timer</code>; no discussion since 2018 — would need a Discou…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79752">Open issue #79752</a> · opened 2018-12-23 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (low value: <code>threading.Timer</code> already passes <code>args</code>/<code>kwargs</code>; "reset" is <code>cancel()</code> plus a new <code>Timer</code>; no discussion since 2018 — would need a Discourse Ideas proposal; recommend closing as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py <code>Timer</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (attachment unavailable)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> -extension-modules +stdlib +topic-threading? -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>threading.Timer(interval, function, args, kwargs)</code> already calls the function with arguments, and restarting is <code>timer.cancel()</code> followed by creating a new <code>Timer</code>. A resettable timer is easy to build on top of it and has not gathered interest; please propose it on Discourse (Ideas) if still wanted. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-77268" data-s="#77268 no reliable clean shutdown method type-feature stdlib 3.8 (eol)  threading feature rfe-open (vague; no concrete proposal since 2018, and forcibly stopping other threads with cleanup cannot be made safe; would need a discourse proposal; candidate for closing as not planned)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77268</span><span class="yr">2018</span><span class="ti">No reliable clean shutdown method</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (vague; no concrete proposal since 2018, and forcibly stopping other threads with cleanup cannot be made safe; would need a Discourse proposal; candid…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77268">Open issue #77268</a> · opened 2018-03-16 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (vague; no concrete proposal since 2018, and forcibly stopping other threads with cleanup cannot be made safe; would need a Discourse proposal; candidate for closing as not planned)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · sys.exit / threading shutdown
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a (<code>sys.exit()</code> in a non-main thread exits only that thread, as documented)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16 +topic-threading (or close)
+</li>
+<li><span class="k">Suggested action</span> <code>sys.exit()</code> only raises <code>SystemExit</code> in the current thread by design; a clean whole-process shutdown needs cooperation from the threads (e.g. an Event), and <code>os._exit()</code> exists for a hard exit. Without a concrete proposal this should be closed as not planned; a proposal can go to Discourse.
+</li></ul></div></details><details class="t" id="gh-61576" data-s="#61576 remove restriction against semaphore having a negative value type-feature stdlib threading issues 🧵 threading feature rfe-open (still relevant but stalled since 2013; small for threading, but multiprocessing semaphores are posix `sem_t` which cannot be negative, so consistency across threading/asyncio/multiprocessing needs a decision on discourse)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61576</span><span class="yr">2013</span><span class="ti">Remove restriction against Semaphore having a negative value</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (still relevant but stalled since 2013; small for threading, but multiprocessing semaphores are POSIX <code>sem_t</code> which cannot be negative, so consistency…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61576">Open issue #61576</a> · opened 2013-03-07 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant but stalled since 2013; small for threading, but multiprocessing semaphores are POSIX <code>sem_t</code> which cannot be negative, so consistency across threading/asyncio/multiprocessing needs a decision on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:Semaphore.__init__ (also asyncio.Semaphore, multiprocessing.Semaphore)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: threading and asyncio both still raise ValueError for a negative initial value)
+</li>
+<li><span class="k">Cause</span> <code>threading.Semaphore.__init__</code> and <code>asyncio.Semaphore.__init__</code> reject <code>value &lt; 0</code>; acquire blocks on <code>_value == 0</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unchanged: <code>threading.Semaphore(-1)</code> raises ValueError. Objections in the thread: the API should stay compatible with <code>multiprocessing.Semaphore</code> (backed by POSIX semaphores, which cannot be negative), and <code>threading.Barrier</code> covers the barrier use case. This needs a Discourse discussion before anyone starts on it; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-58281" data-s="#58281 allow per-thread atexit() type-feature interpreter-core stdlib topic-subinterpreters threading issues 🧵 subinterpreters (todo) threading feature rfe-open (still relevant; a private `threading._register_atexit()` already exists since 3.9 — making it public (or a thread-level stop hook) is small but needs a short discourse discussion)" data-a="threading" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#58281</span><span class="yr">2012</span><span class="ti">allow per-thread atexit()</span><span class="bd"></span><span class="vd"><span class="ty">feature · threading</span> RFE-OPEN (still relevant; a private <code>threading._register_atexit()</code> already exists since 3.9 — making it public (or a Thread-level stop hook) is small but needs…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/58281">Open issue #58281</a> · opened 2012-02-21 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subinterpreters</span> · projects: Threading issues 🧵, Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; a private <code>threading._register_atexit()</code> already exists since 3.9 — making it public (or a Thread-level stop hook) is small but needs a short Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> threading · Lib/threading.py:_shutdown
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Non-daemon threads are joined in <code>threading._shutdown()</code> before <code>atexit</code> callbacks run, so atexit handlers cannot stop them. <a href="https://bugs.python.org/issue39812">bpo-39812</a> (<a class="h" href="https://github.com/python/cpython/commit/b61b818d916">b61b818d91</a>, 3.9) added the private <code>threading._register_atexit()</code> which runs callbacks *before* non-daemon threads are joined — exactly the hook requested, used by concurrent.futures — but it is undocumented and private.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/161368">#161368</a> merged — unrelated (test_tcl handle leak, mislinked)
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> +3.16 -interpreter-core -topic-subinterpreters (stdlib/threading); project Subinterpreters → remove (not related)
+</li>
+<li><span class="k">Suggested action</span> Since 3.9 CPython has a private <code>threading._register_atexit()</code> (<a href="https://bugs.python.org/issue39812">bpo-39812</a>) that runs callbacks before non-daemon threads are joined, which solves the original use case. The remaining question is whether to make it public; a Discourse proposal would be the next step.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/161368">PR #161368</a> merged: gh-161353: Fix handle leak in test_tcl</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

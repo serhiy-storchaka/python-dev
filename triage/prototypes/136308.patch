@@ -1,0 +1,87 @@
+diff --git a/Lib/test/test_frame.py b/Lib/test/test_frame.py
+index 27169429796..fddd30d5d57 100644
+--- a/Lib/test/test_frame.py
++++ b/Lib/test/test_frame.py
+@@ -603,6 +603,27 @@ def test_copy(self):
+         d_copy['x'] = 1
+         self.assertEqual(x, 0)
+ 
++    def test_update_args(self):
++        # gh-136308: update() accepts the same arguments as dict.update()
++        def f():
++            x = 1
++            d = sys._getframe().f_locals
++            d.update([('x', 2), ('y', 3)], z=4)
++            self.assertEqual(x, 2)
++            self.assertEqual(d['y'], 3)
++            self.assertEqual(d['z'], 4)
++            d.update({'x': 5}.items())
++            self.assertEqual(x, 5)
++            d.update(x=6)
++            self.assertEqual(x, 6)
++            d.update()
++            self.assertEqual(x, 6)
++            with self.assertRaises(TypeError):
++                d.update({}, {})
++            with self.assertRaises(TypeError):
++                d.update(1)
++        f()
++
+     def test_update_with_self(self):
+         def f():
+             f_locals = sys._getframe().f_locals
+diff --git a/Lib/test/test_inspect/test_inspect.py b/Lib/test/test_inspect/test_inspect.py
+index ef9d2061611..fce6f8448ae 100644
+--- a/Lib/test/test_inspect/test_inspect.py
++++ b/Lib/test/test_inspect/test_inspect.py
+@@ -6339,7 +6339,7 @@ def test_types_module_has_signatures(self):
+             'AsyncGeneratorType': {'athrow'},
+             'CoroutineType': {'throw'},
+             'GeneratorType': {'throw'},
+-            'FrameLocalsProxyType': {'setdefault', 'pop', 'get'},
++            'FrameLocalsProxyType': {'setdefault', 'pop', 'get', 'update'},
+         }
+         self._test_module_has_signatures(types,
+                 unsupported_signature=unsupported_signature,
+diff --git a/Objects/frameobject.c b/Objects/frameobject.c
+index 909e5b7a270..fd015ba284a 100644
+--- a/Objects/frameobject.c
++++ b/Objects/frameobject.c
+@@ -945,10 +945,17 @@ static PyObject* framelocalsproxy___contains__(PyObject *self, PyObject *key)
+ }
+ 
+ static PyObject*
+-framelocalsproxy_update(PyObject *self, PyObject *other)
++framelocalsproxy_update(PyObject *self, PyObject *args, PyObject *kwargs)
+ {
+-    if (framelocalsproxy_merge(self, other) < 0) {
+-        PyErr_SetString(PyExc_TypeError, "update() argument must be dict or another FrameLocalsProxy");
++    // Accept the same arguments as dict.update(): a mapping or an iterable
++    // of key/value pairs, and keyword arguments.
++    PyObject *other = PyObject_Call((PyObject *)&PyDict_Type, args, kwargs);
++    if (other == NULL) {
++        return NULL;
++    }
++    int res = framelocalsproxy_merge(self, other);
++    Py_DECREF(other);
++    if (res < 0) {
+         return NULL;
+     }
+ 
+@@ -1121,7 +1128,8 @@ static PyMappingMethods framelocalsproxy_as_mapping = {
+ static PyMethodDef framelocalsproxy_methods[] = {
+     {"__contains__", framelocalsproxy___contains__, METH_O | METH_COEXIST, NULL},
+     {"__getitem__", framelocalsproxy_getitem, METH_O | METH_COEXIST, NULL},
+-    {"update", framelocalsproxy_update, METH_O, NULL},
++    {"update", _PyCFunction_CAST(framelocalsproxy_update),
++     METH_VARARGS | METH_KEYWORDS, NULL},
+     {"__reversed__", framelocalsproxy_reversed, METH_NOARGS, NULL},
+     {"copy", framelocalsproxy_copy, METH_NOARGS, NULL},
+     {"keys", framelocalsproxy_keys, METH_NOARGS, NULL},
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136308.Fl0cUp.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136308.Fl0cUp.rst
+new file mode 100644
+index 00000000000..2df801008c6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-136308.Fl0cUp.rst
+@@ -0,0 +1 @@
++The :meth:`!update` method of :class:`~types.FrameLocalsProxy` now accepts an iterable of key/value pairs and keyword arguments, like :meth:`dict.update`.

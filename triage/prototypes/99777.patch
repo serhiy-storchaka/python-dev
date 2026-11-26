@@ -1,0 +1,107 @@
+diff --git a/Lib/http/server.py b/Lib/http/server.py
+index 2fdfc78725e..d833c6b4a10 100644
+--- a/Lib/http/server.py
++++ b/Lib/http/server.py
+@@ -440,32 +440,40 @@ def handle_one_request(self):
+         """
+         try:
+             self.raw_requestline = self.rfile.readline(65537)
+-            if len(self.raw_requestline) > 65536:
+-                self.requestline = ''
+-                self.request_version = ''
+-                self.command = ''
+-                self.send_error(HTTPStatus.REQUEST_URI_TOO_LONG)
+-                return
+-            if not self.raw_requestline:
+-                self.close_connection = True
+-                return
+-            if not self.parse_request():
+-                # An error code has been sent, just exit
+-                return
+-            mname = 'do_' + self.command
+-            if not hasattr(self, mname):
+-                self.send_error(
+-                    HTTPStatus.NOT_IMPLEMENTED,
+-                    "Unsupported method (%r)" % self.command)
+-                return
+-            method = getattr(self, mname)
+-            method()
+-            self.wfile.flush() #actually send the response if not already done.
+         except TimeoutError as e:
+-            #a read or a write timed out.  Discard this connection
+-            self.log_error("Request timed out: %r", e)
++            # Reading the request line timed out.  Discard this connection.
++            self._request_timed_out(e)
++            return
++        if len(self.raw_requestline) > 65536:
++            self.requestline = ''
++            self.request_version = ''
++            self.command = ''
++            self.send_error(HTTPStatus.REQUEST_URI_TOO_LONG)
++            return
++        if not self.raw_requestline:
+             self.close_connection = True
+             return
++        if not self.parse_request():
++            # An error code has been sent, just exit
++            return
++        mname = 'do_' + self.command
++        if not hasattr(self, mname):
++            self.send_error(
++                HTTPStatus.NOT_IMPLEMENTED,
++                "Unsupported method (%r)" % self.command)
++            return
++        method = getattr(self, mname)
++        # Timeouts raised by the method are not hidden: they can come from
++        # anything, not only from the request socket.
++        method()
++        try:
++            self.wfile.flush() #actually send the response if not already done.
++        except TimeoutError as e:
++            self._request_timed_out(e)
++
++    def _request_timed_out(self, exc):
++        self.log_error("Request timed out: %r", exc)
++        self.close_connection = True
+ 
+     def handle(self):
+         """Handle multiple requests if necessary."""
+diff --git a/Lib/test/test_httpservers.py b/Lib/test/test_httpservers.py
+index c82084ce299..98679578e5f 100644
+--- a/Lib/test/test_httpservers.py
++++ b/Lib/test/test_httpservers.py
+@@ -1074,6 +1074,27 @@ def test_unprintable_not_logged(self):
+         self.assertIn('/spam \\x1b\\x7f\\x9f\xa0beans.', lines[3])
+         self.assertIn(r'"GET /foo\\b"ar\x07 HTTP/1.0"', lines[4])
+ 
++    def test_timeout_reading_request(self):
++        # gh-99777: a timeout while reading the request is logged.
++        class TimingOutFile(BytesIO):
++            def readline(self, size=-1):
++                raise TimeoutError('timed out')
++        self.handler.rfile = TimingOutFile()
++        self.handler.wfile = BytesIO()
++        with mock.patch.object(self.handler, 'log_error') as log_error:
++            self.handler.handle_one_request()
++        log_error.assert_called_once()
++        self.assertTrue(self.handler.close_connection)
++
++    def test_timeout_in_method_not_hidden(self):
++        # gh-99777: a TimeoutError raised by a do_* method is propagated
++        # (to be reported by the server's handle_error()).
++        def do_GET():
++            raise TimeoutError('timed out')
++        self.handler.do_GET = do_GET
++        with self.assertRaises(TimeoutError):
++            self.send_typical_request(b'GET / HTTP/1.1\r\n\r\n')
++
+     def test_http_1_1(self):
+         result = self.send_typical_request(b'GET / HTTP/1.1\r\n\r\n')
+         self.verify_http_server_response(result[0])
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99777.Tm9uT2.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99777.Tm9uT2.rst
+new file mode 100644
+index 00000000000..ad0c30921bd
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-99777.Tm9uT2.rst
+@@ -0,0 +1 @@
++A :exc:`TimeoutError` raised by a ``do_*`` method of :class:`http.server.BaseHTTPRequestHandler` is no longer silently logged as a request timeout; it is now propagated to the server's :meth:`~socketserver.BaseServer.handle_error`.

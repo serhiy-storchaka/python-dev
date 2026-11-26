@@ -1,0 +1,98 @@
+diff --git a/Lib/profile.py b/Lib/profile.py
+index 304284da421..d518553cc29 100644
+--- a/Lib/profile.py
++++ b/Lib/profile.py
+@@ -562,6 +562,7 @@ def f(m, f1=f1):
+ 
+ def main():
+     import os
++    import zipfile
+     from optparse import OptionParser
+ 
+     usage = "profile.py [-o output_file_path] [-s sort] [-m module | scriptfile] [arg] ..."
+@@ -595,6 +596,14 @@ def main():
+                 'run_module': runpy.run_module,
+                 'modname': args[0]
+             }
++        elif os.path.isdir(args[0]) or zipfile.is_zipfile(args[0]):
++            # A directory or a zip file with a __main__.py (PEP 441).
++            import runpy
++            code = "run_path(progname, run_name='__main__')"
++            globs = {
++                'run_path': runpy.run_path,
++                'progname': args[0]
++            }
+         else:
+             progname = args[0]
+             sys.path.insert(0, os.path.dirname(progname))
+diff --git a/Lib/profiling/tracing/__init__.py b/Lib/profiling/tracing/__init__.py
+index 165665304e0..66b792b5300 100644
+--- a/Lib/profiling/tracing/__init__.py
++++ b/Lib/profiling/tracing/__init__.py
+@@ -149,6 +149,7 @@ def main():
+     import sys
+     import runpy
+     import pstats
++    import zipfile
+     from optparse import OptionParser
+     usage = "cProfile.py [-o output_file_path] [-s sort] [-m module | scriptfile] [arg] ..."
+     parser = OptionParser(usage=usage)
+@@ -181,6 +182,13 @@ def main():
+                 'run_module': runpy.run_module,
+                 'modname': args[0]
+             }
++        elif os.path.isdir(args[0]) or zipfile.is_zipfile(args[0]):
++            # A directory or a zip file with a __main__.py (PEP 441).
++            code = "run_path(progname, run_name='__main__')"
++            globs = {
++                'run_path': runpy.run_path,
++                'progname': args[0]
++            }
+         else:
+             progname = args[0]
+             sys.path.insert(0, os.path.dirname(progname))
+diff --git a/Lib/test/test_profile.py b/Lib/test/test_profile.py
+index c4b2d7ca05c..e030dce63ef 100644
+--- a/Lib/test/test_profile.py
++++ b/Lib/test/test_profile.py
+@@ -5,6 +5,7 @@
+ import unittest
+ import os
+ import warnings
++import zipapp
+ from difflib import unified_diff
+ from io import StringIO
+ from test.support.os_helper import TESTFN, unlink, temp_dir, change_cwd
+@@ -120,6 +121,25 @@ def test_run_profile_as_module(self):
+         assert_python_ok('-m', self.profilermodule.__name__,
+                          '-m', 'timeit', '-n', '1')
+ 
++    def test_run_directory_and_zipfile(self):
++        # gh-100961: directories and zip files with __main__.py (PEP 441)
++        with temp_dir() as tmpdir, change_cwd(tmpdir):
++            os.mkdir('app')
++            with open(os.path.join('app', '__main__.py'), 'w',
++                      encoding='utf-8') as f:
++                f.write('import sys\n'
++                        'def spam():\n'
++                        '    print("argv0", sys.argv[0])\n'
++                        'spam()\n')
++            zipapp.create_archive('app', 'app.pyz')
++            for target in 'app', 'app.pyz':
++                with self.subTest(target=target):
++                    rc, out, err = assert_python_ok(
++                        '-m', self.profilermodule.__name__, target)
++                    out = out.decode()
++                    self.assertIn(f'argv0 {target}', out)
++                    self.assertIn('(spam)', out)
++
+     def test_output_file_when_changing_directory(self):
+         with temp_dir() as tmpdir, change_cwd(tmpdir):
+             os.mkdir('dest')
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-100961.Zp4mQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-100961.Zp4mQa.rst
+new file mode 100644
+index 00000000000..765f9d5fdbb
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-100961.Zp4mQa.rst
+@@ -0,0 +1 @@
++The command-line interfaces of :mod:`profiling.tracing` (:mod:`cProfile`) and :mod:`profile` can now run directories and zip files containing a :file:`__main__.py` file.

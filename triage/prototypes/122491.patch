@@ -1,0 +1,108 @@
+diff --git a/Modules/_testcapi/code.c b/Modules/_testcapi/code.c
+index 94f752c9726..fd836546d9b 100644
+--- a/Modules/_testcapi/code.c
++++ b/Modules/_testcapi/code.c
+@@ -2,11 +2,11 @@
+ #include "util.h"
+ 
+ static Py_ssize_t
+-get_code_extra_index(PyInterpreterState* interp) {
++get_code_extra_index_impl(PyInterpreterState* interp, const char *key,
++                          freefunc free)
++{
+     Py_ssize_t result = -1;
+ 
+-    static const char *key = "_testcapi.frame_evaluation.code_index";
+-
+     PyObject *interp_dict = PyInterpreterState_GetDict(interp); // borrowed
+     assert(interp_dict);  // real users would handle missing dict... somehow
+ 
+@@ -16,7 +16,7 @@ get_code_extra_index(PyInterpreterState* interp) {
+     }
+     Py_ssize_t index = 0;
+     if (!index_obj) {
+-        index = PyUnstable_Eval_RequestCodeExtraIndex(NULL);
++        index = PyUnstable_Eval_RequestCodeExtraIndex(free);
+         if (index < 0 || PyErr_Occurred()) {
+             goto finally;
+         }
+@@ -43,6 +43,50 @@ get_code_extra_index(PyInterpreterState* interp) {
+     return result;
+ }
+ 
++static Py_ssize_t
++get_code_extra_index(PyInterpreterState* interp) {
++    return get_code_extra_index_impl(
++        interp, "_testcapi.frame_evaluation.code_index", NULL);
++}
++
++static int code_extra_freed_null;
++
++static void
++code_extra_free(void *extra)
++{
++    if (extra == NULL) {
++        code_extra_freed_null = 1;
++    }
++}
++
++static PyObject *
++test_code_extra_free_null(PyObject* self, PyObject *Py_UNUSED(args))
++{
++    PyInterpreterState *interp = PyInterpreterState_Get();
++    Py_ssize_t index = get_code_extra_index_impl(
++        interp, "_testcapi.code_extra_free_null.code_index", code_extra_free);
++    if (index < 0) {
++        return NULL;
++    }
++    PyCodeObject *code = PyCode_NewEmpty("<test>", "f", 1);
++    if (code == NULL) {
++        return NULL;
++    }
++    // Setting NULL creates an extra slot holding NULL.
++    if (PyUnstable_Code_SetExtra((PyObject *)code, index, NULL) < 0) {
++        Py_DECREF(code);
++        return NULL;
++    }
++    code_extra_freed_null = 0;
++    Py_DECREF(code);
++    if (code_extra_freed_null) {
++        PyErr_SetString(PyExc_AssertionError,
++                        "freefunc was called with NULL");
++        return NULL;
++    }
++    Py_RETURN_NONE;
++}
++
+ static PyObject *
+ test_code_extra(PyObject* self, PyObject *Py_UNUSED(callable))
+ {
+@@ -104,6 +148,7 @@ test_code_extra(PyObject* self, PyObject *Py_UNUSED(callable))
+ 
+ static PyMethodDef TestMethods[] = {
+     {"test_code_extra", test_code_extra, METH_NOARGS},
++    {"test_code_extra_free_null", test_code_extra_free_null, METH_NOARGS},
+     {NULL},
+ };
+ 
+diff --git a/Objects/codeobject.c b/Objects/codeobject.c
+index 2255220bec3..3de0ef2267e 100644
+--- a/Objects/codeobject.c
++++ b/Objects/codeobject.c
+@@ -2423,7 +2423,7 @@ code_dealloc(PyObject *self)
+         for (Py_ssize_t i = 0; i < co_extra->ce_size; i++) {
+             freefunc free_extra = interp->co_extra_freefuncs[i];
+ 
+-            if (free_extra != NULL) {
++            if (free_extra != NULL && co_extra->ce_extras[i] != NULL) {
+                 free_extra(co_extra->ce_extras[i]);
+             }
+         }
+diff --git a/Misc/NEWS.d/next/C_API/2026-11-26-12-30-00.gh-issue-122491.cXfNul.rst b/Misc/NEWS.d/next/C_API/2026-11-26-12-30-00.gh-issue-122491.cXfNul.rst
+new file mode 100644
+index 00000000000..69ae7431921
+--- /dev/null
++++ b/Misc/NEWS.d/next/C_API/2026-11-26-12-30-00.gh-issue-122491.cXfNul.rst
+@@ -0,0 +1,2 @@
++The *free* function registered with :c:func:`PyUnstable_Eval_RequestCodeExtraIndex`
++is no longer called with ``NULL`` when a code object is deallocated.

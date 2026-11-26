@@ -1,0 +1,86 @@
+diff --git a/Lib/test/test_socket.py b/Lib/test/test_socket.py
+index bb0cfe7502f..ba8f9afc4ce 100644
+--- a/Lib/test/test_socket.py
++++ b/Lib/test/test_socket.py
+@@ -4,6 +4,7 @@
+ from test.support import (
+     cpython_only, is_apple, os_helper, refleak_helper, socket_helper, threading_helper
+ )
++from test.support import import_helper
+ from test.support.import_helper import ensure_lazy_imports
+ import _thread as thread
+ import array
+@@ -6508,6 +6509,28 @@ def testEmptyAddress(self):
+         # Test that binding empty address fails.
+         self.assertRaises(OSError, self.sock.bind, "")
+ 
++    @unittest.skipUnless(sys.platform == 'linux', 'Linux specific test')
++    def testUnterminatedAddress(self):
++        # gh-52619: Linux allows binding to a sun_path of the maximal size
++        # without the terminating NUL; do not read past its end.
++        ctypes = import_helper.import_module('ctypes')
++        libc = ctypes.CDLL(None, use_errno=True)
++        sun_path_size = 108
++        name = 'a' * sun_path_size
++        with os_helper.temp_cwd():
++            addr = struct.pack('H', socket.AF_UNIX) + os.fsencode(name)
++            if libc.bind(self.sock.fileno(), addr, len(addr)) != 0:
++                self.skipTest('cannot bind to an unterminated address')
++            self.assertEqual(self.sock.getsockname(), name)
++            with socket.socket(socket.AF_UNIX) as srv:
++                srv.bind('srv')
++                srv.listen()
++                self.sock.connect('srv')
++                conn, peer = srv.accept()
++                with conn:
++                    self.assertEqual(peer, name)
++                    self.assertEqual(conn.getpeername(), name)
++
+ 
+ class BufferIOTest(SocketConnectedTest):
+     """
+diff --git a/Modules/socketmodule.c b/Modules/socketmodule.c
+index 7a76882e163..bd30009f8b3 100644
+--- a/Modules/socketmodule.c
++++ b/Modules/socketmodule.c
+@@ -1461,16 +1461,29 @@ makesockaddr(SOCKET_T sockfd, struct sockaddr *addr, size_t addrlen, int proto)
+     case AF_UNIX:
+     {
+         struct sockaddr_un *a = (struct sockaddr_un *) addr;
++        /* sun_path is not necessarily NUL-terminated: the system call
++           may also report a length larger than the structure (Linux
++           counts the terminator it could not store). */
++        size_t pathlen = 0;
++        if (addrlen > sizeof(struct sockaddr_un)) {
++            addrlen = sizeof(struct sockaddr_un);
++        }
++        if (addrlen > offsetof(struct sockaddr_un, sun_path)) {
++            pathlen = addrlen - offsetof(struct sockaddr_un, sun_path);
++        }
+ #ifdef __linux__
+-        size_t linuxaddrlen = addrlen - offsetof(struct sockaddr_un, sun_path);
+-        if (linuxaddrlen > 0 && a->sun_path[0] == 0) {  /* Linux abstract namespace */
+-            return PyBytes_FromStringAndSize(a->sun_path, linuxaddrlen);
++        if (pathlen > 0 && a->sun_path[0] == 0) {  /* Linux abstract namespace */
++            return PyBytes_FromStringAndSize(a->sun_path, pathlen);
+         }
+         else
+ #endif /* linux */
+         {
+             /* regular NULL-terminated string */
+-            return PyUnicode_DecodeFSDefault(a->sun_path);
++            const char *end = memchr(a->sun_path, 0, pathlen);
++            if (end != NULL) {
++                pathlen = end - a->sun_path;
++            }
++            return PyUnicode_DecodeFSDefaultAndSize(a->sun_path, pathlen);
+         }
+     }
+ #endif /* AF_UNIX */
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-52619.Ux8mQa.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-52619.Ux8mQa.rst
+new file mode 100644
+index 00000000000..b4d80c3af9e
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-52619.Ux8mQa.rst
+@@ -0,0 +1 @@
++Fix reading past the end of an :data:`~socket.AF_UNIX` address without the terminating NUL byte, as returned by :meth:`~socket.socket.accept`, :meth:`~socket.socket.recvfrom` and similar methods.

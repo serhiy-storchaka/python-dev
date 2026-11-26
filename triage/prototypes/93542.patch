@@ -1,0 +1,59 @@
+diff --git a/Lib/test/test_xmlrpc.py b/Lib/test/test_xmlrpc.py
+index 78dbb5459cf..28b48d29830 100644
+--- a/Lib/test/test_xmlrpc.py
++++ b/Lib/test/test_xmlrpc.py
+@@ -482,6 +482,25 @@ def test_repr(self):
+         self.assertEqual(repr(f), "<Fault 42: 'Test Fault'>")
+         self.assertEqual(repr(f), str(f))
+ 
++    def test_pickle(self):
++        # gh-93542: Fault and ProtocolError can be pickled
++        import pickle
++        f = xmlrpclib.Fault(42, 'Test Fault')
++        e = xmlrpclib.ProtocolError('url', 404, 'Not Found', {'a': 'b'})
++        for proto in range(pickle.HIGHEST_PROTOCOL + 1):
++            with self.subTest(proto=proto):
++                f2 = pickle.loads(pickle.dumps(f, proto))
++                self.assertIs(type(f2), xmlrpclib.Fault)
++                self.assertEqual(f2.faultCode, 42)
++                self.assertEqual(f2.faultString, 'Test Fault')
++                self.assertEqual(repr(f2), repr(f))
++                e2 = pickle.loads(pickle.dumps(e, proto))
++                self.assertIs(type(e2), xmlrpclib.ProtocolError)
++                self.assertEqual(e2.url, 'url')
++                self.assertEqual(e2.errcode, 404)
++                self.assertEqual(e2.errmsg, 'Not Found')
++                self.assertEqual(e2.headers, {'a': 'b'})
++
+     def test_dump_fault(self):
+         f = xmlrpclib.Fault(42, 'Test Fault')
+         s = xmlrpclib.dumps((f,))
+diff --git a/Lib/xmlrpc/client.py b/Lib/xmlrpc/client.py
+index 0d26ad03c51..fe44d97f80e 100644
+--- a/Lib/xmlrpc/client.py
++++ b/Lib/xmlrpc/client.py
+@@ -201,7 +201,7 @@ class Error(Exception):
+ class ProtocolError(Error):
+     """Indicates an HTTP protocol error."""
+     def __init__(self, url, errcode, errmsg, headers):
+-        Error.__init__(self)
++        Error.__init__(self, url, errcode, errmsg, headers)
+         self.url = url
+         self.errcode = errcode
+         self.errmsg = errmsg
+@@ -233,7 +233,7 @@ class ResponseError(Error):
+ class Fault(Error):
+     """Indicates an XML-RPC fault package."""
+     def __init__(self, faultCode, faultString, **extra):
+-        Error.__init__(self)
++        Error.__init__(self, faultCode, faultString)
+         self.faultCode = faultCode
+         self.faultString = faultString
+     def __repr__(self):
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-93542.xQ3pLm.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-93542.xQ3pLm.rst
+new file mode 100644
+index 00000000000..34df6233f14
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-93542.xQ3pLm.rst
+@@ -0,0 +1 @@
++Make :exc:`xmlrpc.client.Fault` and :exc:`xmlrpc.client.ProtocolError` picklable.

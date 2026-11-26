@@ -1,0 +1,72 @@
+diff --git a/Lib/code.py b/Lib/code.py
+index d429947ecc8..b0754c8f072 100644
+--- a/Lib/code.py
++++ b/Lib/code.py
+@@ -271,7 +271,13 @@ def interact(self, banner=None, exitmsg=None):
+                         line = self.raw_input(prompt)
+                     except EOFError:
+                         self.write("\n")
+-                        break
++                        if not more:
++                            break
++                        line = None
++                    if line is None:
++                        # Like the REPL, run the pending incomplete input.
++                        more = 0
++                        self._run_incomplete()
+                     else:
+                         more = self.push(line)
+                 except KeyboardInterrupt:
+@@ -303,6 +309,17 @@ def interact(self, banner=None, exitmsg=None):
+             elif exitmsg != '':
+                 self.write('%s\n' % exitmsg)
+ 
++    def _run_incomplete(self):
++        source = "\n".join(self.buffer) + "\n"
++        self.resetbuffer()
++        try:
++            code = self.compile.compiler(source, self.filename, "single",
++                                         incomplete_input=False)
++        except (OverflowError, SyntaxError, ValueError):
++            self.showsyntaxerror(self.filename, source=source)
++        else:
++            self.runcode(code)
++
+     def push(self, line, filename=None, _symbol="single"):
+         """Push a line to the interpreter.
+ 
+diff --git a/Lib/test/test_code_module.py b/Lib/test/test_code_module.py
+index 944e0e5655e..83f4a3de42d 100644
+--- a/Lib/test/test_code_module.py
++++ b/Lib/test/test_code_module.py
+@@ -96,6 +96,23 @@ def test_console_stderr(self):
+         else:
+             raise AssertionError("no console stdout")
+ 
++    def test_eof_in_continuation(self):
++        # gh-139875: like the REPL, run the incomplete input on EOF
++        self.infunc.side_effect = ["for i in range(2):",
++                                   "    print('spam', i)",
++                                   EOFError('Finished'),
++                                   "print('eggs')",
++                                   "def f(x):",
++                                   EOFError('Finished'),
++                                   EOFError('Finished')]
++        self.console.interact()
++        output = ''.join(''.join(call[1]) for call in self.stdout.method_calls)
++        self.assertIn('spam 0\nspam 1\n', output)
++        self.assertIn('eggs\n', output)
++        output = ''.join(''.join(call[1]) for call in self.stderr.method_calls)
++        self.assertIn('IndentationError: expected an indented block', output)
++        self.assertNotIn('EOFError', output)
++
+     def test_syntax_error(self):
+         self.infunc.side_effect = ["def f():",
+                                    "    x = ?",
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-139875.EoFcOn.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-139875.EoFcOn.rst
+new file mode 100644
+index 00000000000..85b3c6658e1
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-10-00.gh-issue-139875.EoFcOn.rst
+@@ -0,0 +1 @@
++On end of file in a continuation line, :meth:`code.InteractiveConsole.interact` now runs the pending incomplete input, like the REPL, instead of discarding it and exiting.

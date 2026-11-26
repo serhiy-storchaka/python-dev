@@ -1,0 +1,53 @@
+diff --git a/Lib/test/test_typing.py b/Lib/test/test_typing.py
+index 3879c49c714..e09edce6e18 100644
+--- a/Lib/test/test_typing.py
++++ b/Lib/test/test_typing.py
+@@ -10158,6 +10158,20 @@ class X(Annotated[int, (1, 10)]): ...
+         self.assertEqual(X.__mro__, (X, int, object),
+                          "Annotated should be transparent.")
+ 
++    def test_annotated_generic_alias_mro(self):
++        # gh-108394
++        class C(Generic[T]): ...
++        class X(Annotated[C[int], 5]): ...
++        self.assertEqual(X.__mro__, (X, C, Generic, object))
++        self.assertEqual(X.__parameters__, ())
++        class Y(Annotated[C[T], 5]): ...
++        self.assertEqual(Y.__mro__, (Y, C, Generic, object))
++        self.assertEqual(Y.__parameters__, (T,))
++        class Z(Annotated[list[int], 5]): ...
++        self.assertEqual(Z.__mro__, (Z, list, object))
++        class W(Annotated[List[int], 5]): ...
++        self.assertEqual(W.__mro__, (W, list, Generic, object))
++
+     def test_annotated_cached_with_types(self):
+         class A(str): ...
+         class B(str): ...
+diff --git a/Lib/typing.py b/Lib/typing.py
+index b8545cae052..0d914c05e51 100644
+--- a/Lib/typing.py
++++ b/Lib/typing.py
+@@ -2261,7 +2261,15 @@ def __getattr__(self, attr):
+         return super().__getattr__(attr)
+ 
+     def __mro_entries__(self, bases):
+-        return (self.__origin__,)
++        origin = self.__origin__
++        if not isinstance(origin, type):
++            mro_entries = getattr(origin, '__mro_entries__', None)
++            if mro_entries is not None:
++                # E.g. Annotated[C[int], x]: resolve the parametrized origin
++                # as if it was used directly as the base.
++                bases = tuple(origin if b is self else b for b in bases)
++                return mro_entries(bases)
++        return (origin,)
+ 
+ 
+ @_TypedCacheSpecialForm
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108394.annMro.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108394.annMro.rst
+new file mode 100644
+index 00000000000..e43f114fd9c
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-30-00.gh-issue-108394.annMro.rst
+@@ -0,0 +1 @@
++Fix subclassing :data:`typing.Annotated` of a parametrized generic class, such as ``Annotated[C[int], x]``.

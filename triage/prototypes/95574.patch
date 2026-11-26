@@ -1,0 +1,106 @@
+diff --git a/Lib/test/test_capi/test_mem.py b/Lib/test/test_capi/test_mem.py
+index 7e35fabdd27..bcf5ab594bf 100644
+--- a/Lib/test/test_capi/test_mem.py
++++ b/Lib/test/test_capi/test_mem.py
+@@ -70,6 +70,15 @@ def test_api_misuse(self):
+         regex = regex.format(ptr=self.PTR_REGEX)
+         self.assertRegex(out, regex)
+ 
++    def test_bad_api_id(self):
++        out = self.check('import _testcapi; _testcapi.pymem_bad_api_id()')
++        regex = (r"Debug memory block at address p={ptr}: API 0xff\n"
++                 r".*"
++                 r"Fatal Python error: _PyMem_DebugRawFree: bad ID: Allocated using API 0xff, verified using API 'm'\n")
++        regex = regex.format(ptr=self.PTR_REGEX)
++        regex = re.compile(regex, flags=re.DOTALL)
++        self.assertRegex(out, regex)
++
+     def check_malloc_without_gil(self, code):
+         out = self.check(code)
+         if not support.Py_GIL_DISABLED:
+diff --git a/Modules/_testcapi/mem.c b/Modules/_testcapi/mem.c
+index 822ae661944..f4f0ce98f6b 100644
+--- a/Modules/_testcapi/mem.c
++++ b/Modules/_testcapi/mem.c
+@@ -616,6 +616,23 @@ pymem_api_misuse(PyObject *self, PyObject *args)
+     Py_RETURN_NONE;
+ }
+ 
++static PyObject *
++pymem_bad_api_id(PyObject *self, PyObject *args)
++{
++    unsigned char *buffer;
++
++    /* Deliberate bug to test debug hooks on Python memory allocators:
++       corrupt the API id byte stored before the memory block */
++    buffer = PyMem_Malloc(16);
++    if (buffer == NULL) {
++        return PyErr_NoMemory();
++    }
++    buffer[-(Py_ssize_t)sizeof(size_t)] = 0xff;
++    PyMem_Free(buffer);
++
++    Py_RETURN_NONE;
++}
++
+ static PyObject *
+ pymem_malloc_without_gil(PyObject *self, PyObject *args)
+ {
+@@ -994,6 +1011,7 @@ test_bytes_resize_tracer(PyObject *self, PyObject *Py_UNUSED(ignored))
+ 
+ static PyMethodDef test_methods[] = {
+     {"pymem_api_misuse",              pymem_api_misuse,              METH_NOARGS},
++    {"pymem_bad_api_id",              pymem_bad_api_id,              METH_NOARGS},
+     {"pymem_buffer_overflow",         pymem_buffer_overflow,         METH_NOARGS},
+     {"pymem_malloc_without_gil",      pymem_malloc_without_gil,      METH_NOARGS},
+     {"pyobject_malloc_without_gil",   pyobject_malloc_without_gil,   METH_NOARGS},
+diff --git a/Objects/obmalloc.c b/Objects/obmalloc.c
+index 66931dc396f..228c6334729 100644
+--- a/Objects/obmalloc.c
++++ b/Objects/obmalloc.c
+@@ -3348,10 +3348,18 @@ _PyMem_DebugCheckAddress(const char *func, char api, const void *p)
+     id = (char)q[-SST];
+     if (id != api) {
+         _PyObject_DebugDumpAddress(p);
+-        _Py_FatalErrorFormat(func,
+-                             "bad ID: Allocated using API '%c', "
+-                             "verified using API '%c'",
+-                             id, api);
++        if (0x20 <= (unsigned char)id && (unsigned char)id < 0x7f) {
++            _Py_FatalErrorFormat(func,
++                                 "bad ID: Allocated using API '%c', "
++                                 "verified using API '%c'",
++                                 id, api);
++        }
++        else {
++            _Py_FatalErrorFormat(func,
++                                 "bad ID: Allocated using API 0x%02x, "
++                                 "verified using API '%c'",
++                                 (unsigned char)id, api);
++        }
+     }
+ 
+     /* Check the stuff at the start of p first:  if there's underwrite
+@@ -3392,7 +3400,14 @@ _PyObject_DebugDumpAddress(const void *p)
+         return;
+     }
+     id = (char)q[-SST];
+-    fprintf(stderr, " API '%c'\n", id);
++    /* The API id byte may be corrupted: only print it as is if it is
++       printable ASCII. */
++    if (0x20 <= (unsigned char)id && (unsigned char)id < 0x7f) {
++        fprintf(stderr, " API '%c'\n", id);
++    }
++    else {
++        fprintf(stderr, " API 0x%02x\n", (unsigned char)id);
++    }
+ 
+     nbytes = read_size_t(q - 2*SST);
+     fprintf(stderr, "    %zu bytes originally requested\n", nbytes);
+diff --git a/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-95574.Dbg0Id.rst b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-95574.Dbg0Id.rst
+new file mode 100644
+index 00000000000..0105b7b44f2
+--- /dev/null
++++ b/Misc/NEWS.d/next/Core_and_Builtins/2026-11-26-12-00-00.gh-issue-95574.Dbg0Id.rst
+@@ -0,0 +1 @@
++The debug hooks on memory allocators now print a corrupted API identifier byte as a hexadecimal number instead of a raw byte, which could produce invalidly encoded output.

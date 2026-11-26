@@ -1,0 +1,102 @@
+diff --git a/Lib/ipaddress.py b/Lib/ipaddress.py
+index 3421c9f40ce..df1c929d8a9 100644
+--- a/Lib/ipaddress.py
++++ b/Lib/ipaddress.py
+@@ -1334,8 +1334,14 @@ def _reverse_pointer(self):
+         This implements the method described in RFC1035 3.5.
+ 
+         """
+-        reverse_octets = str(self).split('.')[::-1]
+-        return '.'.join(reverse_octets) + '.in-addr.arpa'
++        if isinstance(self, _BaseNetwork):
++            if self._prefixlen % 8:
++                raise ValueError(f"{self} has no reverse DNS zone name: "
++                                 f"the prefix length is not a multiple of 8")
++            octets = self.network_address.packed[:self._prefixlen // 8]
++        else:
++            octets = self.packed
++        return '.'.join([*map(str, reversed(octets)), 'in-addr', 'arpa'])
+ 
+ class IPv4Address(_BaseV4, _BaseAddress):
+ 
+@@ -1977,8 +1983,15 @@ def _reverse_pointer(self):
+         This implements the method described in RFC3596 2.5.
+ 
+         """
+-        reverse_chars = self.exploded[::-1].replace(':', '')
+-        return '.'.join(reverse_chars) + '.ip6.arpa'
++        if isinstance(self, _BaseNetwork):
++            if self._prefixlen % 4:
++                raise ValueError(f"{self} has no reverse DNS zone name: "
++                                 f"the prefix length is not a multiple of 4")
++            nibbles = '%032x' % int(self.network_address)
++            nibbles = nibbles[:self._prefixlen // 4]
++        else:
++            nibbles = '%032x' % self._ip
++        return '.'.join([*reversed(nibbles), 'ip6', 'arpa'])
+ 
+     @staticmethod
+     def _split_scope_id(ip_str):
+@@ -2054,17 +2067,6 @@ def _explode_shorthand_ip_string(self):
+         raw_exploded_str = super()._explode_shorthand_ip_string()
+         return f"{raw_exploded_str[:prefix_len]}{ipv4_mapped!s}"
+ 
+-    def _reverse_pointer(self):
+-        ipv4_mapped = self.ipv4_mapped
+-        if ipv4_mapped is None:
+-            return super()._reverse_pointer()
+-        prefix_len = 30
+-        raw_exploded_str = super()._explode_shorthand_ip_string()[:prefix_len]
+-        # ipv4 encoded using hexadecimal nibbles instead of decimals
+-        ipv4_int = ipv4_mapped._ip
+-        reverse_chars = f"{raw_exploded_str}{ipv4_int:008x}"[::-1].replace(':', '')
+-        return '.'.join(reverse_chars) + '.ip6.arpa'
+-
+     def _ipv4_mapped_ipv6_to_str(self):
+         """Return convenient text representation of IPv4-mapped IPv6 address
+ 
+diff --git a/Lib/test/test_ipaddress.py b/Lib/test/test_ipaddress.py
+index 4b398c1f41e..4baa43b3c56 100644
+--- a/Lib/test/test_ipaddress.py
++++ b/Lib/test/test_ipaddress.py
+@@ -2852,6 +2852,40 @@ def testReversePointer(self):
+                 addr = ipaddress.IPv6Address(addr_v6)
+                 self.assertEqual(addr.reverse_pointer, expected)
+ 
++    def testReversePointerInterfaceAndNetwork(self):
++        # gh-91601: the prefix length and the scope ID must not leak into
++        # the reverse pointer.
++        self.assertEqual(ipaddress.IPv4Interface('192.0.2.5/24').reverse_pointer,
++                         '5.2.0.192.in-addr.arpa')
++        v6 = ('0.0.0.0.5.0.0.0.4.0.0.0.3.0.0.0.'
++              '2.0.0.0.1.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa')
++        self.assertEqual(
++            ipaddress.IPv6Interface('2001:db8:1:2:3:4:5::/64').reverse_pointer,
++            v6)
++        self.assertEqual(
++            ipaddress.IPv6Address('2001:db8:1:2:3:4:5::%eth0').reverse_pointer,
++            v6)
++        self.assertEqual(
++            ipaddress.IPv6Interface('::ffff:the VM/120').reverse_pointer,
++            '3.2.1.0.8.a.0.c.f.f.f.f.0.0.0.0.'
++            '0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa')
++        # Networks give the reverse DNS zone name.
++        self.assertEqual(ipaddress.IPv4Network('192.0.2.0/24').reverse_pointer,
++                         '2.0.192.in-addr.arpa')
++        self.assertEqual(ipaddress.IPv4Network('0.0.0.0/0').reverse_pointer,
++                         'in-addr.arpa')
++        self.assertEqual(ipaddress.IPv4Network('192.0.2.5/32').reverse_pointer,
++                         '5.2.0.192.in-addr.arpa')
++        self.assertEqual(
++            ipaddress.IPv6Network('2001:db8:1:2::/64').reverse_pointer,
++            '2.0.0.0.1.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa')
++        self.assertEqual(ipaddress.IPv6Network('2001:db8::/36').reverse_pointer,
++                         '0.8.b.d.0.1.0.0.2.ip6.arpa')
++        with self.assertRaises(ValueError):
++            ipaddress.IPv4Network('192.0.2.0/25').reverse_pointer
++        with self.assertRaises(ValueError):
++            ipaddress.IPv6Network('2001:db8::/33').reverse_pointer
++
+     def testIntRepresentation(self):
+         self.assertEqual(16909060, int(self.ipv4_address))
+         self.assertEqual(42540616829182469433547762482097946625,

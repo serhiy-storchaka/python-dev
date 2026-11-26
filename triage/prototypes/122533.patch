@@ -1,0 +1,69 @@
+diff --git a/Lib/_pyrepl/console.py b/Lib/_pyrepl/console.py
+index 0da3c36ef9e..dc969109ff3 100644
+--- a/Lib/_pyrepl/console.py
++++ b/Lib/_pyrepl/console.py
+@@ -219,11 +219,18 @@ def showsyntaxerror(self, filename=None, **kwargs):
+         super().showsyntaxerror(filename=filename, **kwargs)
+ 
+     def _excepthook(self, typ, value, tb):
+-        import traceback
+-        lines = traceback.format_exception(
+-                typ, value, tb,
+-                colorize=self.can_colorize,
+-                limit=traceback.BUILTIN_EXCEPTION_LIMIT)
++        try:
++            import traceback
++            lines = traceback.format_exception(
++                    typ, value, tb,
++                    colorize=self.can_colorize,
++                    limit=traceback.BUILTIN_EXCEPTION_LIMIT)
++        except Exception:
++            # The traceback module can be unusable, for example if
++            # builtins.__import__ was replaced.  Fall back to the
++            # built-in exception display instead of exiting the REPL.
++            sys.__excepthook__(typ, value, tb)
++            return
+         self.write(''.join(lines))
+ 
+     def runcode(self, code):
+diff --git a/Lib/test/test_pyrepl/test_interact.py b/Lib/test/test_pyrepl/test_interact.py
+index 041cbd02ad4..4355469a35b 100644
+--- a/Lib/test/test_pyrepl/test_interact.py
++++ b/Lib/test/test_pyrepl/test_interact.py
+@@ -6,7 +6,7 @@
+ from unittest.mock import ANY, patch
+ from textwrap import dedent
+ 
+-from test.support import force_not_colorized
++from test.support import catch_unraisable_exception, force_not_colorized
+ 
+ from _pyrepl.console import InteractiveColoredConsole
+ from _pyrepl.simple_interact import (
+@@ -193,6 +193,19 @@ def test_runsource_survives_null_bytes(self):
+         self.assertFalse(result)
+         self.assertIn("source code string cannot contain null bytes", f.getvalue())
+ 
++    def test_runsource_survives_broken_import(self):
++        # gh-122533: a broken builtins.__import__ must not make the
++        # exception display fail.
++        console = InteractiveColoredConsole()
++        source = "1/0\n"
++        f = io.StringIO()
++        with (contextlib.redirect_stdout(f), contextlib.redirect_stderr(f),
++              catch_unraisable_exception(),
++              patch("builtins.__import__", lambda: None)):
++            result = console.runsource(source)
++        self.assertFalse(result)
++        self.assertIn("ZeroDivisionError", f.getvalue())
++
+     def test_no_active_future(self):
+         console = InteractiveColoredConsole()
+         source = dedent("""\
+diff --git a/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122533.Rp1xQe.rst b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122533.Rp1xQe.rst
+new file mode 100644
+index 00000000000..269f2cc5be6
+--- /dev/null
++++ b/Misc/NEWS.d/next/Library/2026-11-26-12-00-00.gh-issue-122533.Rp1xQe.rst
+@@ -0,0 +1,2 @@
++Fix the :term:`REPL` exiting when an exception is raised while
++:func:`builtins.__import__` is replaced by a broken function.
