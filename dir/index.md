@@ -45,9 +45,9 @@ Numbers are item counts per report section.
 | [2026-08](2026-08.md) | 65 | 28 | 151 | 8 | 102 | 114 | 43 | 511 |
 | [2026-09](2026-09.md) | 34 | 7 | 82 | 31 | 59 | 45 | 15 | 273 |
 | [2026-10](2026-10.md) | 8 | 2 | 13 | 3 | 10 | 11 | 6 | 53 |
-| [2026-11](2026-11.md) (partial) | 4 | 6 | 8 | 6 | 14 | 12 | 3 | 53 |
-| **2026 total** | 294 | 80 | 721 | 95 | 527 | 478 | 230 | 2425 |
-| **All** | 508 | 182 | 1374 | 255 | 1234 | 1661 | 752 | 5966 |
+| [2026-11](2026-11.md) | 8 | 8 | 18 | 9 | 23 | 16 | 3 | 85 |
+| **2026 total** | 298 | 82 | 731 | 98 | 536 | 482 | 230 | 2457 |
+| **All** | 512 | 184 | 1384 | 258 | 1243 | 1665 | 752 | 5998 |
 
 Sections:
 
@@ -58,5 +58,3 @@ Sections:
 5. Issues closed for others: other people's issues I closed.
 6. Others' PRs closed/merged: other people's PRs closed or merged in the month that I reviewed, commented on, merged or closed in the month.
 7. Others' PRs reviewed: other people's PRs I reviewed or commented on in the month that were not closed in the month.
-
-2026-11 was generated on 2026-11-25 and covers the month only partially.
