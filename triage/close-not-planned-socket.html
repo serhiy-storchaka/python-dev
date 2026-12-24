@@ -1,0 +1,361 @@
+<title>CPython Issue Triage: Close as not planned — socket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — socket</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="socket">socket (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (10)</option><option value="docs">docs (1)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">12</span></h2><details class="t" id="gh-142403" data-s="#142403 _sendfile_zerocopy leaks the file selector type-bug stdlib 3.15 asyncio (todo) socket bug not-a-bug (no resource leak: only `pollselector` or `selectselector` is used, deliberately, because they hold no file descriptor; the selector is an ordinary python object freed by refcounting on return, and its `close()` only clears its maps)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142403</span><span class="yr">2025</span><span class="ti">_sendfile_zerocopy leaks the file selector</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (no resource leak: only <code>PollSelector</code> or <code>SelectSelector</code> is used, deliberately, because they hold no file descriptor; the selector is an ordinary P…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142403">Open issue #142403</a> · opened 2025-12-08 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.15</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (no resource leak: only <code>PollSelector</code> or <code>SelectSelector</code> is used, deliberately, because they hold no file descriptor; the selector is an ordinary Python object freed by refcounting on return, and its <code>close()</code> only clears its maps)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:socket._sendfile_zerocopy
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142404">#142404</a> open — cosmetic only (a <code>with selector:</code> / <code>close()</code> would be harmless but fixes nothing); can be closed or merged as a cleanup
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -type-bug -3.15 +3.16 (if kept as cleanup); -project asyncio (socket module, not asyncio)
+</li>
+<li><span class="k">Suggested action</span> As explained in the thread, <code>_sendfile_zerocopy()</code> uses only <code>poll</code>/<code>select</code>-based selectors, which do not hold a file descriptor, so nothing leaks; the object is released when the function returns. Closing as not planned (<a class="h" href="https://github.com/python/cpython/issues/142404">#142404</a> could be merged as a style cleanup if a core dev wants it).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142404">PR #142404</a> open: gh-142403: Avoid leaking file descriptor in socket.py</li></ul></div></details><details class="t" id="gh-109532" data-s="#109532 the &quot;socket programming howto&quot; suggests wrong `socket.send` behavior docs pending topic-socket docs issues (todo) socket docs not-a-bug (the howto says that *if* send returns 0 the connection is broken, which is technically correct; on linux a broken connection usually raises `brokenpipeerror`/`oserror` instead, which the howto does not mention)" data-a="socket" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#109532</span><span class="yr">2023</span><span class="ti">The &quot;socket programming HowTO&quot; suggests wrong `socket.send` behavior</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">docs · socket</span> NOT-A-BUG (the HOWTO says that *if* send returns 0 the connection is broken, which is technically correct; on Linux a broken connection usually raises `BrokenP…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109532">Open issue #109532</a> · opened 2023-09-18 · <span class="lbl">docs</span> <span class="lbl">pending</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as completed</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (the HOWTO says that *if* send returns 0 the connection is broken, which is technically correct; on Linux a broken connection usually raises <code>BrokenPipeError</code>/<code>OSError</code> instead, which the HOWTO does not mention)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/howto/sockets.rst ("Using a Socket", <code>MySocket.mysend</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Doc/howto/sockets.rst lines 157-209)
+</li>
+<li><span class="k">Cause</span> The example handles only the 0-return case; the more common exception path is not described.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/144747">#144747</a> open: optional clarification (send raises on a broken connection, recv returns 0); harmless if kept short
+</li>
+<li><span class="k">Prototype</span> none (PR exists)
+</li>
+<li><span class="k">Labels</span> ok (pending already set)
+</li>
+<li><span class="k">Suggested action</span> As discussed, the text is technically correct. Either merge the short clarification in <a class="h" href="https://github.com/python/cpython/issues/144747">#144747</a> (send usually raises <code>OSError</code>/<code>BrokenPipeError</code> on a broken connection) or close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/144747">PR #144747</a> open: gh-109532: clarify send() vs recv() behavior on a broken connection</li></ul></div></details><details class="t" id="gh-100094" data-s="#100094 socket.gethostbyname(&lt;hostname&gt;) returns incorrect response type-bug stdlib topic-socket  socket bug not-a-bug (reporter can no longer reproduce and asked to close; result came from the system resolver configuration, not from cpython)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100094</span><span class="yr">2022</span><span class="ti">socket.gethostbyname(&lt;hostname&gt;) returns incorrect response</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (reporter can no longer reproduce and asked to close; result came from the system resolver configuration, not from CPython)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100094">Open issue #100094</a> · opened 2022-12-08 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (reporter can no longer reproduce and asked to close; result came from the system resolver configuration, not from CPython)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · socket.gethostbyname
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (gethostbyname is a thin wrapper around the libc resolver)
+</li>
+<li><span class="k">Cause</span> socketmodule.c:socket_gethostbyname just returns what the resolver returns for the host name
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The reporter confirmed in Oct 2024 that the problem no longer reproduces and asked to close. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-90783" data-s="#90783 timeout option of socket.create_connection is not respected type-bug 3.9 (eol) topic-socket  socket bug not-a-bug (the kernel gives up after tcp_syn_retries, ~127 s on linux; documented in &quot;timeouts and the connect method&quot;)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90783</span><span class="yr">2022</span><span class="ti">timeout option of socket.create_connection is not respected</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (the kernel gives up after tcp_syn_retries, ~127 s on Linux; documented in "Timeouts and the connect method")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90783">Open issue #90783</a> · opened 2022-02-03 · <span class="lbl">type-bug</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the kernel gives up after tcp_syn_retries, ~127 s on Linux; documented in "Timeouts and the connect method")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:create_connection
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/socket.rst still has the note that the system network stack may return its own connection timeout)
+</li>
+<li><span class="k">Cause</span> Linux aborts an unanswered SYN after <code>net.ipv4.tcp_syn_retries</code> (6 → ~127 s) and returns ETIMEDOUT, which Python reports. A shorter timeout "being ignored" (later comment) is most likely time spent in <code>getaddrinfo()</code>, which the socket timeout does not cover.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL); close as not planned
+</li>
+<li><span class="k">Suggested action</span> This is the OS connect timeout (<code>tcp_syn_retries</code>, see tcp(7)), as documented in "Timeouts and the connect method" in the socket docs. A Python timeout can only shorten the wait, not extend it past the kernel's limit; closing as not a bug.
+</li></ul></div></details><details class="t" id="gh-85341" data-s="#85341 socket.inet_pton raised when pass an ipv6 address like &quot;[::]&quot; to it type-bug stdlib 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-socket  socket bug not-a-bug (`[::]` is url/host-port notation (rfc 3986), not an ipv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it only where the os getaddrinfo() tolerates brackets (windows), not on linux)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85341</span><span class="yr">2020</span><span class="ti">socket.inet_pton raised when pass an IPv6 address like &quot;[::]&quot; to it</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (<code>[::]</code> is URL/host-port notation (RFC 3986), not an IPv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it onl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85341">Open issue #85341</a> · opened 2020-06-30 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>[::]</code> is URL/host-port notation (RFC 3986), not an IPv6 address; inet_pton() correctly rejects it on every libc, and bind()/connect() accept it only where the OS getaddrinfo() tolerates brackets (Windows), not on Linux)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:socket_inet_pton, setipaddr
+</li>
+<li><span class="k">Platform</span> generic (difference seen on Windows)
+</li>
+<li><span class="k">Tested</span> main on Linux: <code>inet_pton(AF_INET6, '[::]')</code> raises OSError; bind/connect were judged from the comments and code (setipaddr passes the host string to getaddrinfo unchanged)
+</li>
+<li><span class="k">Cause</span> n/a (platform getaddrinfo behaviour; Python does not parse brackets)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Square brackets are part of URL syntax, not of the IPv6 address, so <code>inet_pton()</code> rejecting them is correct. Accepting brackets in <code>bind()</code>/<code>connect()</code> on Windows comes from the OS resolver. Strip them yourself (e.g. <code>urllib.parse.urlsplit(...).hostname</code>). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-81723" data-s="#81723 udp sendto() sends duplicate packets type-bug stdlib 3.7 (eol) topic-socket  socket bug not-a-bug (sock_sendto issues a single sendto() system call per call; the duplicates seen on windows 10 were almost certainly a wireshark/nic capture artefact, and no repro was ever given)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81723</span><span class="yr">2019</span><span class="ti">UDP sendto() sends duplicate packets</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (sock_sendto issues a single sendto() system call per call; the duplicates seen on Windows 10 were almost certainly a Wireshark/NIC capture artefact,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81723">Open issue #81723</a> · opened 2019-07-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (sock_sendto issues a single sendto() system call per call; the duplicates seen on Windows 10 were almost certainly a Wireshark/NIC capture artefact, and no repro was ever given)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_sendto
+</li>
+<li><span class="k">Platform</span> OS-windows (reporter); generic code
+</li>
+<li><span class="k">Tested</span> main on Linux over loopback: 200 sendto() calls delivered exactly 200 datagrams; code reading of sock_sendto (one syscall, retried only on EINTR, which cannot happen after a successful send)
+</li>
+<li><span class="k">Cause</span> n/a (outside Python: capture artefact or NIC/driver behaviour on the point-to-point link, as the reporter suspected)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +pending
+</li>
+<li><span class="k">Suggested action</span> <code>socket.sendto()</code> makes exactly one <code>sendto()</code> system call, so Python cannot duplicate datagrams; the duplicates come from the capture setup or driver. The reporter never answered the 2019 request for a repro. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-74896" data-s="#74896 getaddrinfo invalid port number type-bug extension-modules 3.7 (eol) topic-socket  socket bug not-a-bug (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); cpython deliberately passes the port to the c library as a string and leaves validation to it, see gh-74895 / 928752ce4c2)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74896</span><span class="yr">2017</span><span class="ti">getaddrinfo invalid port number</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); CPython deliberately passes the port to the C library as a string and le…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74896">Open issue #74896</a> · opened 2017-06-20 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (libc bug: glibc wraps out-of-range numeric services (sourceware bug 16208); CPython deliberately passes the port to the C library as a string and leaves validation to it, see <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> / <a class="h" href="https://github.com/python/cpython/commit/928752ce4c2">928752ce4c</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c _socket_getaddrinfo_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on glibc: <code>getaddrinfo('127.0.0.1', 960179, …, AI_NUMERICHOST|AI_NUMERICSERV)</code> → port 42675, 65536 → port 0
+</li>
+<li><span class="k">Cause</span> glibc's getaddrinfo uses htons() on the parsed number without a range check.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (validation intentionally left to the platform per <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a>)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still happens with glibc, but this is glibc bug 16208; musl and the BSDs reject such ports. In <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> it was decided that <code>getaddrinfo()</code> should leave port validation to the platform's C library, so closing as not planned (third-party); a Python-level range check for int ports could be reconsidered in a new issue if wanted.
+</li></ul></div></details><details class="t" id="gh-73853" data-s="#73853 socket module sometimes loses response packets type-bug stdlib topic-socket  socket bug not-a-bug (winsock behaviour: when the peer sends data followed by rst, windows discards unread receive-buffered data and recv() fails with wsaeconnreset; python&#x27;s recv() is a thin wrapper and cannot recover the data)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73853</span><span class="yr">2017</span><span class="ti">socket module sometimes loses response packets</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (Winsock behaviour: when the peer sends data followed by RST, Windows discards unread receive-buffered data and recv() fails with WSAECONNRESET; Pyth…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73853">Open issue #73853</a> · opened 2017-02-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (Winsock behaviour: when the peer sends data followed by RST, Windows discards unread receive-buffered data and recv() fails with WSAECONNRESET; Python's recv() is a thin wrapper and cannot recover the data)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c sock_recv
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no network access; the repro needs a remote server that sends RST)
+</li>
+<li><span class="k">Cause</span> OS TCP stack semantics on RST (the server aborts the connection instead of a graceful FIN); Linux happens to return the queued data first.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OS behaviour)
+</li>
+<li><span class="k">Labels</span> +OS-windows
+</li>
+<li><span class="k">Suggested action</span> The data is dropped by the Windows TCP stack when the server resets the connection (it sends RST instead of closing gracefully); the same happens with a C program calling <code>recv()</code>. Nothing the socket module can do; closing as not planned (third-party/OS behaviour).
+</li></ul></div></details><details class="t" id="gh-73529" data-s="#73529 sock.close() raises oserror ebadf when socket&#x27;s fd is closed type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) topic-socket  socket bug not-a-bug (deliberate since 3.6, bpo-26685: closing an fd that was already closed behind the socket&#x27;s back is a use-after-close bug; pitrou, martin.panter and neologix agreed ebadf must not be ignored)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73529</span><span class="yr">2017</span><span class="ti">sock.close() raises OSError EBADF when socket&#x27;s fd is closed</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (deliberate since 3.6, <a href="https://bugs.python.org/issue26685">bpo-26685</a>: closing an fd that was already closed behind the socket's back is a use-after-close bug; pitrou, martin.panter and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73529">Open issue #73529</a> · opened 2017-01-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (deliberate since 3.6, <a href="https://bugs.python.org/issue26685">bpo-26685</a>: closing an fd that was already closed behind the socket's back is a use-after-close bug; pitrou, martin.panter and neologix agreed EBADF must not be ignored)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c sock_close
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (behaviour unchanged since 3.6)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:sock_close reports EBADF from close() (only ECONNRESET is ignored).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (intended behaviour)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 (EOL) -3.11
+</li>
+<li><span class="k">Suggested action</span> Raising EBADF is intentional (<a href="https://bugs.python.org/issue26685">bpo-26685</a>): if the fd was closed and reused meanwhile, <code>close()</code> would close someone else's resource. Use <code>sock.detach()</code> instead of <code>os.close(sock.fileno())</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-72617" data-s="#72617 socket gethostbyaddr returns ipv6 names for 127.0.0.1 type-bug stdlib topic-socket  socket bug not-a-bug (glibc&#x27;s files backend behaviour; a commenter reproduced it identically with a plain c gethostbyaddr() call on glibc 2.44)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72617</span><span class="yr">2016</span><span class="ti">socket gethostbyaddr returns IPv6 names for 127.0.0.1</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (glibc's files backend behaviour; a commenter reproduced it identically with a plain C gethostbyaddr() call on glibc 2.44)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72617">Open issue #72617</a> · opened 2016-10-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (glibc's files backend behaviour; a commenter reproduced it identically with a plain C gethostbyaddr() call on glibc 2.44)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c socket_gethostbyaddr
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (thin wrapper over gethostbyaddr_r); C comparison in the issue comments
+</li>
+<li><span class="k">Cause</span> glibc treats the <code>localhost</code> loopback entries specially when matching /etc/hosts; Python just returns the hostent it gets.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a Python bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As shown in the latest comment, the same result comes from calling <code>gethostbyaddr()</code> directly in C, so this is libc behaviour, not something the socket module can fix. Closing as not planned; please report to glibc if needed.
+</li></ul></div></details><details class="t" id="gh-69727" data-s="#69727 wrong usage of sockaddr_un struct for abstract namespace unix sockets type-bug stdlib 3.8 (eol) topic-socket  socket bug not-a-bug (linux abstract socket names are length-delimited: every byte up to addrlen is part of the name, so `b&quot;\0/var/tmp/sock.tmp&quot;` and the c program&#x27;s 108-byte zero-padded name are different addresses; python passes exactly the given name, which is the correct use of the api, see unix(7))" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69727</span><span class="yr">2015</span><span class="ti">Wrong usage of sockaddr_un struct for abstract namespace unix sockets</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> NOT-A-BUG (Linux abstract socket names are length-delimited: every byte up to addrlen is part of the name, so <code>b"\0/var/tmp/sock.tmp"</code> and the C program's 108-…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69727">Open issue #69727</a> · opened 2015-11-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (Linux abstract socket names are length-delimited: every byte up to addrlen is part of the name, so <code>b"\0/var/tmp/sock.tmp"</code> and the C program's 108-byte zero-padded name are different addresses; Python passes exactly the given name, which is the correct use of the API, see unix(7))</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c:getsockaddrarg (AF_UNIX)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading; behaviour as described in the comments (Python&lt;-&gt;Python works, Python&lt;-&gt;C with <code>sizeof(struct sockaddr_un)</code> does not).
+</li>
+<li><span class="k">Cause</span> the C example passes <code>sizeof(struct sockaddr_un)</code> as addrlen, which makes the trailing NULs part of the abstract name; Python uses <code>offsetof(sun_path) + len(name)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug; possible docs note only)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL); maybe +docs
+</li>
+<li><span class="k">Suggested action</span> Abstract-namespace names are not NUL-terminated; all bytes up to the address length are significant (unix(7)). Python passes exactly the name you give, and a C peer that uses <code>sizeof(struct sockaddr_un)</code> creates a different name padded with NULs; to talk to it, pad the name in Python. A one-sentence note in the AF_UNIX docs could mention this; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-62529" data-s="#62529 for line in socket.makefile() speed degradation performance stdlib 3.7 (eol) topic-io topic-socket  socket performance outdated (the gap shrank from 3-5x to ~1.2-1.4x since io.default_buffer_size became 128 kib in 3.14, b1b4f9625c5, gh-118144; the remaining per-read python overhead of socketio is by design, needed for socket timeouts and windows)" data-a="socket" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62529</span><span class="yr">2013</span><span class="ti">for line in socket.makefile() speed degradation</span><span class="bd"></span><span class="vd"><span class="ty">performance · socket</span> OUTDATED (the gap shrank from 3-5x to ~1.2-1.4x since io.DEFAULT_BUFFER_SIZE became 128 KiB in 3.14, <a class="h" href="https://github.com/python/cpython/commit/b1b4f9625c5">b1b4f9625c</a>, <a href="https://github.com/python/cpython/pull/118144">GH-118144</a>; the remaining per-read Python over…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62529">Open issue #62529</a> · opened 2013-06-29 · <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-IO</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>OUTDATED (the gap shrank from 3-5x to ~1.2-1.4x since io.DEFAULT_BUFFER_SIZE became 128 KiB in 3.14, <a class="h" href="https://github.com/python/cpython/commit/b1b4f9625c5">b1b4f9625c</a>, <a href="https://github.com/python/cpython/pull/118144">GH-118144</a>; the remaining per-read Python overhead of SocketIO is by design, needed for socket timeouts and Windows)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:SocketIO
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (debug build, 200k 1000-byte lines over a socketpair/TCP on 127.0.0.1): makefile 0.072 s vs fdopen 0.058 s (UNIX), 0.089 vs 0.064 s (TCP); code reading of SocketIO.readinto
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:SocketIO is a pure-Python raw stream (<code>_checkClosed</code>, <code>_checkReadable</code>, <code>recv_into</code> per buffer fill); with the 128 KiB buffer this is amortized over 16x fewer calls than with the old 8 KiB buffer.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no small fix; a C SocketIO would be a redesign)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 <code>socket.makefile()</code> uses a 128 KiB buffer (<a href="https://github.com/python/cpython/pull/118144">GH-118144</a>), so the Python-level overhead of <code>SocketIO</code> per read is amortized and the difference from <code>os.fdopen()</code> is now small (~20-40% in a quick local test, down from several times). The remaining overhead is the cost of supporting socket timeouts and Windows; closing as not planned unless someone wants to pursue a C implementation of <code>SocketIO</code>.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,364 @@
+<title>CPython Issue Triage: Confirmed bugs — core: eval loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: eval loop</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: eval loop">core: eval loop (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="feature">feature (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">7</span></h2><details class="t" id="gh-133524" data-s="#133524 co_instrumentation and co_monitoring unexpectedly set type-bug interpreter-core  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133524</span><span class="yr">2025</span><span class="ti">co_instrumentation and co_monitoring Unexpectedly Set</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133524.patch">patch</a></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133524">Open issue #133524</a> · opened 2025-05-06 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug (minor: memory/efficiency)
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c:force_instrument_lock_held
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a small C extension that reads <code>co-&gt;_co_monitoring</code>: after turning settrace/f_trace_opcodes on and off, the first call of a new function allocates <code>_co_monitoring</code> (and sets the version) although no events are active. The reporter's <code>verify_stateless_code()</code> no longer checks monitoring data since the re-landed <a class="h" href="https://github.com/python/cpython/issues/133221">gh-133221</a>, so that exact script now passes.
+</li>
+<li><span class="k">Cause</span> Python/instrumentation.c:force_instrument_lock_held always calls update_instrumentation_data() (which allocates <code>_co_monitoring</code>) when the global instrumentation version is non-zero, even when no global events are set and the code was never instrumented. Updating <code>_co_instrumentation_version</code> is necessary (the eval breaker compares it), so only the allocation can be avoided.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133524.patch">133524.patch</a> (18 changed lines, no test: <code>_co_monitoring</code> is not visible from Python): skip the allocation when <code>_co_monitoring</code> is NULL and all global monitors are empty; make <code>instrumentation_cross_checks</code> accept NULL. test_monitoring, test_sys_settrace, test_sys_setprofile, test_bdb, test_pdb, test_trace, test_capi pass.
+</li>
+<li><span class="k">Labels</span> +3.16 +3.15 +3.14 (or retype as performance, 3.16 only)
+</li>
+<li><span class="k">Suggested action</span> As @gaogaotiantian said, any change to the instrumentation version (even toggling settrace) makes the next call of every code object allocate monitoring data. A small fix is to skip <code>update_instrumentation_data()</code> in <code>force_instrument_lock_held()</code> when the code has no <code>_co_monitoring</code> and no global events are active (just update the version). The version field itself has to change.
+</li></ul></div></details><details class="t" id="gh-129013" data-s="#129013 sys.monitoring `py_yield` leaks internal `async_generator_wrapped_value` object type-feature interpreter-core  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129013</span><span class="yr">2025</span><span class="ti">sys.monitoring `PY_YIELD` leaks internal `async_generator_wrapped_value` object</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129013">Open issue #129013</a> · opened 2025-01-19 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:_YIELD_VALUE_EVENT (INSTRUMENTED_YIELD_VALUE)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 with the reporter's script: the <code>PY_YIELD</code> callback gets <code>async_generator_wrapped_value</code> instead of 42
+</li>
+<li><span class="k">Cause</span> in async generators <code>yield v</code> compiles to <code>CALL_INTRINSIC_1 INTRINSIC_ASYNC_GEN_WRAP</code> + <code>YIELD_VALUE</code>; the instrumented yield passes the wrapper (an internal type from Objects/genobject.c) to the callback without unwrapping it
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129031">#129031</a> open: still needed, main has no equivalent; the approach (unwrap <code>_PyAsyncGenWrappedValue</code> before calling the callback) is the natural fix
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: the <code>PY_YIELD</code> event in async generators receives the internal <code>async_generator_wrapped_value</code>. This leaks an internal object, so it is a bug, not a feature. <a class="h" href="https://github.com/python/cpython/issues/129031">gh-129031</a> (unwrap before calling the callback) should be reviewed, and probably backported.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129031">PR #129031</a> open: gh-129013: Don&#x27;t expose `async_generator_wrapped_value` in `PY_YIELD` callbacks</li></ul></div></details><details class="t" id="gh-118327" data-s="#118327 confusing behavior with `sys.monitoring.disable` type-bug  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118327</span><span class="yr">2024</span><span class="ti">Confusing behavior with `sys.monitoring.DISABLE`</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118327">Open issue #118327</a> · opened 2024-04-26 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c (per-code-object instrumentation versioning), Doc/library/sys.monitoring.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script: second run, after <code>set_events(0)</code>, <code>free_tool_id</code> and re-registering, gets 0 callbacks)
+</li>
+<li><span class="k">Cause</span> <code>DISABLE</code> removes the instrumentation from the code location; the code object is only re-instrumented when its required event set changes, and switching events off and back on to the same set between two executions of the code never re-instruments it. Only <code>restart_events()</code> reliably clears it, and the docs do not say this (nor that <code>free_tool_id()</code>/<code>set_events()</code> keep disabled locations).
+</li>
+<li><span class="k">Linked PRs</span> none shown in cache
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: either <code>set_events</code>/<code>free_tool_id</code> reset disabled locations, or document that only <code>restart_events()</code> does)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still the same on main. At least document under <code>DISABLE</code> that disabled locations stay disabled until <code>restart_events()</code> or until the code is re-instrumented, even across <code>free_tool_id()</code>. Better: have <code>free_tool_id()</code> (and possibly <code>set_events()</code>) drop the disabled state for that tool.
+</li></ul></div></details><details class="t" id="gh-112330" data-s="#112330 functiontype object takes -2 to 0 positional arguments type-bug  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13) — only the misleading &quot;takes from -3 to 0 positional arguments&quot; message; the rest of the report is user error (compiling a module code object, `tuple(any)`)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112330</span><span class="yr">2023</span><span class="ti">FunctionType Object takes -2 to 0 positional arguments</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112330.patch">patch</a></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — only the misleading "takes from -3 to 0 positional arguments" message; the rest of the report is user error (compiling a …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112330">Open issue #112330</a> · opened 2023-11-23 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — only the misleading "takes from -3 to 0 positional arguments" message; the rest of the report is user error (compiling a module code object, <code>tuple(Any)</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:too_many_positional
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>FunctionType(code, {}, "f", (1, 2, 3))(1, 2)</code> and <code>f.__defaults__ = (1, 2, 3)</code> on <code>def f(a)</code>)
+</li>
+<li><span class="k">Cause</span> <code>too_many_positional()</code> computes the minimum as <code>co_argcount - len(defaults)</code>, which is negative when <code>__defaults__</code> (settable freely, also via <code>FunctionType</code>'s <code>argdefs</code>) is longer than the positional parameters. Calling with excess defaults otherwise works (only the last defaults are used).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112330.patch">112330.patch</a> (17 changed lines, test test_call.TestIncorrectNumberOfPositionalArgs.test_too_many_positional_excess_defaults) — clamps the default count to <code>co_argcount</code> in the message.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> The <code>TypeError</code>/<code>NoneType</code> parts are expected (<code>compile(..., 'exec')</code> returns the module code, and its result is <code>None</code>). The negative bound in "takes from -2 to 0 positional arguments" is a real (cosmetic) bug: <code>too_many_positional()</code> in Python/ceval.c should clamp the number of defaults to <code>co_argcount</code>; a small PR with a test could fix it.
+</li></ul></div></details><details class="t" id="gh-103609" data-s="#103609 using `pyeval_getframe()` to get the current frame in pep 523 frame evaluator returns the previous frame type-bug interpreter-core  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103609</span><span class="yr">2023</span><span class="ti">Using `PyEval_GetFrame()` to get the current frame in PEP 523 frame evaluator returns the previous frame</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103609">Open issue #103609</a> · opened 2023-04-18 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c <code>_PyEval_EvalFrame</code> / <code>PyEval_GetFrame</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> C extension installing a PEP 523 evaluator that compares <code>PyEval_GetFrame()</code>'s code with <code>PyUnstable_InterpreterFrame_GetCode(frame)</code>: mismatch on every call on main, 3.15, 3.14, 3.13
+</li>
+<li><span class="k">Cause</span> the custom evaluator is called before the frame is pushed on the thread's frame chain / before it is "complete" (<code>_PyFrame_IsIncomplete</code>), so <code>PyEval_GetFrame()</code> returns the caller's frame.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (semantic/design change; the issue proposes reworking PEP 523 dispatch, e.g. via PEP 669 instrumentation)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Still present on all maintained branches: inside a PEP 523 evaluator <code>PyEval_GetFrame()</code> returns the caller's frame because the new frame is not yet linked/complete. Needs a decision on the approach (link the frame before calling the evaluator vs. the PEP 669-based design); the reporter of the 2026 comment offered a PR.
+</li></ul></div></details><details class="t" id="gh-83906" data-s="#83906 unrelated  `from none` exceptions hide prior exception information type-bug interpreter-core 3.9 (eol)  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83906</span><span class="yr">2020</span><span class="ti">unrelated  `from None` exceptions hide prior exception information</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83906">Open issue #83906</a> · opened 2020-02-22 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · exception chaining (<code>__suppress_context__</code>), Python/ceval.c / traceback
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: in the nested example the result is <code>[KeyError(), None, ValueError(), True]</code>, so the outer TypeError is hidden; the <code>os.environ</code> example on main still shows only <code>KeyError: 'NEW_VARIABLE'</code>
+</li>
+<li><span class="k">Cause</span> <code>raise ... from None</code> sets <code>__suppress_context__</code>, and traceback display then skips the whole <code>__context__</code> chain, including exceptions that were already being handled outside the inner try. The chain does not record which exceptions were "outer", so a fix needs a change to how the chain is built (e.g. cut <code>__context__</code> on leaving a handler, or a new <code>__suppressed_context__</code> attribute), which is a behaviour change.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/18629">#18629</a> closed (WIP proposal, not merged; the idea is still the main candidate)
+</li>
+<li><span class="k">Prototype</span> none (semantics change that needs discussion)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16; arguably type-feature
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>from None</code> hides every earlier exception in the <code>__context__</code> chain, not just the one being handled. Fixing this changes how exception chains are built (see <a href="https://github.com/python/cpython/pull/18629">GH-18629</a> and Nick's <code>__suppressed_context__</code> idea) and needs a discussion on Discourse. Keep open as a feature/design issue; os.environ itself could avoid the problem locally.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/18629">PR #18629</a> closed: [WIP] gh-83906: Suppress only handled exception by &quot;raise ... from ...&quot;.</li></ul></div></details><details class="t" id="gh-75173" data-s="#75173 calls to c functions using `.__call__` don&#x27;t get sent to profiler. type-bug interpreter-core stdlib 3.7 (eol)  core: eval loop bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75173</span><span class="yr">2017</span><span class="ti">Calls to C functions using `.__call__` don&#x27;t get sent to profiler.</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75173">Open issue #75173</a> · opened 2017-07-22 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c <code>sys_profile_call_or_return</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13, 3.12 with <code>sys.setprofile</code>: <code>len([])</code> gives <code>c_call</code>/<code>c_return</code>, <code>len.__call__([])</code> and <code>sorted.__call__([])</code> give no events; <code>cProfile</code> shows no <code>len</code> entry either
+</li>
+<li><span class="k">Cause</span> Python/legacy_tracing.c: <code>sys_profile_call_or_return()</code> only emits <code>c_call</code> events when the callable is a <code>PyCFunction</code> or a <code>method_descriptor</code>; <code>len.__call__</code> is a <code>method-wrapper</code> (tp_call slot wrapper), so the call into the builtin is invisible to <code>sys.setprofile</code> profilers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision what to report for method-wrapper/slot-wrapper calls: the wrapper itself would confuse profilers expecting a builtin, unwrapping <code>__call__</code> of a <code>PyCFunction</code> is a special case)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16 -stdlib
+</li>
+<li><span class="k">Suggested action</span> Still present: the legacy profile hook only reports calls whose callable is a builtin function or method descriptor, so calling a builtin via its <code>__call__</code> method-wrapper (or slot wrappers in general) produces no <code>c_call</code> event. <code>sys.monitoring</code> CALL events do see the method-wrapper. A fix could special-case <code>method-wrapper</code> of <code>__call__</code> whose <code>__self__</code> is a builtin function in <code>sys_profile_call_or_return()</code>. Low priority.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">5</span></h2><details class="t" id="gh-127643" data-s="#127643 clarify error message when unpacking objects with `*` and `**` type-feature interpreter-core  core: eval loop feature partly (gh-136327 (4f8e7b5ac59, gh-pr 136395, main only) changed call unpacking to &quot;value after ** must be a mapping, not list&quot; / &quot;value after * must be an iterable, not int&quot;, but the dict display `{**[]}` still says &quot;&#x27;list&#x27; object is not a mapping&quot;, and the caret still does not point at the `**` item)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127643</span><span class="yr">2024</span><span class="ti">Clarify error message when unpacking objects with `*` and `**`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127643.patch">patch</a></span><span class="vd"><span class="ty">feature · core: eval loop</span> PARTLY (<a class="h" href="https://github.com/python/cpython/issues/136327">gh-136327</a> (<a class="h" href="https://github.com/python/cpython/commit/4f8e7b5ac59">4f8e7b5ac5</a>, <a href="https://github.com/python/cpython/pull/136395">PR <a class="h" href="https://github.com/python/cpython/issues/136395">#136395</a></a>, main only) changed call unpacking to "Value after ** must be a mapping, not list" / "Value after * must be an ite…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127643">Open issue #127643</a> · opened 2024-12-05 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (<a class="h" href="https://github.com/python/cpython/issues/136327">gh-136327</a> (<a class="h" href="https://github.com/python/cpython/commit/4f8e7b5ac59">4f8e7b5ac5</a>, <a href="https://github.com/python/cpython/pull/136395">PR <a class="h" href="https://github.com/python/cpython/issues/136395">#136395</a></a>, main only) changed call unpacking to "Value after ** must be a mapping, not list" / "Value after * must be an iterable, not int", but the dict display <code>{<strong>[]}</code> still says "'list' object is not a mapping", and the caret still does not point at the <code></strong></code> item)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (_DICT_UPDATE)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14
+</li>
+<li><span class="k">Cause</span> Python/bytecodes.c:_DICT_UPDATE formats its own message instead of the one used by <code>_PyEval_FormatKwargsError</code>
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127643.patch">127643.patch</a> (13 changed lines incl. regenerated cases, test test_unpack_ex doctests; NEWS entry) — uses "Value after ** must be a mapping, not %T" in <code>_DICT_UPDATE</code>
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/136327">gh-136327</a>, <code>f(**[])</code> and <code>[*1]</code> say "Value after ** must be a mapping, not list" / "Value after * must be an iterable, not int"; only <code>{<strong>[]}</code> still uses the old wording. A one-line change in <code>_DICT_UPDATE</code> makes it consistent; better caret placement for the <code></strong></code> item would be a separate improvement.
+</li></ul></div></details><details class="t" id="gh-125914" data-s="#125914 clean up the dtrace code and documentation for the hook is not using type-bug interpreter-core  core: eval loop bug partly (function__entry/function__return restored in 3.15.0b1 by 9a268e3e33a, gh-pr 142397 (gh-98894); `line` is still documented but never fired, and `instance__new__*`/`instance__delete__*` are still declared in pydtrace.d but never fired; on 3.14 all five are dead)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125914</span><span class="yr">2024</span><span class="ti">Clean up the dtrace code and documentation for the hook is not using</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> PARTLY (function__entry/function__return restored in 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/9a268e3e33a">9a268e3e33</a>, <a href="https://github.com/python/cpython/pull/142397">PR <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a></a> (<a class="h" href="#gh-98894">gh-98894</a>); <code>line</code> is still documented but never fired, and `instanc…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125914">Open issue #125914</a> · opened 2024-10-24 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (function__entry/function__return restored in 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/9a268e3e33a">9a268e3e33</a>, <a href="https://github.com/python/cpython/pull/142397">PR <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a></a> (<a class="h" href="#gh-98894">gh-98894</a>); <code>line</code> is still documented but never fired, and <code>instance__new__*</code>/<code>instance__delete__*</code> are still declared in pydtrace.d but never fired; on 3.14 all five are dead)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Include/pydtrace.d, Python/ceval.c, Doc/howto/instrumentation.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14: no <code>PyDTrace_LINE</code>/<code>PyDTrace_INSTANCE_*</code> call sites; 3.14 has no function entry/return call sites either)
+</li>
+<li><span class="k">Cause</span> probes lost when the eval loop was restructured in 3.11; <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a> restored only the function probes and removed the line-probe tests
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/126246">#126246</a> closed (unmerged): removed the probes; obsolete for function__entry/return, which are now restored
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: restore <code>line</code> or remove it from pydtrace.d and the howto)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +docs
+</li>
+<li><span class="k">Suggested action</span> <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a> brought back <code>function__entry</code>/<code>function__return</code> in 3.15. The <code>line</code> marker is still documented in the instrumentation howto but never emitted, and the <code>instance__*</code> probes are unused; either restore <code>line</code> or remove it (and the instance probes) from <code>pydtrace.d</code> and the docs. 3.14 docs could get a note that the function and line markers do not fire.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126246">PR #126246</a> closed: gh-125914: Clean up the dtrace code and documentation for the hook is not using</li></ul></div></details><details class="t" id="gh-117086" data-s="#117086 function version numbers do not obey necessary invariants type-bug interpreter-core  core: eval loop bug partly (the invariant is still not enforced: make_function still copies `co_version` regardless of globals/builtins/defaults. the concrete failure (gh-117045/gh-117051) was fixed by 570a82d46ab (gh-117028, 3.13.0a6), and the tier-2 optimizer now checks globals and builtins itself: dict keys-version guards and `func_builtins == interp-&gt;builtins`. no user-visible misbehaviour found)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117086</span><span class="yr">2024</span><span class="ti">Function version numbers do not obey necessary invariants</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> PARTLY (the invariant is still not enforced: MAKE_FUNCTION still copies <code>co_version</code> regardless of globals/builtins/defaults. The concrete failure (<a class="h" href="https://github.com/python/cpython/issues/117045">gh-117045</a>/g…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117086">Open issue #117086</a> · opened 2024-03-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (the invariant is still not enforced: MAKE_FUNCTION still copies <code>co_version</code> regardless of globals/builtins/defaults. The concrete failure (<a class="h" href="https://github.com/python/cpython/issues/117045">gh-117045</a>/gh-117051) was fixed by <a class="h" href="https://github.com/python/cpython/commit/570a82d46ab">570a82d46a</a> (<a class="h" href="https://github.com/python/cpython/issues/117028">gh-117028</a>, 3.13.0a6), and the tier-2 optimizer now checks globals and builtins itself: dict keys-version guards and <code>func_builtins == interp-&gt;builtins</code>. No user-visible misbehaviour found)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:_MAKE_FUNCTION, Objects/funcobject.c:_PyFunction_SetVersion
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (two functions sharing a code object with different globals in a hot loop: correct results; the reference builds have no JIT, so tier 2 was not exercised); code reading of Python/optimizer_bytecodes.c
+</li>
+<li><span class="k">Cause</span> function versions are shared per code object (Objects/funcobject.c "Function (and code) versions" comment). Equal versions therefore do not imply equal globals/builtins, so anything relying only on <code>func_version</code> would be wrong.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/117093">#117093</a> closed, not merged (proposed per-code expected globals version/defaults check)
+</li>
+<li><span class="k">Prototype</span> none (design change, assigned to the issue author)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The crash that prompted this was fixed by <a class="h" href="https://github.com/python/cpython/issues/117028">gh-117028</a>, and the tier-2 optimizer now guards on globals keys versions and the builtins dict instead of trusting <code>func_version</code>. Does the invariant still need enforcing (<a class="h" href="https://github.com/python/cpython/issues/117093">gh-117093</a> was closed)? If not, close as not planned, with a note in the funcobject.c comment that a version identifies the code/defaults, not the globals.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/117093">PR #117093</a> closed: GH-117086: Fix function version numbering</li></ul></div></details><details class="t" id="gh-104280" data-s="#104280 missing dtrace probes type-bug interpreter-core 3.13 3.14 3.15  core: eval loop bug partly (`function__entry`/`function__return` restored in 3.15.0b1 by 9a268e3e33, gh-142397 (gh-98894), not in 3.14/3.13; the `line` probe is still never fired on any branch)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104280</span><span class="yr">2023</span><span class="ti">Missing DTrace probes</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> PARTLY (<code>function__entry</code>/<code>function__return</code> restored in 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/9a268e3e33">9a268e3e33</a>, <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a> (<a class="h" href="#gh-98894">gh-98894</a>), not in 3.14/3.13; the <code>line</code> probe is still never fired …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104280">Open issue #104280</a> · opened 2023-05-07 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (<code>function__entry</code>/<code>function__return</code> restored in 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/9a268e3e33">9a268e3e33</a>, <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a> (<a class="h" href="#gh-98894">gh-98894</a>), not in 3.14/3.13; the <code>line</code> probe is still never fired on any branch)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c, Python/ceval.c <code>dtrace_function_entry</code>/<code>dtrace_function_return</code>, Include/pydtrace.h
+</li>
+<li><span class="k">Platform</span> generic (builds <code>--with-dtrace</code>)
+</li>
+<li><span class="k">Tested</span> code reading (no dtrace/systemtap toolchain on the host): main/3.15 use <code>DTRACE_FUNCTION_ENTRY/RETURN()</code> in bytecodes.c; <code>PyDTrace_LINE()</code> is not called anywhere in Python/ (<code>OR_DTRACE_LINE</code> is defined in ceval_macros.h but unused)
+</li>
+<li><span class="k">Cause</span> the PEP 669 rewrite (<a class="h" href="https://github.com/python/cpython/commit/411b169281">411b169281</a>, <a href="https://github.com/python/cpython/pull/103083">GH-103083</a>) removed the calls to the probes; only the function probes were added back.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/107125">#107125</a>/#107489/#107492 merged (tests for probe presence only); <a class="h" href="https://github.com/python/cpython/issues/110571">#110571</a> closed (docs removal, superseded by the restoration)
+</li>
+<li><span class="k">Prototype</span> none (the line probe needs integration with the instrumentation/line-event machinery, not a small change)
+</li>
+<li><span class="k">Labels</span> ok (3.14 only if the function-probe restoration is to be backported) -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Function entry/return probes were restored on 3.15 by <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a>. Remaining: the <code>line</code> probe (still missing), and whether <a class="h" href="https://github.com/python/cpython/issues/142397">gh-142397</a> should be backported to 3.14. Retitle to "DTrace <code>line</code> probe is missing" or close in favour of <a class="h" href="#gh-98894">gh-98894</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/107125">PR #107125</a> merged: gh-104280: Add test cases for DTrace probes</li><li><a href="https://github.com/python/cpython/pull/107489">PR #107489</a> merged: [3.12] gh-104280: Add test cases for DTrace probes (GH-107125)</li><li><a href="https://github.com/python/cpython/pull/107492">PR #107492</a> merged: [3.11] gh-104280: Add test cases for DTrace probes (GH-107125)</li><li><a href="https://github.com/python/cpython/pull/110571">PR #110571</a> closed: gh-104280: remove deprecated DTrace from docs</li></ul></div></details><details class="t" id="gh-98894" data-s="#98894 some dtrace probes are broken in 3.11 interpreter-core 3.11 type-crash  core: eval loop bug partly (`function__entry`/`function__return` restored in 3.15.0b1 (9a268e3e33, gh-pr 142397, 2026-05-05) but still missing in 3.14 and 3.13; the `line` probe is still not emitted on any 3.12+ branch although doc/howto/instrumentation.rst still documents it)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98894</span><span class="yr">2022</span><span class="ti">Some DTrace probes are broken in 3.11</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: eval loop</span> PARTLY (<code>function__entry</code>/<code>function__return</code> restored in 3.15.0b1 (<a class="h" href="https://github.com/python/cpython/commit/9a268e3e33">9a268e3e33</a>, <a href="https://github.com/python/cpython/pull/142397">PR <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a></a>, 2026-05-05) but still missing in 3.14 and 3.13; the <code>line</code> probe i…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98894">Open issue #98894</a> · opened 2022-10-31 · <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>PARTLY (<code>function__entry</code>/<code>function__return</code> restored in 3.15.0b1 (<a class="h" href="https://github.com/python/cpython/commit/9a268e3e33">9a268e3e33</a>, <a href="https://github.com/python/cpython/pull/142397">PR <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a></a>, 2026-05-05) but still missing in 3.14 and 3.13; the <code>line</code> probe is still not emitted on any 3.12+ branch although Doc/howto/instrumentation.rst still documents it)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c, Python/ceval_macros.h (OR_DTRACE_LINE), Include/pydtrace.h
+</li>
+<li><span class="k">Platform</span> generic (DTrace/SystemTap builds)
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14); no DTrace/SystemTap available here
+</li>
+<li><span class="k">Cause</span> since 3.12 instrumentation (PEP 669) replaced the old tracing path; <code>OR_DTRACE_LINE</code> is defined in ceval_macros.h but no longer used, so <code>PyDTrace_LINE()</code> is never called
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a> merged: restored entry/exit probes (main/3.15 only); <a class="h" href="https://github.com/python/cpython/issues/125019">#125019</a> closed: superseded by <a class="h" href="https://github.com/python/cpython/issues/142397">#142397</a>; <a class="h" href="https://github.com/python/cpython/issues/139334">#139334</a> open: docs update, still relevant (the <code>line</code> probe docs are wrong); the many test_dtrace PRs merged: test fixes only
+</li>
+<li><span class="k">Prototype</span> none (re-adding the line probe needs design work with sys.monitoring, beyond the size limit)
+</li>
+<li><span class="k">Labels</span> -type-crash +type-bug -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Entry/exit probes are back in 3.15 (<a href="https://github.com/python/cpython/pull/142397">GH-142397</a>); the <code>line</code> probe is still dead in 3.12+ (<code>OR_DTRACE_LINE</code> is unused). Either restore it (e.g. via the instrumentation LINE event) or remove it from the docs (<a class="h" href="https://github.com/python/cpython/issues/139334">#139334</a>); consider retitling the issue to the line probe.
+</li>
+<li><span class="k">Related</span> <a class="h" href="close-not-planned-core-eval-loop.html#gh-77318">#77318</a> (DTrace line probe not emitted since 3.12)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/125019">PR #125019</a> closed: GH-98894: Fix `function__return` and `function__entry` dTrace probe missing after `GH-103083`</li><li><a href="https://github.com/python/cpython/pull/139334">PR #139334</a> open: gh-98894: Update DTrace Docs in instrumentation.rst</li><li><a href="https://github.com/python/cpython/pull/142397">PR #142397</a> merged: gh-98894: Restore function entry/exit DTrace probes</li><li><a href="https://github.com/python/cpython/pull/151122">PR #151122</a> merged: gh-98894: Fix DTrace test_check_probes for shared builds</li><li><a href="https://github.com/python/cpython/pull/151235">PR #151235</a> merged: [3.15] gh-98894: Fix DTrace test_check_probes for shared builds (GH-151122)</li><li><a href="https://github.com/python/cpython/pull/152239">PR #152239</a> merged: gh-98894: Skip dtrace tests when building without dtrace</li><li><a href="https://github.com/python/cpython/pull/152300">PR #152300</a> merged: [3.15] gh-98894: Skip test_dtrace when building without dtrace (GH-152239)</li><li><a href="https://github.com/python/cpython/pull/152301">PR #152301</a> merged: [3.14] gh-98894: Skip test_dtrace when building without dtrace (GH-152239)</li><li><a href="https://github.com/python/cpython/pull/152302">PR #152302</a> merged: [3.13] gh-98894: Skip test_dtrace when building without dtrace (GH-152239)</li><li><a href="https://github.com/python/cpython/pull/152345">PR #152345</a> merged: gh-98894: Check readelf failures in test_dtrace</li><li><a href="https://github.com/python/cpython/pull/152891">PR #152891</a> merged: [3.15] gh-98894: Check readelf failures in test_dtrace (GH-152345)</li><li><a href="https://github.com/python/cpython/pull/152893">PR #152893</a> merged: gh-98894: Check tracer exit status in test_dtrace</li><li><a href="https://github.com/python/cpython/pull/152900">PR #152900</a> merged: [3.15] gh-98894: Check tracer exit status in test_dtrace (GH-152893)</li><li><a href="https://github.com/python/cpython/pull/152901">PR #152901</a> merged: gh-98894: Quote test_dtrace tracer subcommands</li><li><a href="https://github.com/python/cpython/pull/153372">PR #153372</a> merged: gh-98894: Fix dtrace tests in shared builds</li><li><a href="https://github.com/python/cpython/pull/153459">PR #153459</a> merged: [3.15] gh-98894: Quote test_dtrace tracer subcommands (GH-152901)</li><li><a href="https://github.com/python/cpython/pull/154803">PR #154803</a> merged: gh-98894: fix `CheckDtraceProbes` tests on Solaris</li><li><a href="https://github.com/python/cpython/pull/155803">PR #155803</a> merged: [3.15] gh-98894: Fix dtrace tests in shared builds (GH-153372)</li><li><a href="https://github.com/python/cpython/pull/156424">PR #156424</a> merged: gh-156703: Set LD_LIBRARY_PATH in SystemTap trace commands</li><li><a href="https://github.com/python/cpython/pull/159602">PR #159602</a> merged: [3.15] gh-98894: Fix test_dtrace on Solaris (GH-154803)</li><li><a href="https://github.com/python/cpython/pull/159605">PR #159605</a> merged: [3.14] gh-98894: Fix test_dtrace on Solaris (#154803)</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

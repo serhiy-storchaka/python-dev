@@ -1,0 +1,361 @@
+<title>CPython Issue Triage: Close as completed — socket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — socket</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-core-eval-loop.html"><span class="n">47</span> core: eval loop</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-completed-core-compiler.html"><span class="n">19</span> core: compiler</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">17</span> interpreter-core</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-core-type-objects.html"><span class="n">14</span> core: type objects</a><a class="navchip" href="close-completed-email.html"><span class="n">13</span> email</a><a class="navchip" href="close-completed-core-startup-and-lifecycle.html"><span class="n">12</span> core: startup and lifecycle</a><a class="navchip" href="close-completed-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-completed-inspect.html"><span class="n">11</span> inspect</a><a class="navchip" href="close-completed-os.html"><span class="n">10</span> os</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">263</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="socket">socket (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (2)</option><option value="docs">docs (6)</option><option value="feature">feature (4)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">12</span></h2><details class="t" id="gh-100898" data-s="#100898 socket documentation should mention af_unspec in the section on constants and getaddrinfo() docs docs topic-socket docs issues (todo) socket docs docs-fixed (3.13; 46389c32750, gh-pr 111222, 2023-10-29 for the af_unspec constant entry; ff0ef0a54be, gh-pr 126182, 2024-11-14 for `getaddrinfo(…, family=af_unspec, …)`)" data-a="socket" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#100898</span><span class="yr">2023</span><span class="ti">socket documentation should mention AF_UNSPEC in the section on constants and getaddrinfo() docs</span><span class="bd"></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/46389c32750">46389c3275</a>, <a href="https://github.com/python/cpython/pull/111222">PR <a class="h" href="https://github.com/python/cpython/issues/111222">#111222</a></a>, 2023-10-29 for the AF_UNSPEC constant entry; <a class="h" href="https://github.com/python/cpython/commit/ff0ef0a54be">ff0ef0a54b</a>, <a href="https://github.com/python/cpython/pull/126182">PR <a class="h" href="https://github.com/python/cpython/issues/126182">#126182</a></a>, 2024-11-14 for `getaddrinfo(…, family=AF_U…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100898">Open issue #100898</a> · opened 2023-01-09 · <span class="lbl">docs</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: `AF_UNSPEC` is documented since 46389c32750 (3.13; #111222, backported to 3.11.7 and 3.12.1), and `getaddrinfo()` shows `family=AF_UNSPEC` since ff0ef0a54be (3.14; #126182, backported to 3.12.8 and 3…</li></ul></div><div class="lab">Verdict</div><p>DOCS-FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/46389c32750">46389c3275</a>, <a href="https://github.com/python/cpython/pull/111222">PR <a class="h" href="https://github.com/python/cpython/issues/111222">#111222</a></a>, 2023-10-29 for the AF_UNSPEC constant entry; <a class="h" href="https://github.com/python/cpython/commit/ff0ef0a54be">ff0ef0a54b</a>, <a href="https://github.com/python/cpython/pull/126182">PR <a class="h" href="https://github.com/python/cpython/issues/126182">#126182</a></a>, 2024-11-14 for <code>getaddrinfo(…, family=AF_UNSPEC, …)</code>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst (constants, getaddrinfo)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.13 docs have <code>.. data:: AF_UNSPEC</code> and the AF_UNSPEC default in the getaddrinfo signature)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> project Status → Done
+</li>
+<li><span class="k">Suggested action</span> Both points are now covered: <code>AF_UNSPEC</code> is documented among the constants (<a class="h" href="https://github.com/python/cpython/issues/111222">#111222</a>) and <code>getaddrinfo()</code> documents <code>family=AF_UNSPEC</code> as the default (<a class="h" href="https://github.com/python/cpython/issues/126182">#126182</a>, also in 3.13). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-100231" data-s="#100231 socket.af_packet doc: proto is *not* in network byte order docs topic-socket docs issues (todo) socket docs docs-fixed (3.13 and 3.12.1; 562d7149c69, gh-pr 112339, 2023-11-27)" data-a="socket" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100231</span><span class="yr">2022</span><span class="ti">socket.AF_PACKET doc: proto is *not* in network byte order</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.13 and 3.12.1; <a class="h" href="https://github.com/python/cpython/commit/562d7149c69">562d7149c6</a>, <a href="https://github.com/python/cpython/pull/112339">PR <a class="h" href="https://github.com/python/cpython/issues/112339">#112339</a></a>, 2023-11-27)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100231">Open issue #100231</a> · opened 2022-12-14 · <span class="lbl">docs</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.13 and 3.12.1; <a class="h" href="https://github.com/python/cpython/commit/562d7149c69">562d7149c6</a>, <a href="https://github.com/python/cpython/pull/112339">PR <a class="h" href="https://github.com/python/cpython/issues/112339">#112339</a></a>, 2023-11-27)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst (AF_PACKET address format, ETH_P_ALL)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (docs on main and 3.13: "Value must be in network-byte-order" removed, "packets" → "addresses")
+</li>
+<li><span class="k">Cause</span> n/a; the wrong sentence and the typo were corrected by <a class="h" href="https://github.com/python/cpython/commit/562d7149c69">562d7149c6</a> ("Correct documentation for AF_PACKET").
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/154741">#154741</a> open ("Clarify AF_PACKET protocol byte order"): only the optional follow-up remains (noting that <code>socket.socket(AF_PACKET, …, proto)</code> needs <code>htons(ETH_P_ALL)</code>); the ETH_P_ALL entry on main still does not say so
+</li>
+<li><span class="k">Prototype</span> none (fixed; follow-up covered by open PR)
+</li>
+<li><span class="k">Labels</span> project Status → Done (after deciding on <a class="h" href="https://github.com/python/cpython/issues/154741">#154741</a>)
+</li>
+<li><span class="k">Suggested action</span> Both reported problems were fixed by <a class="h" href="https://github.com/python/cpython/issues/112339">#112339</a> (3.12/3.13). The reporter's optional suggestion (mention <code>socket.htons()</code> for the *proto* argument of <code>socket.socket()</code> with AF_PACKET) is what <a class="h" href="https://github.com/python/cpython/issues/154741">#154741</a> may add; review it for that scope only, then close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/154741">PR #154741</a> open: gh-100231: Clarify AF_PACKET protocol byte order</li></ul></div></details><details class="t" id="gh-94432" data-s="#94432 socket module documentation: confusing display of module functions vs class methods docs topic-socket docs issues (todo) socket docs docs-fixed (3.14.7; a621e8ad811, gh-150683 (for gh-89554), 2026-06-10; backported to 3.15 and 3.13) — socket object methods and attributes are now nested under `.. class:: socket` without the `socket.` prefix, so they render as indented class members (`socket.socket.accept`) instead of looking like module functions" data-a="socket" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94432</span><span class="yr">2022</span><span class="ti">socket module documentation: confusing display of module functions vs class methods</span><span class="bd"></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.14.7; <a class="h" href="https://github.com/python/cpython/commit/a621e8ad811">a621e8ad81</a>, <a class="h" href="https://github.com/python/cpython/issues/150683">gh-150683</a> (for <a class="h" href="close-completed-docs.html#gh-89554">gh-89554</a>), 2026-06-10; backported to 3.15 and 3.13) — socket object methods and attributes are now nested under…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94432">Open issue #94432</a> · opened 2022-06-30 · <span class="lbl">docs</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.14.7; <a class="h" href="https://github.com/python/cpython/commit/a621e8ad811">a621e8ad81</a>, <a class="h" href="https://github.com/python/cpython/issues/150683">gh-150683</a> (for <a class="h" href="close-completed-docs.html#gh-89554">gh-89554</a>), 2026-06-10; backported to 3.15 and 3.13) — socket object methods and attributes are now nested under <code>.. class:: socket</code> without the <code>socket.</code> prefix, so they render as indented class members (<code>socket.socket.accept</code>) instead of looking like module functions</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst "Socket Objects"
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13 docs)
+</li>
+<li><span class="k">Cause</span> methods were documented as top-level <code>.. method:: socket.accept()</code>
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/150683">gh-150683</a> (part of <a class="h" href="close-completed-docs.html#gh-89554">gh-89554</a>), which nests the socket object methods under the <code>socket.socket</code> class, so they no longer look like module-level functions. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-90247" data-s="#90247 problems with af_packet sockets type-feature docs 3.8 (eol) topic-socket docs issues (todo) socket docs docs-fixed (3.12; 80c08d1cd67, gh-95389) — *proto* now explains eth_p_all and the ethertype_* constants; the claimed bind() failure is not substantiated (the reporter&#x27;s tuple `(&#x27;eth0&#x27;, htons(eth_p_all))` matches the &quot;si|iiy*&quot; format, and another commenter says af_packet works)" data-a="socket" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90247</span><span class="yr">2021</span><span class="ti">Problems with AF_PACKET sockets</span><span class="bd"></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/80c08d1cd67">80c08d1cd6</a>, <a class="h" href="https://github.com/python/cpython/issues/95389">gh-95389</a>) — *proto* now explains ETH_P_ALL and the ETHERTYPE_* constants; the claimed bind() failure is not substantiated (the r…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90247">Open issue #90247</a> · opened 2021-12-15 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/80c08d1cd67">80c08d1cd6</a>, <a class="h" href="https://github.com/python/cpython/issues/95389">gh-95389</a>) — *proto* now explains ETH_P_ALL and the ETHERTYPE_* constants; the claimed bind() failure is not substantiated (the reporter's tuple <code>('eth0', htons(ETH_P_ALL))</code> matches the "si|iiy*" format, and another commenter says AF_PACKET works)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst (AF_PACKET addresses), Modules/socketmodule.c getsockaddrarg
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (raw sockets need CAP_NET_RAW, not available here)
+</li>
+<li><span class="k">Cause</span> The custom PyArg_ParseTuple message "AF_PACKET address must be a tuple of two to five elements" also replaces type errors in the tuple items (e.g. a bytes ifname or float proto), which probably misled the reporter
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs privileged testing)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -type-feature +OS-linux; project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> The AF_PACKET address docs were expanded in 3.12 (<a class="h" href="https://github.com/python/cpython/issues/95389">gh-95389</a>: ETH_P_ALL and ETHERTYPE_* constants for *proto*), and <code>bind(('eth0', socket.htons(socket.ETH_P_ALL)))</code> is accepted. Closing as completed; a misleading "must be a tuple" error for wrongly typed items could be a separate small issue.
+</li></ul></div></details><details class="t" id="gh-88427" data-s="#88427 sockettype documentation misleading type-feature docs extension-modules topic-socket docs issues (todo) socket docs docs-fixed (3.13.15, 3.14.7, 3.15.0b3; a621e8ad811, gh-pr 150683, 2026-06-10)" data-a="socket" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88427</span><span class="yr">2021</span><span class="ti">SocketType documentation misleading</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.13.15, 3.14.7, 3.15.0b3; <a class="h" href="https://github.com/python/cpython/commit/a621e8ad811">a621e8ad81</a>, <a href="https://github.com/python/cpython/pull/150683">PR <a class="h" href="https://github.com/python/cpython/issues/150683">#150683</a></a>, 2026-06-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88427">Open issue #88427</a> · opened 2021-05-28 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.13.15, 3.14.7, 3.15.0b3; <a class="h" href="https://github.com/python/cpython/commit/a621e8ad811">a621e8ad81</a>, <a href="https://github.com/python/cpython/pull/150683">PR <a class="h" href="https://github.com/python/cpython/issues/150683">#150683</a></a>, 2026-06-10)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst (<code>socket.SocketType</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/socket.rst on main and the backport commits)
+</li>
+<li><span class="k">Cause</span> the docs claimed <code>SocketType</code> is <code>type(socket(...))</code>; it is <code>_socket.socket</code>, the base class. The docs now say exactly that.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/150683">#150683</a> (and backports <a class="h" href="https://github.com/python/cpython/issues/151244">#151244</a>/#151245/#151254) merged: fixed the docs part fully. <a class="h" href="https://github.com/python/cpython/issues/126272">#126272</a> open (deprecate <code>socket.SocketType</code>): the remaining feature proposal; needs core dev agreement and is independent of the docs fix
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-feature (docs part done); project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/150683">#150683</a>, which documents <code>SocketType</code> as the base class of <code>socket.socket</code> (in 3.13.15, 3.14.7 and 3.15.0b3). Close as completed. If the deprecation in <a class="h" href="https://github.com/python/cpython/issues/126272">#126272</a> is still wanted, it needs its own issue/decision.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126272">PR #126272</a> open: gh-88427: Deprecate `socket.SocketType`</li><li><a href="https://github.com/python/cpython/pull/150683">PR #150683</a> merged: gh-89554: Document socket.SocketType as a class</li><li><a href="https://github.com/python/cpython/pull/151244">PR #151244</a> merged: [3.15] gh-89554: Document socket.SocketType as a class (GH-150683)</li><li><a href="https://github.com/python/cpython/pull/151245">PR #151245</a> merged: [3.14] gh-89554: Document socket.SocketType as a class (#150683)</li><li><a href="https://github.com/python/cpython/pull/151254">PR #151254</a> merged: [3.13][3.14] gh-89554: Document socket.SocketType as a class (#150683) (#151245)</li></ul></div></details><details class="t" id="gh-80313" data-s="#80313 python cannot access hci_channel field in sockaddr_hci stdlib 3.8 (eol) topic-socket  socket feature implemented (3.14; 61638418a7, gh-pr 132481 &quot;gh-70145: add support for channels in bluetooth hci protocol&quot;, 2025-04-14, v3.14.0b1)" data-a="socket" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#80313</span><span class="yr">2019</span><span class="ti">Python cannot access hci_channel field in sockaddr_hci</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/61638418a7">61638418a7</a>, <a href="https://github.com/python/cpython/pull/132481">PR <a class="h" href="https://github.com/python/cpython/issues/132481">#132481</a></a> "gh-70145: Add support for channels in Bluetooth HCI protocol", 2025-04-14, v3.14.0b1)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80313">Open issue #80313</a> · opened 2019-02-27 · <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: Duplicate of #70145, fixed in 61638418a73 (3.14; #132481): https://github.com/python/cpython/blob/f9704bedd09b961dac0d9485df0eaf53b8cdd6ee/Doc/library/socket.rst?plain=1#L161-L165 cc @StanFromIreland</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/61638418a7">61638418a7</a>, <a href="https://github.com/python/cpython/pull/132481">PR <a class="h" href="https://github.com/python/cpython/issues/132481">#132481</a></a> "gh-70145: Add support for channels in Bluetooth HCI protocol", 2025-04-14, v3.14.0b1)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c getsockaddrarg/makesockaddr (BTPROTO_HCI)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main/3.14 accept <code>(device_id, channel)</code> for BTPROTO_HCI and define HCI_CHANNEL_RAW/USER/MONITOR/CONTROL/LOGGING; the reference builds lack Bluetooth headers, so not run)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +type-feature; duplicate of <a class="h" href="https://github.com/python/cpython/issues/70145">#70145</a>
+</li>
+<li><span class="k">Suggested action</span> Implemented in 3.14 by <a href="https://github.com/python/cpython/pull/132481">GH-132481</a> (<a class="h" href="https://github.com/python/cpython/issues/70145">gh-70145</a>): a BTPROTO_HCI address can be <code>(device_id, channel)</code> with the new <code>HCI_CHANNEL_*</code> constants. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-77302" data-s="#77302 recv returning 0 on closed connection not documented type-feature docs topic-socket docs issues (todo) socket docs docs-fixed (3.13 and 3.12.3; e71468ba4f5, gh-112055, 2024-02-20)" data-a="socket" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77302</span><span class="yr">2018</span><span class="ti">recv returning 0 on closed connection not documented</span><span class="bd"></span><span class="vd"><span class="ty">docs · socket</span> DOCS-FIXED (3.13 and 3.12.3; <a class="h" href="https://github.com/python/cpython/commit/e71468ba4f5">e71468ba4f</a>, <a href="https://github.com/python/cpython/pull/112055">GH-112055</a>, 2024-02-20)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77302">Open issue #77302</a> · opened 2018-03-22 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">topic-socket</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.13 and 3.12.3; <a class="h" href="https://github.com/python/cpython/commit/e71468ba4f5">e71468ba4f</a>, <a href="https://github.com/python/cpython/pull/112055">GH-112055</a>, 2024-02-20)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> socket · Doc/library/socket.rst (socket.recv)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/socket.rst on main)
+</li>
+<li><span class="k">Cause</span> The socket.recv() docs did not say what an empty result means. <a class="h" href="https://github.com/python/cpython/issues/112020">gh-112020</a> added "A returned empty bytes object indicates that the client has disconnected." It was backported to 3.12 (<a class="h" href="https://github.com/python/cpython/commit/b7c633fbfc9">b7c633fbfc</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -type-feature; project docs issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> The <code>socket.recv()</code> docs now say that an empty bytes object means the peer has disconnected (<a class="h" href="https://github.com/python/cpython/issues/112020">gh-112020</a>, <a href="https://github.com/python/cpython/pull/112055">GH-112055</a>, in 3.13 and backported to 3.12). Close as completed.
+</li></ul></div></details><details class="t" id="gh-71799" data-s="#71799 socket.gethostbyname resolving octal ip addresses incorrectly type-bug os-mac stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol)  socket bug fixed (3.4.0; 0cc86850b69, bpo-16201, 2013-09-13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71799</span><span class="yr">2016</span><span class="ti">socket.gethostbyname resolving octal IP addresses incorrectly</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> FIXED (3.4.0; <a class="h" href="https://github.com/python/cpython/commit/0cc86850b69">0cc86850b6</a>, <a href="https://bugs.python.org/issue16201">bpo-16201</a>, 2013-09-13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71799">Open issue #71799</a> · opened 2016-07-25 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.4.0; <a class="h" href="https://github.com/python/cpython/commit/0cc86850b69">0cc86850b6</a>, <a href="https://bugs.python.org/issue16201">bpo-16201</a>, 2013-09-13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:setipaddr
+</li>
+<li><span class="k">Platform</span> generic (remaining difference is OS-mac libc)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux: <code>gethostbyname</code>, <code>gethostbyname_ex</code> and <code>getaddrinfo</code> all give 127.0.0.1 for <code>0177.0000.0000.0001</code>
+</li>
+<li><span class="k">Cause</span> before 3.4, <code>setipaddr()</code> parsed dotted-decimal numbers itself (giving 177.0.0.1). Since <a href="https://bugs.python.org/issue16201">bpo-16201</a> it uses <code>inet_pton()</code> and then the platform <code>getaddrinfo()</code>. What remains is platform behaviour: per the comments, macOS libc <code>getaddrinfo()</code> (also in C) returns 177.0.0.1, and Winsock rejects octal.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no Python bug left; it is libc behaviour)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Python no longer parses numeric addresses itself (<a href="https://bugs.python.org/issue16201">bpo-16201</a>, 3.4): it uses <code>inet_pton()</code> and the platform <code>getaddrinfo()</code>, and on Linux the octal form now gives 127.0.0.1 from all three functions. The macOS result comes from the system <code>getaddrinfo()</code> (reproducible in C) and Windows rejects the form. Code that relies on address checks should parse with <code>ipaddress</code>, which rejects leading zeros. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-69232" data-s="#69232 bring btproto_sco inline with other bluetooth protocols type-feature extension-modules 3.11 topic-socket  socket feature implemented (3.14; 1fc1df8dcc7, gh-132099 / gh-132486, 2025-04-14: btproto_sco accepts both str and bytes addresses)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69232</span><span class="yr">2015</span><span class="ti">bring BTPROTO_SCO inline with other Bluetooth protocols</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/1fc1df8dcc7">1fc1df8dcc</a>, <a class="h" href="https://github.com/python/cpython/issues/132099">gh-132099</a> / <a href="https://github.com/python/cpython/pull/132486">GH-132486</a>, 2025-04-14: BTPROTO_SCO accepts both str and bytes addresses)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69232">Open issue #69232</a> · opened 2015-09-09 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.11</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/1fc1df8dcc7">1fc1df8dcc</a>, <a class="h" href="https://github.com/python/cpython/issues/132099">gh-132099</a> / <a href="https://github.com/python/cpython/pull/132486">GH-132486</a>, 2025-04-14: BTPROTO_SCO accepts both str and bytes addresses)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:getsockaddrarg (BTPROTO_SCO)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.14 source): the SCO branch accepts <code>PyBytes</code> ("y") and <code>PyUnicode</code> ("s"); Doc/library/socket.rst says "as a string or a bytes object". The reference builds lack Bluetooth headers, so not run.
+</li>
+<li><span class="k">Cause</span> —
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a class="h" href="https://github.com/python/cpython/issues/132099">gh-132099</a>, <a href="https://github.com/python/cpython/pull/132486">GH-132486</a>) BTPROTO_SCO accepts the address as <code>str</code> or <code>bytes</code>, like the other Bluetooth protocols. Close as completed.
+</li></ul></div></details><details class="t" id="gh-62591" data-s="#62591 socket.fromfd()&#x27;s api is difficult or impossible to use correctly in general type-feature stdlib topic-socket  socket feature implemented (3.7; b6e43af669f, bpo-28134 / gh-1349, 2018-01-29: `socket.socket(fileno=fd)` auto-detects family, type and protocol)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62591</span><span class="yr">2013</span><span class="ti">socket.fromfd()&#x27;s API is difficult or impossible to use correctly in general</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> IMPLEMENTED (3.7; <a class="h" href="https://github.com/python/cpython/commit/b6e43af669f">b6e43af669</a>, <a href="https://bugs.python.org/issue28134">bpo-28134</a> / <a href="https://github.com/python/cpython/pull/1349">GH-1349</a>, 2018-01-29: <code>socket.socket(fileno=fd)</code> auto-detects family, type and protocol)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62591">Open issue #62591</a> · opened 2013-07-06 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.7; <a class="h" href="https://github.com/python/cpython/commit/b6e43af669f">b6e43af669</a>, <a href="https://bugs.python.org/issue28134">bpo-28134</a> / <a href="https://github.com/python/cpython/pull/1349">GH-1349</a>, 2018-01-29: <code>socket.socket(fileno=fd)</code> auto-detects family, type and protocol)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c:sock_initobj, Lib/socket.py:fromfd
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.16 (main): <code>socket.socket(fileno=fd)</code> on an AF_UNIX/SOCK_DGRAM fd reports family=1 type=2.
+</li>
+<li><span class="k">Cause</span> —
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since Python 3.7, <code>socket.socket(fileno=fd)</code> detects the family, type and protocol of the fd itself (<a href="https://bugs.python.org/issue28134">bpo-28134</a>), which is what this issue asked for; <code>fromfd()</code> keeps its signature for compatibility (it also dup()s the fd). Close as completed.
+</li></ul></div></details><details class="t" id="gh-61883" data-s="#61883 socket.getsockname() inconsistent return type with af_unix type-bug stdlib topic-socket  socket bug fixed (3.7; 495b5021e73, gh-pr 1370 for bpo-30205, 2017-05-02)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61883</span><span class="yr">2013</span><span class="ti">socket.getsockname() inconsistent return type with AF_UNIX</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> FIXED (3.7; <a class="h" href="https://github.com/python/cpython/commit/495b5021e73">495b5021e7</a>, <a href="https://github.com/python/cpython/pull/1370">PR <a class="h" href="https://github.com/python/cpython/issues/1370">#1370</a></a> for <a href="https://bugs.python.org/issue30205">bpo-30205</a>, 2017-05-02)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61883">Open issue #61883</a> · opened 2013-04-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>FIXED (3.7; <a class="h" href="https://github.com/python/cpython/commit/495b5021e73">495b5021e7</a>, <a href="https://github.com/python/cpython/pull/1370">PR <a class="h" href="https://github.com/python/cpython/issues/1370">#1370</a></a> for <a href="https://bugs.python.org/issue30205">bpo-30205</a>, 2017-05-02)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:makesockaddr (AF_UNIX)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main — an unbound AF_UNIX socket's <code>getsockname()</code> returns <code>''</code> (str), as for bound paths
+</li>
+<li><span class="k">Cause</span> The reported case (unbound socket returned <code>b''</code>) was fixed by <a href="https://bugs.python.org/issue30205">bpo-30205</a>. Linux abstract-namespace addresses still come back as bytes by design: the 2013 change to str (<a class="h" href="https://github.com/python/cpython/commit/c7c333d25d2">c7c333d25d</a>) was backed out the same day (<a class="h" href="https://github.com/python/cpython/commit/b10c71daa20">b10c71daa2</a>) because arbitrary bytes do not round-trip through decoding.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.7 by <a href="https://bugs.python.org/issue30205">bpo-30205</a> (<a href="https://github.com/python/cpython/pull/1370">GH-1370</a>): an unbound AF_UNIX socket now returns <code>''</code> like bound ones. Abstract-namespace addresses intentionally stay <code>bytes</code> (the 2013 change was backed out). Close as completed.
+</li></ul></div></details><details class="t" id="gh-46826" data-s="#46826 add rfc 3768 ssm multicast support to &quot;socket&quot; type-feature extension-modules topic-socket  socket feature implemented (3.12; 1d99e9e46e9, gh-pr 103684 for gh-89415 — `ip_add_source_membership`, `ip_drop_source_membership`, `ip_block_source`, `ip_unblock_source` constants; the `setsourcefilter()`/`getsourcefilter()` wrappers of the 2008 patch were not added)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#46826</span><span class="yr">2008</span><span class="ti">Add RFC 3768 SSM Multicast support to &quot;socket&quot;</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/1d99e9e46e9">1d99e9e46e</a>, <a href="https://github.com/python/cpython/pull/103684">PR <a class="h" href="https://github.com/python/cpython/issues/103684">#103684</a></a> for <a class="h" href="https://github.com/python/cpython/issues/89415">gh-89415</a> — <code>IP_ADD_SOURCE_MEMBERSHIP</code>, <code>IP_DROP_SOURCE_MEMBERSHIP</code>, <code>IP_BLOCK_SOURCE</code>, <code>IP_UNBLOCK_SOURCE</code> con…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/46826">Open issue #46826</a> · opened 2008-04-07 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/1d99e9e46e9">1d99e9e46e</a>, <a href="https://github.com/python/cpython/pull/103684">PR <a class="h" href="https://github.com/python/cpython/issues/103684">#103684</a></a> for <a class="h" href="https://github.com/python/cpython/issues/89415">gh-89415</a> — <code>IP_ADD_SOURCE_MEMBERSHIP</code>, <code>IP_DROP_SOURCE_MEMBERSHIP</code>, <code>IP_BLOCK_SOURCE</code>, <code>IP_UNBLOCK_SOURCE</code> constants; the <code>setsourcefilter()</code>/<code>getsourcefilter()</code> wrappers of the 2008 patch were not added)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (constants present), git history
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Source-specific multicast is usable since 3.12 through <code>setsockopt()</code> with the <code>IP_*_SOURCE_MEMBERSHIP</code> constants added in <a class="h" href="https://github.com/python/cpython/issues/103684">gh-103684</a> (<a class="h" href="https://github.com/python/cpython/issues/89415">gh-89415</a>). The full-state <code>setsourcefilter()</code> API from the old patch has had no demand since; close as completed, and open a new issue if someone still needs the full-state filter API.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,778 @@
+<title>CPython Issue Triage: Confirmed bugs — core: built-in types</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: built-in types</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: built-in types">core: built-in types (35)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (23)</option><option value="build">build (1)</option><option value="crash">crash (7)</option><option value="feature">feature (2)</option><option value="performance">performance (1)</option><option value="security">security (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">25</span></h2><details class="t" id="gh-141336" data-s="#141336 assertion failure in objects/unicodeobject.c `_pyunicode_decodeunicodeescapeinternal2: assertion &#x27;end - s &lt;= writer.size - writer.pos&#x27; failed` interpreter-core topic-unicode type-crash  core: built-in types crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141336</span><span class="yr">2025</span><span class="ti">Assertion failure in Objects/unicodeobject.c `_PyUnicode_DecodeUnicodeEscapeInternal2: Assertion &#x27;end - s &lt;= writer.size - writer.pos&#x27; failed`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/141336.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141336">Open issue #141336</a> · opened 2025-11-10 · <span class="lbl">interpreter-core</span> <span class="lbl">topic-unicode</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/unicodeobject.c:_PyUnicode_DecodeUnicodeEscapeInternal2, _PyUnicode_DecodeRawUnicodeEscapeStateful
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (debug builds abort for both <code>unicode_escape</code> and <code>raw_unicode_escape</code> with an error handler that returns a 1-character replacement and an earlier position; in release builds the following unchecked writes go past the buffer, but only with such a custom error handler)
+</li>
+<li><span class="k">Cause</span> after the error handler moves the position backward, unicode_decode_call_errorhandler_writer() grows <code>min_length</code> by the rewound bytes but does not count the replacement character itself (it relies on the slack of the consumed error bytes, which a rewind removes), so the unchecked WRITE_ASCII_CHAR/WRITE_CHAR fast path of the escape decoders can overrun.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141344">#141344</a> open: still needed; it grows the buffer in the generic helper, which (as noted in the discussion) may over-allocate for other decoders; a local capacity check in the two escape decoders is enough
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/141336.patch">141336.patch</a> (32 changed lines, test test_codeccallbacks.CodecCallbackTest.test_rewinding_decode_handler_unicode_escape): replaces the assert after the error handler call in both decoders with <code>_PyUnicodeWriter_Prepare(&amp;writer, end - s, 127)</code> when the remaining input does not fit (no extra allocation in the normal case)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Reproducible on all maintained branches, also for <code>raw_unicode_escape</code>. Only the escape decoders write without bounds checks, so they can re-check the capacity after the error handler returns instead of asserting it (see the prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/141336.patch">141336.patch</a>). The infinite loop with a handler that always rewinds is a separate, general issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141344">PR #141344</a> open: gh-141336: Fix Unicode escape assertion failure in error handler</li></ul></div></details><details class="t" id="gh-141044" data-s="#141044 memory leak in threading stack size type-bug interpreter-core stdlib 3.14 3.15 threading issues 🧵 core: built-in types bug reproduced (3.16, 3.15, 3.14; not 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141044</span><span class="yr">2025</span><span class="ti">memory leak in threading stack size</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/141044.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14; not 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141044">Open issue #141044</a> · opened 2025-11-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> · projects: Threading issues 🧵</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14; not 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/object.c:py_dealloc (trashcan), Python/pystate.c:PyThreadState_Clear
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main ASan build: the reporter's script leaks 544 bytes in 6 allocations; reference debug builds with <code>-X showrefcount</code>: main/3.15/3.14 leak ~4700 refs for stack sizes 100–127 KiB (0 at 160 KiB), 3.13 leaks nothing; the <code>Thread</code> object itself is never freed
+</li>
+<li><span class="k">Cause</span> Objects/object.c:py_dealloc (since <a href="https://github.com/python/cpython/pull/132280">GH-132280</a>, 3.14) defers deallocation of GC objects to <code>tstate-&gt;delete_later</code> when the stack margin is &lt; 2 units, and only destroys the chain when margin &gt;= 4. In a thread whose whole stack is below that threshold (debug build: ≤ ~128 KiB, which <code>stack_size()</code> accepts), nothing is ever freed: deferred objects (here the bound <code>_bootstrap</code> method and the <code>Thread</code>) leak at thread exit, because PyThreadState_Clear does not flush <code>delete_later</code>
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157691">#157691</a> open (title: "Fix ASan leak with small threading.stack_size()"; cannot be inspected; check it flushes <code>delete_later</code> at thread-state clear, or an equivalent)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/141044.patch">141044.patch</a> (39 changed lines incl. test and NEWS: call <code>_PyTrash_thread_destroy_chain()</code> in <code>PyThreadState_Clear()</code>; test <code>ThreadTests.test_minimal_stack_no_leak</code> checks that objects dropped in a minimal-stack thread and the <code>Thread</code> object are freed; refleaks drop to 0 refs; test_threading, test_thread and test_sys pass). This fixes the exit leak only
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Cause: with a small thread stack, <code>py_dealloc()</code> defers every GC deallocation to <code>tstate-&gt;delete_later</code> (margin &lt; 2), and the chain is only flushed when margin &gt;= 4, which such a thread never reaches. Flushing <code>delete_later</code> in <code>PyThreadState_Clear()</code> fixes the leak at thread exit. Note that memory also grows without bound *while* such a thread runs (100k <code>[[i]]</code> allocations keep ~500k blocks alive on 3.14+), so the margin thresholds need revisiting too (cc the author of <a href="https://github.com/python/cpython/pull/132280">GH-132280</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157691">PR #157691</a> open: gh-141044: Fix ASan leak with small threading.stack_size()</li></ul></div></details><details class="t" id="gh-140802" data-s="#140802 heap-buffer-overflow in pycore_interpframe.h _pyframe_initialize interpreter-core type-crash  core: built-in types crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140802</span><span class="yr">2025</span><span class="ti">heap-buffer-overflow in pycore_interpframe.h _PyFrame_Initialize</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/140802.patch">patch</a></span><span class="vd"><span class="ty">crash · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140802">Open issue #140802</a> · opened 2025-10-30 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/frameobject.c:frame_lineno_set_impl / marklines
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 debug builds (assertion <code>frame-&gt;frame_obj == NULL</code> in RETURN_GENERATOR, rc 134) with a tracer that jumps once from a generator's first body line to its <code>def</code> line; 3.12 rejects the jump with <code>ValueError: incompatible stacks</code>. The commented repros that jump back on *every* line event never terminate once the crash is avoided (the same happens with a plain function); that is the tracer's own loop, not a CPython hang.
+</li>
+<li><span class="k">Cause</span> in a generator/coroutine/async generator the <code>def</code> line maps only to the RETURN_GENERATOR/POP_TOP prologue before <code>_co_firsttraceable</code>; <code>marklines()</code> offers offset 0 as the jump target for that line, so the already-running frame executes RETURN_GENERATOR again and creates a second generator around the live frame (heap overflow in release builds). Regression from 3.13 (3.12 refused the jump).
+</li>
+<li><span class="k">Linked PRs</span> none (two commenters in Oct/Nov 2026 offered patches that start the candidate search at <code>_co_firsttraceable</code>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/140802.patch">140802.patch</a> (32 changed lines, tests test_sys_settrace test_jump_to_def_line_of_generator / test_jump_to_def_line_of_coroutine). In <code>marklines()</code> the line start of any instruction before <code>_co_firsttraceable</code> is moved to the first traceable instruction (RESUME), so jumping to the <code>def</code> line of a generator behaves like it does for a plain function (restarts the body) instead of re-running the prologue; NEWS entry included. Starting the loop at <code>_co_firsttraceable</code> instead, as proposed in the comments, would make such jumps fail with "cannot find bytecode for specified line", because RESUME is not a line start.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Jumping to the <code>def</code> line of a running generator or coroutine selects the RETURN_GENERATOR prologue as the target, so it runs a second time. Mapping that line to the first traceable instruction (RESUME), as for plain functions, fixes it; a small patch with tests is ready for a PR. Regression in 3.13, so it should be backported to 3.15 and 3.14 (3.13 is security-only).
+</li></ul></div></details><details class="t" id="gh-136308" data-s="#136308 framelocalsproxy does not support `.update(iterable)` type-bug stdlib  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#136308</span><span class="yr">2025</span><span class="ti">FrameLocalsProxy does not support `.update(iterable)`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136308.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136308">Open issue #136308</a> · opened 2025-07-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/frameobject.c:framelocalsproxy_update
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>update([("a", 0)])</code>, <code>update(d.items())</code>, <code>update(c=2)</code> and <code>update(&lt;mapping with keys()&gt;)</code> all raise TypeError (3.12 <code>f_locals</code> was a dict, so this is a PEP 667 regression)
+</li>
+<li><span class="k">Cause</span> <code>framelocalsproxy_update</code> is METH_O and <code>framelocalsproxy_merge</code> accepts only a dict or another proxy; any other error is also replaced by the generic "must be dict or another FrameLocalsProxy" message.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/159993">#159993</a> open: still needed (same approach as the prototype per its title)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136308.patch">136308.patch</a> (39 changed lines, test test_frame.TestFrameLocals.test_update_args; builds a dict from <code>*args, **kwargs</code> with <code>dict()</code> and merges it, so original errors propagate)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core -stdlib
+</li>
+<li><span class="k">Suggested action</span> <code>FrameLocalsProxy.update()</code> should accept the same arguments as <code>dict.update()</code> (iterable of pairs, any mapping, keyword arguments), as <code>f_locals</code> did before PEP 667. Building a temporary dict with <code>dict(*args, **kwargs)</code> and merging it is simple; review <a href="https://github.com/python/cpython/pull/159993">PR <a class="h" href="https://github.com/python/cpython/issues/159993">#159993</a></a> along these lines and backport to 3.15 and 3.14.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/159993">PR #159993</a> open: gh-136308: Support mappings and iterables in FrameLocalsProxy.update</li></ul></div></details><details class="t" id="gh-129250" data-s="#129250 instances of generic classes defined with pep695 syntax are unpickleable type-bug interpreter-core topic-typing  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129250</span><span class="yr">2025</span><span class="ti">Instances of generic classes defined with PEP695 syntax are unpickleable</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129250">Open issue #129250</a> · opened 2025-01-24 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-typing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typevarobject.c:typevar_reduce (PEP 695 TypeVars), <code>__orig_class__</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — <code>PicklingError: Can't pickle Baz: it's not found as typing.Baz</code>
+</li>
+<li><span class="k">Cause</span> PEP 695 TypeVars are reduced by name with <code>__module__ == 'typing'</code>, so they can't be found when unpickling, and <code>__orig_class__</code> set on generic instances drags them into the pickle. JelleZijlstra wants TypeVars pickled by identity, e.g. via a lookup path like <code>owner.__type_params__[i]</code>, which needs compiler/runtime support.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129446">#129446</a> closed (unmerged; the approach was disputed)
+</li>
+<li><span class="k">Prototype</span> none (design change in TypeVar pickling)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproduces on 3.13–3.16. It needs a design decision: pickle PEP 695 TypeVars by owner path, or stop pickling <code>__orig_class__</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129446">PR #129446</a> closed: gh-129250: allow pickle instances of generic classes</li></ul></div></details><details class="t" id="gh-129139" data-s="#129139 list iterator `__setstate__()` differs for exhausted iterator gil vs. non-gil type-bug interpreter-core topic-free-threading  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129139</span><span class="yr">2025</span><span class="ti">list iterator `__setstate__()` differs for exhausted iterator GIL vs. non-GIL</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129139.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129139">Open issue #129139</a> · opened 2025-01-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/listobject.c:listiter_setstate, listreviter_setstate; Objects/tupleobject.c:tupleiter_setstate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main default build (reversed(list) revives); 3.14, 3.13 default builds (reversed(list) revives); main free-threaded build (iter(list), reversed(list), iter(tuple) all revive)
+</li>
+<li><span class="k">Cause</span> <code>__setstate__</code> uses <code>it_seq != NULL</code> as the "not exhausted" test, but since <a class="h" href="https://github.com/python/cpython/issues/112087">gh-112087</a> (<a class="h" href="https://github.com/python/cpython/commit/a2d4281415e">a2d4281415</a>, 3.13) the iterators mark exhaustion with <code>it_index == -1</code> and keep <code>it_seq</code> in the free-threaded build; <code>listreviter_next</code> also returns early on <code>index &lt; 0</code> without clearing <code>it_seq</code> in the default build, so <code>reversed(list)</code> is affected there too (since 3.13). The free-threaded tuple iterator (<a class="h" href="https://github.com/python/cpython/commit/388e1ca9f08">388e1ca9f0</a>, 3.14) has no exhausted marker at all.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/146269">#146269</a> closed unmerged (same idea: extra check in <code>__setstate__</code>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129139.patch">129139.patch</a> (31 changed lines, test test_iter.TestCase.test_setstate_exhausted) — checks <code>it_index &gt;= 0</code> in both list <code>__setstate__</code>s; the free-threaded tuple iterator stores -1 on exhaustion and checks it in next/len/reduce/setstate; NEWS entry included
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (reversed() part is not free-threading specific); project Free-threading
+</li>
+<li><span class="k">Suggested action</span> Since 3.13, exhaustion is tracked by <code>it_index == -1</code> while <code>__setstate__</code> still tests <code>it_seq != NULL</code>, so <code>__setstate__(0)</code> revives an exhausted <code>reversed(list)</code> iterator (also in the default build) and <code>iter(list)</code>/<code>iter(tuple)</code> iterators in the free-threaded build. A small fix checks <code>it_index</code> in <code>__setstate__</code> (and adds an exhausted marker to the free-threaded tuple iterator); a PR can be made from it.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/146269">PR #146269</a> closed: gh-129139: Fix __setstate__ on exhausted list iterators in free-threaded build</li></ul></div></details><details class="t" id="gh-126136" data-s="#126136 nogil violation of atomicity on set operations type-bug interpreter-core 3.13 topic-free-threading 3.14  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13 free-threaded build: `set.intersection_update()` can lose concurrent modifications, e.g. 5 of 18000 runs of the reporter&#x27;s second script)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126136</span><span class="yr">2024</span><span class="ti">nogil violation of atomicity on set operations</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/126136.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 free-threaded build: <code>set.intersection_update()</code> can lose concurrent modifications, e.g. 5 of 18000 runs of the reporter's s…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126136">Open issue #126136</a> · opened 2024-10-29 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">topic-free-threading</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 free-threaded build: <code>set.intersection_update()</code> can lose concurrent modifications, e.g. 5 of 18000 runs of the reporter's second script)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/setobject.c:set_intersection_update_multi_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main free-threaded debug build (reporter's second script 5/18000 wrong; first script 0/2000; <code>s &amp;= other</code> is atomic); 3.13–3.15 by code reading (same code)
+</li>
+<li><span class="k">Cause</span> Objects/setobject.c:set_intersection_update_multi_impl computes the intersection under one critical section (set_intersection_multi_impl) and swaps it into <code>so</code> under a second one, so modifications made in between are overwritten. <code>set_iand</code> already holds <code>(so, other)</code> for both steps; <code>symmetric_difference_update</code> and <code>difference_update</code> hold the lock across each update.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/126136.patch">126136.patch</a> (24 changed lines, test test_free_threading.test_set.TestSetInplaceAtomicity.test_intersection_update_add) — single-argument case does the intersection and swap under one <code>Py_BEGIN_CRITICAL_SECTION2(so, other)</code> like <code>set_iand</code>; the multi-argument form is still not atomic (computing it atomically over several others would need all of them locked)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 (keep 3.13, 3.14) -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> <code>intersection_update()</code> computes the result and swaps it into the set under two separate critical sections. Holding <code>(so, other)</code> across both for the one-argument form, as <code>&amp;=</code> does, fixes the reported cases (prototype available); the multi-argument form stays per-call non-atomic, as for other multi-argument set methods.
+</li></ul></div></details><details class="t" id="gh-124496" data-s="#124496 alias that is generic over a paramspec is not hashable when using a list as parameters_expression type-bug topic-typing  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124496</span><span class="yr">2024</span><span class="ti">Alias that is generic over a ParamSpec is not hashable when using a list as parameters_expression</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/124496.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124496">Open issue #124496</a> · opened 2024-09-25 · <span class="lbl">type-bug</span> <span class="lbl">topic-typing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/genericaliasobject.c:ga_hash (TypeAliasType subscription)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — <code>hash(X[[T]])</code> raises <code>TypeError: unhashable type: 'list'</code>; <code>X[[T]].__args__ == ([~T],)</code>
+</li>
+<li><span class="k">Cause</span> <code>typealias_subscript</code> passes the arguments to <code>Py_GenericAlias</code> unchanged, so the ParamSpec list stays in <code>__args__</code>, and <code>ga_hash</code> hashes the args tuple directly. <code>Generic</code>/<code>Protocol</code> instead normalise lists to nested tuples (<code>G[[T]].__args__ == ((T,),)</code>), but the list form for type aliases is tested explicitly in test_type_aliases (<code>__args__</code> and repr), so changing <code>__args__</code> would be a behaviour change.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/124512">#124512</a> merged (<a class="h" href="https://github.com/python/cpython/issues/124445">gh-124445</a>, allow specializing generic ParamSpec aliases): related, did not fix hashing
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/124496.patch">124496.patch</a> (47 changed lines, test test_type_aliases.TypeParamsAliasValueTest.test_hash_paramspec_list). It makes <code>GenericAlias.__hash__</code> hash list arguments as tuples and leaves <code>__args__</code>/repr unchanged. The alternative is to normalise lists to tuples like <code>Generic</code> does, which needs a decision (see the linked Discourse thread).
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still reproduces. A minimal fix is to hash list arguments as tuples in <code>GenericAlias.__hash__</code>, which leaves <code>__args__</code> unchanged. Normalising to tuples the way <code>Generic[P]</code> does would be a behaviour change and needs agreement first.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124512">PR #124512</a> merged: gh-124445: Allow specializing generic ParamSpec aliases</li></ul></div></details><details class="t" id="gh-122634" data-s="#122634 __class_getitem__ unexpectedly falls back to the metaclass type-bug interpreter-core 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-typing 3.12 3.13 3.14  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122634</span><span class="yr">2024</span><span class="ti">__class_getitem__ Unexpectedly Falls Back to the Metaclass</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122634">Open issue #122634</a> · opened 2024-08-03 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-typing</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug (language semantics corner case)
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/abstract.c:PyObject_GetItem
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (with <code>-W error</code>, no deprecation warning), 3.13: <code>Ham[10]</code> still calls <code>Meta.__class_getitem__</code>
+</li>
+<li><span class="k">Cause</span> Objects/abstract.c:PyObject_GetItem looks up <code>__class_getitem__</code> with <code>PyObject_GetOptionalAttr(o, ...)</code>, which also finds attributes on the metaclass. <code>type_new_init_subclass()</code> instead uses <code>super(cls)</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122743">#122743</a> closed (deprecate <code>__class_getitem__</code> on metaclasses), not merged; nothing has been committed since.
+</li>
+<li><span class="k">Prototype</span> none (semantics change that needs a deprecation period; the agreed plan is a DeprecationWarning first, no backports)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 -3.11 (EOL) -3.12 -3.13 -3.14 -3.15 +3.16 (deprecation/behaviour change, main only); consider type-feature
+</li>
+<li><span class="k">Suggested action</span> Still unchanged on main. The discussion agreed on a DeprecationWarning when <code>__class_getitem__</code> is found only on the metaclass, main only, then lookup like <code>super(cls)</code> as <code>__init_subclass__</code> does. <a class="h" href="https://github.com/python/cpython/issues/122743">#122743</a> was closed without merging, so a new PR is needed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122743">PR #122743</a> closed: gh-122634: Deprecate `__class_getitem__` on metaclasses</li></ul></div></details><details class="t" id="gh-121954" data-s="#121954 code object creation (const interning) can mutate tuples type-bug  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121954</span><span class="yr">2024</span><span class="ti">Code object creation (const interning) can mutate tuples</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121954">Open issue #121954</a> · opened 2024-07-18 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/codeobject.c:intern_constants, intern_strings
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main, 3.15, 3.14, 3.13 (item of the caller's <code>co_consts</code> tuple replaced, also in nested tuples); <code>co_names</code> tuples passed to <code>code.replace()</code> are mutated the same way by <code>intern_strings</code>
+</li>
+<li><span class="k">Cause</span> Objects/codeobject.c: <code>intern_constants()</code> and <code>intern_strings()</code> replace items in place (<code>PyTuple_SET_ITEM</code> / <code>_PyUnicode_Intern*</code> on <code>&amp;_PyTuple_ITEMS(tuple)[i]</code>) in tuples supplied by the caller of <code>code.replace()</code> / <code>PyUnstable_Code_New*</code>, which may be shared with other code.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122180">#122180</a> open (create new tuples instead of mutating): still needed, needs rebase (intern_constants gained frozenset/slice/free-threaded branches since)
+</li>
+<li><span class="k">Prototype</span> none (open PR by the assignee covers it; a copy-on-write rewrite of the recursive interning exceeds the size limit)
+</li>
+<li><span class="k">Labels</span> +interpreter-core +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all branches, also for <code>co_names</code>. <a class="h" href="https://github.com/python/cpython/issues/122180">#122180</a> should be rebased and reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122180">PR #122180</a> open: gh-121954: Don&#x27;t mutate tuples in _PyCode_New</li></ul></div></details><details class="t" id="gh-119382" data-s="#119382 quadratic complexity in the utf-7 decoder type-security interpreter-core topic-unicode 3.11 3.10 (eol) 3.12 3.13 3.14 3.15  core: built-in types security reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#119382</span><span class="yr">2024</span><span class="ti">Quadratic complexity in the UTF-7 decoder</span><span class="bd"></span><span class="vd"><span class="ty">security · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119382">Open issue #119382</a> · opened 2024-05-22 · <span class="lbl">type-security</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-unicode</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/unicodeobject.c:PyUnicode_DecodeUTF7Stateful, Lib/encodings/utf_7.py (BufferedIncrementalDecoder)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (incremental decoder fed <code>+AAAA…</code> in 10-byte chunks: 100 KB 2.0 s, 200 KB 8.3 s, 400 KB 33.6 s on a debug build, clearly quadratic); same code in 3.13–3.15 by code reading
+</li>
+<li><span class="k">Cause</span> the UTF-7 incremental decoder is a BufferedIncrementalDecoder; an unterminated Base64 section is returned as "incomplete" and re-decoded from its start on every call, so each call is O(length of the pending section).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a truly stateful decoder carrying the Base64 bit buffer and pending surrogate across calls, or a limit on the section length; a design decision)
+</li>
+<li><span class="k">Labels</span> +3.16, drop 3.11 / 3.10 (EOL; 3.12 is security-only, keep if a security fix is planned)
+</li>
+<li><span class="k">Suggested action</span> Still present. Possible fixes: keep the decoder state (bit buffer, bit count, pending high surrogate) in the incremental decoder so only the new bytes are processed, or decode and emit the complete UTF-16 units of the pending section and keep only the partial tail. The first option avoids any arbitrary limit.
+</li></ul></div></details><details class="t" id="gh-112743" data-s="#112743 setting negative tp_dictoffset on pylong subclass leads to crash type-crash topic-c-api 3.12  core: built-in types crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="crash" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#112743</span><span class="yr">2023</span><span class="ti">Setting negative tp_dictoffset on PyLong subclass leads to crash</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112743.patch">patch</a></span><span class="vd"><span class="ty">crash · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112743">Open issue #112743</a> · opened 2023-12-05 · <span class="lbl">type-crash</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span></p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/162943">PR #162943</a> (open): gh-112743: Store the number of digits of int in ob_size</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/object.c:_PyObject_ComputedDictPointer
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's extension (rebuilt for each branch) on main, 3.15, 3.14, 3.13: segfault on the first attribute assignment
+</li>
+<li><span class="k">Cause</span> Objects/object.c:_PyObject_ComputedDictPointer computes the end of a variable-size object from <code>abs(Py_SIZE(obj))</code>, but since 3.12 <code>int</code> keeps its digit count in <code>lv_tag</code> (which overlaps <code>ob_size</code>), so the dict pointer lands far outside the object. long_subtype_new() allocates <code>max(digit count, 1)</code> items.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/112743.patch">112743.patch</a> (57 changed lines, test test_capi.test_misc.CAPITest.test_int_subclass_with_negative_dict, with a new _testcapi.HeapCTypeLongWithNegativeDict type): uses <code>max(_PyLong_DigitCount(obj), 1)</code> for int instances, as proposed by @encukou in the discussion. Note: a non-GC heap type with a dict (like the reporter's type) never DECREFs its dict in subtype_dealloc, which is why the test type uses Py_TPFLAGS_HAVE_GC.
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still crashes on all branches: <code>_PyObject_ComputedDictPointer()</code> uses <code>Py_SIZE()</code>, which is meaningless for <code>int</code> since 3.12. Proposed fix: special-case <code>PyLong_Check()</code> and use the digit count (at least 1, matching <code>long_subtype_new()</code>), plus a regression test using a C <code>int</code> subclass with a negative <code>__dictoffset__</code>. A note in the <code>tp_dictoffset</code> docs recommending <code>Py_TPFLAGS_MANAGED_DICT</code> would also help.
+</li></ul></div></details><details class="t" id="gh-108668" data-s="#108668 `exc_info` can get lost when `throw`ing into an `await` or `yield from` type-bug interpreter-core  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108668</span><span class="yr">2023</span><span class="ti">`exc_info` can get lost when `throw`ing into an `await` or `yield from`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108668">Open issue #108668</a> · opened 2023-08-30 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/genobject.c:_gen_throw
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's generator example on main, 3.15, 3.14, 3.13: inner sees <code>None</code> instead of <code>RuntimeError('boom')</code> after <code>gen.throw(ValueError)</code>
+</li>
+<li><span class="k">Cause</span> <code>_gen_throw()</code> links the delegating generator's frame into <code>tstate-&gt;current_frame</code> before delegating to the sub-generator/<code>throw</code> method, but does not push the outer generator's <code>gi_exc_state</code> onto <code>tstate-&gt;exc_info</code> (as <code>gen_send_ex2</code> does), so the inner frame's exception chain skips the outer handled exception.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157235">#157235</a> open: still needed (no equivalent change on main), title matches the cause
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/157235">PR <a class="h" href="https://github.com/python/cpython/issues/157235">#157235</a></a> addresses it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main and all bugfix branches: <code>_gen_throw()</code> delegates without pushing the outer generator's exception state onto the thread's exc_info stack. Review <a class="h" href="https://github.com/python/cpython/issues/157235">gh-157235</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157235">PR #157235</a> open: gh-108668: Preserve exception state during delegated throw</li></ul></div></details><details class="t" id="gh-106402" data-s="#106402 formatter.parse returns missleading error in case of unclosing square bracket type-bug interpreter-core  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106402</span><span class="yr">2023</span><span class="ti">Formatter.parse returns missleading error in case of unclosing square bracket</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/106402.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106402">Open issue #106402</a> · opened 2023-07-04 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/stringlib/unicode_format.h:parse_field
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>"{[}".format()</code> and <code>Formatter().parse("{[}")</code> raise "expected '}' before end of string"
+</li>
+<li><span class="k">Cause</span> parse_field() skips to the next <code>]</code> after <code>[</code> (so <code>}</code> inside brackets is part of the key); when no <code>]</code> exists it runs to end of string and then reports the missing <code>}</code> instead of the missing <code>]</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/106402.patch">106402.patch</a> (11 changed lines, test test_str.StrTest.test_format extension; NEWS entry)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (or treat as an error-message improvement: 3.16 only)
+</li>
+<li><span class="k">Suggested action</span> The parser in <code>parse_field()</code> treats everything after <code>[</code> up to <code>]</code> as the key, so an unclosed <code>[</code> swallows the <code>}</code>. Raising "expected ']' before end of string" in that case is a small change; a prototype patch is available.
+</li></ul></div></details><details class="t" id="gh-103585" data-s="#103585 list.__add__ raises instead of returning notimplemented docs interpreter-core  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103585</span><span class="yr">2023</span><span class="ti">list.__add__ raises instead of returning NotImplemented</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103585.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103585">Open issue #103585</a> · opened 2023-04-17 · <span class="lbl">docs</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug (restyled as docs by the maintainers)
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/listobject.c list_concat (sq_concat slot wrapper), Doc/reference/datamodel.rst <code>object.__add__</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>list.__add__([], ())</code>, <code>tuple.__add__((), [])</code>, <code>bytes.__add__(b'', 'x')</code>, <code>list.__mul__([], 'x')</code> all raise TypeError; <code>[] + A()</code> with <code>A.__radd__</code> still works
+</li>
+<li><span class="k">Cause</span> built-in sequences implement <code>+</code>/<code>*</code> through <code>sq_concat</code>/<code>sq_repeat</code>, whose slot wrappers raise TypeError instead of returning NotImplemented; the operator machinery tries the other operand's <code>nb_add</code>/<code>__radd__</code> before <code>sq_concat</code>, so only explicit calls (e.g. from a subclass <code>__add__</code>) are affected. The datamodel text says such methods "should return NotImplemented".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103585.patch">103585.patch</a> (9 changed lines, docs only: <code>impl-detail</code> note under <code>object.__add__</code> in datamodel.rst)
+</li>
+<li><span class="k">Labels</span> ok (docs + interpreter-core match the maintainers' decision to document)
+</li>
+<li><span class="k">Suggested action</span> Behaviour unchanged on all maintained branches. Raymond and Erlend preferred documenting it over changing three-decade-old behaviour (PyPy differs). A short <code>impl-detail</code> note under <code>object.__add__</code> would settle the docs side (prototype available). Changing the behaviour itself would need a Discourse discussion.
+</li></ul></div></details><details class="t" id="gh-101444" data-s="#101444 bytearray slice assignment for bytes-like object is much slower than that for bytearray type-bug performance interpreter-core  core: built-in types performance reproduced (3.16, 3.15, 3.14, 3.13; code reading)" data-a="core: built-in types" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101444</span><span class="yr">2023</span><span class="ti">bytearray slice assignment for bytes-like object is much slower than that for bytearray</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; code reading)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101444">Open issue #101444</a> · opened 2023-01-31 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; code reading)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/bytearrayobject.c:bytearray_ass_subscript_lock_held
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main (unchanged path on all maintained branches)
+</li>
+<li><span class="k">Cause</span> <code>bytearray_ass_subscript_lock_held()</code> handles only a <code>bytearray</code> value directly; any other value (bytes, memoryview, other buffers) is first copied with <code>PyByteArray_FromObject()</code> and the function recurses, so an extra allocation and copy is done for every non-bytearray buffer.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/101445">#101445</a> open: still relevant (main still makes the copy); needs review/rebase
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -type-bug +3.16 (performance enhancement, main only)
+</li>
+<li><span class="k">Suggested action</span> Still applies: non-<code>bytearray</code> buffers are copied into a temporary <code>bytearray</code> before slice assignment. <a class="h" href="https://github.com/python/cpython/issues/101445">gh-101445</a> (use the buffer protocol directly, copying only when the source aliases <code>self</code>) is still relevant and could be reviewed/rebased.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/101445">PR #101445</a> open: gh-101444: Optimize bytearray slice assignment for bytes-like object</li></ul></div></details><details class="t" id="gh-100246" data-s="#100246 class is not generic if it extends `type[x]` type-bug topic-typing  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100246</span><span class="yr">2022</span><span class="ti">Class is not generic if it extends `type[X]`</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100246">Open issue #100246</a> · opened 2022-12-14 · <span class="lbl">type-bug</span> <span class="lbl">topic-typing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/abstract.c:PyObject_GetItem (<code>type[...]</code> special case), Objects/genericaliasobject.c:ga_mro_entries
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>class Subtype(type[X])</code>; <code>Subtype[int]</code> → TypeError "type 'Subtype' is not subscriptable"; PEP 695 <code>class S[T](type[T])</code> works)
+</li>
+<li><span class="k">Cause</span> <code>type[...]</code> is hard-coded in <code>PyObject_GetItem</code> only for <code>type</code> itself, and <code>type</code> has no <code>__class_getitem__</code> that subclasses could inherit (unlike <code>list</code>); <code>GenericAlias.__mro_entries__</code> does not add <code>Generic</code> the way <code>typing.Type[X]</code> does, so the TypeVar is not collected.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: either give <code>type</code> an inheritable <code>__class_getitem__</code> or make <code>GenericAlias.__mro_entries__</code> add <code>Generic</code> for <code>type[T]</code>; both change behaviour of a core object)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (or retarget as type-feature 3.16)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. Workarounds are <code>class Meta(type, Generic[T])</code> or the 3.12+ syntax <code>class Meta[T](type[T])</code>, which works; given the limited use case and existing workarounds, a typing maintainer should decide whether it is worth special-casing <code>type</code> further.
+</li></ul></div></details><details class="t" id="gh-99974" data-s="#99974 leak 21~42 bits of heap data in python 3.12 by exploiting the code object co_positions iterator type-bug interpreter-core 3.11 pending 3.12 3.13  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99974</span><span class="yr">2022</span><span class="ti">Leak 21~42 bits of heap data in python 3.12 by exploiting the code object co_positions iterator</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99974.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99974">Open issue #99974</a> · opened 2022-12-03 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">pending</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/codeobject.c:advance_with_locations / read_byte
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script (reduced) on main, 3.15, 3.14, 3.13 debug builds: all hit the <code>ASSERT_VALID_BOUNDS</code> assertion in advance_with_locations; prototype checked with truncated LONG/ONE_LINE entries
+</li>
+<li><span class="k">Cause</span> Objects/codeobject.c:read_byte() reads <code>*lo_next++</code> without checking <code>opaque.limit</code>, so a truncated entry at the end of a user-supplied co_linetable makes read_varint()/read_byte() read past the bytes object. Similar unchecked reads remain in get_line_delta()/scan_varint() (co_lines path) and previous_code_delta(). Already public, and core devs said it is not a security issue (it needs a crafted code object).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99974.patch">99974.patch</a> (18 changed lines, test test_code.CodeTest.test_co_positions_truncated_linetable): read_byte() returns 0 at the limit. Only the co_positions path is covered. A malformed table whose next entry lacks the 0x80 start bit still trips the debug-only assertion, but nothing is read out of bounds.
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (EOL/security) +3.13 +3.14 +3.15 +3.16 -pending
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>read_byte()</code> in <code>Objects/codeobject.c</code> has no bounds check, so a truncated <code>co_linetable</code> makes <code>co_positions()</code> read past the end. A one-line <code>lo_next &lt; limit</code> check in <code>read_byte()</code> costs nothing measurable and fixes the reported case. Either merge that small hardening, or close as not planned (crafted code objects are not supported), as suggested earlier.
+</li></ul></div></details><details class="t" id="gh-91290" data-s="#91290 document the meaning of the number in overflowerror type-feature docs 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol)  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13) — `1e300 ** 2` still raises `overflowerror(34, &#x27;numerical result out of range&#x27;)` (errno erange via `pyerr_setfromerrno`), unlike `math.exp(10000)` (&quot;math range error&quot;); undocumented" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91290</span><span class="yr">2022</span><span class="ti">Document the meaning of the number in OverflowError</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — <code>1e300 ** 2</code> still raises <code>OverflowError(34, 'Numerical result out of range')</code> (errno ERANGE via <code>PyErr_SetFromErrno</code>), u…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91290">Open issue #91290</a> · opened 2022-03-26 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — <code>1e300 ** 2</code> still raises <code>OverflowError(34, 'Numerical result out of range')</code> (errno ERANGE via <code>PyErr_SetFromErrno</code>), unlike <code>math.exp(10000)</code> ("math range error"); undocumented</p><ul>
+<li><span class="k">Type</span> bug (inconsistent exception arguments; docs side)
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/floatobject.c:float_pow (also float_is_integer), Doc/library/exceptions.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13
+</li>
+<li><span class="k">Cause</span> Objects/floatobject.c float_pow/float_is_integer call <code>PyErr_SetFromErrno(PyExc_OverflowError)</code> after libm <code>pow()</code>, so the args are <code>(errno, strerror)</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/156551">#156551</a> open (<a class="h" href="https://github.com/python/cpython/issues/156145">gh-156145</a>: Don't rely on errno for float <code>pow</code> and <code>is_integer</code>): still needed and would remove the errno tuple, which resolves this better than documenting it
+</li>
+<li><span class="k">Prototype</span> none (covered by open <a href="https://github.com/python/cpython/pull/156551">PR <a class="h" href="https://github.com/python/cpython/issues/156551">#156551</a></a>)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug -3.7 -3.8 -3.9 -3.10 -3.11 (EOL) +3.16; project +Docs not needed if the PR lands
+</li>
+<li><span class="k">Suggested action</span> The 34 is C <code>errno</code> <code>ERANGE</code>, set by <code>float.__pow__</code> via <code>PyErr_SetFromErrno</code>; no other <code>OverflowError</code> uses that form. Rather than documenting it, raise a plain message as <code>math</code> does — <a href="https://github.com/python/cpython/pull/156551">PR <a class="h" href="https://github.com/python/cpython/issues/156551">#156551</a></a> (<a class="h" href="https://github.com/python/cpython/issues/156145">gh-156145</a>) does this; close this issue when it is merged.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/156551">PR #156551</a> open: gh-156145: Don&#x27;t rely on errno for float `pow` and `is_integer`</li></ul></div></details><details class="t" id="gh-88830" data-s="#88830 builtins.chr and the &#x27;c&#x27; format flag raise different errors type-bug interpreter-core  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88830</span><span class="yr">2021</span><span class="ti">builtins.chr and the &#x27;c&#x27; format flag raise different errors</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88830">Open issue #88830</a> · opened 2021-07-17 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug (consistency of exception types; behaviour change if fixed)
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/unicode_format.c:formatchar, Objects/unicodeobject.c:unicode_fromformat_arg, Python/formatter_unicode.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 — <code>chr(0x110000)</code> and <code>PyUnicode_FromOrdinal()</code> raise ValueError; <code>'%c' % 0x110000</code>, <code>format(0x110000, 'c')</code> and <code>PyUnicode_FromFormat("%c", 0x110000)</code> raise OverflowError (also for negative values, where "overflow" is clearly wrong)
+</li>
+<li><span class="k">Cause</span> each code path chose its own exception type long ago; the <code>%c</code> checks deliberately raise OverflowError ("this includes an overflow in converting to C long").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (changing a long-standing exception type is a compatibility decision, not a small fix; no practical problem reported)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still inconsistent on main: <code>chr()</code> raises <code>ValueError</code>, while <code>'%c' %</code>, <code>format(..., 'c')</code> and <code>PyUnicode_FromFormat("%c")</code> raise <code>OverflowError</code>, even for negative values. No practical problem has been reported in reply to the question, and switching the exception type could break code that catches <code>OverflowError</code>, so I suggest closing as not planned unless someone wants to change it in 3.16 with a NEWS/What's New note.
+</li></ul></div></details><details class="t" id="gh-82719" data-s="#82719 dictobject dictviews don&#x27;t return notimplemented for unrecognized types. type-bug interpreter-core 3.9 (eol) 3.8 (eol) 3.7 (eol)  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82719</span><span class="yr">2019</span><span class="ti">dictobject dictviews don&#x27;t return NotImplemented for unrecognized types.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/82719.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82719">Open issue #82719</a> · opened 2019-10-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/dictobject.c:dictviews_or / dictviews_sub / dictviews_xor / _PyDictView_Intersect
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: <code>{}.keys() | R()</code> (and <code>&amp;</code>, <code>-</code>, <code>^</code>, also for items views) raises "TypeError: 'R' object is not iterable" and never tries <code>R.__ror__</code>
+</li>
+<li><span class="k">Cause</span> The dict-view number slots turn both operands into sets or iterate over them, and propagate the TypeError instead of returning NotImplemented for operands that cannot be iterated.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/82719.patch">82719.patch</a> (49 changed lines incl. test and NEWS, test test_dictviews.DictSetTest.test_set_operations_not_implemented). It returns NotImplemented when either operand has neither <code>tp_iter</code> nor the sequence protocol, so arbitrary iterables are still accepted and other operands now get their reflected method tried. Errors for non-iterables become the standard "unsupported operand type(s)".
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) -3.9 (EOL) +3.16 (small behaviour change; main only)
+</li>
+<li><span class="k">Suggested action</span> Dict-view set operations should return <code>NotImplemented</code> for operands that cannot be iterated, as <code>collections.abc.Set</code> does, so that <code>__ror__</code> etc. are tried. A small fix checks iterability up front and keeps accepting arbitrary iterables. Making views accept only sets, as discussed here, would be a separate and incompatible change.
+</li></ul></div></details><details class="t" id="gh-62436" data-s="#62436 str.isspace should use the unicode white_space property type-bug interpreter-core topic-unicode 3.9 (eol)  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13) — u+001c..u+001f are still `isspace()`/stripped/split on but rejected by `int()`, and differ from `bytes.isspace()`; they are not white_space in proplist.txt. matches the documented definition (bidi b/s/ws), so fix on main only, as agreed by mal and eric smith in 2023." data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62436</span><span class="yr">2013</span><span class="ti">str.isspace should use the Unicode White_Space property</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — U+001C..U+001F are still <code>isspace()</code>/stripped/split on but rejected by <code>int()</code>, and differ from <code>bytes.isspace()</code>; they a…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62436">Open issue #62436</a> · opened 2013-06-17 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-unicode</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — U+001C..U+001F are still <code>isspace()</code>/stripped/split on but rejected by <code>int()</code>, and differ from <code>bytes.isspace()</code>; they are not White_Space in PropList.txt. Matches the documented definition (bidi B/S/WS), so fix on main only, as agreed by MAL and Eric Smith in 2023.</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Tools/unicode/makeunicodedata.py (SPACE_MASK), Objects/unicodectype.c:_PyUnicode_IsWhitespace
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (enumerated all code points; <code>int('123\x1e')</code> fails)
+</li>
+<li><span class="k">Cause</span> makeunicodedata.py derives SPACE_MASK from bidirectional class WS/B/S instead of PropList White_Space.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/16254">#16254</a> open (still needed; needs rebase on current makeunicodedata.py, docs update for str.isspace/split/strip and a What's New entry)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main. There was agreement in 2023 to switch <code>str.isspace()</code> to the Unicode White_Space property on main only (no backport); <a class="h" href="https://github.com/python/cpython/issues/16254">#16254</a> should be refreshed, with docs and What's New updated, since <code>split()</code>/<code>strip()</code> change for U+001C..U+001F.
+</li>
+<li><span class="k">Related</span> <a class="h" href="close-not-planned-other-areas.html#gh-90027">#90027</a> (\s / str.isspace U+001C..U+001F)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/16254">PR #16254</a> open: gh-62436: Adjust str.isspace to use Unicode&#x27;s White_Space property.</li></ul></div></details><details class="t" id="gh-59139" data-s="#59139 generator objects can clear their weakrefs before being resurrected type-bug interpreter-core 3.8 (eol) 3.7 (eol) weak reference issues core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#59139</span><span class="yr">2012</span><span class="ti">generator objects can clear their weakrefs before being resurrected</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/59139.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59139">Open issue #59139</a> · opened 2012-05-28 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: Weak reference issues</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-22 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/162772">PR #162772</a> (merged): gh-59139: Do not clear weak references to a resurrected generator</li><li>💬 2026-11-27 <strong>serhiy-storchaka</strong>: #162772 fixes this and updates the extending tutorial, as suggested by @Windsooon.</li><li>💬 2026-12-21 <strong>maurycy</strong>: @serhiy-storchaka Can this one be closed?</li><li>💬 2026-12-22 <strong>serhiy-storchaka</strong>: Yes, it was fixed in 3.16 by #162772. I was not sure about backporting it, since it changes the order in which weak reference callbacks and the generator&#x27;s `finally` blocks are executed, so it was no…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/genobject.c:gen_dealloc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (generator resurrected from its <code>finally</code> block on refcount deallocation: the weakref is dead and its callback has run although the generator is alive)
+</li>
+<li><span class="k">Cause</span> <code>gen_dealloc()</code> calls <code>FT_CLEAR_WEAKREFS()</code> before <code>PyObject_CallFinalizerFromDealloc()</code>; <code>subtype_dealloc</code> clears weakrefs only after the finalizer. (In the cyclic-GC path weakrefs to unreachable objects are cleared before finalizers for all types by GC design; that part is not specific to generators.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/59139.patch">59139.patch</a> (28 changed lines, test test_generators.FinalizationTest.test_generator_resurrect_weakref)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>gen_dealloc()</code> clears weak references before calling the finalizer that may resurrect the generator. Moving the weakref clearing after the finalizer (as in <code>subtype_dealloc</code>) fixes it; a PR with a regression test is welcome.
+</li></ul></div></details><details class="t" id="gh-56946" data-s="#56946 str.title() is overzealous by upcasing combining marks inappropriately type-bug stdlib 3.10 (eol) 3.9 (eol)  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56946</span><span class="yr">2011</span><span class="ti">str.title() is overzealous by upcasing combining marks inappropriately</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/56946.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56946">Open issue #56946</a> · opened 2011-08-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/unicodeobject.c do_title / unicode_istitle_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: NFD <code>'déme un café'.title()</code> → <code>'DéMe Un Café'</code>, <code>'i̇stanbul'</code> → <code>'İStanbul'</code>, <code>'ᾲ στο διάολο'</code> → <code>'ᾺΙ Στο ΔιάΟλο'</code>, <code>'Tr̥tīyā'</code> → <code>'Tr̥Tīyā'</code>; NFC forms give the expected result
+</li>
+<li><span class="k">Cause</span> Objects/unicodeobject.c:do_title resets <code>previous_is_cased</code> on every non-cased character, so a combining mark (Mn) after a letter starts a new word; <code>istitle()</code> has the same logic.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/56946.patch">56946.patch</a> (29 changed lines, tests test_str.StrTest.test_title/test_istitle, NEWS). Characters that are Case_Ignorable and XID_Continue (combining marks, modifier letters) keep the previous cased state; apostrophes and other punctuation still end a word (<code>"they're".title()</code> stays <code>"They'Re"</code>, as documented). Side effect: <code>'donʼt'</code> (U+02BC modifier letter) now gives <code>'Donʼt'</code>.
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) +3.14 +3.15 +3.16 +interpreter-core +topic-unicode
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>str.title()</code> treats combining marks as word boundaries, so decomposed (NFD) text is title-cased differently from NFC. Not letting characters that are both case-ignorable and identifier-continue (combining marks, modifier letters) end a word fixes it in <code>title()</code> and <code>istitle()</code> while keeping the documented apostrophe behaviour; being a behaviour change, it is probably main-only.
+</li></ul></div></details><details class="t" id="gh-55686" data-s="#55686 incorrect operand precedence when implementing sequences in c type-bug interpreter-core 3.11  core: built-in types bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#55686</span><span class="yr">2011</span><span class="ti">Incorrect operand precedence when implementing sequences in C</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/55686">Open issue #55686</a> · opened 2011-03-12 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/abstract.c:PyNumber_Add/PyNumber_InPlaceAdd/PyNumber_Multiply (binary_op1 before sq_concat/sq_repeat)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's script: output is still <code>['bug!'] ['yes!'] [1, 1] [1, 1, 1]</code>
+</li>
+<li><span class="k">Cause</span> abstract.c tries the nb_* slots of both operands (including the RHS <code>__radd__</code>/<code>__rmul__</code>) before it falls back to the LHS sq_concat/sq_repeat. For C sequence types this lets the RHS win; for Python subclasses it does not. NumPy relies on this (<code>[1, 2] * np.array(2)</code>), and PyPy copies the behaviour bug for bug.
+</li>
+<li><span class="k">Linked PRs</span> none (the 2011 patch on bpo was abandoned; its author later preferred filling nb_add/nb_multiply from the sq_* slots)
+</li>
+<li><span class="k">Prototype</span> none (behaviour change with known users; needs a design decision)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.15 +3.16; consider +docs and linking to <a class="h" href="docs-docs.html#gh-83483">#83483</a> (language reference on operand coercion, still open)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. Changing it would break NumPy's <code>list * ndarray</code>, so the realistic options are documenting this as a CPython implementation detail in the data model docs (see <a class="h" href="docs-docs.html#gh-83483">#83483</a>) or a deliberate opt-in change discussed on Discourse. Keep open, or close as not planned and document it under <a class="h" href="docs-docs.html#gh-83483">#83483</a>.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">10</span></h2><details class="t" id="gh-143236" data-s="#143236 use-after-free in `_pyeval_loadname` via re-entrant frame locals lookup interpreter-core type-crash  core: built-in types crash partly (fixed on main only by 7a065be9e6, gh-pr 156973 (gh-144446), 2026-11-25, unreleased; 3.15, 3.14, 3.13 still segfault; needs backport)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#143236</span><span class="yr">2025</span><span class="ti">Use-after-free in `_PyEval_LoadName` via re-entrant frame locals lookup</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/143236.patch">patch</a></span><span class="vd"><span class="ty">crash · core: built-in types</span> PARTLY (fixed on main only by <a class="h" href="https://github.com/python/cpython/commit/7a065be9e6">7a065be9e6</a>, <a href="https://github.com/python/cpython/pull/156973">PR <a class="h" href="https://github.com/python/cpython/issues/156973">#156973</a></a> (<a class="h" href="https://github.com/python/cpython/issues/144446">gh-144446</a>), 2026-11-25, unreleased; 3.15, 3.14, 3.13 still segfault; needs backport)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/143236">Open issue #143236</a> · opened 2025-12-28 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main only by <a class="h" href="https://github.com/python/cpython/commit/7a065be9e6">7a065be9e6</a>, <a href="https://github.com/python/cpython/pull/156973">PR <a class="h" href="https://github.com/python/cpython/issues/156973">#156973</a></a> (<a class="h" href="https://github.com/python/cpython/issues/144446">gh-144446</a>), 2026-11-25, unreleased; 3.15, 3.14, 3.13 still segfault; needs backport)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/frameobject.c:framelocalsproxy_getitem (also setitem, contains, pop)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 debug builds (-X dev) and main ASan build
+</li>
+<li><span class="k">Cause</span> FrameLocalsProxy used the borrowed <code>frame-&gt;f_extra_locals</code> dict for <code>PyDict_GetItemRef()</code>/<code>SetItem</code>/<code>DelItem</code>/<code>Contains</code>/<code>Pop</code>; a key's <code>__eq__</code> can call <code>frame.clear()</code>, which frees that dict during the lookup. On main <code>framelocalsproxy_get_extra()</code> now returns a strong reference.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143283">#143283</a> closed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/143236.patch">143236.patch</a> (55 changed lines, test test_frame.TestFrameLocals.test_extra_locals_cleared_by_key_eq) — for 3.14: hold a strong reference to the extra-locals dict in getitem, setitem/delitem, contains and pop; each of these crashes on 3.14 without it. The test hunk needs a small context adjustment for main, which has no test for this case.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15
+</li>
+<li><span class="k">Suggested action</span> Fixed on main as part of <a href="https://github.com/python/cpython/pull/156973">GH-156973</a> (the extra-locals dict is now held with a strong reference). Since that thread-safety change is large, a minimal backport for 3.15 and 3.14 holding a reference around the dict operations is proposed (prototype available), with a regression test added on main too.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/143283">PR #143283</a> closed: gh-143236: fix _PyEval_LoadName has use-after-free issue</li></ul></div></details><details class="t" id="gh-142731" data-s="#142731 use-after-free in `builtin_delattr_impl` and `builtin_setattr_impl` via re-entrant `__hash__` interpreter-core type-crash  core: built-in types crash partly (fixed on main only by 60e956e18b, gh-pr 152296 (gh-149816 free-threading race fix), 2026-10-22, unreleased; 3.15, 3.14, 3.13 still segfault with both pocs; needs backport)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142731</span><span class="yr">2025</span><span class="ti">Use-after-free in `builtin_delattr_impl` and `builtin_setattr_impl` via re-entrant `__hash__`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142731.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: built-in types</span> PARTLY (fixed on main only by <a class="h" href="https://github.com/python/cpython/commit/60e956e18b">60e956e18b</a>, <a href="https://github.com/python/cpython/pull/152296">PR <a class="h" href="https://github.com/python/cpython/issues/152296">#152296</a></a> (<a class="h" href="https://github.com/python/cpython/issues/149816">gh-149816</a> free-threading race fix), 2026-10-22, unreleased; 3.15, 3.14, 3.13 still segfault with both P…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142731">Open issue #142731</a> · opened 2025-12-15 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main only by <a class="h" href="https://github.com/python/cpython/commit/60e956e18b">60e956e18b</a>, <a href="https://github.com/python/cpython/pull/152296">PR <a class="h" href="https://github.com/python/cpython/issues/152296">#152296</a></a> (<a class="h" href="https://github.com/python/cpython/issues/149816">gh-149816</a> free-threading race fix), 2026-10-22, unreleased; 3.15, 3.14, 3.13 still segfault with both PoCs; needs backport)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/dictobject.c:_PyObject_StoreInstanceAttribute
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 debug builds (-X dev) and main ASan build; getattr() variant does not crash on any branch
+</li>
+<li><span class="k">Cause</span> <code>_PyObject_StoreInstanceAttribute()</code> passed a borrowed pointer to the managed <code>__dict__</code> to <code>store_instance_attr_dict()</code>; hashing a str-subclass name runs <code>__hash__</code>, which replaces <code>obj.__dict__</code> and frees the old dict. On main the dict is now held with <code>Py_XINCREF()</code> during the store (essentially kumaraditya303's patch from the thread).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/144636">#144636</a> open (same idea) — superseded on main by <a href="https://github.com/python/cpython/pull/152296">GH-152296</a>, could be repurposed as the 3.14/3.15 backport plus a test; <a class="h" href="https://github.com/python/cpython/issues/144937">#144937</a> closed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142731.patch">142731.patch</a> (37 changed lines, test test_class.TestInlineValues.test_store_attr_dict_replaced_by_hash) — backport of the dictobject.c hunk of <a href="https://github.com/python/cpython/pull/152296">GH-152296</a> for 3.14 (applies to 3.15 too) plus a regression test; the test part also applies to main, which has no test for this case.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a href="https://github.com/python/cpython/pull/152296">GH-152296</a> (the dict is now kept alive while storing the attribute), but that change was not backported and 3.15 and 3.14 (and the security-only 3.13) still crash. Backport the <code>_PyObject_StoreInstanceAttribute()</code> hunk together with a regression test (prototype available); then close.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/144636">PR #144636</a> open: gh-142731: Prevent use-after-free in _PyObject_StoreInstanceAttribute with re-entrant __hash__</li><li><a href="https://github.com/python/cpython/pull/144937">PR #144937</a> closed: gh-142731: fix re-entrant __hash__ UAF in setattr/delattr paths</li></ul></div></details><details class="t" id="gh-142663" data-s="#142663 use-after-free in `memoryview` comparison via re-entrant `struct.struct.unpack_from` interpreter-core type-crash struct, memoryview and array issues 🏗️ (in progress) core: built-in types crash partly (fixed on main by 7c5231e1de9, gh-pr 156248, 2026-11-05, 3.16.0a2; still present on 3.15 and 3.14, needs a targeted backport)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142663</span><span class="yr">2025</span><span class="ti">Use-after-free in `memoryview` comparison via re-entrant `struct.Struct.unpack_from`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: built-in types</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/7c5231e1de9">7c5231e1de</a>, <a href="https://github.com/python/cpython/pull/156248">PR <a class="h" href="https://github.com/python/cpython/issues/156248">#156248</a></a>, 2026-11-05, 3.16.0a2; still present on 3.15 and 3.14, needs a targeted backport)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142663">Open issue #142663</a> · opened 2025-12-13 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span> · projects: Struct, memoryview and array issues 🏗️ (In Progress)</p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/7c5231e1de9">7c5231e1de</a>, <a href="https://github.com/python/cpython/pull/156248">PR <a class="h" href="https://github.com/python/cpython/issues/156248">#156248</a></a>, 2026-11-05, 3.16.0a2; still present on 3.15 and 3.14, needs a targeted backport)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/memoryobject.c:memory_richcompare/struct_unpack_single
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: PoC raises <code>BufferError: cannot resize an array that is exporting buffers</code>, and the threaded <code>__buffer__</code> variant from the 2026-10-21 comment prints "resize blocked"; 3.15, 3.14, 3.13: the array is resized during the comparison ("data replaced"; memory read after free, reported by ASan in the issue)
+</li>
+<li><span class="k">Cause</span> memory_richcompare used <code>vv-&gt;buf</code>/<code>ww-&gt;buf</code> without holding an export on the managed buffers, so a re-entrant <code>mv.release()</code> let the exporter reallocate; main now wraps the comparison in <code>memoryview_pin()</code>/<code>memoryview_unpin()</code> for both operands in all builds (not only free-threaded)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143305">#143305</a> open: superseded on main by <a href="https://github.com/python/cpython/pull/156248">GH-156248</a>, but its narrower "increment exports during comparison" approach is a suitable fix for 3.15/3.14
+</li>
+<li><span class="k">Prototype</span> none (fixed on main; backport is a cherry-pick of the pinning part or <a class="h" href="https://github.com/python/cpython/issues/143305">#143305</a>)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 (keep type-crash); project Status → In Progress ok
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a href="https://github.com/python/cpython/pull/156248">GH-156248</a> (memoryview pinning, 3.16.0a2), which also covers the <code>__buffer__</code> variant from the later comment. 3.15 and 3.14 still read freed memory; either backport the pinning in <code>memory_richcompare()</code> or retarget <a href="https://github.com/python/cpython/pull/143305">GH-143305</a> at the bugfix branches.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/143305">PR #143305</a> open: gh-142663: Fix use-after-free in memoryview comparison</li></ul></div></details><details class="t" id="gh-139778" data-s="#139778 assertion crash in `code_returns_only_none` extension-modules type-crash topic-subinterpreters 3.14 3.15 subinterpreters (todo) core: built-in types crash partly (fixed on main and 3.15.0b1 by 7c9ad27dd1f, gh-pr 148971, 2026-05-02, which rewrote the function and dropped the assertion; 3.14 debug builds still abort)" data-a="core: built-in types" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139778</span><span class="yr">2025</span><span class="ti">Assertion crash in `code_returns_only_none`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: built-in types</span> PARTLY (fixed on main and 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/7c9ad27dd1f">7c9ad27dd1</a>, <a href="https://github.com/python/cpython/pull/148971">PR <a class="h" href="https://github.com/python/cpython/issues/148971">#148971</a></a>, 2026-05-02, which rewrote the function and dropped the assertion; 3.14 debug builds still abor…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139778">Open issue #139778</a> · opened 2025-10-08 · <span class="lbl">extension-modules</span> <span class="lbl">type-crash</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>PARTLY (fixed on main and 3.15.0b1 by <a class="h" href="https://github.com/python/cpython/commit/7c9ad27dd1f">7c9ad27dd1</a>, <a href="https://github.com/python/cpython/pull/148971">PR <a class="h" href="https://github.com/python/cpython/issues/148971">#148971</a></a>, 2026-05-02, which rewrote the function and dropped the assertion; 3.14 debug builds still abort)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/codeobject.c:code_returns_only_none
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script: main and 3.15 run (killed by timeout, as expected for <code>while True: pass</code>); 3.14 debug aborts on <code>assert(IS_RAISE_OPCODE(final.op.code))</code>
+</li>
+<li><span class="k">Cause</span> in 3.14, <code>code_returns_only_none()</code> assumes the last instruction of a code object without <code>None</code> in co_consts is a return or raise; an infinite loop ends with <code>JUMP_BACKWARD</code>. Debug-build only: release builds fall through and return the correct result.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139779">#139779</a> open (base main): obsolete for main (function rewritten), but the assert removal is still needed on 3.14 — retarget to 3.14.
+</li>
+<li><span class="k">Prototype</span> none (one-line assert removal on 3.14; PR exists)
+</li>
+<li><span class="k">Labels</span> -3.15 -3.16 (keep 3.14)
+</li>
+<li><span class="k">Suggested action</span> Main/3.15 are fixed by <a class="h" href="https://github.com/python/cpython/issues/148971">gh-148971</a>. For 3.14 only the bogus assertion needs removing (debug builds only); <a class="h" href="https://github.com/python/cpython/issues/139779">#139779</a> could be retargeted to the 3.14 branch.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139779">PR #139779</a> open: gh-139778: Assertion fix in `code_returns_only_none`</li></ul></div></details><details class="t" id="gh-133571" data-s="#133571 mimalloc platform abstraction doesn&#x27;t compile on all winapi partitions type-bug os-windows interpreter-core  core: built-in types build partly (the upstream partition guards (`mi_win_desktop`: console io, `loadlibrary`/`getmodulehandle` → `loadpackagedlibrary`, numa/large-page apis bound dynamically) came with the vendored mimalloc v2.5.2 update — aff7a2e23bd gh-159112 on main (v3.16.0a2), backported to 3.14 (1bcc0d165ae, v3.14.10) and 3.15; 3.13 still has v2.1.2; the large-page code still calls `openprocesstoken`/`lookupprivilegevalue`/`adjusttokenprivileges` unguarded, which may not be available in every partition)" data-a="core: built-in types" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133571</span><span class="yr">2025</span><span class="ti">mimalloc platform abstraction doesn&#x27;t compile on all WinAPI partitions</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">build · core: built-in types</span> PARTLY (the upstream partition guards (<code>MI_WIN_DESKTOP</code>: console IO, <code>LoadLibrary</code>/<code>GetModuleHandle</code> → <code>LoadPackagedLibrary</code>, NUMA/large-page APIs bound dynami…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133571">Open issue #133571</a> · opened 2025-05-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (the upstream partition guards (<code>MI_WIN_DESKTOP</code>: console IO, <code>LoadLibrary</code>/<code>GetModuleHandle</code> → <code>LoadPackagedLibrary</code>, NUMA/large-page APIs bound dynamically) came with the vendored mimalloc v2.5.2 update — <a class="h" href="https://github.com/python/cpython/commit/aff7a2e23bd">aff7a2e23b</a> <a class="h" href="https://github.com/python/cpython/issues/159112">gh-159112</a> on main (v3.16.0a2), backported to 3.14 (<a class="h" href="https://github.com/python/cpython/commit/1bcc0d165ae">1bcc0d165a</a>, v3.14.10) and 3.15; 3.13 still has v2.1.2; the large-page code still calls <code>OpenProcessToken</code>/<code>LookupPrivilegeValue</code>/<code>AdjustTokenPrivileges</code> unguarded, which may not be available in every partition)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/mimalloc/prim/windows/prim.c
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13 sources); building for non-desktop WinAPI partitions not possible here
+</li>
+<li><span class="k">Cause</span> mimalloc's Windows prim layer assumed the desktop partition; fixed upstream and pulled in with v2.5.2.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/159718">#159718</a> open (mimalloc v3 upgrade, <a class="h" href="features-build.html#gh-113141">gh-113141</a>): not required for this issue any more
+</li>
+<li><span class="k">Prototype</span> none (vendored code; fix belongs upstream)
+</li>
+<li><span class="k">Labels</span> (if a backport is wanted) ; +OS-windows ok
+</li>
+<li><span class="k">Suggested action</span> Since the vendored mimalloc was updated to v2.5.2 (<a class="h" href="https://github.com/python/cpython/issues/159111">gh-159111</a>; main, 3.15, and 3.14.10) the Windows prim layer has the upstream <code>WINAPI_FAMILY_PARTITION</code> guards. @maxbachmann, could you check whether main/3.14 now compile for your target partition? If so this can be closed as completed (3.13 is security-only and will not get the vendored update).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/159718">PR #159718</a> open: gh-113141: Upgrade mimalloc to upstream v3</li></ul></div></details><details class="t" id="gh-129519" data-s="#129519 nogil `__len__` and `__eq__` break atomicity on sets and dicts type-bug interpreter-core topic-free-threading  core: built-in types bug partly (`set ==`/`!=`/`&lt;`/`&gt;` compare a lock-free size snapshot with a locked subset test and can return true for two sets that were never equal; the `len()` part is by design)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129519</span><span class="yr">2025</span><span class="ti">nogil `__len__` and `__eq__` break atomicity on sets and dicts</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129519.patch">patch</a></span><span class="vd"><span class="ty">bug · core: built-in types</span> PARTLY (<code>set ==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code> compare a lock-free size snapshot with a locked subset test and can return True for two sets that were never equal; the <code>len()</code> p…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129519">Open issue #129519</a> · opened 2025-01-31 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>PARTLY (<code>set ==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code> compare a lock-free size snapshot with a locked subset test and can return True for two sets that were never equal; the <code>len()</code> part is by design)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/setobject.c:set_richcompare
+</li>
+<li><span class="k">Platform</span> generic (free-threaded build)
+</li>
+<li><span class="k">Tested</span> main free-threaded debug build: set <code>len()</code> during <code>^=</code> and dict <code>len()</code> during <code>|=</code> see intermediate sizes; <code>s == t</code> while another thread does <code>update</code>/<code>difference_update</code> returned a bogus True 575 times in 200000 comparisons
+</li>
+<li><span class="k">Cause</span> <code>set_richcompare</code> checks <code>PySet_GET_SIZE</code> (and the hash) without the lock, then calls <code>set_issubset</code>, which locks and waits for the concurrent update to finish, so the size from an intermediate state is combined with the contents of the final state. <code>len()</code> of sets and dicts is documented as lock-free (Doc/builtins/threadsafety.rst), so it can see a bulk update in progress; set comparisons are not documented there (the page says all other set operations hold the lock).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129519.patch">129519.patch</a> (56 changed lines, test test_free_threading.test_set.TestSetCompare) — <code>set_richcompare</code> locks both sets with <code>Py_BEGIN_CRITICAL_SECTION2</code> and calls the <code>_impl</code> functions; NEWS entry included
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (); project Free-threading
+</li>
+<li><span class="k">Suggested action</span> <code>len()</code> is documented as lock-free and can observe a multi-element update in progress; that part is by design. But set comparison checks the sizes without the lock and the contents with it, so <code>s == t</code> can return True for a state that never existed. Locking both sets in <code>set_richcompare</code> fixes this; a PR can be made from that.
+</li></ul></div></details><details class="t" id="gh-101964" data-s="#101964  object.c inconsistently truncates tp_name in exception error messages, hampering debugging type-feature interpreter-core  core: built-in types feature partly (the 50-char limit in object.c was raised to 100 in 3.12.0b1, 543009347e7, gh-pr 103713, 2023-04-24; `%.100s`/`%.200s` are still mixed, ~290 `%.ns` uses in objects/ and python/)" data-a="core: built-in types" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101964</span><span class="yr">2023</span><span class="ti">object.c inconsistently truncates tp_name in exception error messages, hampering debugging</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: built-in types</span> PARTLY (the 50-char limit in object.c was raised to 100 in 3.12.0b1, <a class="h" href="https://github.com/python/cpython/commit/543009347e7">543009347e</a>, <a href="https://github.com/python/cpython/pull/103713">PR <a class="h" href="https://github.com/python/cpython/issues/103713">#103713</a></a>, 2023-04-24; <code>%.100s</code>/<code>%.200s</code> are still mixed, ~290 <code>%.Ns</code> uses…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101964">Open issue #101964</a> · opened 2023-02-16 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (the 50-char limit in object.c was raised to 100 in 3.12.0b1, <a class="h" href="https://github.com/python/cpython/commit/543009347e7">543009347e</a>, <a href="https://github.com/python/cpython/pull/103713">PR <a class="h" href="https://github.com/python/cpython/issues/103713">#103713</a></a>, 2023-04-24; <code>%.100s</code>/<code>%.200s</code> are still mixed, ~290 <code>%.Ns</code> uses in Objects/ and Python/)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/object.c (PyErr_Format with <code>%.Ns</code> for tp_name)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Error messages still format <code>tp_name</code> with fixed <code>%.100s</code>/<code>%.200s</code> precision. Since 3.13 (PEP 737) <code>PyUnicode_FromFormat()</code>/<code>PyErr_Format()</code> support <code>%T</code>/<code>%N</code> (fully qualified type name, untruncated), and ~225 call sites already use them, which is the natural way to finish this.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (wide mechanical change across many files)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The worst case (<code>%.50s</code>) is gone since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/103713">gh-103713</a>), and PEP 737 added <code>%T</code>/<code>%N</code> which print the full, untruncated type name. Remaining <code>'%.100s' ... Py_TYPE(x)-&gt;tp_name</code> messages can be converted to <code>%T</code> incrementally; this issue could be kept as the tracker for that, or closed in favour of the PEP 737 conversions.
+</li></ul></div></details><details class="t" id="gh-73126" data-s="#73126 __length_hint__ isn&#x27;t a hint for list() interpreter-core  core: built-in types bug partly (tuple() no longer uses the hint since 3.14 — 5a23994a3d, gh-127758; `list(it)` and `[].extend(it)` still raise memoryerror and `bytes(it)` raises overflowerror for an empty iterator with `__length_hint__` = sys.maxsize, on 3.16, 3.15, 3.14, 3.13; bytearray, array, deque, list comprehensions are fine)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73126</span><span class="yr">2016</span><span class="ti">__length_hint__ isn&#x27;t a hint for list()</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> PARTLY (tuple() no longer uses the hint since 3.14 — <a class="h" href="https://github.com/python/cpython/commit/5a23994a3d">5a23994a3d</a>, <a href="https://github.com/python/cpython/pull/127758">GH-127758</a>; <code>list(it)</code> and <code>[].extend(it)</code> still raise MemoryError and <code>bytes(it)</code> raises Overf…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73126">Open issue #73126</a> · opened 2016-12-11 · <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (tuple() no longer uses the hint since 3.14 — <a class="h" href="https://github.com/python/cpython/commit/5a23994a3d">5a23994a3d</a>, <a href="https://github.com/python/cpython/pull/127758">GH-127758</a>; <code>list(it)</code> and <code>[].extend(it)</code> still raise MemoryError and <code>bytes(it)</code> raises OverflowError for an empty iterator with <code>__length_hint__</code> = sys.maxsize, on 3.16, 3.15, 3.14, 3.13; bytearray, array, deque, list comprehensions are fine)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/listobject.c (list_extend_iter), Objects/bytesobject.c (_PyBytes_FromIterator)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's iterator with list, bytes, bytearray, tuple, array, deque, extend)
+</li>
+<li><span class="k">Cause</span> list_extend_iter() preallocates exactly the hinted size and fails if the allocation fails; _PyBytes_FromIterator() similarly raises OverflowError for a huge hint
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/8635">#8635</a> closed (retry without preallocation on failure); <a class="h" href="https://github.com/python/cpython/issues/151418">#151418</a> merged but unrelated (<a class="h" href="https://github.com/python/cpython/issues/146353">gh-146353</a> PyBytesWriter docs, mislinked)
+</li>
+<li><span class="k">Prototype</span> none (design choice among the three options in the 2026-08 comment: do nothing / cap preallocation / drop the hint)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>tuple()</code> stopped trusting the hint in 3.14 (<a href="https://github.com/python/cpython/pull/127758">GH-127758</a>), but <code>list()</code>, <code>list.extend()</code> and <code>bytes()</code> still fail on an oversized <code>__length_hint__()</code>. Capping the preallocation (or dropping it, as for tuple) would fix both.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/8635">PR #8635</a> closed: gh-73126: Don&#x27;t fail early when __length_hint__() is too big for preallocation.</li><li><a href="https://github.com/python/cpython/pull/151418">PR #151418</a> merged: gh-146353: Document PyBytesWriter_GetData pointer validity</li></ul></div></details><details class="t" id="gh-61776" data-s="#61776 pynumber_index() is not int-subclass friendly (or operator.index() docs lie) type-bug interpreter-core 3.10 (eol) 3.9 (eol) topic-c-api 3.15  core: built-in types bug partly (the return type part is fixed in 3.10 (5f4b229df78, gh-20443, bpo-40792): the result is always an exact int. an overridden `__index__` on an int subclass is still ignored, and `operator.index()` is still documented as &quot;equivalent to `a.__index__()`&quot;)" data-a="core: built-in types" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61776</span><span class="yr">2013</span><span class="ti">PyNumber_Index() is not int-subclass friendly (or operator.index() docs lie)</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: built-in types</span> PARTLY (the return type part is fixed in 3.10 (<a class="h" href="https://github.com/python/cpython/commit/5f4b229df78">5f4b229df7</a>, <a href="https://github.com/python/cpython/pull/20443">GH-20443</a>, <a href="https://bugs.python.org/issue40792">bpo-40792</a>): the result is always an exact int. An overridden <code>__index__</code> on an int subcla…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61776">Open issue #61776</a> · opened 2013-03-29 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (the return type part is fixed in 3.10 (<a class="h" href="https://github.com/python/cpython/commit/5f4b229df78">5f4b229df7</a>, <a href="https://github.com/python/cpython/pull/20443">GH-20443</a>, <a href="https://bugs.python.org/issue40792">bpo-40792</a>): the result is always an exact int. An overridden <code>__index__</code> on an int subclass is still ignored, and <code>operator.index()</code> is still documented as "Equivalent to <code>a.__index__()</code>")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/abstract.c:PyNumber_Index; Doc/library/operator.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: for <code>class myint(int): def __index__(self): return int(self)+1</code>, <code>operator.index(myint(7))</code> gives <code>7</code> (exact int), while <code>x.__index__()</code> gives 8
+</li>
+<li><span class="k">Cause</span> Objects/abstract.c:_PyNumber_Index returns an int subclass instance (converted to exact int) without calling its <code>nb_index</code>. The deprecation of <code>__index__</code>/<code>__int__</code> returning int subclasses (<a href="https://bugs.python.org/issue17576">bpo-17576</a>, still a DeprecationWarning) has not been finished either.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: either call an overridden <code>nb_index</code> for int subclasses, or document that int subclasses are taken as their int value. Turning the deprecation into an error is a separate decision)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 (EOL); type-bug → docs/type-feature depending on the decision; +3.16
+</li>
+<li><span class="k">Suggested action</span> Since 3.10 <code>operator.index()</code>/<code>PyNumber_Index()</code> always return an exact <code>int</code> (<a href="https://bugs.python.org/issue40792">bpo-40792</a>). What is left is (a) <code>__index__</code> overridden in an int subclass is ignored, which contradicts the docs' "Equivalent to <code>a.__index__()</code>", and (b) the long-standing DeprecationWarning for <code>__index__</code>/<code>__int__</code> returning a strict int subclass. Proposal: document (a) as intended (int subclasses are used as is, like <code>int()</code>), turn (b) into a TypeError in 3.16, then close.
+</li></ul></div></details><details class="t" id="gh-46145" data-s="#46145 enhance object/structseq.c to match namedtuple and tuple api type-feature extension-modules 3.13  core: built-in types feature partly (tuple subclass done in 2.6 (r59967); `__replace__`/copy.replace() added in 3.13 (6f3c138dfa8, gh-108751); `__match_args__` exists; still missing `_fields`/`_asdict` and a keyword constructor so that `eval(repr(s))` works)" data-a="core: built-in types" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#46145</span><span class="yr">2008</span><span class="ti">Enhance Object/structseq.c to match namedtuple and tuple api</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: built-in types</span> PARTLY (tuple subclass done in 2.6 (r59967); <code>__replace__</code>/copy.replace() added in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/6f3c138dfa8">6f3c138dfa</a>, <a class="h" href="https://github.com/python/cpython/issues/108751">gh-108751</a>); <code>__match_args__</code> exists; still missing `_fiel…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/46145">Open issue #46145</a> · opened 2008-01-14 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>PARTLY (tuple subclass done in 2.6 (r59967); <code>__replace__</code>/copy.replace() added in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/6f3c138dfa8">6f3c138dfa</a>, <a class="h" href="https://github.com/python/cpython/issues/108751">gh-108751</a>); <code>__match_args__</code> exists; still missing <code>_fields</code>/<code>_asdict</code> and a keyword constructor so that <code>eval(repr(s))</code> works)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/structseq.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (time.struct_time, os.stat_result)
+</li>
+<li><span class="k">Cause</span> Objects/structseq.c defines no <code>_fields</code>/<code>_asdict</code>; structseq_new() only accepts <code>(sequence, dict)</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/108648">#108648</a> open: still relevant (adds <code>_fields</code>, <code>_field_defaults</code>, <code>_asdict</code>), but the compatibility concern raised in 2024 (code detecting namedtuples via <code>_fields</code> while constructors differ) needs a decision
+</li>
+<li><span class="k">Prototype</span> none (API design question)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Items 1 and <code>_replace</code> (now <code>__replace__</code>) are done. Remaining is adding <code>_fields</code>/<code>_asdict</code> (<a href="https://github.com/python/cpython/pull/108648">GH-108648</a>) — needs a decision on the namedtuple-detection compatibility concern before merging.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/108648">PR #108648</a> open: GH-46145: make `PyStructSequence` compatible with `namedtuple`</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,600 @@
+<title>CPython Issue Triage: Confirmed bugs — core: compiler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: compiler</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: compiler">core: compiler (24)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (21)</option><option value="feature">feature (1)</option><option value="performance">performance (1)</option><option value="tests">tests (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">16</span></h2><details class="t" id="gh-142661" data-s="#142661 assertion failure at python/instruction_sequence.c:121: `int _pyinstructionsequence_addop(instr_sequence *, int, int, location): assertion &#x27;opcode_has_arg(opcode) || has_target(opcode) || oparg == 0&#x27; failed` tests interpreter-core type-crash  core: compiler tests reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142661</span><span class="yr">2025</span><span class="ti">Assertion failure at Python/instruction_sequence.c:121: `int _PyInstructionSequence_Addop(instr_sequence *, int, int, location): Assertion &#x27;OPCODE_HAS_ARG(opcode) || HAS_TARGET(opcode) || oparg == 0&#x27; failed`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142661.patch">patch</a></span><span class="vd"><span class="ty">tests · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142661">Open issue #142661</a> · opened 2025-12-13 · <span class="lbl">tests</span> <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instruction_sequence.c:InstructionSequenceType_addop_impl (test-only <code>_testinternalcapi</code> API)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 debug builds: <code>seq.addop(TO_BOOL, 256, ...)</code> aborts on the assertion
+</li>
+<li><span class="k">Cause</span> the Python-level <code>addop</code> of the internal test-only <code>_testinternalcapi</code> instruction sequence passes its arguments unchecked to <code>_PyInstructionSequence_Addop</code>, which only asserts them. Invalid input from a test leads to an abort (debug) or silent garbage (release), not a crash reachable from normal code.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142661.patch">142661.patch</a> (26 changed lines, test test_compile.TestInstructionSequence.test_addop_invalid_arguments): validate opcode range, oparg range and "no-arg opcode with nonzero oparg" in <code>addop_impl</code> and raise ValueError
+</li>
+<li><span class="k">Labels</span> -type-crash +type-bug +3.14 +3.15 +3.16 (or close as not planned, being a test-internal API)
+</li>
+<li><span class="k">Suggested action</span> This is a test-only internal API misused by the test (TO_BOOL takes no argument). Still, a cheap ValueError check in <code>InstructionSequenceType_addop_impl</code> gives a clear error instead of an abort; see the attached prototype. Low priority.
+</li></ul></div></details><details class="t" id="gh-141381" data-s="#141381 misbehavior of keyboardinterrupt/eoferror and `input` on windows type-bug os-windows stdlib pending  core: compiler bug reproduced (3.16; also 3.13.14, with eoferror; by the code 3.15, 3.14 and 3.13.16+ behave like main)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141381</span><span class="yr">2025</span><span class="ti">Misbehavior of KeyboardInterrupt/EOFError and `input` on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16; also 3.13.14, with EOFError; by the code 3.15, 3.14 and 3.13.16+ behave like main)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141381">Open issue #141381</a> · opened 2025-11-11 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16; also 3.13.14, with EOFError; by the code 3.15, 3.14 and 3.13.16+ behave like main)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/myreadline.c:_PyOS_WindowsConsoleReadline, Modules/signalmodule.c (SIGINT event)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; VM script vm/Windows/141381.py
+</li>
+<li><span class="k">Cause</span> The first Ctrl+C during <code>serve_forever()</code> sets the SIGINT event (<code>_PyOS_SigintEvent</code>), and nothing resets it. On the next Ctrl+C in <code>input()</code>, the aborted <code>ReadConsoleW</code> finds the stale event at once, resets it and calls <code>PyErr_CheckSignals()</code>, possibly before the control-handler thread has tripped the new SIGINT. Until <a class="h" href="https://github.com/python/cpython/issues/72353">gh-72353</a> (<a class="h" href="https://github.com/python/cpython/commit/c922aa0ddd2">c922aa0ddd</a>; 3.13.16/3.14.8/3.15.1) this returned an empty read, which <code>input()</code> turns into EOFError. Since that fix the read restarts instead, so <code>KeyboardInterrupt</code> may now be delayed until Enter rather than turned into EOFError.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only race)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -stdlib +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> The SIGINT event set by the first Ctrl+C is never reset, so the next aborted console read sees a stale event, possibly before the second signal has been tripped. Please retest with 3.14.8+, which restarts the read in that case (<a class="h" href="https://github.com/python/cpython/issues/72353">gh-72353</a>). A real fix would reset the event before each <code>ReadConsoleW</code>, or wait for the tripped flag.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/myreadline.c:_PyOS_WindowsConsoleReadline, Modules/signalmodule.c (SIGINT event)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16; also 3.13.14, with EOFError; by the code 3.15, 3.14 and 3.13.16+ behave like main)
+</li>
+<li><span class="k">Tested</span> Windows 11, the reporter's script in an interactive conhost console with real keystrokes (Enter starts <code>serve_forever()</code>, Ctrl+C stops it, Ctrl+C again at the <code>input()</code> prompt), 3 runs each. 3.13.14: <code>input()</code> raises <code>EOFError</code> and a delayed <code>KeyboardInterrupt</code> then hits the <code>except EOFError</code> handler (3/3). Main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a>: <code>input()</code> is not interrupted at all; the <code>KeyboardInterrupt</code> arrives only after the next Enter (3/3). A Ctrl+C at a fresh <code>input()</code> prompt works on both.
+</li>
+<li><span class="k">Cause</span> the first Ctrl+C (during <code>serve_forever()</code>) leaves the SIGINT event set. The next aborted ReadConsoleW sees the stale event, resets it and checks signals before the new signal has been tripped. Before <a class="h" href="https://github.com/python/cpython/issues/72353">gh-72353</a> (<a class="h" href="https://github.com/python/cpython/commit/c922aa0ddd2">c922aa0ddd</a>; 3.13.16/3.14.8/3.15.1) that returned EOF; now the read restarts and swallows the Ctrl+C until Enter.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows console/signal race; reset the event before each ReadConsoleW or wait for the tripped flag)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -stdlib +interpreter-core -pending
+</li>
+<li><span class="k">Suggested action</span> Reproduced in a real console. On 3.13.14 the second Ctrl+C gives <code>EOFError</code>; on main (after <a class="h" href="https://github.com/python/cpython/issues/72353">gh-72353</a>) <code>input()</code> ignores it until Enter is pressed. The SIGINT event set by the first Ctrl+C is never reset, so the readline loop must reset it before each <code>ReadConsoleW</code> (or wait for the signal to be tripped) to get <code>KeyboardInterrupt</code> right away.
+</li></ul></div></div></details><details class="t" id="gh-138275" data-s="#138275 using multiple starred targets on the left side of `=` gets the error message saying &quot;starred expressions&quot; instead of &quot;starred targets&quot; type-bug interpreter-core topic-parser  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13: &quot;multiple starred expressions in assignment&quot;)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138275</span><span class="yr">2025</span><span class="ti">Using multiple starred targets on the left side of `=` gets the error message saying &quot;starred expressions&quot; instead of &quot;starred targets&quot;</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13: "multiple starred expressions in assignment")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138275">Open issue #138275</a> · opened 2025-08-31 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-parser</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13: "multiple starred expressions in assignment")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core (compiler) · Python/codegen.c <code>unpack_helper</code> / <code>codegen_visit_expr</code> Starred
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14
+</li>
+<li><span class="k">Cause</span> wording in Python/codegen.c ("multiple starred expressions in assignment", "starred assignment target must be in a list or tuple"). This is terminology only; the messages are correct.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138283">#138283</a> open: still applicable (rewords the messages). It is cosmetic, and tests or tools that match the old text would need updating.
+</li>
+<li><span class="k">Prototype</span> none (open PR; one-line wording change)
+</li>
+<li><span class="k">Labels</span> +3.16; -type-bug +type-feature (message wording)
+</li>
+<li><span class="k">Suggested action</span> The current wording is still accurate ("starred expression" is the grammar term for <code>*v</code> too). Merging <a class="h" href="https://github.com/python/cpython/issues/138283">#138283</a> is a style call for 3.16. Closing as not planned would also be reasonable.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138283">PR #138283</a> open: gh-138275: Fix error messages incorrectly using &quot;starred expression&quot;</li></ul></div></details><details class="t" id="gh-137843" data-s="#137843 incorrect source ranges for `not a in b` type-bug interpreter-core 3.14 3.15  core: compiler bug reproduced (3.16, 3.15, 3.14)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#137843</span><span class="yr">2025</span><span class="ti">incorrect source ranges for `not a in b`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/137843.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/137843">Open issue #137843</a> · opened 2025-08-16 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/flowgraph.c:optimize_basic_block (COMPARE_OP/CONTAINS_OP/IS_OP + TO_BOOL/UNARY_NOT fusion)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (dis positions for <code>not a in b</code>, <code>not a is b</code>, <code>not a == b</code>, and the traceback from the report); code reading for 3.15/3.14 (same code). The report gives 3.13 as correct.
+</li>
+<li><span class="k">Cause</span> Regression from <a class="h" href="https://github.com/python/cpython/commit/38642bff13">38642bff13</a> (<a class="h" href="close-completed-core-compiler.html#gh-126835">gh-126835</a>, moving unary-op folding to the CFG). When the peephole optimizer fuses a comparison with the following <code>TO_BOOL</code>/<code>UNARY_NOT</code>, it turns the comparison into a NOP and rewrites the *next* instruction into the comparison. That instruction keeps the location of the <code>not</code> expression. The same happens for <code>not a == b</code> (COMPARE_OP + TO_BOOL), which is a different operation from <code>a != b</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/137843.patch">137843.patch</a> (16 changed lines, test test_compile.TestSourcePositions.test_negated_comparison, NEWS). It keeps the comparison's own location (<code>INSTR_SET_LOC</code>) on the fused instruction in the three fusion cases. For multi-line <code>not\n a in b</code> the comparison now gets the line of <code>a in b</code>.
+</li>
+<li><span class="k">Labels</span> ok (add 3.16 when the label exists)
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/commit/38642bff13">38642bff13</a>, the instruction fused in <code>optimize_basic_block()</code> takes over the location of the following <code>TO_BOOL</code>/<code>UNARY_NOT</code>, so the caret range includes <code>not</code>. Copying the comparison's location onto the fused instruction restores the 3.13 ranges. This should be backported to 3.14.
+</li></ul></div></details><details class="t" id="gh-136190" data-s="#136190 3.14 is missing a bytecode line number for one-line conditionals type-bug interpreter-core 3.13 3.14 3.15  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#136190</span><span class="yr">2025</span><span class="ti">3.14 is missing a bytecode line number for one-line conditionals</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136190.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136190">Open issue #136190</a> · opened 2025-07-01 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c:codegen_ifexp
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>dis</code>: JUMP_FORWARD has no positions; settrace)
+</li>
+<li><span class="k">Cause</span> <code>codegen_ifexp()</code> emits the jump at the end of the true branch with <code>NO_LOCATION</code>. When the body ends with a short-circuit <code>or</code>/<code>and</code>, the jump is also the target of that BoolOp's jump. It then has several predecessors, so the flowgraph does not propagate a line number to it. With <code>LOC(e)</code> the jump gets the conditional expression's line. This also removes a duplicate <code>line</code> event for line 2 on main (<code>[2, 2, 3, 2]</code> → <code>[2, 3, 2]</code>). Line events for multi-line conditional expressions are unchanged.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/136923">#136923</a> closed (a dis.py workaround; the discussion preferred a compiler fix)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136190.patch">136190.patch</a> (11 changed lines, test test_compile.TestSpecifics.test_lineno_of_jump_in_conditional_expression, NEWS)
+</li>
+<li><span class="k">Labels</span> ok -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> The synthetic <code>JUMP_NO_INTERRUPT</code> in <code>codegen_ifexp()</code> uses <code>NO_LOCATION</code>, and propagation can't fill it in when the BoolOp in the body also jumps to it. Giving it <code>LOC(e)</code> fixes <code>dis</code>/<code>co_lines()</code> and drops a duplicate line event. A PR could follow.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/136923">PR #136923</a> closed: gh-136190: dis.py: No line number in case of an artificial bytecode instruction</li></ul></div></details><details class="t" id="gh-135700" data-s="#135700 some instructions in __annotate__ have incorrect code positions type-bug interpreter-core topic-typing  core: compiler bug reproduced (3.16, 3.15, 3.14)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135700</span><span class="yr">2025</span><span class="ti">some instructions in __annotate__ have incorrect code positions</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/135700.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135700">Open issue #135700</a> · opened 2025-06-19 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-typing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c <code>codegen_emit_annotations_prologue</code>, <code>codegen_deferred_annotations_body</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 with the reporter's script (3.13 has no <code>__annotate__</code>) (prologue, BUILD_MAP and STORE_SUBSCR get the position of the first module statement <code>22</code>)
+</li>
+<li><span class="k">Cause</span> Python/codegen.c: the module/class <code>__annotate__</code> is generated with <code>loc</code> = start location of the first statement of the body (<code>start_location(stmts)</code> in compile.c), and that <code>loc</code> is used for the synthetic <code>.format &gt; VALUE_WITH_FAKE_GLOBALS</code> prologue, the initial BUILD_MAP and each STORE_SUBSCR.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/135814">#135814</a> closed; <a class="h" href="https://github.com/python/cpython/issues/136543">#136543</a> open: still needed (same goal; not verifiable here)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/135700.patch">135700.patch</a> (26 changed lines, test test_compile.TestSourcePositions.test_deferred_annotations_positions) — prologue and BUILD_MAP get NO_LOCATION (so they inherit RESUME's position), STORE_SUBSCR uses the annotation statement's location; RETURN_VALUE still uses the body location.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main and 3.14. The synthetic prologue of the annotate function should use <code>NO_LOCATION</code> and STORE_SUBSCR should use <code>LOC(st)</code>; review <a class="h" href="https://github.com/python/cpython/issues/136543">gh-136543</a> along these lines (a minimal alternative is in the triage prototype).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/135814">PR #135814</a> closed: gh-135700: Fix instructions in __annotate__ have incorrect code positions</li><li><a href="https://github.com/python/cpython/pull/136543">PR #136543</a> open: gh-135700: Fix instructions in __annotate__ have incorrect code positions</li></ul></div></details><details class="t" id="gh-129145" data-s="#129145 traceback shows too much info for class definition exception type-bug interpreter-core stdlib 3.14 traceback issues 🐾 (todo) core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129145</span><span class="yr">2025</span><span class="ti">Traceback Shows Too Much Info For Class Definition Exception</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129145.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129145">Open issue #129145</a> · opened 2025-01-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">3.14</span> · projects: Traceback issues 🐾 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c codegen_class
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 show <code>class Spam(metaclass=Meta):</code> / <code>...&lt;5 lines&gt;...</code> / <code>f = 6</code>; 3.12 showed only the header line
+</li>
+<li><span class="k">Cause</span> Python/codegen.c codegen_class attributes the <code>__build_class__</code> CALL to the location of the whole ClassDef statement (body included); since 3.13 the traceback module prints multi-line ranges
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129145.patch">129145.patch</a> (34 changed lines, test test_class_definition in test_traceback; covers generic classes too)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The CALL to <code>__build_class__</code> carries the location of the entire class statement. Giving that call (and the generic-class inner CALL) only the header line, without columns, restores the 3.12 output; a column range for the header would be nicer but the AST does not store the end of the header.
+</li></ul></div></details><details class="t" id="gh-129025" data-s="#129025 too wide location info for check_eg_match type-bug interpreter-core  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129025</span><span class="yr">2025</span><span class="ti">Too wide location info for CHECK_EG_MATCH</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129025.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129025">Open issue #129025</a> · opened 2025-01-19 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c:codegen_try_star_except (also codegen_try_except)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the issue's example: the traceback shows <code>except* ValueError:</code> <code>...&lt;2 lines&gt;...</code> <code>3</code>. The same happens with plain <code>except 42:</code> (TypeError from CHECK_EXC_MATCH shows the whole handler body).
+</li>
+<li><span class="k">Cause</span> <code>CHECK_EG_MATCH</code>/<code>CHECK_EXC_MATCH</code> are emitted with <code>LOC(handler)</code>, whose range covers the whole handler body.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129026">#129026</a> open: still needed (no equivalent change on main); not checked against the prototype's approach
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/129025.patch">129025.patch</a> (27 changed lines, test test_traceback.*.test_except_star_split_error_location; updates the expected output of test_exception_group_wrapped_naked) — emits the match instruction with the location of the handler's type expression, so the traceback underlines <code>ValueError</code> (or <code>42</code>).
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project +Traceback issues
+</li>
+<li><span class="k">Suggested action</span> The match instruction uses the location of the whole <code>except</code>/<code>except*</code> clause. Using the location of the type expression gives a one-line, precise traceback for both <code>except</code> and <code>except*</code> (prototype available; <a class="h" href="https://github.com/python/cpython/issues/129026">gh-129026</a> could be updated similarly). Probably main-only since it changes traceback output.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129026">PR #129026</a> open: gh-129025: fix too wide source location for bytecodes emitted for except*</li></ul></div></details><details class="t" id="gh-127927" data-s="#127927 incorrect syntaxerror attributes when raised by `compile` type-bug interpreter-core  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#127927</span><span class="yr">2024</span><span class="ti">Incorrect SyntaxError attributes when raised by `compile`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127927.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127927">Open issue #127927</a> · opened 2024-12-13 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/162853">PR #162853</a> (closed): gh-127927: Use the supplied source for parser syntax errors</li><li>💬 2026-11-30 <strong>saggl</strong>: @picnixz, the change in the `temp.py` example landed in 3.12.7 and 3.13.1. I used Codex to run the version comparisons on Linux and inspect the attributes on the caught `SyntaxError`. For the reporte…</li><li>💬 2026-11-30 <strong>picnixz</strong>: I am not really interested in the version but in the commits bisection.. More importantly I rather prefer a core dev making that decision rather than just following whatever Codex suggests.</li><li>💬 2026-11-30 <strong>saggl</strong>: For the `fnmatch.__file__` example you reported, I used Codex to run `git bisect` on the parser source. `123ff26` first capped the offset at the length of the displayed line. `b86ed8e` then allowed o…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/pegen_errors.c:_PyPegen_raise_error_known_location
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — <code>ast.parse("x y", filename=&lt;existing file&gt;)</code> gives <code>text</code> = line 1 of the file on disk and a wrong <code>offset</code> (12 instead of 37 for the indented case); if the file has enough lines, <code>text</code> is the wrong line of the file.
+</li>
+<li><span class="k">Cause</span> for <code>file_input</code> the parser always reads the error line with <code>_PyErr_ProgramDecodedTextObject(filename, lineno)</code>, even when parsing a string; the byte offset is then converted to a character offset against that unrelated line (clamped), so <code>offset</code> is wrong too. Only when the file has fewer lines does it fall back to the source string.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127927.patch">127927.patch</a> (18 changed lines, test test_exceptions.SyntaxErrorTests.test_compile_string_with_existing_filename) — only read the file when the tokenizer is actually reading from a file (<code>info.is_file</code>); for string input the line comes from the source.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The parser looks the error line up in the file named by *filename* even when compiling a string, so <code>text</code> and <code>offset</code> come from the wrong source. Restricting the file lookup to file input fixes it (prototype available, one-line change in <code>Parser/pegen_errors.c</code> plus a test).
+</li></ul></div></details><details class="t" id="gh-113079" data-s="#113079 unexpected behavior when `indentationerror` raise type-bug interpreter-core topic-parser  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113079</span><span class="yr">2023</span><span class="ti">Unexpected behavior when `IndentationError` raise</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/113079.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113079">Open issue #113079</a> · opened 2023-12-14 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-parser</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/pegen_errors.c:_PyPegen_raise_error
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: a script <code>    0</code> prints no caret for "unexpected indent" (e.offset is 4 = the last space, so the dedented display line has no room for the caret)
+</li>
+<li><span class="k">Cause</span> for tokens without a position (INDENT), <code>_PyPegen_raise_error</code> takes the 0-based cursor column and uses it as a 1-based offset, so the error points one character before the statement; traceback then suppresses the caret. Other errors on that path (EOF after continuation, "unindent does not match") depend on the current values, so the fix is limited to INDENT.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/113079.patch">113079.patch</a> (12 changed lines, tests test_syntax.test_unexpected_indent, test_traceback.test_bad_indentation, test_code_module) — point "unexpected indent" at the first non-blank character (the lexer-level fix pablogsal preferred, option 1 in the discussion)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The "unexpected indent" offset is one column too small (it points at the last indentation space), so the traceback formatter drops the caret. Proposed fix in <code>_PyPegen_raise_error</code>: for an INDENT token, point to the first character after the indentation (option 1 above); needs updating the tests that assert "no caret".
+</li></ul></div></details><details class="t" id="gh-112585" data-s="#112585 input() is blocking exceptions at some phase during execution type-bug interpreter-core  core: compiler bug reproduced (3.16, 3.15, 3.14)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112585</span><span class="yr">2023</span><span class="ti">input() is blocking exceptions at some phase during execution</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112585">Open issue #112585</a> · opened 2023-12-01 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/myreadline.c:my_fgets/PyOS_StdioReadline (same race in Modules/readline.c:readline_until_enter_or_signal)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script in a pty on main, 3.15 and 3.14 (Linux): blocks at the prompt after a handful of iterations until Enter is pressed
+</li>
+<li><span class="k">Cause</span> classic signal race: the C signal handler only sets a flag; if SIGINT arrives after the last <code>PyErr_CheckSignals()</code> but before the blocking <code>read()</code>/<code>select()</code> starts, the syscall is not interrupted (no EINTR) and the pending KeyboardInterrupt is only processed after input arrives. Fixing it properly needs the wakeup-fd/self-pipe trick or <code>pselect()</code>-style signal masking in both input paths.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a small fix; the patch in the comments removes GIL release/locking and is not acceptable)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: a SIGINT delivered just before <code>input()</code> enters the blocking read is lost until the next line is read. Human Ctrl+C is practically unaffected; a robust fix would wait on stdin together with the signal wakeup fd. Low priority; keep open or close as not planned.
+</li></ul></div></details><details class="t" id="gh-103929" data-s="#103929 non-readline pyos_stdioreadline when used with pyos_inputhook fails is buggy with long input type-bug 3.11 3.10 (eol) 3.12  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103929</span><span class="yr">2023</span><span class="ti">non-readline PyOS_StdioReadline when used with PyOS_InputHook fails is buggy with long input</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103929.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103929">Open issue #103929</a> · opened 2023-04-27 · <span class="lbl">type-bug</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/myreadline.c:my_fgets / PyOS_StdioReadline
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: pty child with a ctypes <code>PyOS_InputHook</code> that waits for fd 0 like tkinter's EventHook; <code>input()</code> of a 150-char line blocks (a 50-char line works)
+</li>
+<li><span class="k">Cause</span> <code>PyOS_StdioReadline()</code> reads the line in chunks (100 bytes first) and <code>my_fgets()</code> calls <code>PyOS_InputHook</code> before every chunk; the rest of the line is already in the stdio buffer, so a hook that waits for the fd to become readable blocks until another Enter.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103931">#103931</a> open: still needed (same idea, main has no equivalent change)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103929.patch">103929.patch</a> (40 changed lines, test test_builtin.PtyTests.test_input_tty_long_line_with_input_hook) — call the hook only before reading the first chunk of a line.
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all maintained branches. The fix is to call <code>PyOS_InputHook</code> only before the first <code>fgets()</code> of a line; <a href="https://github.com/python/cpython/pull/103931">PR <a class="h" href="https://github.com/python/cpython/issues/103931">#103931</a></a> does this and could be reviewed/updated with a pty-based test.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/103931">PR #103931</a> open: GH-103929: handle long input lines with PyOS_InputHook</li></ul></div></details><details class="t" id="gh-91292" data-s="#91292 the variable __module__ in the class body getting an undesirable value from __prepare__ of the metaclass type-bug interpreter-core 3.9 (eol)  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91292</span><span class="yr">2022</span><span class="ti">The variable __module__ in the class body getting an undesirable value from __prepare__ of the metaclass</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91292.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91292">Open issue #91292</a> · opened 2022-03-27 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c:codegen_class_body
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's example on main, 3.14, 3.13: <code>O.__module__ == 'whatever'</code>
+</li>
+<li><span class="k">Cause</span> the class body prologue compiles <code>__module__ = __name__</code> with LOAD_NAME, so a <code>__name__</code> key in the namespace returned by <code>__prepare__</code> shadows the module's global <code>__name__</code> (the codegen comment already says "load (global) __name__").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91292.patch">91292.patch</a> (19 changed lines, doctest in test_metaclass; emits LOAD_GLOBAL for the implicit <code>__name__</code> load; NEWS entry included)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.14 +3.15 +3.16 (or treat as a behaviour change for 3.16 only)
+</li>
+<li><span class="k">Suggested action</span> The implicit <code>__module__ = __name__</code> in the class body uses LOAD_NAME, so it picks up <code>__name__</code> from the <code>__prepare__</code> namespace. Using LOAD_GLOBAL for that load (as the code comment intends) fixes it with no effect on normal classes; since it is a subtle behaviour change, it should probably go to main only.
+</li></ul></div></details><details class="t" id="gh-89354" data-s="#89354 error.__traceback__.tb_lineno is wrong type-bug interpreter-core 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13) (remaining inconsistency: `1 \` / `.bit_length(&quot;aaa&quot;)` reports line 2 (attribute line, intended per gh-83497), but `.bit_length(*[&quot;aaa&quot;])` still reports line 1)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89354</span><span class="yr">2021</span><span class="ti">Error.__traceback__.tb_lineno is wrong</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89354.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) (remaining inconsistency: <code>1 \</code> / <code>.bit_length("aaa")</code> reports line 2 (attribute line, intended per <a class="h" href="https://github.com/python/cpython/issues/83497">gh-83497</a>), but `.bit_le…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89354">Open issue #89354</a> · opened 2021-09-14 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) (remaining inconsistency: <code>1 \</code> / <code>.bit_length("aaa")</code> reports line 2 (attribute line, intended per <a class="h" href="https://github.com/python/cpython/issues/83497">gh-83497</a>), but <code>.bit_length(*["aaa"])</code> still reports line 1)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core (compiler locations) · Python/codegen.c codegen_call
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (tb_lineno via exec of the three expressions: 1, 2, 1)
+</li>
+<li><span class="k">Cause</span> Python/codegen.c codegen_call: when maybe_optimize_method_call() bails out (star-args, <code>**kwargs</code>, too many args, imported module), the CALL/CALL_FUNCTION_EX gets <code>LOC(e)</code> instead of <code>update_start_location_to_match_attr()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/28753">#28753</a> open: outdated approach (makes both cases report the start of the expression, contrary to the <a class="h" href="https://github.com/python/cpython/issues/83497">gh-83497</a> design Mark endorsed); needs rework or closing
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89354.patch">89354.patch</a> (15 changed lines, test test_compile.TestSourcePositions.test_method_call_with_star_args)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.10 (EOL) -3.9 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The plain method-call case is now correct (attribute line, <a class="h" href="https://github.com/python/cpython/issues/83497">gh-83497</a>); the remaining inconsistency is that the non-optimized call path (<code>*args</code>/<code>**kwargs</code>) in <code>codegen_call</code> uses the whole call's start line. Applying <code>update_start_location_to_match_attr()</code> there when the callee is an attribute makes both consistent; a PR with that change (and a test in test_compile) would supersede <a class="h" href="https://github.com/python/cpython/issues/28753">gh-28753</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/28753">PR #28753</a> open: gh-89354: Fix tb_lineno for multi-line expressions</li></ul></div></details><details class="t" id="gh-86356" data-s="#86356 global declarations affect too much inside exec or compile type-bug interpreter-core 3.10 (eol) 3.9 (eol) 3.8 (eol) triaged  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86356</span><span class="yr">2020</span><span class="ti">global declarations affect too much inside exec or compile</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86356">Open issue #86356</a> · opened 2020-10-29 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">triaged</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/symtable.c:symtable_add_def_helper (DEF_GLOBAL copied into <code>st-&gt;st_global</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>exec('x = 1\ndef f(): global x', g, l)</code> stores <code>x</code> in <code>g</code> (STORE_GLOBAL) instead of <code>l</code>
+</li>
+<li><span class="k">Cause</span> When <code>symtable_add_def_helper()</code> sees a <code>global</code> declaration in any block, it also adds DEF_GLOBAL to the module-level symbol table (<code>st-&gt;st_global</code>), so the module's own binding of the name becomes GLOBAL_EXPLICIT and compiles to STORE_GLOBAL instead of STORE_NAME. This only shows when globals and locals differ (exec/compile), and it has been this way since Python 2. A class body is not affected, because it has its own block.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not saved: removing the propagation fixes the repro, but test_scope's testGlobalInParallelNestedFunctions and testScopeOfGlobalStmt depend on the current behaviour (they exec with separate namespaces), so the fix is a behaviour change that needs a decision and test updates)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.8 (EOL) -3.9 (EOL) -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still present. The cause is in <code>symtable_add_def_helper()</code>, which copies the DEF_GLOBAL flag of a nested <code>global</code> declaration into the module's symbol table. Dropping that copy gives the class-like semantics, but two test_scope tests that exec with separate globals/locals depend on the current behaviour, so the change should go only to main, with a What's New note.
+</li></ul></div></details><details class="t" id="gh-53472" data-s="#53472 erroneous behavior when creating classes inside a closure type-bug interpreter-core 3.13 3.14 3.15  core: compiler bug reproduced (3.16, 3.15, 3.14, 3.13) — unchanged and consistent with the documented rule; changing it is a language change" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53472</span><span class="yr">2010</span><span class="ti">erroneous behavior when creating classes inside a closure</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: compiler</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — unchanged and consistent with the documented rule; changing it is a language change</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53472">Open issue #53472</a> · opened 2010-07-11 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — unchanged and consistent with the documented rule; changing it is a language change</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/symtable.c, Python/codegen.c (class-scope name resolution: <code>LOAD_NAME</code> vs <code>LOAD_FROM_DICT_OR_DEREF</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reconstructed test case): <code>class Test: x = x</code> inside <code>def test(x)</code> gives the global <code>x</code>; <code>class Test2: y = x</code> gives the enclosing <code>x</code>; with <code>x = x; y = x</code> both are global
+</li>
+<li><span class="k">Cause</span> a name assigned anywhere in a class body is compiled to <code>LOAD_NAME</code> (class dict, then globals, skipping enclosing function cells); a name that is only read uses <code>LOAD_FROM_DICT_OR_DEREF</code>. Doc/reference/executionmodel.rst describes this ("unbound local variables are looked up in the global namespace")
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (semantic change; Guido's 2010/2026 proposal would need a PEP, and Jelle argued the behaviour cannot realistically be changed)
+</li>
+<li><span class="k">Labels</span> consider -type-bug +type-feature, or +docs if the reference manual is to describe the free-variable case (<code>LOAD_FROM_DICT_OR_DEREF</code>) more clearly -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Behaviour is unchanged on 3.13–main and matches the reference manual's rule for class blocks. Making <code>x = x</code> in a class body see the enclosing function's <code>x</code> (Guido's proposal) is a language change that needs a PEP/Discourse discussion. Otherwise close as not planned, maybe after a small clarification in the execution model docs of how names that are only read in a class body are resolved.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">8</span></h2><details class="t" id="gh-141271" data-s="#141271 certain f/t-string expressions not copied correctly to debug str or interpolations type-bug interpreter-core topic-parser 3.14 3.15  core: compiler bug partly (fixed on main, 3.16.0a1, by the gh-153569 tokenizer refactor (probably 2ddc218b206, gh-156484, 2026-09-09; not bisected); 3.15, 3.14 and 3.13 still truncate the debug text of a nested f-string containing comments with quotes and produce wrong output; needs a targeted fix for the bugfix branches)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141271</span><span class="yr">2025</span><span class="ti">certain f/t-string expressions not copied correctly to debug str or interpolations</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (fixed on main, 3.16.0a1, by the <a class="h" href="https://github.com/python/cpython/issues/153569">gh-153569</a> tokenizer refactor (probably <a class="h" href="https://github.com/python/cpython/commit/2ddc218b206">2ddc218b20</a>, <a href="https://github.com/python/cpython/pull/156484">GH-156484</a>, 2026-09-09; not bisected); 3.15, 3.14 and 3.13 still tru…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141271">Open issue #141271</a> · opened 2025-11-08 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-parser</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main, 3.16.0a1, by the <a class="h" href="https://github.com/python/cpython/issues/153569">gh-153569</a> tokenizer refactor (probably <a class="h" href="https://github.com/python/cpython/commit/2ddc218b206">2ddc218b20</a>, <a href="https://github.com/python/cpython/pull/156484">GH-156484</a>, 2026-09-09; not bisected); 3.15, 3.14 and 3.13 still truncate the debug text of a nested f-string containing comments with quotes and produce wrong output; needs a targeted fix for the bugfix branches)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core (tokenizer) · Parser/lexer/lexer.c <code>set_ftstring_expr</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (scripts from file and from <code>compile()</code> of a string). The first example (escaped quote before a comment) is not reproduced on any branch from a file or string, since the comment is stripped. It may be REPL-only. The second example's output is wrong on 3.13–3.15 and correct on main (main keeps the comments inside the nested f-string verbatim).
+</li>
+<li><span class="k">Cause</span> <code>set_ftstring_expr()</code> in 3.13–3.15 strips comments without tracking nested string literals and escaped quotes, so a quote inside a comment of a nested f-string ends the copied text early.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141274">#141274</a> open: still needed for 3.14/3.15 (main has been rewritten, so it would have to target the branches or be re-checked against main).
+</li>
+<li><span class="k">Prototype</span> none (main already fixed by a large refactor; the branch fix is <a class="h" href="https://github.com/python/cpython/issues/141274">#141274</a>)
+</li>
+<li><span class="k">Labels</span> (also affected); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> The tokenizer refactor fixed this on main (3.16.0a1), but 3.15 and 3.14 (and the security-only 3.13) still give wrong <code>=</code> debug text for nested f-strings with comments containing quotes. <a class="h" href="https://github.com/python/cpython/issues/141274">#141274</a> could be retargeted as a branch-only fix, with a regression test added on main.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141274">PR #141274</a> open: gh-141271: fix f/t-str set expr quotes and nested comments</li></ul></div></details><details class="t" id="gh-130279" data-s="#130279 `keyboardinterrupt` not handled while evaluating a tight `while` loop condition on python 3.13 type-bug interpreter-core 3.13  core: compiler bug partly (fixed on main and 3.15.1; 3.14 backport #159703 still open; 3.13 (security-only) still affected)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130279</span><span class="yr">2025</span><span class="ti">`KeyboardInterrupt` not handled while evaluating a tight `while` loop condition on Python 3.13</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (fixed on main and 3.15.1; 3.14 backport <a class="h" href="https://github.com/python/cpython/issues/159703">#159703</a> still open; 3.13 (security-only) still affected)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130279">Open issue #130279</a> · opened 2025-02-18 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main and 3.15.1; 3.14 backport <a class="h" href="https://github.com/python/cpython/issues/159703">#159703</a> still open; 3.13 (security-only) still affected)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/flowgraph.c (exception table ranges for loop back edges)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 OK for all three shapes (loop_1, loop_2, for-loop ending in <code>if</code>); 3.14 escapes for loop_2 and the <code>for</code>/<code>if</code> shape; 3.13 escapes for loop_1 and the <code>for</code>/<code>if</code> shape
+</li>
+<li><span class="k">Cause</span> the untaken-branch back edge <code>JUMP_BACKWARD</code> lands in a block outside the try's exception-table range, so an exception raised by the eval breaker there finds no handler (3.13 additionally checks the eval breaker with <code>next_instr</code> after the jump).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/159460">#159460</a> merged (<a class="h" href="https://github.com/python/cpython/commit/036d309cf5">036d309cf5</a>, main, 2026-10-19) and <a class="h" href="https://github.com/python/cpython/issues/159698">#159698</a> merged (3.15, in v3.15.1, 2026-10-21): fixed it; <a class="h" href="https://github.com/python/cpython/issues/159703">#159703</a> open (3.14 backport): still needed
+</li>
+<li><span class="k">Prototype</span> none (backport PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Fixed on main and 3.15 by <a class="h" href="https://github.com/python/cpython/issues/159460">gh-159460</a>. The 3.14 backport <a class="h" href="https://github.com/python/cpython/issues/159703">gh-159703</a> still needs merging; once merged, close as completed (3.13 has a different cause in the eval-breaker check and is security-only).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/159460">PR #159460</a> merged: gh-130279: Fix missing exception handlers for jumps in loops</li><li><a href="https://github.com/python/cpython/pull/159698">PR #159698</a> merged: [3.15] gh-130279: Fix missing exception handlers for jumps in loops (GH-159460)</li><li><a href="https://github.com/python/cpython/pull/159703">PR #159703</a> open: [3.14] gh-130279: Fix missing exception handlers for jumps in loops (GH-159460)</li></ul></div></details><details class="t" id="gh-123050" data-s="#123050 certain sys.monitoring &quot;not taken&quot; branches in a `for` loop not showing correctly type-feature interpreter-core  core: compiler feature partly (the `for` exit now maps to the `return` line and the taken branch to the `if` body; the not-taken edge of `if` still lands on `not_taken`/`jump_backward` carrying the `if` line&#x27;s location; the reporter asks for an explicit source mapping of branch destinations, a design question)" data-a="core: compiler" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#123050</span><span class="yr">2024</span><span class="ti">Certain sys.monitoring &quot;not taken&quot; branches in a `for` loop not showing correctly</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: compiler</span> PARTLY (the <code>for</code> exit now maps to the <code>return</code> line and the taken branch to the <code>if</code> body; the not-taken edge of <code>if</code> still lands on <code>NOT_TAKEN</code>/`JUMP_BACKWAR…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/123050">Open issue #123050</a> · opened 2024-08-15 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (the <code>for</code> exit now maps to the <code>return</code> line and the taken branch to the <code>if</code> body; the not-taken edge of <code>if</code> still lands on <code>NOT_TAKEN</code>/<code>JUMP_BACKWARD</code> carrying the <code>if</code> line's location; the reporter asks for an explicit source mapping of branch destinations, a design question)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/flowgraph.c / Python/assemble.c (branch locations, <code>co_branches</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 with the reporter's corrected example: <code>co_branches()</code> gives for(line 3) -&gt; 3 / 7 and if(line 4) -&gt; 4 (<code>JUMP_BACKWARD</code>) / 5
+</li>
+<li><span class="k">Cause</span> an inverted backward conditional jump becomes <code>POP_JUMP_IF_TRUE; NOT_TAKEN; JUMP_BACKWARD</code>, and the <code>JUMP_BACKWARD</code> inherits the condition's location
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122564">#122564</a> merged (introduced branch events); <a class="h" href="https://github.com/python/cpython/issues/130569">#130569</a> merged (async for, unrelated to this example)
+</li>
+<li><span class="k">Prototype</span> none (design question: whether the backward jump should get the loop header location, or <code>co_branches</code> should expose source destinations)
+</li>
+<li><span class="k">Labels</span> ok (type-feature, +3.16)
+</li>
+<li><span class="k">Suggested action</span> The original reports are fixed on 3.14+: the <code>for</code> exit goes to line 7 and the taken <code>if</code> branch to line 5. What remains is the not-taken edge of the <code>if</code>, which lands on a <code>JUMP_BACKWARD</code> with the <code>if</code> line's location; coverage.py handles it by following instructions to the next line. Either decide whether the <code>JUMP_BACKWARD</code> should get the <code>for</code> line's location, or close as completed and open a focused RFE for source-level branch destinations.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122564">PR #122564</a> merged: GH-122548: Implement branch taken and not taken events for sys.monitoring</li><li><a href="https://github.com/python/cpython/pull/130569">PR #130569</a> merged: GH-128534: Instrument branches for `async for` loops.</li></ul></div></details><details class="t" id="gh-121377" data-s="#121377 wrong binding of closure variable with intervening list comprehension type-bug 3.12 3.13 3.14  core: compiler bug partly (fixed on main by a9d42dceee5, gh-pr 156819, 2026-09-23, unreleased; still raises nameerror on 3.15, 3.14, 3.13; the fix is a large symtable/compiler redesign, not backported)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121377</span><span class="yr">2024</span><span class="ti">Wrong binding of closure variable with intervening list comprehension</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/a9d42dceee5">a9d42dceee</a>, <a href="https://github.com/python/cpython/pull/156819">PR <a class="h" href="https://github.com/python/cpython/issues/156819">#156819</a></a>, 2026-09-23, unreleased; still raises NameError on 3.15, 3.14, 3.13; the fix is a large symtable/compiler re…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121377">Open issue #121377</a> · opened 2024-07-04 · <span class="lbl">type-bug</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/a9d42dceee5">a9d42dceee</a>, <a href="https://github.com/python/cpython/pull/156819">PR <a class="h" href="https://github.com/python/cpython/issues/156819">#156819</a></a>, 2026-09-23, unreleased; still raises NameError on 3.15, 3.14, 3.13; the fix is a large symtable/compiler redesign, not backported)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/symtable.c (PEP 709 inlined comprehensions)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main (prints 1, [0, 1, 2], 1), 3.15, 3.14, 3.13 (NameError: cannot access free variable 'x')
+</li>
+<li><span class="k">Cause</span> Python/symtable.c: inlining the comprehension merged the comprehension's cell <code>x</code> into g's scope, so <code>h</code> bound to g's (unassigned) cell instead of f's <code>x</code>. Fixed on main by representing inlined comprehensions as subscopes.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/156819">#156819</a> merged (<a class="h" href="close-completed-core-compiler.html#gh-124697">gh-124697</a>): fixes it on main; <a class="h" href="https://github.com/python/cpython/issues/124696">#124696</a> open: a targeted fix, possibly still useful as a smaller backport to 3.14/3.15, otherwise obsolete for main
+</li>
+<li><span class="k">Prototype</span> none (fixed on main; backport decision needed)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a class="h" href="https://github.com/python/cpython/issues/156819">gh-156819</a> (3.16). Decide whether <a class="h" href="https://github.com/python/cpython/issues/124696">#124696</a> (or a minimal backport) should go to 3.15/3.14; otherwise close as completed. Consider adding an explicit regression test with this issue's example if not already covered.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124696">PR #124696</a> open: gh-121377: Fix closure with intervening comprehension</li><li><a href="https://github.com/python/cpython/pull/156819">PR #156819</a> merged: gh-124697: Represent inlined comprehensions as subscopes in the symbol table</li></ul></div></details><details class="t" id="gh-113720" data-s="#113720 [not crashing] runtime error in tokenizer (pointer index expression overflow) type-bug interpreter-core topic-parser  core: compiler bug partly (fixed on main by the tokenizer rewrite gh-153569, unreleased; 3.15, 3.14 (and the security-only 3.13 by code) still show the ubsan report; harmless — the stale pointer is reset before it is read)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113720</span><span class="yr">2024</span><span class="ti">[not crashing] runtime error in tokenizer (pointer index expression overflow)</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/113720.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (fixed on main by the tokenizer rewrite <a class="h" href="https://github.com/python/cpython/issues/153569">gh-153569</a>, unreleased; 3.15, 3.14 (and the security-only 3.13 by code) still show the UBSan report; harmless — t…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113720">Open issue #113720</a> · opened 2024-01-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-parser</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main by the tokenizer rewrite <a class="h" href="https://github.com/python/cpython/issues/153569">gh-153569</a>, unreleased; 3.15, 3.14 (and the security-only 3.13 by code) still show the UBSan report; harmless — the stale pointer is reset before it is read)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/tokenizer/file_tokenizer.c:tok_underflow_interactive
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> UBSan debug builds of main and 3.14: interactive <code>sum(\</code> + <code>1)</code> on stdin → <code>file_tokenizer.c:257:42: runtime error: pointer index expression ... overflowed</code> on 3.14, nothing on main; test_import/test_tokenize/test_syntax/test_eof under UBSan clean on both
+</li>
+<li><span class="k">Cause</span> when the interactive reader replaces <code>tok-&gt;buf</code> with a new line (the <code>else</code> branch), it frees the old buffer but leaves <code>tok-&gt;multi_line_start</code> pointing into it; the next continuation line computes <code>tok-&gt;multi_line_start - tok-&gt;buf</code> across allocations. <code>multi_line_start</code> is re-set at every string start before use, so it is only UB, not a bad read.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/113720.patch">113720.patch</a> (1 changed line, against 3.14; applies to 3.15; no test — needs UBSan) — reset <code>tok-&gt;multi_line_start</code> together with <code>tok-&gt;line_start</code>; verified with the UBSan 3.14 build
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 ()
+</li>
+<li><span class="k">Suggested action</span> No longer reported on main after the tokenizer refactoring (<a class="h" href="https://github.com/python/cpython/issues/153569">gh-153569</a>, file_tokenizer.c removed). For 3.14/3.15 a one-line fix suffices: set <code>tok-&gt;multi_line_start = tok-&gt;buf</code> where the interactive reader replaces the buffer.
+</li></ul></div></details><details class="t" id="gh-103552" data-s="#103552 repl hangs if the unknown variable is accessed inside the audit function  type-bug interpreter-core topic-repl  core: compiler bug partly (basic repl loops forever on all branches 3.13–3.16; the default pyrepl in 3.13+ is not affected)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103552</span><span class="yr">2023</span><span class="ti">REPL hangs if the unknown variable is accessed inside the audit function</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103552.patch">patch</a></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (basic REPL loops forever on all branches 3.13–3.16; the default PyREPL in 3.13+ is not affected)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103552">Open issue #103552</a> · opened 2023-04-15 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-repl</span></p><div class="lab">Verdict</div><p>PARTLY (basic REPL loops forever on all branches 3.13–3.16; the default PyREPL in 3.13+ is not affected)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Parser/peg_api.c _PyParser_InteractiveASTFromFile, Python/pythonrun.c _PyRun_InteractiveLoop
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: basic REPL (piped stdin, and pty with PYTHON_BASIC_REPL=1) prints "Exception ignored in audit hook … NameError" endlessly; PyREPL on a pty reports the error once per line and stays usable.
+</li>
+<li><span class="k">Cause</span> <code>_PyParser_InteractiveASTFromFile</code> raises the "compile" audit event before reading any input; when the hook raises, the loop in <code>_PyRun_InteractiveLoop</code> prints the error and calls it again with the same unread input, forever. PyREPL reads the line in Python before compiling, so the input is consumed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103552.patch">103552.patch</a> (29 changed lines, test test_repl.TestInteractiveInterpreter.test_failing_compile_audit_hook): raises the "compile" audit event after the parser has consumed the statement (its arguments are <code>(None, filename)</code> anyway), so a failing hook rejects that statement and the REPL moves on.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible with the basic REPL (<code>PYTHON_BASIC_REPL=1</code> or non-tty stdin): the "compile" audit event fires before the input is read, so a failing hook makes the loop retry the same unread input forever. Raising the event after the statement has been parsed fixes this; a patch is ready. The alternative suggested in the discussion, exiting the REPL on a hook failure as PEP 578 allows, needs a decision.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-core-builtins-and-sys.html#gh-83363">#83363</a> (REPL loops on failing audit hook)
+</li></ul></div></details><details class="t" id="gh-94445" data-s="#94445 avoid excessive stack usage in all cases. performance interpreter-core 3.12  core: compiler performance partly (calls, collection displays, boolean/compare chains, f-strings, `with` and `try` are bounded, but `(a0, ..., a999,) = x` still needs `co_stacksize` 1000, a 500-element sequence pattern needs 500, and nesting up to the parser limit gives about 150; no global cap of about 100 slots is guaranteed)" data-a="core: compiler" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94445</span><span class="yr">2022</span><span class="ti">Avoid excessive stack usage in all cases.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: compiler</span> PARTLY (calls, collection displays, boolean/compare chains, f-strings, <code>with</code> and <code>try</code> are bounded, but <code>(a0, ..., a999,) = x</code> still needs <code>co_stacksize</code> 1000…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94445">Open issue #94445</a> · opened 2022-06-30 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>PARTLY (calls, collection displays, boolean/compare chains, f-strings, <code>with</code> and <code>try</code> are bounded, but <code>(a0, ..., a999,) = x</code> still needs <code>co_stacksize</code> 1000, a 500-element sequence pattern needs 500, and nesting up to the parser limit gives about 150; no global cap of about 100 slots is guaranteed)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/codegen.c (stack depth), Python/flowgraph.c:calculate_stackdepth
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (compiled synthetic sources and checked <code>co_stacksize</code>)
+</li>
+<li><span class="k">Cause</span> UNPACK_SEQUENCE/UNPACK_EX and MATCH_SEQUENCE destructuring push every element at once, so the compiler doesn't follow <code>STACK_USE_GUIDELINE</code> for them; deep nesting is limited only by the parser.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/94421">#94421</a>, <a class="h" href="https://github.com/python/cpython/issues/99237">#99237</a>, <a class="h" href="https://github.com/python/cpython/issues/99262">#99262</a>, <a class="h" href="https://github.com/python/cpython/issues/101262">#101262</a> merged: tests and partial fixes, not the full guarantee
+</li>
+<li><span class="k">Prototype</span> none (design work: needs a different code generation for large unpacking targets and a decision on the cap)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.16
+</li>
+<li><span class="k">Suggested action</span> The merged PRs added tests for several excessive-stack cases, but large unpacking targets (<code>(a0, ..., a999,) = x</code> → <code>co_stacksize</code> 1000) and large sequence patterns still use one slot per element, so a fixed per-frame bound isn't guaranteed yet. Keep open if a fixed-size frame chunk is still wanted; otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/94421">PR #94421</a> merged: GH-94329: Don&#x27;t raise on excessive stack consumption</li><li><a href="https://github.com/python/cpython/pull/99237">PR #99237</a> merged: gh-94445: add compiler test for another case of excessive stack use</li><li><a href="https://github.com/python/cpython/pull/99262">PR #99262</a> merged: [3.11] gh-94445: add compiler test for another case of excessive stack use (GH-99237)</li><li><a href="https://github.com/python/cpython/pull/101262">PR #101262</a> merged: gh-101261: add test for function with &gt; 255 args</li></ul></div></details><details class="t" id="gh-73077" data-s="#73077 standardise more behaviours for zero-argument super() __class__ and __classcell__ type-bug interpreter-core 3.13 3.14 3.15  core: compiler bug partly (the nested-class `nonlocal __class__` value no longer shows up in the class body&#x27;s `locals()` since 3.13 (3.12 still shows `&#x27;__class__&#x27;: 42`, likely the pep 667 locals() change); but `nonlocal __class__` is still accepted, and a method can still rebind the class cell so that later zero-argument `super()`/`__class__` users see 42 — on 3.16, 3.15, 3.14, 3.13)" data-a="core: compiler" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73077</span><span class="yr">2016</span><span class="ti">Standardise more behaviours for zero-argument super() __class__ and __classcell__</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: compiler</span> PARTLY (the nested-class <code>nonlocal __class__</code> value no longer shows up in the class body's <code>locals()</code> since 3.13 (3.12 still shows <code>'__class__': 42</code>, likely th…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73077">Open issue #73077</a> · opened 2016-12-07 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (the nested-class <code>nonlocal __class__</code> value no longer shows up in the class body's <code>locals()</code> since 3.13 (3.12 still shows <code>'__class__': 42</code>, likely the PEP 667 locals() change); but <code>nonlocal __class__</code> is still accepted, and a method can still rebind the class cell so that later zero-argument <code>super()</code>/<code>__class__</code> users see 42 — on 3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/symtable.c (implicit <code>__class__</code> cell)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13, 3.12, 3.11, 3.10 (both examples from the report)
+</li>
+<li><span class="k">Cause</span> symtable injects <code>__class__</code> as a free variable that nested scopes can declare <code>nonlocal</code> and assign
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (proposed fix is a language change: SyntaxError for <code>nonlocal __class__</code>, needs deprecation/Discourse)
+</li>
+<li><span class="k">Labels</span> ok (consider -type-bug +type-feature, since the fix is a language restriction) -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> <code>__class__</code> no longer leaks into class <code>locals()</code> since 3.13, but <code>nonlocal __class__</code> still lets a method rebind the implicit class cell. Making it a SyntaxError (after a deprecation period) needs a Discourse discussion.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

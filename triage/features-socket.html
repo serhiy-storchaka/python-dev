@@ -1,0 +1,667 @@
+<title>CPython Issue Triage: Open feature requests — socket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — socket</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-interpreter-core.html"><span class="n">62</span> interpreter-core</a><a class="navchip" href="features-core-built-in-types.html"><span class="n">60</span> core: built-in types</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">42</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-os.html"><span class="n">39</span> os</a><a class="navchip" href="features-core-eval-loop.html"><span class="n">33</span> core: eval loop</a><a class="navchip" href="features-ssl.html"><span class="n">32</span> ssl</a><a class="navchip" href="features-core-compiler.html"><span class="n">31</span> core: compiler</a><a class="navchip" href="features-socket.html"><span class="n">29</span> socket</a><a class="navchip" href="features-core-type-objects.html"><span class="n">27</span> core: type objects</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-io.html"><span class="n">22</span> io</a><a class="navchip" href="features-core-errors-and-warnings.html"><span class="n">21</span> core: errors and warnings</a><a class="navchip" href="features-json.html"><span class="n">21</span> json</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-threading.html"><span class="n">20</span> threading</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-core-builtins-and-sys.html"><span class="n">15</span> core: builtins and sys</a><a class="navchip" href="features-core-startup-and-lifecycle.html"><span class="n">15</span> core: startup and lifecycle</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-configparser.html"><span class="n">14</span> configparser</a><a class="navchip" href="features-mailbox.html"><span class="n">13</span> mailbox</a><a class="navchip" href="features-traceback.html"><span class="n">13</span> traceback</a><a class="navchip" href="features-typing.html"><span class="n">13</span> typing</a><a class="navchip" href="features-xml-etree.html"><span class="n">13</span> xml.etree</a><a class="navchip" href="features-ctypes.html"><span class="n">12</span> ctypes</a><a class="navchip" href="features-pathlib.html"><span class="n">12</span> pathlib</a><a class="navchip" href="features-smtplib.html"><span class="n">12</span> smtplib</a><a class="navchip" href="features-sysconfig.html"><span class="n">12</span> sysconfig</a><a class="navchip" href="features-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="features-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="features-http-server.html"><span class="n">10</span> http.server</a><a class="navchip" href="features-pydoc.html"><span class="n">10</span> pydoc</a><a class="navchip" href="features-stdlib.html"><span class="n">10</span> stdlib</a><a class="navchip" href="features-unicodedata.html"><span class="n">10</span> unicodedata</a><a class="navchip" href="features-other-areas.html"><span class="n">448</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="socket">socket (29)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (27)</option><option value="performance">performance (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">29</span></h2><details class="t" id="gh-127383" data-s="#127383 add `rds_cmsg_rxpath_latency` to `socket` type-feature topic-socket  socket feature rfe-open (small, but blocked on #127069: no rds_* constant is exported on linux because &lt;linux/rds.h&gt; is never included, so adding another `#ifdef rds_...` has no effect)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127383</span><span class="yr">2024</span><span class="ti">Add `RDS_CMSG_RXPATH_LATENCY` to `socket`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (small, but blocked on <a class="h" href="bugs-socket.html#gh-127069">#127069</a>: no RDS_* constant is exported on Linux because &lt;linux/rds.h&gt; is never included, so adding another <code>#ifdef RDS_...</code> has…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127383">Open issue #127383</a> · opened 2024-11-29 · <span class="lbl">type-feature</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (small, but blocked on <a class="h" href="bugs-socket.html#gh-127069">#127069</a>: no RDS_* constant is exported on Linux because &lt;linux/rds.h&gt; is never included, so adding another <code>#ifdef RDS_...</code> has no effect)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (RDS constants)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main (no RDS_* constants at all); code reading
+</li>
+<li><span class="k">Cause</span> see <a class="h" href="bugs-socket.html#gh-127069">#127069</a>
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/127384">#127384</a> open: ineffective as is (an <code>#ifdef RDS_CMSG_RXPATH_LATENCY</code> block will never be compiled without including &lt;linux/rds.h&gt;); needs to be rebased on a fix for <a class="h" href="bugs-socket.html#gh-127069">#127069</a>
+</li>
+<li><span class="k">Prototype</span> none (one-line addition on top of <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127069.patch">127069.patch</a>)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-linux
+</li>
+<li><span class="k">Suggested action</span> Adding the constant alone has no effect today: <code>&lt;linux/rds.h&gt;</code> is not included anywhere, so no <code>RDS_*</code> constants are defined on Linux (see <a class="h" href="bugs-socket.html#gh-127069">#127069</a>). Once that is fixed, this (and the other missing RDS_CMSG_* names) is a trivial addition.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/127384">PR #127384</a> open: gh-127383: Add `RDS_CMSG_RXPATH_LATENCY` to `socket`</li></ul></div></details><details class="t" id="gh-126713" data-s="#126713 the socket module should include `getifaddrs` because it is necessary to translate the output of  `if_nameindex` into addresses type-feature topic-socket  socket feature rfe-open (still missing on main; reasonable but needs an api design incl. windows (getadaptersaddresses) support; probably a short discourse discussion)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126713</span><span class="yr">2024</span><span class="ti">the socket module should include `getifaddrs` because it is necessary to translate the output of  `if_nameindex` into addresses</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still missing on main; reasonable but needs an API design incl. Windows (GetAdaptersAddresses) support; probably a short Discourse discussion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126713">Open issue #126713</a> · opened 2024-11-12 · <span class="lbl">type-feature</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still missing on main; reasonable but needs an API design incl. Windows (GetAdaptersAddresses) support; probably a short Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no <code>getifaddrs</code> anywhere in Modules/socketmodule.c or git history of main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none listed by the cache
+</li>
+<li><span class="k">Prototype</span> none (new API)
+</li>
+<li><span class="k">Labels</span> +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. A thin <code>socket.getifaddrs()</code> returning (name, flags, family, addr, netmask, broadaddr/dstaddr) tuples would mirror the POSIX API; the open question is Windows support and the result type, which should be agreed on Discourse before a PR.
+</li></ul></div></details><details class="t" id="gh-115068" data-s="#115068 please add the failing address to connectionrefusederror type-feature topic-socket  socket feature rfe-open (still relevant; needs a design decision: changing the message vs. adding an attribute to oserror, ideally for all connect() errors, not only connectionrefusederror)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115068</span><span class="yr">2024</span><span class="ti">Please add the failing address to ConnectionRefusedError</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant; needs a design decision: changing the message vs. adding an attribute to OSError, ideally for all connect() errors, not only Connecti…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115068">Open issue #115068</a> · opened 2024-02-06 · <span class="lbl">type-feature</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; needs a design decision: changing the message vs. adding an attribute to OSError, ideally for all connect() errors, not only ConnectionRefusedError)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:internal_connect / set_error
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main connect() errors still carry only errno/strerror)
+</li>
+<li><span class="k">Cause</span> sock_connect raises via s-&gt;errorhandler() (set_error), which has no address information
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/115707">#115707</a> open: overrides connect in Python to patch the message — not the preferred approach (affects only socket.socket.connect, changes str() of the error); needs discussion
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Reasonable request, but it should be designed generally (e.g. pass the address as <code>filename</code>-like extra info or include it in the message in the C error path for connect/bind). Suggest discussing on Discourse before reviewing <a class="h" href="https://github.com/python/cpython/issues/115707">#115707</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/115707">PR #115707</a> open: gh-115068: Add address to ConnectionRefusedError message</li></ul></div></details><details class="t" id="gh-112740" data-s="#112740 socket: expand buffer size in `sock_getsockopt` type-feature extension-modules topic-socket  socket feature rfe-open (still limited to 1024 bytes on main; small change: raise or remove the upper bound, as needed for sol_rds rds_info_* options)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112740</span><span class="yr">2023</span><span class="ti">Socket: Expand buffer size in `sock_getsockopt`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still limited to 1024 bytes on main; small change: raise or remove the upper bound, as needed for SOL_RDS RDS_INFO_* options)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112740">Open issue #112740</a> · opened 2023-12-05 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still limited to 1024 bytes on main; small change: raise or remove the upper bound, as needed for SOL_RDS RDS_INFO_* options)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_getsockopt
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main still raises "getsockopt buflen out of range" for buflen &gt; 1024; limit dates back to 1990s)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:sock_getsockopt hard-coded <code>buflen &gt; 1024</code> check
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116652">#116652</a> open: still relevant, but removing the limit only for AF_RDS is narrower than needed; a generic larger limit would be simpler
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The 1024-byte cap is arbitrary; since the buffer is allocated per call and shrunk afterwards, the limit could be raised generically (e.g. to INT_MAX or a large bound) rather than only for AF_RDS as in <a class="h" href="https://github.com/python/cpython/issues/116652">#116652</a>. The return value of getsockopt(2) is 0/-1 and need not be exposed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116652">PR #116652</a> open: gh-112740: Removed buffer size limit for AF_RDS</li></ul></div></details><details class="t" id="gh-109601" data-s="#109601 timeouterror has errno and strerror attributes set to none type-bug stdlib  socket feature rfe-open (behaviour matches the docs — oserror attributes &quot;default to none if not specified&quot;, and socket.timeout docs say the value is the string &quot;timed out&quot;; setting `errno=etimedout` for socket timeouts is a small change but is not a real c errno and would change `str()`/`args`, so needs a decision)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109601</span><span class="yr">2023</span><span class="ti">TimeoutError has errno and strerror attributes set to None</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (behaviour matches the docs — OSError attributes "default to None if not specified", and socket.timeout docs say the value is the string "timed out"; …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109601">Open issue #109601</a> · opened 2023-09-20 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>RFE-OPEN (behaviour matches the docs — OSError attributes "default to None if not specified", and socket.timeout docs say the value is the string "timed out"; setting <code>errno=ETIMEDOUT</code> for socket timeouts is a small change but is not a real C errno and would change <code>str()</code>/<code>args</code>, so needs a decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c:sock_call_ex (<code>PyErr_SetString(PyExc_TimeoutError, "timed out")</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>socket.socketpair()</code> + <code>settimeout(0.05)</code> + <code>recv</code> → <code>TimeoutError('timed out')</code>, errno/strerror None)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c raises TimeoutError with only a message; many other stdlib TimeoutErrors (asyncio, concurrent.futures, threading) do the same.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/109720">#109720</a> open (WIP, "Always pass errno argument for OSError subclasses"): broad behaviour change, needs discussion before review
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16 +extension-modules (socket)
+</li>
+<li><span class="k">Suggested action</span> <code>errno</code>/<code>strerror</code> are documented to be <code>None</code> when the exception is not created from a system error, and socket timeouts are detected by Python itself, not reported by the OS. Reclassify as a feature request; if wanted, socket could raise <code>TimeoutError(errno.ETIMEDOUT, 'timed out')</code>, but that changes <code>str()</code> and <code>args</code>. Not a duplicate of <a class="h" href="features-core-errors-and-warnings.html#gh-83854">#83854</a> (that one is about mapping ETIME).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/109720">PR #109720</a> open: WIP: Always pass errno argument for OSError subclasses</li></ul></div></details><details class="t" id="gh-99349" data-s="#99349 socket.bind(path(...)) does not work type-feature stdlib topic-socket  socket feature rfe-open (still relevant, small/easy: `bind(pathlib.path(...))` raises typeerror on main)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99349</span><span class="yr">2022</span><span class="ti">socket.bind(Path(...)) does not work</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99349.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant, small/easy: <code>bind(pathlib.Path(...))</code> raises TypeError on main)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99349">Open issue #99349</a> · opened 2022-11-10 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant, small/easy: <code>bind(pathlib.Path(...))</code> raises TypeError on main)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:getsockaddrarg (AF_UNIX)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> the AF_UNIX branch of <code>getsockaddrarg()</code> accepts only str (encoded with the FS encoding) or bytes-like objects; <code>os.PathLike</code> is not handled.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/99599">#99599</a> open: still needed (main has no equivalent change), stalled since 2022; probably needs rebase
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/99349.patch">99349.patch</a> (35 changed lines, tests TestUnixDomain.testPathLikeAddr/testPathLikeBytesAddr, NEWS): call <code>PyOS_FSPath()</code> for non-str, non-buffer addresses (keeping bytes-like and embedded-NUL/abstract support), so bind/connect/sendto all accept path-like objects. Docs <code>versionchanged</code> in Doc/library/socket.rst (AF_UNIX address family) still to add.
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still missing on main. Accepting <code>os.PathLike</code> in the AF_UNIX address conversion is a small change (bytes-like objects keep precedence, so abstract addresses still work); <a href="https://github.com/python/cpython/pull/99599">PR <a class="h" href="https://github.com/python/cpython/issues/99599">#99599</a></a> implements this and could be revived, or replaced by a fresh one.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/99599">PR #99599</a> open: gh-99349: Support binding a `AF_UNIX` socket to a path-like object</li></ul></div></details><details class="t" id="gh-99286" data-s="#99286 [socket] support for payload protocol identifier for sctp sockets in standard socket library type-feature stdlib topic-socket  socket feature rfe-open (already possible with `sendmsg()` ancillary data / `setsockopt()`; what is missing is only the `sctp_*` constants (`sctp_sndinfo`, `sctp_rcvinfo`, `sctp_recvrcvinfo`, `sctp_default_sndinfo`, …); small/easy to add)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99286</span><span class="yr">2022</span><span class="ti">[socket] Support for Payload Protocol Identifier for SCTP sockets in standard socket library</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (already possible with <code>sendmsg()</code> ancillary data / <code>setsockopt()</code>; what is missing is only the <code>SCTP_*</code> constants (<code>SCTP_SNDINFO</code>, <code>SCTP_RCVINFO</code>, `S…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99286">Open issue #99286</a> · opened 2022-11-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (already possible with <code>sendmsg()</code> ancillary data / <code>setsockopt()</code>; what is missing is only the <code>SCTP_*</code> constants (<code>SCTP_SNDINFO</code>, <code>SCTP_RCVINFO</code>, <code>SCTP_RECVRCVINFO</code>, <code>SCTP_DEFAULT_SNDINFO</code>, …); small/easy to add)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (constants)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.13 on Linux with the kernel SCTP module: ppid 60 via <code>sendmsg([...], [(IPPROTO_SCTP, 2, struct sctp_sndinfo)])</code> and ppid 66 via <code>setsockopt(IPPROTO_SCTP, 34, ...)</code> both received correctly with <code>recvmsg()</code>
+</li>
+<li><span class="k">Cause</span> socket exports only <code>IPPROTO_SCTP</code>, no SCTP option/cmsg constants.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; constant list needs choosing)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-linux? (constants are also on FreeBSD)
+</li>
+<li><span class="k">Suggested action</span> This already works without third-party bindings: pass a packed <code>struct sctp_sndinfo</code> (ppid in network byte order) as <code>IPPROTO_SCTP</code>/<code>SCTP_SNDINFO</code> ancillary data to <code>socket.sendmsg()</code>, or set a default with the <code>SCTP_DEFAULT_SNDINFO</code> socket option. Exporting the SCTP constants from <code>socket</code> would make this convenient; a PR adding them (guarded by <code>#ifdef</code>) would be welcome.
+</li></ul></div></details><details class="t" id="gh-93316" data-s="#93316 socketmodule sock_listen accepts backlog negative arg on macos and freebsd type-feature extension-modules topic-socket  socket feature rfe-open (still relevant but low value: main still clamps `backlog &lt; 0` to 0, as documented; dropping the clamp would change behaviour on linux, where a negative backlog means &quot;maximum&quot;)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93316</span><span class="yr">2022</span><span class="ti">socketmodule sock_listen accepts backlog negative arg on macOs and FreeBSD</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant but low value: main still clamps <code>backlog &lt; 0</code> to 0, as documented; dropping the clamp would change behaviour on Linux, where a negati…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93316">Open issue #93316</a> · opened 2022-05-28 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant but low value: main still clamps <code>backlog &lt; 0</code> to 0, as documented; dropping the clamp would change behaviour on Linux, where a negative backlog means "maximum")</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_listen
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>sock_listen()</code> forces <code>backlog = 0</code> for negative values; documented in socket.listen().
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/93315">#93315</a> open: still applicable in spirit, but as noted on the PR macOS treats &lt;= 0 as SOMAXCONN so the macOS/FreeBSD-only change has no effect; needs rework (drop the clamp everywhere + docs/versionchanged) or closing
+</li>
+<li><span class="k">Prototype</span> none (behaviour change needing a decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Discussion converged on dropping the clamp entirely, but that changes Linux behaviour (negative backlog becomes the system maximum) and contradicts the documented "set to 0", so it needs a <code>versionchanged</code> note. Otherwise <code>socket.SOMAXCONN</code> already gives the same result; consider closing <a class="h" href="https://github.com/python/cpython/issues/93315">#93315</a> and this issue as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/93315">PR #93315</a> open: GH-93316: socketmodule: remove constraint on queue size for macOS and FreeBSD.</li></ul></div></details><details class="t" id="gh-91225" data-s="#91225 socket._global_default_timeout being an object() makes for ugly docstrings, can be better type-feature stdlib 3.11 topic-socket  socket feature rfe-open (still relevant and now trivial: the pep 661 builtin `sentinel` is available in 3.15+ and is already used for similar stdlib sentinels)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91225</span><span class="yr">2022</span><span class="ti">socket._GLOBAL_DEFAULT_TIMEOUT being an object() makes for ugly docstrings, can be better</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91225.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant and now trivial: the PEP 661 builtin <code>sentinel</code> is available in 3.15+ and is already used for similar stdlib sentinels)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91225">Open issue #91225</a> · opened 2022-03-19 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant and now trivial: the PEP 661 builtin <code>sentinel</code> is available in 3.15+ and is already used for similar stdlib sentinels)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:_GLOBAL_DEFAULT_TIMEOUT
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (signature still shows <code>timeout=&lt;object object at 0x...&gt;</code>; with the prototype <code>inspect.signature(urllib.request.urlopen)</code> shows <code>timeout=_GLOBAL_DEFAULT_TIMEOUT</code>, copy/pickle keep identity)
+</li>
+<li><span class="k">Cause</span> <code>_GLOBAL_DEFAULT_TIMEOUT = object()</code>
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/92866">#92866</a> closed unmerged (class-based approach, superseded by <code>sentinel</code>); <a class="h" href="https://github.com/python/cpython/issues/158630">#158630</a> open (ftplib docs default timeout, <a class="h" href="docs-docs.html#gh-56915">gh-56915</a>) only related
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/91225.patch">91225.patch</a> (10 changed lines, test GeneralModuleTests.test_global_default_timeout_repr, NEWS): <code>_GLOBAL_DEFAULT_TIMEOUT = sentinel("_GLOBAL_DEFAULT_TIMEOUT")</code>.
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Now that PEP 661 <code>sentinel()</code> exists, <code>_GLOBAL_DEFAULT_TIMEOUT</code> can become <code>sentinel("_GLOBAL_DEFAULT_TIMEOUT")</code>, giving readable signatures for <code>socket.create_connection()</code>, <code>urllib.request.urlopen()</code>, <code>http.client</code>, <code>ftplib</code> etc. without changing identity semantics. One-line PR proposed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/92866">PR #92866</a> closed: gh-91225: Make socket._GLOBAL_DEFAULT_TIMEOUT a class, rather than an object() instance</li><li><a href="https://github.com/python/cpython/pull/158630">PR #158630</a> open: gh-56915: Fix documented timeout default in ftplib</li></ul></div></details><details class="t" id="gh-88810" data-s="#88810 implement “happy eyeballs” algorithim (rfc 8305) in socket.create_connection() type-feature performance stdlib 3.13 topic-socket  socket feature rfe-open (still relevant, endorsed by gpshead; non-trivial sync implementation needed, should be opt-in or discussed on discourse)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88810</span><span class="yr">2021</span><span class="ti">Implement “Happy Eyeballs” algorithim (RFC 8305) in socket.create_connection()</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant, endorsed by gpshead; non-trivial sync implementation needed, should be opt-in or discussed on Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88810">Open issue #88810</a> · opened 2021-07-15 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">3.13</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant, endorsed by gpshead; non-trivial sync implementation needed, should be opt-in or discussed on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:create_connection
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: create_connection still tries addresses sequentially; only <code>all_errors</code> was added in 3.11)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython
+</li>
+<li><span class="k">Prototype</span> none (feature, large)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16 -performance (it is a feature)
+</li>
+<li><span class="k">Suggested action</span> Still not implemented; <code>socket.create_connection()</code> connects to addresses sequentially. A contributor offered an implementation in Feb 2026; the design questions (opt-in flag like asyncio's <code>happy_eyeballs_delay</code>, <code>interleave</code>) should be settled first, mirroring <code>asyncio.staggered</code>.
+</li></ul></div></details><details class="t" id="gh-86359" data-s="#86359 improve socket.bind error message 3.8 (eol) topic-socket  socket feature rfe-open (still relevant: `bind((&#x27;192.0.2.1&#x27;, 0))` raises `oserror(99, &#x27;cannot assign requested address&#x27;)` with no address; small to implement, but needs agreement on how to attach the address (message suffix vs. an attribute) consistently for bind/connect, since asyncio and socket.create_connection already add the address themselves)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86359</span><span class="yr">2020</span><span class="ti">Improve socket.bind error message</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant: <code>bind(('192.0.2.1', 0))</code> raises <code>OSError(99, 'Cannot assign requested address')</code> with no address; small to implement, but needs agree…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86359">Open issue #86359</a> · opened 2020-10-29 · <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>bind(('192.0.2.1', 0))</code> raises <code>OSError(99, 'Cannot assign requested address')</code> with no address; small to implement, but needs agreement on how to attach the address (message suffix vs. an attribute) consistently for bind/connect, since asyncio and socket.create_connection already add the address themselves)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_bind (s-&gt;errorhandler)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main on Linux (error has no address, <code>filename</code> is None)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:sock_bind uses the generic errno-based error handler, which does not know the address.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs an API decision)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant. Adding the address to <code>bind()</code>/<code>connect()</code> errors is easy in C (e.g. <code>[Errno 99] Cannot assign requested address: ('192.0.2.1', 0)</code>), but it changes <code>str(exc)</code> for all callers. It would be worth a short Discourse discussion or a socket maintainer's opinion before a PR.
+</li></ul></div></details><details class="t" id="gh-85972" data-s="#85972 socket methods with timeout take very slow path on windows type-feature performance os-windows stdlib topic-socket  socket performance rfe-open (still relevant; main still polls with select()/poll() before every send/recv on sockets with a timeout; switching to so_sndtimeo/so_rcvtimeo is a behaviour-sensitive redesign (timeout semantics for partial sendall, eagain vs timeout, per-platform differences) that needs careful review)" data-a="socket" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85972</span><span class="yr">2020</span><span class="ti">socket methods with timeout take very slow path on Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · socket</span> RFE-OPEN (still relevant; main still polls with select()/poll() before every send/recv on sockets with a timeout; switching to SO_SNDTIMEO/SO_RCVTIMEO is a beh…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85972">Open issue #85972</a> · opened 2020-09-17 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; main still polls with select()/poll() before every send/recv on sockets with a timeout; switching to SO_SNDTIMEO/SO_RCVTIMEO is a behaviour-sensitive redesign (timeout semantics for partial sendall, EAGAIN vs timeout, per-platform differences) that needs careful review)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_call_ex (select() before each I/O when a timeout is set)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main: sock_call_ex unchanged; no SO_*TIMEO use other than the constants; http.client blocksize still 8192)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:sock_call_ex waits with internal_select() before each call when sock_timeout &gt; 0; on Windows select() for writability waits for the previous send to finish, which serialises sends.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/110988">#110988</a> open: still relevant but needs work/review. It changes the semantics of timeouts (total vs per-call, interaction with sendall's deadline, accept/connect still use select) and should probably be limited to Windows, where the problem exists
+</li>
+<li><span class="k">Prototype</span> none (redesign)
+</li>
+<li><span class="k">Labels</span> -type-feature (keep performance) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant. <a href="https://github.com/python/cpython/pull/110988">GH-110988</a> replaces the <code>select()</code> with <code>SO_RCVTIMEO</code>/<code>SO_SNDTIMEO</code>; it needs a careful review of timeout semantics (sendall deadline, error codes) and measurements on Windows. A cheaper partial fix is raising <code>http.client</code>'s default <code>blocksize</code> (see <a class="h" href="duplicates.html#gh-78019">#78019</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/110988">PR #110988</a> open: gh-85972: Use native timeout for inet socket operations </li></ul></div></details><details class="t" id="gh-85280" data-s="#85280 in module removed in python 3.x; socket doesn&#x27;t fill in the gap with ip_portrange* type-feature extension-modules 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-socket  socket feature rfe-open (still relevant; small/easy: add ip_portrange, ip_portrange_defaulhigh/low (and ipv6_portrange*) under #ifdef, plus docs)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85280</span><span class="yr">2020</span><span class="ti">IN module removed in python 3.x; socket doesn&#x27;t fill in the gap with IP_PORTRANGE*</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant; small/easy: add IP_PORTRANGE, IP_PORTRANGE_DEFAULHIGH/LOW (and IPV6_PORTRANGE*) under #ifdef, plus docs)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85280">Open issue #85280</a> · opened 2020-06-24 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; small/easy: add IP_PORTRANGE, IP_PORTRANGE_DEFAULHIGH/LOW (and IPV6_PORTRANGE*) under #ifdef, plus docs)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (module constants)
+</li>
+<li><span class="k">Platform</span> OS-freebsd (also macOS/other BSDs)
+</li>
+<li><span class="k">Tested</span> code reading (no IP_PORTRANGE* in main's Modules/ or Doc/)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/21127">#21127</a> open: still needed, the right kind of change (constants under #ifdef); needs review and possibly the IPV6_PORTRANGE* variants and a <code>versionadded:: next</code> in Doc/library/socket.rst
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 (EOL) +3.16 +OS-freebsd
+</li>
+<li><span class="k">Suggested action</span> Constants are still missing; <a href="https://github.com/python/cpython/pull/21127">GH-21127</a> is a small, reasonable addition and the author is waiting for a review. Needs a socket maintainer to review and merge (with a NEWS entry and <code>versionadded:: next</code>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/21127">PR #21127</a> open: gh-85280: add `IP_PORTRANGE*` constants to the socket module</li></ul></div></details><details class="t" id="gh-80398" data-s="#80398 recvmsg support on windows type-feature os-windows topic-socket  socket feature rfe-open (still relevant; socket.recvmsg/sendmsg remain unavailable on windows; needs wsarecvmsg via wsaioctl(sio_get_extension_function_pointer) and wsasendmsg plus a wsacmsg-based ancillary-data layer — medium-sized work)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80398</span><span class="yr">2019</span><span class="ti">recvmsg support on Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant; socket.recvmsg/sendmsg remain unavailable on Windows; needs WSARecvMsg via WSAIoctl(SIO_GET_EXTENSION_FUNCTION_POINTER) and WSASendMs…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80398">Open issue #80398</a> · opened 2019-03-06 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; socket.recvmsg/sendmsg remain unavailable on Windows; needs WSARecvMsg via WSAIoctl(SIO_GET_EXTENSION_FUNCTION_POINTER) and WSASendMsg plus a WSACMSG-based ancillary-data layer — medium-sized work)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (sock_recvmsg/sock_sendmsg)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main: recvmsg/sendmsg compiled only under CMSG_LEN, which Windows headers do not define)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c guards sendmsg/recvmsg/CMSG_* on CMSG_LEN; no Winsock implementation exists.
+</li>
+<li><span class="k">Linked PRs</span> none listed in the cache
+</li>
+<li><span class="k">Prototype</span> none (feature, not small)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. Windows offers <code>WSARecvMsg</code> (obtained through <code>WSAIoctl</code>) and <code>WSASendMsg</code>; a contributor could implement <code>recvmsg</code>/<code>sendmsg</code> on top of them, which would also enable <code>IP_PKTINFO</code> use cases.
+</li></ul></div></details><details class="t" id="gh-77589" data-s="#77589 enable af_unix support in windows type-feature os-windows extension-modules topic-socket  socket feature rfe-open (still relevant; windows 10 1803+ supports only sock_stream pathname af_unix, so the design question (plain af_unix vs a separately named constant) from the discussion is still open; open pr #137420 implements it)" data-a="socket" data-t="feature" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#77589</span><span class="yr">2018</span><span class="ti">Enable AF_UNIX support in Windows</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still relevant; Windows 10 1803+ supports only SOCK_STREAM pathname AF_UNIX, so the design question (plain AF_UNIX vs a separately named constant) fr…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77589">Open issue #77589</a> · opened 2018-05-02 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-11-26 <strong>aisk</strong>: I&#x27;d like to keep the name `AF_UNIX`. Different platforms already have different behaviors. For example, only Linux supports the abstract namespace for `AF_UNIX`. So only checking if `AF_UNIX` exists …</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; Windows 10 1803+ supports only SOCK_STREAM pathname AF_UNIX, so the design question (plain AF_UNIX vs a separately named constant) from the discussion is still open; open <a href="https://github.com/python/cpython/pull/137420">PR <a class="h" href="https://github.com/python/cpython/issues/137420">#137420</a></a> implements it)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (AF_UNIX under MS_WINDOWS), asyncio windows_events
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no Windows AF_UNIX code on main; no <a class="h" href="#gh-77589">gh-77589</a> commit)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/137420">#137420</a> open ("Add unix domain socket for Windows"): still needed, needs a decision on the naming/partial-support question; <a class="h" href="https://github.com/python/cpython/issues/128882">#128882</a> open (<a class="h" href="bugs-socket.html#gh-107898">gh-107898</a>, send_fds/recv_fds address/flags): unrelated to this issue, only cross-referenced
+</li>
+<li><span class="k">Prototype</span> none (feature, platform)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet. <a href="https://github.com/python/cpython/pull/137420">PR <a class="h" href="https://github.com/python/cpython/issues/137420">#137420</a></a> needs a decision on whether to expose <code>AF_UNIX</code> on Windows given the missing SOCK_DGRAM, abstract-namespace and socketpair support (Steve Dower suggested a separately named constant), and asyncio support for the proactor loop.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128882">PR #128882</a> open: gh-107898: Do not ignore `address` and `flags` parameters in `socket.{send,recv}_fds`</li><li><a href="https://github.com/python/cpython/pull/137420">PR #137420</a> open: gh-77589: Add unix domain socket for Windows</li></ul></div></details><details class="t" id="gh-76405" data-s="#76405 socket.create_connection needs to support full ipv6 argument type-bug stdlib 3.7 (eol) topic-socket  socket feature rfe-open (small/easy: `create_connection(sock.getpeername())` for ipv6 still raises `valueerror: too many values to unpack (expected 2, got 4)` on 3.13–main; documented as a 2-tuple, so an enhancement rather than a bug)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76405</span><span class="yr">2017</span><span class="ti">socket.create_connection needs to support full IPv6 argument</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76405.patch">patch</a></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (small/easy: <code>create_connection(sock.getpeername())</code> for IPv6 still raises <code>ValueError: too many values to unpack (expected 2, got 4)</code> on 3.13–main; d…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76405">Open issue #76405</a> · opened 2017-12-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (small/easy: <code>create_connection(sock.getpeername())</code> for IPv6 still raises <code>ValueError: too many values to unpack (expected 2, got 4)</code> on 3.13–main; documented as a 2-tuple, so an enhancement rather than a bug)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py create_connection
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script with a local ::1 server)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:create_connection does <code>host, port = address</code> and ignores flowinfo/scope_id
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76405.patch">76405.patch</a> (26 changed lines incl. docs and NEWS; tests test_create_connection_ipv6_full_address, test_create_connection_bad_address) — accepts 2–4-tuples and, for AF_INET6 results, passes the given flowinfo/scope_id to connect() as Pitrou suggested
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL) +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>create_connection()</code> still unpacks <code>address</code> into exactly <code>(host, port)</code>. It could accept <code>(host, port[, flowinfo[, scope_id]])</code> like <code>socket.connect()</code> and apply the extra fields to the IPv6 sockaddr returned by <code>getaddrinfo()</code>; a small patch with a test is ready for a PR.
+</li></ul></div></details><details class="t" id="gh-74933" data-s="#74933 upgrade tuples in socket to named tuple like type-feature 3.7 (eol) topic-socket  socket feature rfe-open (still plain tuples on main; large change touching many functions with compatibility and performance concerns; needs a concrete design (which results, structseq vs namedtuple) and probably a discourse thread)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74933</span><span class="yr">2017</span><span class="ti">Upgrade tuples in socket to named tuple like</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still plain tuples on main; large change touching many functions with compatibility and performance concerns; needs a concrete design (which results,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74933">Open issue #74933</a> · opened 2017-06-24 · <span class="lbl">type-feature</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still plain tuples on main; large change touching many functions with compatibility and performance concerns; needs a concrete design (which results, structseq vs namedtuple) and probably a Discourse thread)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (getaddrinfo, makesockaddr, gethostbyname_ex …)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (getaddrinfo returns plain tuples)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Not implemented. The most valuable and least risky part would be <code>getaddrinfo()</code> results (as structseq, still a tuple subclass); address tuples are also accepted as input, so changing them needs care. A Discourse thread proposing a concrete scope would help decide.
+</li></ul></div></details><details class="t" id="gh-72270" data-s="#72270 socket: finish constant to enum/flag conversion type-feature stdlib topic-socket enum issues (todo) socket feature rfe-open (only addressfamily, socketkind, msgflag and addressinfo were converted, in 2016; the other prefixes christian listed (ipproto_, sol_, shut_, tcp_, ...) are still plain ints; moderate work, would need agreement on which groups are worth an enum)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72270</span><span class="yr">2016</span><span class="ti">socket: finish constant to Enum/Flag conversion</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (only AddressFamily, SocketKind, MsgFlag and AddressInfo were converted, in 2016; the other prefixes Christian listed (IPPROTO_, SOL_, SHUT_, TCP_, ..…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72270">Open issue #72270</a> · opened 2016-09-11 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span> · projects: enum issues (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (only AddressFamily, SocketKind, MsgFlag and AddressInfo were converted, in 2016; the other prefixes Christian listed (IPPROTO_, SOL_, SHUT_, TCP_, ...) are still plain ints; moderate work, would need agreement on which groups are worth an enum)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py (IntEnum._convert_ calls)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (types of the socket module constants)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py converts only the AF_, SOCK_, MSG_ and AI_ groups.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; needs a decision on which constant groups to convert)
+</li>
+<li><span class="k">Labels</span> +3.16; project enum issues ok
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://bugs.python.org/issue28083">bpo-28083</a> only <code>AddressFamily</code>, <code>SocketKind</code>, <code>MsgFlag</code> and <code>AddressInfo</code> exist; the other groups are still plain ints. Is converting more groups (e.g. <code>IPPROTO_*</code>, <code>SHUT_*</code>) still wanted? If not, close as not planned.
+</li></ul></div></details><details class="t" id="gh-72003" data-s="#72003 sock.proto does not reflect actual protocol type-feature extension-modules 3.13 topic-socket  socket feature rfe-open (still `socket.socket().proto == 0` while so_protocol gives 6; since bpo-27377 (3.7) the protocol is queried via so_protocol only when `fileno=` is passed. small/easy change in `sock_initobj` (query so_protocol when proto is 0), but it changes `repr()` and documented &quot;values given to the constructor&quot; semantics, so needs a short decision)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72003</span><span class="yr">2016</span><span class="ti">sock.proto does not reflect actual protocol</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still <code>socket.socket().proto == 0</code> while SO_PROTOCOL gives 6; since <a href="https://bugs.python.org/issue27377">bpo-27377</a> (3.7) the protocol is queried via SO_PROTOCOL only when <code>fileno=</code> is pa…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72003">Open issue #72003</a> · opened 2016-08-20 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">3.13</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still <code>socket.socket().proto == 0</code> while SO_PROTOCOL gives 6; since <a href="https://bugs.python.org/issue27377">bpo-27377</a> (3.7) the protocol is queried via SO_PROTOCOL only when <code>fileno=</code> is passed. Small/easy change in <code>sock_initobj</code> (query SO_PROTOCOL when proto is 0), but it changes <code>repr()</code> and documented "values given to the constructor" semantics, so needs a short decision)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c sock_initobj
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>socket.socket().proto</code> → 0, <code>socket.socket(fileno=…).proto</code> → 6)
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:sock_initobj stores the constructor argument as-is; only the <code>fileno</code> path auto-detects family/type/proto.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change needing a decision)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case on main: <code>socket.socket().proto</code> is 0 although <code>socket.socket(fileno=s.detach()).proto</code> is 6, which is inconsistent. Querying <code>SO_PROTOCOL</code> after <code>socket()</code> when <code>proto == 0</code> (where available) would make both paths agree; it needs a versionchanged note since <code>repr()</code> and <code>proto</code> change.
+</li></ul></div></details><details class="t" id="gh-71336" data-s="#71336 implement socket.sendmsg() for windows type-feature os-windows stdlib topic-socket  socket feature rfe-open (still not implemented: sendmsg/recvmsg are compiled only with cmsg_len, which is undefined on windows; wsasendmsg exists but has different semantics (datagram/raw sockets only, wsacmsghdr), so medium-size work needing a windows expert)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71336</span><span class="yr">2016</span><span class="ti">Implement socket.sendmsg() for Windows</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still not implemented: sendmsg/recvmsg are compiled only with CMSG_LEN, which is undefined on Windows; WSASendMsg exists but has different semantics …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71336">Open issue #71336</a> · opened 2016-05-29 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: sendmsg/recvmsg are compiled only with CMSG_LEN, which is undefined on Windows; WSASendMsg exists but has different semantics (datagram/raw sockets only, WSACMSGHDR), so medium-size work needing a Windows expert)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c sock_sendmsg
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/socketmodule.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, Windows)
+</li>
+<li><span class="k">Labels</span> +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Still not available on Windows. Note that <code>WSASendMsg()</code> only works for datagram and raw sockets, so it cannot give the scatter/gather benefit for TCP that asyncio wanted; a <code>WSASend()</code>-based <code>sendmsg()</code> without ancillary data might be the realistic subset. Needs a volunteer with Windows expertise.
+</li></ul></div></details><details class="t" id="gh-71209" data-s="#71209 expose sendmmsg() syscall  in sockets api type-feature stdlib 3.11 topic-socket  socket feature rfe-open (still not implemented; neither sendmmsg() nor recvmmsg() exist. medium-size addition (linux/bsd only); api shape for batches of messages/ancillary data needs discussion, ideally with a concrete asyncio use case)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71209</span><span class="yr">2016</span><span class="ti">expose sendmmsg() syscall  in sockets API</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still not implemented; neither sendmmsg() nor recvmmsg() exist. Medium-size addition (Linux/BSD only); API shape for batches of messages/ancillary da…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71209">Open issue #71209</a> · opened 2016-05-14 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; neither sendmmsg() nor recvmmsg() exist. Medium-size addition (Linux/BSD only); API shape for batches of messages/ancillary data needs discussion, ideally with a concrete asyncio use case)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/socketmodule.c, git log)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> <code>socket.sendmmsg()</code> is still not available on main. A PR would need to define the API (list of <code>(buffers, ancdata, flags, address)</code> tuples, partial-send return value) and a matching <code>recvmmsg()</code>; a Discourse thread with benchmarks showing the asyncio gain would help move it forward.
+</li></ul></div></details><details class="t" id="gh-69853" data-s="#69853 add udp support to `socket.create_server()` for easy dual-stack (ipv4/ipv6) servers type-feature stdlib 3.7 (eol) topic-socket  socket feature rfe-open (create_server() exists since 3.8 with `dualstack_ipv6` (#61761) but always creates a sock_stream socket; a `type=` parameter for sock_dgram is a small enhancement, but `backlog`/`listen()` must be skipped for udp)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69853</span><span class="yr">2015</span><span class="ti">Add UDP support to `socket.create_server()` for easy dual-stack (IPv4/IPv6) servers</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (create_server() exists since 3.8 with <code>dualstack_ipv6</code> (<a class="h" href="https://github.com/python/cpython/issues/61761">#61761</a>) but always creates a SOCK_STREAM socket; a <code>type=</code> parameter for SOCK_DGRAM is a smal…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69853">Open issue #69853</a> · opened 2015-11-19 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (create_server() exists since 3.8 with <code>dualstack_ipv6</code> (<a class="h" href="https://github.com/python/cpython/issues/61761">#61761</a>) but always creates a SOCK_STREAM socket; a <code>type=</code> parameter for SOCK_DGRAM is a small enhancement, but <code>backlog</code>/<code>listen()</code> must be skipped for UDP)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:create_server
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main): <code>sock = socket(family, SOCK_STREAM)</code> in create_server().
+</li>
+<li><span class="k">Cause</span> —
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API addition; needs agreement on the parameter)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The TCP part was done in 3.8 (<code>socket.create_server(..., dualstack_ipv6=True)</code>, <a class="h" href="https://github.com/python/cpython/issues/61761">gh-61761</a>). What remains is UDP: e.g. a keyword-only <code>type=SOCK_STREAM</code> parameter that skips <code>listen()</code> for datagram sockets. Small; a PR would be welcome.
+</li></ul></div></details><details class="t" id="gh-68018" data-s="#68018 add af_iucv support to sockets type-feature stdlib topic-socket  socket feature rfe-open (still not implemented; niche, s390x is only a tier-3 platform in pep 11, and the 2015 patch for 2.7/3.5 is an unavailable attachment)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68018</span><span class="yr">2015</span><span class="ti">Add AF_IUCV support to sockets</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still not implemented; niche, s390x is only a Tier-3 platform in PEP 11, and the 2015 patch for 2.7/3.5 is an unavailable attachment)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68018">Open issue #68018</a> · opened 2015-03-31 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; niche, s390x is only a Tier-3 platform in PEP 11, and the 2015 patch for 2.7/3.5 is an unavailable attachment)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:getsockaddrarg/makesockaddr
+</li>
+<li><span class="k">Platform</span> OS-linux (s390x only)
+</li>
+<li><span class="k">Tested</span> code reading (main): no IUCV in Modules/socketmodule.c.
+</li>
+<li><span class="k">Cause</span> —
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature for a platform we cannot test)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> AF_IUCV is still unsupported. It needs a new PR against main (address parsing/formatting with 8-byte blank-padded fields, tests skipped elsewhere) and someone able to test it on s390x; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-65920" data-s="#65920 socket.sendfile() should use transmitfile on windows type-feature extension-modules topic-socket  socket performance rfe-open (still relevant; `socket.sendfile()` on windows still falls back to `_sendfile_use_send()`; transmitfile is only wrapped in `_overlapped` for asyncio&#x27;s proactor)" data-a="socket" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65920</span><span class="yr">2014</span><span class="ti">socket.sendfile() should use TransmitFile on Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · socket</span> RFE-OPEN (still relevant; <code>socket.sendfile()</code> on Windows still falls back to <code>_sendfile_use_send()</code>; TransmitFile is only wrapped in <code>_overlapped</code> for asyncio'…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65920">Open issue #65920</a> · opened 2014-06-11 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; <code>socket.sendfile()</code> on Windows still falls back to <code>_sendfile_use_send()</code>; TransmitFile is only wrapped in <code>_overlapped</code> for asyncio's proactor)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:socket.sendfile, Modules/socketmodule.c
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main): no TransmitFile in Modules/socketmodule.c or Lib/socket.py; <code>Overlapped.TransmitFile</code> exists in Modules/overlapped.c and is used by Lib/asyncio/windows_events.py.
+</li>
+<li><span class="k">Cause</span> —
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/112337">#112337</a> open: still needed (no equivalent change on main); needs review, in particular blocking/timeout semantics and file-offset handling
+</li>
+<li><span class="k">Prototype</span> none (feature, open PR exists)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-performance? (or keep type-feature) +OS-windows +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applicable: on Windows <code>socket.sendfile()</code> uses the send() fallback. The open PR <a class="h" href="https://github.com/python/cpython/issues/112337">gh-112337</a> implements it with TransmitFile and needs review by a Windows/socket expert (timeouts and non-blocking sockets in particular).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/112337">PR #112337</a> open: gh-65920: Implement `socket.sendfile` with `TransmitFile` on Windows</li></ul></div></details><details class="t" id="gh-62295" data-s="#62295 unable to invoke socket.connect with af_unspec type-bug topic-socket  socket feature rfe-open (still no way to pass an af_unspec address to connect() to dissolve a udp association; small in c, but needs an api decision: `disconnect()` method vs. accepting e.g. `none` in `connect()`)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62295</span><span class="yr">2013</span><span class="ti">unable to invoke socket.connect with AF_UNSPEC</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still no way to pass an AF_UNSPEC address to connect() to dissolve a UDP association; small in C, but needs an API decision: <code>disconnect()</code> method vs…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62295">Open issue #62295</a> · opened 2013-05-29 · <span class="lbl">type-bug</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still no way to pass an AF_UNSPEC address to connect() to dissolve a UDP association; small in C, but needs an API decision: <code>disconnect()</code> method vs. accepting e.g. <code>None</code> in <code>connect()</code>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_connect / getsockaddrarg
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.16 (main), 3.14 on Linux: <code>connect(None)</code>/<code>connect(())</code> raise TypeError; no <code>socket.disconnect</code>. <code>connect(('', 0))</code> only makes getpeername() fail on Linux because port 0 is treated as unconnected, not a portable disconnect.
+</li>
+<li><span class="k">Cause</span> getsockaddrarg() always builds an address of the socket's own family; there is no path that emits a bare <code>sa_family = AF_UNSPEC</code> sockaddr.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API design needed)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not possible. A small <code>socket.disconnect()</code> (connect with a zeroed <code>sockaddr</code> with <code>sa_family = AF_UNSPEC</code>; the shutdown() hack from the 2013 patch is not acceptable) seems the cleanest API; asyncio could use it as well. Needs a short API decision, then easy to implement.
+</li></ul></div></details><details class="t" id="gh-57254" data-s="#57254 socket.getsockopt may require custom buffer contents type-feature extension-modules topic-socket  socket feature rfe-open (still only `getsockopt(level, option, buffersize=0)`. accepting a bytes-like initial buffer, e.g. a new 4th argument or a buffer in place of buffersize, is a small, reasonable addition. linux options that read the input buffer (ipset, `sctp_*` get-options, `ipt_so_get_*`) still need it)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57254</span><span class="yr">2011</span><span class="ti">socket.getsockopt may require custom buffer contents</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still only <code>getsockopt(level, option, buffersize=0)</code>. Accepting a bytes-like initial buffer, e.g. a new 4th argument or a buffer in place of buffersi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57254">Open issue #57254</a> · opened 2011-09-25 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still only <code>getsockopt(level, option, buffersize=0)</code>. Accepting a bytes-like initial buffer, e.g. a new 4th argument or a buffer in place of buffersize, is a small, reasonable addition. Linux options that read the input buffer (ipset, <code>SCTP_*</code> get-options, <code>IPT_SO_GET_*</code>) still need it)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_getsockopt
+</li>
+<li><span class="k">Platform</span> generic (mainly OS-linux: ipset, some netfilter/SCTP options)
+</li>
+<li><span class="k">Tested</span> main (signature unchanged)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patch from 2011)
+</li>
+<li><span class="k">Prototype</span> none (feature; API shape to be decided)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still relevant: there is no way to pass input data to <code>getsockopt()</code>, which some Linux options require. A PR adding an optional buffer argument (bytes-like, returned modified as bytes) with docs and a test using a harmless option such as <code>SO_REUSEADDR</code> would be welcome.
+</li></ul></div></details><details class="t" id="gh-53127" data-s="#53127 socket.getaddrinfo() should return named tuples type-feature stdlib topic-socket  socket feature rfe-open (still plain 5-tuples. family and type became intenums in 3.4 (bpo-18720), proto did not. a named tuple (a structseq or `collections.namedtuple` in lib/socket.py) is small, backward compatible and easy. agree on the field names, e.g. family, type, proto, canonname, sockaddr)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53127</span><span class="yr">2010</span><span class="ti">socket.getaddrinfo() should return named tuples</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (still plain 5-tuples. Family and type became IntEnums in 3.4 (<a href="https://bugs.python.org/issue18720">bpo-18720</a>), proto did not. A named tuple (a structseq or <code>collections.namedtuple</code> in Li…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53127">Open issue #53127</a> · opened 2010-06-02 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still plain 5-tuples. Family and type became IntEnums in 3.4 (<a href="https://bugs.python.org/issue18720">bpo-18720</a>), proto did not. A named tuple (a structseq or <code>collections.namedtuple</code> in Lib/socket.py) is small, backward compatible and easy. Agree on the field names, e.g. family, type, proto, canonname, sockaddr)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:getaddrinfo
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/socket.py:getaddrinfo builds plain tuples)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none (an old 2012 patch on bpo)
+</li>
+<li><span class="k">Prototype</span> none (feature; field naming needs a decision)
+</li>
+<li><span class="k">Labels</span> +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> Still relevant: <code>getaddrinfo()</code> returns plain tuples. A named tuple with fields matching the docs (<code>family, type, proto, canonname, sockaddr</code>) would be backward compatible and is a small change in Lib/socket.py. A PR is welcome; converting <code>proto</code> to an enum is a separate question.
+</li></ul></div></details><details class="t" id="gh-51571" data-s="#51571 socket timeout can cause file-like readline() method to lose data type-bug stdlib topic-socket  socket feature rfe-open (silent data loss was stopped in 3.2/3.3 by 68e5c044e89 (r88622): after a timeout, `socketio` refuses further reads with &quot;cannot read from timed out object&quot;. what remains is the request to keep the buffered partial data and allow reading again, e.g. for imap idle and broken pop servers. that needs support for resumable exceptions in bufferedreader/textiowrapper, a medium-sized io change that should be discussed first)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#51571</span><span class="yr">2009</span><span class="ti">Socket timeout can cause file-like readline() method to lose data</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (silent data loss was stopped in 3.2/3.3 by <a class="h" href="https://github.com/python/cpython/commit/68e5c044e89">68e5c044e8</a> (r88622): after a timeout, <code>SocketIO</code> refuses further reads with "cannot read from timed out o…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/51571">Open issue #51571</a> · opened 2009-11-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (silent data loss was stopped in 3.2/3.3 by <a class="h" href="https://github.com/python/cpython/commit/68e5c044e89">68e5c044e8</a> (r88622): after a timeout, <code>SocketIO</code> refuses further reads with "cannot read from timed out object". What remains is the request to keep the buffered partial data and allow reading again, e.g. for IMAP IDLE and broken POP servers. That needs support for resumable exceptions in BufferedReader/TextIOWrapper, a medium-sized io change that should be discussed first)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:SocketIO.readinto
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (readline() after a timeout raises OSError instead of dropping "Hello")
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:SocketIO.readinto sets <code>_timeout_occurred</code>; the BufferedReader/TextIOWrapper layers discard partially read data when the raw read raises.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design change across io layers)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Silent data loss is no longer possible: since 3.2 a timed-out <code>makefile()</code> stream refuses further reads. Keeping partial data across timeouts (gh-comment use case: IMAP IDLE) is an enhancement to the buffered io layers. Retitle the issue to that, or close it as completed and open a focused feature request.
+</li></ul></div></details><details class="t" id="gh-49254" data-s="#49254 socket.getfqdn() doesn&#x27;t cope properly with purely dns-based setups type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) topic-socket  socket feature rfe-open (getfqdn() still documents and implements the `gethostbyaddr()` lookup; switching to or falling back on `getaddrinfo(..., ai_canonname)` like `hostname -f` is a moderate behaviour change for main only, needs agreement because canonname semantics differ between libcs/distros)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#49254</span><span class="yr">2009</span><span class="ti">socket.getfqdn() doesn&#x27;t cope properly with purely DNS-based setups</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> RFE-OPEN (getfqdn() still documents and implements the <code>gethostbyaddr()</code> lookup; switching to or falling back on <code>getaddrinfo(..., AI_CANONNAME)</code> like `hostnam…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/49254">Open issue #49254</a> · opened 2009-01-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>RFE-OPEN (getfqdn() still documents and implements the <code>gethostbyaddr()</code> lookup; switching to or falling back on <code>getaddrinfo(..., AI_CANONNAME)</code> like <code>hostname -f</code> is a moderate behaviour change for main only, needs agreement because canonname semantics differ between libcs/distros)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:getfqdn
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (unchanged since the report; DNS cannot be exercised here)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:getfqdn calls <code>gethostbyaddr(gethostname())</code>, i.e. a reverse (PTR) lookup of the resolved address; without a PTR record or /etc/hosts entry it returns the short name, whereas <code>hostname -f</code> uses <code>getaddrinfo()</code> with <code>AI_CANONNAME</code>.
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (only an external borgbackup commit implementing the AI_CANONNAME approach)
+</li>
+<li><span class="k">Prototype</span> none (behaviour change of a documented algorithm; needs a decision on the order of the lookups)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.9 -3.10 -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getfqdn()</code> still does exactly what its documentation says (<code>gethostbyaddr()</code> then aliases), so this is an enhancement: try <code>getaddrinfo(name, None, flags=AI_CANONNAME)</code> first (or as a fallback when no dotted name is found), as <code>hostname -f</code> and borgbackup do. A PR with mocked-resolver tests would be welcome for 3.16.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

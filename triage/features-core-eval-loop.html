@@ -1,0 +1,741 @@
+<title>CPython Issue Triage: Open feature requests — core: eval loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — core: eval loop</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-interpreter-core.html"><span class="n">62</span> interpreter-core</a><a class="navchip" href="features-core-built-in-types.html"><span class="n">60</span> core: built-in types</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">42</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-os.html"><span class="n">39</span> os</a><a class="navchip" href="features-core-eval-loop.html"><span class="n">33</span> core: eval loop</a><a class="navchip" href="features-ssl.html"><span class="n">32</span> ssl</a><a class="navchip" href="features-core-compiler.html"><span class="n">31</span> core: compiler</a><a class="navchip" href="features-socket.html"><span class="n">29</span> socket</a><a class="navchip" href="features-core-type-objects.html"><span class="n">27</span> core: type objects</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-io.html"><span class="n">22</span> io</a><a class="navchip" href="features-core-errors-and-warnings.html"><span class="n">21</span> core: errors and warnings</a><a class="navchip" href="features-json.html"><span class="n">21</span> json</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-threading.html"><span class="n">20</span> threading</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-core-builtins-and-sys.html"><span class="n">15</span> core: builtins and sys</a><a class="navchip" href="features-core-startup-and-lifecycle.html"><span class="n">15</span> core: startup and lifecycle</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-configparser.html"><span class="n">14</span> configparser</a><a class="navchip" href="features-mailbox.html"><span class="n">13</span> mailbox</a><a class="navchip" href="features-traceback.html"><span class="n">13</span> traceback</a><a class="navchip" href="features-typing.html"><span class="n">13</span> typing</a><a class="navchip" href="features-xml-etree.html"><span class="n">13</span> xml.etree</a><a class="navchip" href="features-ctypes.html"><span class="n">12</span> ctypes</a><a class="navchip" href="features-pathlib.html"><span class="n">12</span> pathlib</a><a class="navchip" href="features-smtplib.html"><span class="n">12</span> smtplib</a><a class="navchip" href="features-sysconfig.html"><span class="n">12</span> sysconfig</a><a class="navchip" href="features-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="features-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="features-http-server.html"><span class="n">10</span> http.server</a><a class="navchip" href="features-pydoc.html"><span class="n">10</span> pydoc</a><a class="navchip" href="features-stdlib.html"><span class="n">10</span> stdlib</a><a class="navchip" href="features-unicodedata.html"><span class="n">10</span> unicodedata</a><a class="navchip" href="features-other-areas.html"><span class="n">448</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: eval loop">core: eval loop (33)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (18)</option><option value="performance">performance (15)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">33</span></h2><details class="t" id="gh-143158" data-s="#143158 hot-cold splitting for jit stencils type-feature performance interpreter-core topic-jit  core: eval loop performance rfe-open (not implemented on main; work in progress in open pr #149292; hard, but likely to pay off)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#143158</span><span class="yr">2025</span><span class="ti">Hot-cold splitting for JIT stencils</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (not implemented on main; work in progress in open <a href="https://github.com/python/cpython/pull/149292">PR <a class="h" href="https://github.com/python/cpython/issues/149292">#149292</a></a>; hard, but likely to pay off)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/143158">Open issue #143158</a> · opened 2025-12-25 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; work in progress in open <a href="https://github.com/python/cpython/pull/149292">PR <a class="h" href="https://github.com/python/cpython/issues/149292">#149292</a></a>; hard, but likely to pay off)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Tools/jit/_optimizers.py, Tools/jit/_stencils.py, Python/jit.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main stencils are still emitted as one block; <code>_mark_hot_blocks</code> only reorders inside a stencil)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/149292">#149292</a> open: still needed (the implementation for this issue); <a class="h" href="https://github.com/python/cpython/issues/146235">#146235</a> open: an unrelated experiment (hybrid DynASM JIT), not a fix for this issue
+</li>
+<li><span class="k">Prototype</span> none (performance, large change)
+</li>
+<li><span class="k">Labels</span> +3.16 +performance
+</li>
+<li><span class="k">Suggested action</span> Still open; <a href="https://github.com/python/cpython/pull/149292">PR <a class="h" href="https://github.com/python/cpython/issues/149292">#149292</a></a> implements hot/cold splitting in the stencil assembly pass and is the one to review. Keep open.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/146235">PR #146235</a> open: Experiment: Hybrid JIT - Pystons DynASM JIT + CPythons Stencil JIT</li><li><a href="https://github.com/python/cpython/pull/149292">PR #149292</a> open: gh-143158: Hot cold code splitting for JIT compiler</li></ul></div></details><details class="t" id="gh-142982" data-s="#142982 jit coverage can be improved considerably type-feature interpreter-core topic-jit  core: eval loop performance rfe-open (partly done: call_function_ex specialized (gh-143391) and send specialized (gh-148963, gh-143732); tracing from resume was measured as not worth it; dynamic exits still go back to tier 1 instead of warming up side traces)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#142982</span><span class="yr">2025</span><span class="ti">JIT coverage can be improved considerably</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (partly done: CALL_FUNCTION_EX specialized (<a href="https://github.com/python/cpython/pull/143391">GH-143391</a>) and SEND specialized (<a href="https://github.com/python/cpython/pull/148963">GH-148963</a>, <a href="https://github.com/python/cpython/pull/143732">GH-143732</a>); tracing from RESUME was measured as not worth it; …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142982">Open issue #142982</a> · opened 2025-12-19 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (partly done: CALL_FUNCTION_EX specialized (<a href="https://github.com/python/cpython/pull/143391">GH-143391</a>) and SEND specialized (<a href="https://github.com/python/cpython/pull/148963">GH-148963</a>, <a href="https://github.com/python/cpython/pull/143732">GH-143732</a>); tracing from RESUME was measured as not worth it; dynamic exits still go back to tier 1 instead of warming up side traces)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/bytecodes.c (<code>_DYNAMIC_EXIT</code>), Python/specialize.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main <code>_DYNAMIC_EXIT</code> still says "Compile and jump to the cold dynamic executors in the future")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143391">#143391</a> merged: CALL_FUNCTION_EX specialization; <a class="h" href="https://github.com/python/cpython/issues/143977">#143977</a> closed: superseded by <a href="https://github.com/python/cpython/pull/148963">GH-148963</a> (SEND specialization)
+</li>
+<li><span class="k">Prototype</span> none (performance work)
+</li>
+<li><span class="k">Labels</span> +3.16 +performance
+</li>
+<li><span class="k">Suggested action</span> CALL_FUNCTION_EX and SEND are now specialized; the remaining items are treating dynamic exits like side exits and CALL_ALLOC_AND_ENTER_INIT for <code>__slots__</code> classes. Keep open as the coverage tracker (it is an unchecked 3.15 goal in <a class="h" href="features-interpreter-core.html#gh-139038">#139038</a> that moves to 3.16).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/143391">PR #143391</a> merged: gh-142982: Specialize CALL_FUNCTION_EX</li><li><a href="https://github.com/python/cpython/pull/143977">PR #143977</a> closed: gh-142982 Implement _SEND_NON_GEN specialization</li></ul></div></details><details class="t" id="gh-141594" data-s="#141594 jit x free-threading type-feature interpreter-core topic-free-threading topic-jit  core: eval loop feature rfe-open (alternative design to #133171; the jit is still disabled in the free-threaded build on main; needs design agreement with the jit maintainers)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#141594</span><span class="yr">2025</span><span class="ti">JIT x Free-Threading</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (alternative design to <a class="h" href="#gh-133171">#133171</a>; the JIT is still disabled in the free-threaded build on main; needs design agreement with the JIT maintainers)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141594">Open issue #141594</a> · opened 2025-11-15 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-free-threading</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (alternative design to <a class="h" href="#gh-133171">#133171</a>; the JIT is still disabled in the free-threaded build on main; needs design agreement with the JIT maintainers)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141595">#141595</a> open: still relevant (part 1: invalidate executors once a second thread exists); markshannon asked to reduce it to just disabling the JIT when more than one thread runs
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Still relevant; <a class="h" href="https://github.com/python/cpython/issues/141595">gh-141595</a> is open. Consider tracking it under <a class="h" href="#gh-133171">#133171</a> so there is a single JIT x free-threading issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141595">PR #141595</a> open: gh-141594: A free-threaded JIT (Part 1)</li></ul></div></details><details class="t" id="gh-140928" data-s="#140928 pypy-style constant promotion to pool type-feature interpreter-core topic-jit  core: eval loop performance rfe-open (no executor constant pool on main; open pr #140968 implements it)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#140928</span><span class="yr">2025</span><span class="ti">pypy-style constant promotion to pool</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (no executor constant pool on main; open <a href="https://github.com/python/cpython/pull/140968">PR <a class="h" href="https://github.com/python/cpython/issues/140968">#140968</a></a> implements it)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140928">Open issue #140928</a> · opened 2025-11-02 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (no executor constant pool on main; open <a href="https://github.com/python/cpython/pull/140968">PR <a class="h" href="https://github.com/python/cpython/issues/140968">#140968</a></a> implements it)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/optimizer_bytecodes.c, Python/optimizer_symbols.c, Include/internal/pycore_optimizer.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no <code>PROMOTE_TO_CONST_POOL</code>/const pool in the optimizer or executor)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140968">#140968</a> open: still needed, implements the pool (likely needs rebasing onto the executor-management rewrite <a href="https://github.com/python/cpython/pull/142931">GH-142931</a>); <a class="h" href="https://github.com/python/cpython/issues/143335">#143335</a> merged: related (restores REPLACE_OPCODE_IF_EVALUATES_PURE), not the pool
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16 +performance
+</li>
+<li><span class="k">Suggested action</span> The constant pool is still not on main; <a href="https://github.com/python/cpython/pull/140968">PR <a class="h" href="https://github.com/python/cpython/issues/140968">#140968</a></a> is the vehicle and probably needs a rebase after the executor management rewrite. Keep open.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140968">PR #140968</a> open: gh-140928: Add a constant pool to all executors; Contant propagate using the pool</li><li><a href="https://github.com/python/cpython/pull/143335">PR #143335</a> merged: gh-142764: Restore REPLACE_OPCODE_IF_EVALUATES_PURE optimization</li></ul></div></details><details class="t" id="gh-140434" data-s="#140434 faster _exit_trace via jump patching type-feature interpreter-core topic-jit  core: eval loop performance rfe-open (not implemented: main has no patched direct-jump `_exit_trace`; the author&#x27;s first try gave lacklustre results, but it may pay off when the exit leads to another executor; needs benchmarking)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#140434</span><span class="yr">2025</span><span class="ti">Faster _EXIT_TRACE via jump patching</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (not implemented: main has no patched direct-jump <code>_EXIT_TRACE</code>; the author's first try gave lacklustre results, but it may pay off when the exit lead…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140434">Open issue #140434</a> · opened 2025-10-21 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: main has no patched direct-jump <code>_EXIT_TRACE</code>; the author's first try gave lacklustre results, but it may pay off when the exit leads to another executor; needs benchmarking)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/jit.c, Tools/jit (<code>_EXIT_TRACE</code> stencil)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140310">#140310</a> merged: the tracing frontend, related but does not implement jump patching
+</li>
+<li><span class="k">Prototype</span> none (feature, design/perf work)
+</li>
+<li><span class="k">Labels</span> +3.16 +performance
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented on main. Keep open if direct-jump patching for <code>_EXIT_TRACE</code> to an existing executor is still planned; otherwise close as not planned given the earlier lacklustre benchmark results.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140310">PR #140310</a> merged: gh-139109: A new tracing JIT compiler frontend for CPython</li></ul></div></details><details class="t" id="gh-135799" data-s="#135799 support changing return value of a function in sys.monitoring type-feature interpreter-core  core: eval loop feature rfe-open (not implemented; callbacks can still only return `disable`; moderate change to instrumentation; needs mark shannon&#x27;s opinion, no discussion yet)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135799</span><span class="yr">2025</span><span class="ti">Support changing return value of a function in sys.monitoring</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (not implemented; callbacks can still only return <code>DISABLE</code>; moderate change to instrumentation; needs Mark Shannon's opinion, no discussion yet)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135799">Open issue #135799</a> · opened 2025-06-21 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented; callbacks can still only return <code>DISABLE</code>; moderate change to instrumentation; needs Mark Shannon's opinion, no discussion yet)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c (PY_RETURN callbacks), Doc/library/sys.monitoring.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: no such mechanism in sys.monitoring docs or code)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not supported on main. This needs a design decision (e.g. a special return value from the <code>PY_RETURN</code> callback) from the sys.monitoring maintainers before anyone implements it.
+</li></ul></div></details><details class="t" id="gh-133342" data-s="#133342 simplify `_py_uop_sym_is_const` type-feature interpreter-core topic-jit  core: eval loop feature rfe-open (still relevant: `_py_uop_sym_is_const` still duplicates the body of `_py_uop_sym_get_const` on main, and `sym_is_const`/`sym_has_type` are still used about 20 times in optimizer_bytecodes.c; small refactor)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#133342</span><span class="yr">2025</span><span class="ti">Simplify `_Py_uop_sym_is_const`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: <code>_Py_uop_sym_is_const</code> still duplicates the body of <code>_Py_uop_sym_get_const</code> on main, and <code>sym_is_const</code>/<code>sym_has_type</code> are still used…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133342">Open issue #133342</a> · opened 2025-05-03 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>_Py_uop_sym_is_const</code> still duplicates the body of <code>_Py_uop_sym_get_const</code> on main, and <code>sym_is_const</code>/<code>sym_has_type</code> are still used about 20 times in optimizer_bytecodes.c; small refactor)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer_symbols.c:_Py_uop_sym_is_const/_Py_uop_sym_has_type
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133884">#133884</a> open: still needed (removes <code>sym_is_const</code>/<code>sym_has_type</code>), but 1.5 years old and optimizer_bytecodes.c has changed a lot since, so it needs a rebase
+</li>
+<li><span class="k">Prototype</span> none (refactor with an open PR)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applicable on main. <a href="https://github.com/python/cpython/pull/133884">GH-133884</a> needs a rebase onto the current optimizer (the generated optimizer_cases.c.h must be regenerated too); otherwise the minimal change is to make <code>_Py_uop_sym_is_const</code> return <code>_Py_uop_sym_get_const(...) != NULL</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133884">PR #133884</a> open: gh-133342: Remove `sym_is_const` and `sym_has_type`</li></ul></div></details><details class="t" id="gh-133171" data-s="#133171 make the jit thread-safe performance interpreter-core topic-free-threading topic-jit  core: eval loop feature rfe-open (ongoing project: the jit still does not run in the free-threaded build on main; large work, see also #141594)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#133171</span><span class="yr">2025</span><span class="ti">Make the JIT thread-safe</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (ongoing project: the JIT still does not run in the free-threaded build on main; large work, see also <a class="h" href="#gh-141594">#141594</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133171">Open issue #133171</a> · opened 2025-04-29 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-free-threading</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (ongoing project: the JIT still does not run in the free-threaded build on main; large work, see also <a class="h" href="#gh-141594">#141594</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c, Python/jit.c, configure.ac
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: configure only warns "--enable-experimental-jit does not work correctly with --disable-gil"; executor insertion is <code>#ifndef Py_GIL_DISABLED</code> in Python/optimizer.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133179">#133179</a> merged (configure guard, later relaxed to a warning); <a class="h" href="https://github.com/python/cpython/issues/137800">#137800</a> merged (re-enabled JUMP_BACKWARD specialization); <a class="h" href="https://github.com/python/cpython/issues/140038">#140038</a> closed
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -performance +type-feature; ok otherwise
+</li>
+<li><span class="k">Suggested action</span> Still in progress; phase 1 items other than JUMP_BACKWARD are open. Keep open (<a class="h" href="#gh-141594">#141594</a> is the alternative design with an open PR).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133179">PR #133179</a> merged: GH-133171: Prevent combinations of `--disable-gil` and `--enable-experimental-jit` (for now)</li><li><a href="https://github.com/python/cpython/pull/137800">PR #137800</a> merged: gh-133171: Re-enable JUMP_BACKWARD to free-threading build</li><li><a href="https://github.com/python/cpython/pull/140038">PR #140038</a> closed: gh-133171: Make the executor_list thread-safe</li></ul></div></details><details class="t" id="gh-131798" data-s="#131798 better uop coverage in the jit optimizer type-feature performance interpreter-core topic-jit  core: eval loop feature rfe-open (active umbrella/checklist; dozens of prs merged in 3.14–3.16, work still ongoing)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#131798</span><span class="yr">2025</span><span class="ti">Better uop coverage in the JIT optimizer</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (active umbrella/checklist; dozens of PRs merged in 3.14–3.16, work still ongoing)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131798">Open issue #131798</a> · opened 2025-03-27 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as completed</li><li>💬 2026-12-16 <strong>hugovk</strong>: Closing due to https://github.com/python/cpython/issues/131798 / https://discuss.python.org/t/an-announcement-from-the-steering-council-regarding-the-jit-project/107638/45.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (active umbrella/checklist; dozens of PRs merged in 3.14–3.16, work still ongoing)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer_bytecodes.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> ~40 merged (each handling individual uops); <a class="h" href="https://github.com/python/cpython/issues/134543">#134543</a> open (<code>_CALL_ISINSTANCE</code> with class tuples) and <a class="h" href="https://github.com/python/cpython/issues/145080">#145080</a> open (split <code>CHECK_FUNCTION_VERSION</code>): still relevant as far as can be judged from titles, no equivalent on main; <a class="h" href="https://github.com/python/cpython/issues/132278">#132278</a>, <a class="h" href="https://github.com/python/cpython/issues/133527">#133527</a>, <a class="h" href="https://github.com/python/cpython/issues/133609">#133609</a>, <a class="h" href="https://github.com/python/cpython/issues/146639">#146639</a> closed
+</li>
+<li><span class="k">Prototype</span> none (umbrella)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Ongoing checklist issue with steady progress; keep open (or close it and open a fresh checklist listing the uops still not handled by the optimizer).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131800">PR #131800</a> merged: GH-131798: Allow the JIT to remove more `int`/`float`/`str` guards</li><li><a href="https://github.com/python/cpython/pull/131816">PR #131816</a> merged: GH-131798: Remove guard for known type in TO_BOOL_STR</li><li><a href="https://github.com/python/cpython/pull/132057">PR #132057</a> merged: gh-131798: JIT: Narrow the return type of `_CONTAINS_OP_SET` to bool</li><li><a href="https://github.com/python/cpython/pull/132153">PR #132153</a> merged: gh-131798: JIT: Narrow the return type of `_BINARY_OP_SUBSCR_STR_INT` to `str`</li><li><a href="https://github.com/python/cpython/pull/132269">PR #132269</a> merged: gh-131798: Allow the JIT to remove an extra _TO_BOOL_BOOL for _CONTAINS_OP_DICT</li><li><a href="https://github.com/python/cpython/pull/132278">PR #132278</a> closed: GH-131798: Skip `self`/`NULL` checks for some known non-methods</li><li><a href="https://github.com/python/cpython/pull/132289">PR #132289</a> merged: GH-131798: Remove JIT guards for `dict`, `frozenset`, `list`, `set`, and `tuple`</li><li><a href="https://github.com/python/cpython/pull/132419">PR #132419</a> merged: gh-131798: JIT: Split `CALL_TYPE_1` into several uops</li><li><a href="https://github.com/python/cpython/pull/132434">PR #132434</a> merged: gh-131798: Use `sym_new_type` instead of `sym_new_not_null` for `_BUILD_LIST`, `_BUILD_SLICE`, and `_BUILD_MAP`</li><li><a href="https://github.com/python/cpython/pull/132564">PR #132564</a> merged: gh-131798: Use `sym_new_type` instead of `sym_new_not_null` for _BUILD_STRING, _BUILD_SET</li><li><a href="https://github.com/python/cpython/pull/132849">PR #132849</a> merged: gh-131798: JIT: Split CALL_STR_1 into several uops</li><li><a href="https://github.com/python/cpython/pull/132851">PR #132851</a> merged: gh-131798: JIT: Split CALL_TUPLE_1 into several uops</li><li><a href="https://github.com/python/cpython/pull/132940">PR #132940</a> merged: gh-131798: JIT: Narrow the return type of _CALL_LEN to int</li><li><a href="https://github.com/python/cpython/pull/133003">PR #133003</a> merged: gh-131798: JIT: Propagate the result in `_BINARY_OP_SUBSCR_TUPLE_INT`</li><li><a href="https://github.com/python/cpython/pull/133172">PR #133172</a> merged: gh-131798: JIT: Narrow the return type of `isinstance` for some known arguments</li><li><a href="https://github.com/python/cpython/pull/133180">PR #133180</a> merged: gh-131798: Split CALL_LEN into several uops</li><li><a href="https://github.com/python/cpython/pull/133339">PR #133339</a> merged: gh-131798: JIT: Split `CALL_ISINSTANCE` into several uops</li><li><a href="https://github.com/python/cpython/pull/133345">PR #133345</a> merged: gh-131798: JIT: Narrow the return type of `_GET_LEN` to int</li><li><a href="https://github.com/python/cpython/pull/133527">PR #133527</a> closed: gh-131798: JIT: Narrow the return type of _BINARY_SLICE to original container type</li><li><a href="https://github.com/python/cpython/pull/133609">PR #133609</a> closed: gh-131798: JIT: Assign type to sliced string</li><li><a href="https://github.com/python/cpython/pull/134240">PR #134240</a> merged: gh-131798: Split  CALL_LIST_APPEND into serveral uops</li><li><a href="https://github.com/python/cpython/pull/134268">PR #134268</a> merged: gh-131798: JIT: Add `_POP_CALL_TWO_LOAD_CONST_INLINE_BORROW`</li><li><a href="https://github.com/python/cpython/pull/134369">PR #134369</a> merged: gh-131798: JIT: Optimize `_POP_CALL_TWO_LOAD_CONST_INLINE_BORROW`</li><li><a href="https://github.com/python/cpython/pull/134373">PR #134373</a> merged: GH-131798: Narrow types more aggressively in the JIT</li><li><a href="https://github.com/python/cpython/pull/134403">PR #134403</a> merged: GH-131798: Optimize cached class attributes and methods in the JIT</li><li><a href="https://github.com/python/cpython/pull/134406">PR #134406</a> merged: gh-131798: JIT: replace _LOAD_SMALL_INT with _LOAD_CONST_INLINE_BORROW</li><li><a href="https://github.com/python/cpython/pull/134543">PR #134543</a> open: gh-131798: JIT: Further optimize `_CALL_ISINSTANCE` for class tuples</li><li><a href="https://github.com/python/cpython/pull/134554">PR #134554</a> merged: gh-131798: Small improvements to `remove_unneeded_uops`</li><li><a href="https://github.com/python/cpython/pull/134671">PR #134671</a> merged: gh-131798: JIT: Assign type to sliced string/list/tuple</li><li><a href="https://github.com/python/cpython/pull/134803">PR #134803</a> merged: gh-131798: Optimize `_ITER_CHECK_TUPLE`</li><li><a href="https://github.com/python/cpython/pull/135022">PR #135022</a> merged: gh-131798: JIT: replace _CHECK_METHOD_VERSION with _CHECK_FUNCTION_VERSION_INLINE</li><li><a href="https://github.com/python/cpython/pull/135194">PR #135194</a> merged: gh-131798: JIT: Optimize `_CALL_TYPE_1` when the result is known</li><li><a href="https://github.com/python/cpython/pull/135222">PR #135222</a> merged: gh-131798: Optimize `_UNARY_INVERT`</li><li><a href="https://github.com/python/cpython/pull/135223">PR #135223</a> merged: gh-131798: Optimize `_UNARY_NEGATIVE`</li><li><a href="https://github.com/python/cpython/pull/135260">PR #135260</a> merged: gh-131798: JIT: Optimize _CALL_LEN when the length is known</li><li><a href="https://github.com/python/cpython/pull/137607">PR #137607</a> merged: gh-131798: Remove bounds check when indexing into tuples with a constant index</li><li><a href="https://github.com/python/cpython/pull/143340">PR #143340</a> merged: gh-131798: Support generator frames in the JIT optimizer</li><li><a href="https://github.com/python/cpython/pull/143735">PR #143735</a> merged: gh-131798: JIT optimizer: Support custom binary op and property frames</li><li><a href="https://github.com/python/cpython/pull/144470">PR #144470</a> merged: GH-131798: Optimize `_GUARD_TOS_SLICE`</li><li><a href="https://github.com/python/cpython/pull/144583">PR #144583</a> merged: gh-131798: Optimize `_ITER_CHECK_RANGE` and `_ITER_CHECK_LIST` in the JIT</li><li><a href="https://github.com/python/cpython/pull/145080">PR #145080</a> open: gh-131798: Split `CHECK_FUNCTION_VERSION` into two guards in the JIT</li><li><a href="https://github.com/python/cpython/pull/146104">PR #146104</a> merged: gh-131798: JIT: optimize _LOAD_COMMON_CONSTANT</li><li><a href="https://github.com/python/cpython/pull/146449">PR #146449</a> merged: gh-GH-131798: optimize jit attribute loads on immutable types</li><li><a href="https://github.com/python/cpython/pull/146463">PR #146463</a> merged: gh-131798: JIT: split call method and call builtin opcodes into smaller uops</li><li><a href="https://github.com/python/cpython/pull/146639">PR #146639</a> closed: gh-131798: Narrow the return type of `_FORMAT_SIMPLE` and `_FORMAT_WITH_SPEC` to `str`</li><li><a href="https://github.com/python/cpython/pull/146906">PR #146906</a> merged: gh-131798: JIT inline function addresses of builtin methods </li></ul></div></details><details class="t" id="gh-126195" data-s="#126195 jit: use pthread_jit_write_protect_np on macos type-feature performance os-mac topic-jit  core: eval loop performance rfe-open (implemented by gh-126196 in 3.14.0a2 but removed again by d591b5effb8, gh-137211 (gh-134291, also on 3.14) to support macos 10.15 deployment targets; main uses plain mprotect again)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#126195</span><span class="yr">2024</span><span class="ti">JIT: Use pthread_jit_write_protect_np on macOS</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (implemented by <a href="https://github.com/python/cpython/pull/126196">GH-126196</a> in 3.14.0a2 but removed again by <a class="h" href="https://github.com/python/cpython/commit/d591b5effb8">d591b5effb</a>, <a href="https://github.com/python/cpython/pull/137211">GH-137211</a> (<a class="h" href="https://github.com/python/cpython/issues/134291">gh-134291</a>, also on 3.14) to support macOS 10.15 deployment targets;…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126195">Open issue #126195</a> · opened 2024-10-30 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">OS-mac</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as completed</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (implemented by <a href="https://github.com/python/cpython/pull/126196">GH-126196</a> in 3.14.0a2 but removed again by <a class="h" href="https://github.com/python/cpython/commit/d591b5effb8">d591b5effb</a>, <a href="https://github.com/python/cpython/pull/137211">GH-137211</a> (<a class="h" href="https://github.com/python/cpython/issues/134291">gh-134291</a>, also on 3.14) to support macOS 10.15 deployment targets; main uses plain mprotect again)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/jit.c:jit_alloc/mark_executable
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (no <code>pthread_jit</code>/<code>MAP_JIT</code> in Python/ on main or 3.14)
+</li>
+<li><span class="k">Cause</span> <a href="https://github.com/python/cpython/pull/137211">GH-137211</a> dropped <code>MAP_JIT</code> + <code>pthread_jit_write_protect_np</code> because they are unavailable on older deployment targets.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/126196">#126196</a> merged (<a class="h" href="https://github.com/python/cpython/commit/c45be8aa71a">c45be8aa71</a>), later reverted by <a href="https://github.com/python/cpython/pull/137211">GH-137211</a>; <a class="h" href="https://github.com/python/cpython/issues/131751">#131751</a> merged (multi-arch JIT builds, unrelated)
+</li>
+<li><span class="k">Prototype</span> none (needs runtime availability checks (<code>__builtin_available</code>) and macOS testing)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The speedup from <a href="https://github.com/python/cpython/pull/126196">GH-126196</a> was removed by <a href="https://github.com/python/cpython/pull/137211">GH-137211</a> (<a class="h" href="https://github.com/python/cpython/issues/134291">gh-134291</a>) for 10.15 compatibility. Bringing it back behind <code>__builtin_available(macOS 11.0, *)</code> (and maybe <code>pthread_jit_write_with_callback_np</code>) is still open. Update the issue to say so.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126196">PR #126196</a> merged: gh-126195: Use pthread_jit_write_protect_np on macOS</li><li><a href="https://github.com/python/cpython/pull/131751">PR #131751</a> merged: GH-114809: Add support for macOS multi-arch builds with the JIT enabled</li></ul></div></details><details class="t" id="gh-126056" data-s="#126056 sys.setprofile and equivalent c api don&#x27;t track all callable c code type-feature  core: eval loop feature rfe-open (still true on main: calls of c types such as `mmap.mmap(...)` and `bytearray(5)` produce no `c_call`; adding them needs a new event or argument type, because profilers assume `arg` is a `pycfunctionobject`; needs discussion; `sys.monitoring` call events already see these calls)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126056</span><span class="yr">2024</span><span class="ti">sys.setprofile and equivalent C API don&#x27;t track all callable C code</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still true on main: calls of C types such as <code>mmap.mmap(...)</code> and <code>bytearray(5)</code> produce no <code>c_call</code>; adding them needs a new event or argument type,…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126056">Open issue #126056</a> · opened 2024-10-27 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still true on main: calls of C types such as <code>mmap.mmap(...)</code> and <code>bytearray(5)</code> produce no <code>c_call</code>; adding them needs a new event or argument type, because profilers assume <code>arg</code> is a <code>PyCFunctionObject</code>; needs discussion; <code>sys.monitoring</code> CALL events already see these calls)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c (<code>c_call</code> events only for builtin functions)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (reporter's script: only <code>len</code>/<code>setprofile</code> give <code>c_call</code>)
+</li>
+<li><span class="k">Cause</span> <code>c_call</code> is emitted only when the callable is a <code>PyCFunction</code> (or a method descriptor), by design
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, compatibility question)
+</li>
+<li><span class="k">Labels</span> +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still the case on main. <code>PyTrace_C_CALL</code>'s <code>arg</code> is documented to be a C function object, so reporting type calls would need a new event. <code>sys.monitoring</code>'s <code>CALL</code> event already fires for any callable, including C types, and is the suggested route for profilers. Consider closing as not planned unless someone proposes a concrete new event.
+</li></ul></div></details><details class="t" id="gh-123500" data-s="#123500 `meth_method` calling convention is now not so efficient type-bug performance topic-c-api  core: eval loop performance rfe-open (confirmed by code reading: the call specializer has no case for `meth_method|meth_fastcall|meth_keywords`, so such calls use call_non_py_general; adding a specialized instruction is a moderate change that touches bytecodes.c and the generated cases/jit)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#123500</span><span class="yr">2024</span><span class="ti">`METH_METHOD` calling convention is now not so efficient</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (confirmed by code reading: the CALL specializer has no case for <code>METH_METHOD|METH_FASTCALL|METH_KEYWORDS</code>, so such calls use CALL_NON_PY_GENERAL; add…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/123500">Open issue #123500</a> · opened 2024-08-30 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>RFE-OPEN (confirmed by code reading: the CALL specializer has no case for <code>METH_METHOD|METH_FASTCALL|METH_KEYWORDS</code>, so such calls use CALL_NON_PY_GENERAL; adding a specialized instruction is a moderate change that touches bytecodes.c and the generated cases/JIT)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/specialize.c:specialize_method_descriptor
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Python/specialize.c; same structure since 3.12); no timings, since the reference builds are debug builds
+</li>
+<li><span class="k">Cause</span> Python/specialize.c:specialize_method_descriptor (and the builtin-function counterpart) only handle METH_NOARGS/METH_O/METH_FASTCALL[|METH_KEYWORDS]. METH_METHOD descriptors fall through to the generic path, which explains why 3.11+ looks relatively slower than plain METH_FASTCALL plus PyType_GetModuleByDef (3.10 had no specialization at all).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (new specialized instruction, too large and needs perf numbers)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (performance); +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed in the code: <code>METH_METHOD</code> methods are never specialized by <code>CALL</code>, so they lose to <code>METH_FASTCALL</code> + <code>PyType_GetModuleByDef()</code>. This matters because Argument Clinic's <code>defining_class</code> and module-state migration encourage <code>METH_METHOD</code>. A <code>CALL_METHOD_DESCRIPTOR_FAST_WITH_KEYWORDS_METHOD</code> specialization (passing <code>descr-&gt;d_common.d_type</code> as the defining class) would fix it. Keep open as a performance enhancement.
+</li></ul></div></details><details class="t" id="gh-122294" data-s="#122294 improve the efficiency of trace stitching performance interpreter-core 3.14  core: eval loop performance rfe-open (open-ended jit performance task; first step #122295 merged; the author said more could be done; the jit frontend has since been rewritten for 3.15)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#122294</span><span class="yr">2024</span><span class="ti">Improve the efficiency of trace stitching</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (open-ended JIT performance task; first step <a class="h" href="https://github.com/python/cpython/issues/122295">#122295</a> merged; the author said more could be done; the JIT frontend has since been rewritten for 3.15)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122294">Open issue #122294</a> · opened 2024-07-25 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (open-ended JIT performance task; first step <a class="h" href="https://github.com/python/cpython/issues/122295">#122295</a> merged; the author said more could be done; the JIT frontend has since been rewritten for 3.15)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c, Python/bytecodes.c (_DYNAMIC_EXIT, side exits)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/122295">#122295</a> merged: burns in side-exit addresses (partial)
+</li>
+<li><span class="k">Prototype</span> none (performance work)
+</li>
+<li><span class="k">Labels</span> -3.14 +3.16
+</li>
+<li><span class="k">Suggested action</span> Ask the author whether this is still tracked after the trace-recording frontend (<a class="h" href="close-completed-core-eval-loop.html#gh-139109">gh-139109</a>); otherwise close as completed with <a class="h" href="https://github.com/python/cpython/issues/122295">#122295</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/122295">PR #122295</a> merged: GH-122294: Burn in the addresses of side exits</li></ul></div></details><details class="t" id="gh-121306" data-s="#121306 missing global names inside a class body (calling `exec` with a `chainmap`) type-feature interpreter-core triaged  core: eval loop feature rfe-open (unchanged; documented restriction that *globals* must be an exact dict; allowing arbitrary mappings needs core-dev agreement, possibly discourse)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121306</span><span class="yr">2024</span><span class="ti">missing global names inside a class body (calling `exec` with a `ChainMap`)</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (unchanged; documented restriction that *globals* must be an exact dict; allowing arbitrary mappings needs core-dev agreement, possibly Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121306">Open issue #121306</a> · opened 2024-07-03 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">triaged</span></p><div class="lab">Verdict</div><p>RFE-OPEN (unchanged; documented restriction that *globals* must be an exact dict; allowing arbitrary mappings needs core-dev agreement, possibly Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:LOAD_NAME / _PyEval_LoadName (globals accessed via PyDict_* API)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (NameError in class body)
+</li>
+<li><span class="k">Cause</span> <code>exec()</code> docs require globals to be a <code>dict</code> (not a subclass); inside a class body LOAD_NAME looks up globals with <code>PyDict_GetItemRef</code>, bypassing the subclass's <code>__getitem__</code>, while module-level code sees the ChainMap's dict side only by accident.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121389">#121389</a> open (allow a mapping as <code>__dict__</code> of any object): still a possible direction but far broader than the issue and needs design approval; likely stale/conflicting
+</li>
+<li><span class="k">Prototype</span> none (design decision)
+</li>
+<li><span class="k">Labels</span> ok (+3.16)
+</li>
+<li><span class="k">Suggested action</span> Still behaves as documented (globals must be an exact dict). Options discussed: enforce TypeError, support mappings consistently (Mark Shannon favoured this), or document the partial behaviour. Needs a decision before <a class="h" href="https://github.com/python/cpython/issues/121389">#121389</a> can proceed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/121389">PR #121389</a> open: gh-121306: allow a mapping as __dict__ of object</li></ul></div></details><details class="t" id="gh-120619" data-s="#120619 add tier 2 partial evaluation pass. performance interpreter-core 3.14  core: eval loop performance rfe-open (no separate partial-evaluation pass exists yet; design posted 2026-02 and pieces such as unique-reference tracking and non-escaping tuple unpacking landed in the existing abstract-interpretation optimizer)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#120619</span><span class="yr">2024</span><span class="ti">Add tier 2 partial evaluation pass.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (no separate partial-evaluation pass exists yet; design posted 2026-02 and pieces such as unique-reference tracking and non-escaping tuple unpacking l…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120619">Open issue #120619</a> · opened 2024-06-17 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (no separate partial-evaluation pass exists yet; design posted 2026-02 and pieces such as unique-reference tracking and non-escaping tuple unpacking landed in the existing abstract-interpretation optimizer)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JItier 2 optimizer) · Python/optimizer_analysis.c, Python/optimizer_bytecodes.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120624">#120624</a>, <a class="h" href="https://github.com/python/cpython/issues/124518">#124518</a>, <a class="h" href="https://github.com/python/cpython/issues/124846">#124846</a> merged (preparatory/related optimizer work); <a class="h" href="https://github.com/python/cpython/issues/144300">#144300</a> merged (<a class="h" href="https://github.com/python/cpython/issues/143414">gh-143414</a>, unique reference tracking and tuple-unpack optimization, part of the "temporary tuple elimination" goal); <a class="h" href="https://github.com/python/cpython/issues/123652">#123652</a>, <a class="h" href="https://github.com/python/cpython/issues/124910">#124910</a>, <a class="h" href="https://github.com/python/cpython/issues/126856">#126856</a> closed unmerged (superseded by the 2026 design)
+</li>
+<li><span class="k">Prototype</span> none (large feature)
+</li>
+<li><span class="k">Labels</span> -3.14 +3.16; consider +topic-JIT
+</li>
+<li><span class="k">Suggested action</span> Keep open as the tracking issue for the PE pass; the design in the 2026-02 comment is the current plan, and part of the tuple-elimination goal is already covered by <a class="h" href="https://github.com/python/cpython/issues/143414">gh-143414</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120624">PR #120624</a> merged: GH-120619: Clean up `RETURN_VALUE` instruction</li><li><a href="https://github.com/python/cpython/pull/123652">PR #123652</a> closed: gh-120619: Tier 2 partial evaluation pass foundations</li><li><a href="https://github.com/python/cpython/pull/124518">PR #124518</a> merged: gh-120619: Optimize through `_Py_FRAME_GENERAL`</li><li><a href="https://github.com/python/cpython/pull/124846">PR #124846</a> merged: gh-120619: Strength reduce function guards, support 2-operand instruction forms</li><li><a href="https://github.com/python/cpython/pull/124910">PR #124910</a> closed: gh-120619: Tier 2 partial evaluator foundations</li><li><a href="https://github.com/python/cpython/pull/126856">PR #126856</a> closed: gh-126902: Strength reduce _CHECK_FUNCTION</li><li><a href="https://github.com/python/cpython/pull/144300">PR #144300</a> merged: gh-143414: Implement unique reference tracking for JIT, optimize unpacking of such tuples</li></ul></div></details><details class="t" id="gh-119730" data-s="#119730 jit: improve memory allocation type-feature performance interpreter-core topic-jit  core: eval loop performance rfe-open (still relevant: every executor still gets its own page-padded mmap/virtualalloc; none of the slab/arena steps planned in the issue has landed; needs a design, thread-safety work)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#119730</span><span class="yr">2024</span><span class="ti">JIT: improve memory allocation</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (still relevant: every executor still gets its own page-padded mmap/VirtualAlloc; none of the slab/arena steps planned in the issue has landed; needs …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119730">Open issue #119730</a> · opened 2024-05-29 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: every executor still gets its own page-padded mmap/VirtualAlloc; none of the slab/arena steps planned in the issue has landed; needs a design, thread-safety work)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/jit.c:jit_alloc/_PyJIT_Compile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Python/jit.c)
+</li>
+<li><span class="k">Cause</span> Python/jit.c:_PyJIT_Compile pads each executor to <code>get_page_size()</code> and calls <code>jit_alloc</code> per executor.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (allocator redesign)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main: there is no shared-page or slab allocator yet. This overlaps with <a class="h" href="duplicates.html#gh-116017">#116017</a>, whose other parts are done; keep one of the two open.
+</li></ul></div></details><details class="t" id="gh-119476" data-s="#119476 tier two optimizer eliminate function version guards type-feature  core: eval loop performance rfe-open (still relevant: main&#x27;s optimizer promotes the callable to a constant and adds a bloom-filter dependency, but never drops a redundant `_check_function_version` guard; small optimizer change for the jit team)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#119476</span><span class="yr">2024</span><span class="ti">Tier Two Optimizer Eliminate Function Version Guards</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (still relevant: main's optimizer promotes the callable to a constant and adds a bloom-filter dependency, but never drops a redundant `_CHECK_FUNCTION…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119476">Open issue #119476</a> · opened 2024-05-23 · <span class="lbl">type-feature</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: main's optimizer promotes the callable to a constant and adds a bloom-filter dependency, but never drops a redundant <code>_CHECK_FUNCTION_VERSION</code> guard; small optimizer change for the JIT team)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JItier 2) · Python/optimizer_bytecodes.c:_CHECK_FUNCTION_VERSION
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of Python/optimizer_bytecodes.c on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/119510">#119510</a> merged (3.14.0a1, <a class="h" href="https://github.com/python/cpython/commit/cfcc054dee">cfcc054dee</a>): only a preparatory split of <code>_CHECK_FUNCTION_VERSION</code> out of <code>_CHECK_FUNCTION_EXACT_ARGS</code>; <a class="h" href="https://github.com/python/cpython/issues/119491">#119491</a> closed: the actual elimination, not merged
+</li>
+<li><span class="k">Prototype</span> none (optimizer design, interacts with <a class="h" href="https://github.com/python/cpython/issues/146261">gh-146261</a> function-version protection)
+</li>
+<li><span class="k">Labels</span> +performance +topic-JIT +3.16
+</li>
+<li><span class="k">Suggested action</span> Only the preparatory split (<a class="h" href="https://github.com/python/cpython/issues/119510">#119510</a>) landed; guards are still emitted for every call even when the callable is already a known constant watched via the function watcher. Ask the JIT maintainers whether this is still wanted after the <a class="h" href="https://github.com/python/cpython/issues/146261">gh-146261</a>/gh-146099 rework, otherwise close.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119491">PR #119491</a> closed: gh-119476: Eliminate Unnecessary Function Version Checks in Tier Two Interpreter</li><li><a href="https://github.com/python/cpython/pull/119510">PR #119510</a> merged: GH-119476: Split `_CHECK_FUNCTION_VERSION` out of `_CHECK_FUNCTION_EXACT_ARGS`</li></ul></div></details><details class="t" id="gh-118467" data-s="#118467 jit: map uops with code generated by the jit type-feature topic-jit  core: eval loop feature rfe-open (still relevant: executors only expose `get_jit_code()` as one bytes blob (gh-117958); there is no uop → machine-code offset map; small to medium, internal debugging aid)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#118467</span><span class="yr">2024</span><span class="ti">JIT: map uops with code generated by the JIT</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: executors only expose <code>get_jit_code()</code> as one bytes blob (<a class="h" href="https://github.com/python/cpython/issues/117958">gh-117958</a>); there is no uop → machine-code offset map; small to medium, int…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118467">Open issue #118467</a> · opened 2024-05-01 · <span class="lbl">type-feature</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: executors only expose <code>get_jit_code()</code> as one bytes blob (<a class="h" href="https://github.com/python/cpython/issues/117958">gh-117958</a>); there is no uop → machine-code offset map; small to medium, internal debugging aid)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c:get_jit_code, Python/jit.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_PyJIT_Compile</code> computes <code>instruction_starts[]</code> but does not keep them on the executor)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not implemented. <code>_PyJIT_Compile</code> already computes per-instruction <code>instruction_starts</code>, so keeping them (or the stencil sizes) on the executor and exposing them through an internal method would be enough.
+</li></ul></div></details><details class="t" id="gh-117453" data-s="#117453 choose number of replications based on data performance interpreter-core 3.13  core: eval loop performance rfe-open (partly done: copy/swap replication implemented in 3.15.0a1 (8dd8b5c2f07, gh-pr 135563); load_fasload_fast_borrow are still replicated 8 times and `_init_call_py_exact_args` 5 times, counts not data-driven)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117453</span><span class="yr">2024</span><span class="ti">Choose number of replications based on data</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (partly done: COPY/SWAP replication implemented in 3.15.0a1 (<a class="h" href="https://github.com/python/cpython/commit/8dd8b5c2f07">8dd8b5c2f0</a>, <a href="https://github.com/python/cpython/pull/135563">PR <a class="h" href="https://github.com/python/cpython/issues/135563">#135563</a></a>); LOAD_FASLOAD_FAST_BORROW are still replicated 8 times and `_I…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117453">Open issue #117453</a> · opened 2024-04-02 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (partly done: COPY/SWAP replication implemented in 3.15.0a1 (<a class="h" href="https://github.com/python/cpython/commit/8dd8b5c2f07">8dd8b5c2f0</a>, <a href="https://github.com/python/cpython/pull/135563">PR <a class="h" href="https://github.com/python/cpython/issues/135563">#135563</a></a>); LOAD_FASLOAD_FAST_BORROW are still replicated 8 times and <code>_INIT_CALL_PY_EXACT_ARGS</code> 5 times, counts not data-driven)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (<code>replicate(...)</code>), Tools/cases_generator
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main Python/bytecodes.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs stats/benchmarks)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16 +type-feature
+</li>
+<li><span class="k">Suggested action</span> <code>COPY</code> and <code>SWAP</code> are now replicated (<code>replicate(1:4)</code>/<code>replicate(2:4)</code>, <a href="https://github.com/python/cpython/pull/135379">GH-135379</a>). The remaining part (choosing replication counts from pystats data) is still open; consider closing in favour of the JIstack-caching work if no one plans to measure it.
+</li></ul></div></details><details class="t" id="gh-117224" data-s="#117224 move large uop bodies into functions. performance interpreter-core  core: eval loop performance rfe-open (partly done: gh-122601 (7aca84e557d, 3.14.0a1) moved a few large non-exiting uop bodies into helpers; a general generator mechanism, including uops with exits, was not pursued; low-priority jit tuning)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#117224</span><span class="yr">2024</span><span class="ti">Move large uop bodies into functions.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (partly done: <a class="h" href="https://github.com/python/cpython/issues/122601">gh-122601</a> (<a class="h" href="https://github.com/python/cpython/commit/7aca84e557d">7aca84e557</a>, 3.14.0a1) moved a few large non-exiting uop bodies into helpers; a general generator mechanism, including uops w…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117224">Open issue #117224</a> · opened 2024-03-25 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (partly done: <a class="h" href="https://github.com/python/cpython/issues/122601">gh-122601</a> (<a class="h" href="https://github.com/python/cpython/commit/7aca84e557d">7aca84e557</a>, 3.14.0a1) moved a few large non-exiting uop bodies into helpers; a general generator mechanism, including uops with exits, was not pursued; low-priority JIT tuning)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c, Tools/cases_generator
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading / git history
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/117380">#117380</a> closed, <a class="h" href="https://github.com/python/cpython/issues/117570">#117570</a> closed (generator-based approaches); <a class="h" href="https://github.com/python/cpython/issues/122601">#122601</a> merged (a few uops moved into helper functions) — partly addresses it
+</li>
+<li><span class="k">Prototype</span> none (performance work)
+</li>
+<li><span class="k">Labels</span> +type-feature
+</li>
+<li><span class="k">Suggested action</span> <a class="h" href="https://github.com/python/cpython/issues/122601">gh-122601</a> moved the body of the large micro-ops that showed a measurable benefit (e.g. <code>_INIT_CALL_PY_EXACT_ARGS</code>) into helpers; experiments with larger sets were neutral. Unless further work is planned, close as completed and open a new issue for uops with exits.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/117380">PR #117380</a> closed: gh-117224: Move large uop bodies into functions</li><li><a href="https://github.com/python/cpython/pull/117570">PR #117570</a> closed: gh-117224: Move some large uops to external functions</li><li><a href="https://github.com/python/cpython/pull/122601">PR #122601</a> merged: GH-117224: Move the body of a few large-ish micro-ops into helper functions</li></ul></div></details><details class="t" id="gh-117087" data-s="#117087 define the interface of a codelike object type-feature interpreter-core  core: eval loop feature rfe-open (still undefined on main: the c monitoring api takes a `codelike` argument, but sys.monitoring docs and `set_local_events()` still require `codetype`; needs agreement with tool authors, possibly a discourse discussion)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117087</span><span class="yr">2024</span><span class="ti">Define the interface of a CodeLike object</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still undefined on main: the C monitoring API takes a <code>codelike</code> argument, but sys.monitoring docs and <code>set_local_events()</code> still require <code>CodeType</code>;…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117087">Open issue #117087</a> · opened 2024-03-20 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still undefined on main: the C monitoring API takes a <code>codelike</code> argument, but sys.monitoring docs and <code>set_local_events()</code> still require <code>CodeType</code>; needs agreement with tool authors, possibly a Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c, Include/cpython/monitoring.h (sys.monitoring)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131414">#131414</a> closed unmerged (initial implementation); nothing equivalent on main
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> The proposed <code>CodeLike</code> interface (<code>offset_to_location()</code>, <code>co_name</code>, ..., <code>__get_local_events__</code>/<code>__set_local_events__</code>) has not been implemented and <a class="h" href="https://github.com/python/cpython/issues/131414">gh-131414</a> was closed. Keep open if someone still plans to drive this (Cython is the main consumer); otherwise close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131414">PR #131414</a> closed: GH-117087: Initial implementation of support for &#x27;code like&#x27; objects in sys.monitoring</li></ul></div></details><details class="t" id="gh-113037" data-s="#113037 frame_owned_by_cstack breaks greenlet introspection; can cpython help? type-bug  core: eval loop feature rfe-open (still applies: on main the entry frame (`entry`, now `frame_owned_by_interpreter`) is still a local on the c stack linked via `frame-&gt;previous`; greenlet worked around it in greenlet pr 393 using cpython internals; any change needs agreement from the interpreter-core maintainers)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113037</span><span class="yr">2023</span><span class="ti">FRAME_OWNED_BY_CSTACK breaks greenlet introspection; can CPython help?</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still applies: on main the entry frame (<code>entry</code>, now <code>FRAME_OWNED_BY_INTERPRETER</code>) is still a local on the C stack linked via <code>frame-&gt;previous</code>; gree…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113037">Open issue #113037</a> · opened 2023-12-13 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still applies: on main the entry frame (<code>entry</code>, now <code>FRAME_OWNED_BY_INTERPRETER</code>) is still a local on the C stack linked via <code>frame-&gt;previous</code>; greenlet worked around it in greenlet <a href="https://github.com/python/cpython/pull/393">PR <a class="h" href="https://github.com/python/cpython/issues/393">#393</a></a> using CPython internals; any change needs agreement from the interpreter-core maintainers)</p><ul>
+<li><span class="k">Type</span> feature (interpreter design request for third-party stack-switching)
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEval_EvalFrameDefault (entry frame), Objects/frameobject.c:frame_back
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main ceval.c)
+</li>
+<li><span class="k">Cause</span> since 3.12 (<a href="https://github.com/python/cpython/pull/96319">GH-96319</a>) each <code>_PyEval_EvalFrameDefault</code> call pushes an entry/trampoline frame stored on the C stack; walking <code>f_back</code> across a suspended greenlet reads spilled C stack memory.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (interpreter design change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> The entry frame still lives on the C stack on main (only renamed to <code>FRAME_OWNED_BY_INTERPRETER</code>), so this request still applies; greenlet has a workaround on its side. Options (allocating entry frames on the thread's frame stack, or letting <code>f_back</code> skip them without touching them) need a decision by the interpreter-core maintainers; otherwise close as not planned since greenlet copes.
+</li></ul></div></details><details class="t" id="gh-106246" data-s="#106246 [match-case] allow matching union types type-feature interpreter-core  core: eval loop feature rfe-open (still relevant: `case (int | float)():` raises &quot;typeerror: class pattern must refer to a class&quot; on main; language change, guido asked for a pep or a standalone spec; the reporter posted a draft pep in 2025-07)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106246</span><span class="yr">2023</span><span class="ti">[match-case] Allow matching Union types</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: <code>case (int | float)():</code> raises "TypeError: class pattern must refer to a class" on main; language change, Guido asked for a PEP or a …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106246">Open issue #106246</a> · opened 2023-06-29 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>case (int | float)():</code> raises "TypeError: class pattern must refer to a class" on main; language change, Guido asked for a PEP or a standalone spec; the reporter posted a draft PEP in 2025-07)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEval_MatchClass (class patterns)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (3.16.0a2+)
+</li>
+<li><span class="k">Cause</span> class patterns require the target to be a <code>type</code>; <code>types.UnionType</code> is not accepted, unlike <code>isinstance()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118525">#118525</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/118644">#118644</a>); <a class="h" href="https://github.com/python/cpython/issues/118644">#118644</a> open: still the candidate implementation, but blocked on the PEP/spec decision
+</li>
+<li><span class="k">Prototype</span> none (language change, needs a PEP)
+</li>
+<li><span class="k">Labels</span> +3.16; +topic-pattern-matching if available
+</li>
+<li><span class="k">Suggested action</span> This is a language change to class-pattern semantics; it needs a PEP (a draft is in the last comment) and discussion on Discourse before <a class="h" href="https://github.com/python/cpython/issues/118644">#118644</a> can be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/118525">PR #118525</a> closed: gh-106246: Allow the use of unions as match patterns</li><li><a href="https://github.com/python/cpython/pull/118644">PR #118644</a> open: gh-106246: Allow the use of unions as match patterns</li></ul></div></details><details class="t" id="gh-95757" data-s="#95757 call_function_ex argument passing routine can be improved for vectorcalls type-feature performance interpreter-core  core: eval loop performance rfe-open (partly addressed: since 3.12 (ed95e8cbd4c, gh-98004, gh-98003) call_function_ex to python functions inlines the frame and skips do_call_core/_pyvectorcall_call, but _pyevalframepushandinit_ex() still unpacks the tuple/dict into an array and initialize_locals() rebuilds them for `*args`/`**kwargs` callees; passing them through is a moderate optimization, needs care for dict ownership)" data-a="core: eval loop" data-t="performance" data-p="pr-merged"><summary><span class="id"><span class="pe" title="PR merged">🟢</span>#95757</span><span class="yr">2022</span><span class="ti">CALL_FUNCTION_EX argument passing routine can be improved for vectorcalls</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (partly addressed: since 3.12 (<a class="h" href="https://github.com/python/cpython/commit/ed95e8cbd4c">ed95e8cbd4</a>, <a href="https://github.com/python/cpython/pull/98004">GH-98004</a>, <a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>) CALL_FUNCTION_EX to Python functions inlines the frame and skips do_call_core/_PyVecto…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95757">Open issue #95757</a> · opened 2022-08-07 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">🟢 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/162820">PR #162820</a> (merged): gh-162350: Add AC vectorcall for collections.defaultdict</li><li>🔧 <a href="https://github.com/python/cpython/pull/163127">PR #163127</a> (open): gh-95757: Speedup CALL_FUNCTION_EX for functions without named parameters</li><li>💬 2026-12-04 <strong>cmaloney</strong>: related: gh-86199 and open PR GH-156384</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (partly addressed: since 3.12 (<a class="h" href="https://github.com/python/cpython/commit/ed95e8cbd4c">ed95e8cbd4</a>, <a href="https://github.com/python/cpython/pull/98004">GH-98004</a>, <a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>) CALL_FUNCTION_EX to Python functions inlines the frame and skips do_call_core/_PyVectorcall_Call, but _PyEvalFramePushAndInit_Ex() still unpacks the tuple/dict into an array and initialize_locals() rebuilds them for <code>*args</code>/<code>**kwargs</code> callees; passing them through is a moderate optimization, needs care for dict ownership)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEvalFramePushAndInit_Ex()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Python/ceval.c:_PyEvalFramePushAndInit_Ex() uses _PyStack_UnpackDict() then the normal vector path.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (performance redesign)
+</li>
+<li><span class="k">Labels</span> +3.16 -type-feature (keep performance)
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>) the call is inlined, but the args tuple and kwargs dict are still unpacked and repacked for <code>*args</code>/<code>**kwargs</code> callees. Keep open as a possible optimization, or close if nobody plans to pursue it.
+</li></ul></div></details><details class="t" id="gh-93714" data-s="#93714 specialized `match_keys` for exact dictionary type type-feature performance interpreter-core 3.13  core: eval loop performance rfe-open (still relevant: main still calls two-argument `map.get(key, dummy)` and builds a `seen` set for every mapping pattern; an exact-dict fast path with `pydict_getitemref` is small/easy, and the bytecode rewrite proposed in the discussion never landed)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93714</span><span class="yr">2022</span><span class="ti">Specialized `match_keys` for exact dictionary type</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (still relevant: main still calls two-argument <code>map.get(key, dummy)</code> and builds a <code>seen</code> set for every mapping pattern; an exact-dict fast path with `…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93714">Open issue #93714</a> · opened 2022-06-11 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: main still calls two-argument <code>map.get(key, dummy)</code> and builds a <code>seen</code> set for every mapping pattern; an exact-dict fast path with <code>PyDict_GetItemRef</code> is small/easy, and the bytecode rewrite proposed in the discussion never landed)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEval_MatchKeys
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Python/ceval.c:_PyEval_MatchKeys has no <code>PyDict_CheckExact</code> fast path; <code>seen</code> set is built even when keys are compile-time constants.
+</li>
+<li><span class="k">Linked PRs</span> none listed (<a href="https://github.com/python/cpython/pull/93752">PR <a class="h" href="https://github.com/python/cpython/issues/93752">#93752</a></a> mentioned in comments, not in cache; no equivalent change on main)
+</li>
+<li><span class="k">Prototype</span> none (feature/performance; needs benchmarking with an optimized build)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_PyEval_MatchKeys</code> still goes through <code>map.get(key, dummy)</code> for exact dicts on main. An exact-dict fast path (<code>PyDict_GetItemRef</code>, which has no <code>__missing__</code> side effects) is still a reasonable, self-contained optimization if someone wants to revive <a class="h" href="https://github.com/python/cpython/issues/93752">gh-93752</a> with pyperformance numbers.
+</li></ul></div></details><details class="t" id="gh-90937" data-s="#90937 tracing: c_return doesn&#x27;t report the result type-feature 3.11 3.10 (eol) topic-c-api  core: eval loop feature rfe-open (changing the setprofile `c_return` arg was rejected as an api break; sys.monitoring `c_return` (3.12+) also passes only the callable and arg0, not the result — any new work belongs in sys.monitoring and needs discussion)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90937</span><span class="yr">2022</span><span class="ti">Tracing: c_return doesn&#x27;t report the result</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (changing the setprofile <code>c_return</code> arg was rejected as an API break; sys.monitoring <code>C_RETURN</code> (3.12+) also passes only the callable and arg0, not th…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90937">Open issue #90937</a> · opened 2022-02-17 · <span class="lbl">type-feature</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>RFE-OPEN (changing the setprofile <code>c_return</code> arg was rejected as an API break; sys.monitoring <code>C_RETURN</code> (3.12+) also passes only the callable and arg0, not the result — any new work belongs in sys.monitoring and needs discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c (sys.setprofile c_return/c_exception)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/sys.monitoring.rst on main)
+</li>
+<li><span class="k">Cause</span> the legacy profile hook and sys.monitoring <code>C_RETURN</code> both receive the callable, not the return value.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/31393">#31393</a> closed (broke test_cprofile; API change rejected by Mark Shannon)
+</li>
+<li><span class="k">Prototype</span> none (API design)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) +3.16 -topic-C-API +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> The legacy <code>sys.setprofile</code> API cannot change without breaking users, and since 3.12 new tracing features go into <code>sys.monitoring</code>, whose <code>C_RETURN</code> event also lacks the result. Suggest either closing as not planned or re-scoping to a <code>sys.monitoring</code> proposal on Discourse.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/31393">PR #31393</a> closed: gh-90937: Tracing: c_return doesn&#x27;t report the result</li></ul></div></details><details class="t" id="gh-90795" data-s="#90795 incorrect error message: &quot;missing 1 required positional argument&quot; type-feature interpreter-core  core: eval loop feature rfe-open (still relevant: main still says &quot;foo() missing 1 required positional argument: &#x27;a&#x27;&quot; for a positional-or-keyword parameter; small change in ceval.c but needs agreement on wording and touches many tests/third-party doctests)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90795</span><span class="yr">2022</span><span class="ti">Incorrect error message: &quot;missing 1 required positional argument&quot;</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: main still says "foo() missing 1 required positional argument: 'a'" for a positional-or-keyword parameter; small change in ceval.c bu…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90795">Open issue #90795</a> · opened 2022-02-04 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: main still says "foo() missing 1 required positional argument: 'a'" for a positional-or-keyword parameter; small change in ceval.c but needs agreement on wording and touches many tests/third-party doctests)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:missing_arguments / format_missing
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> ceval.c:missing_arguments labels every non-keyword-only missing parameter "positional"
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139678">#139678</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (wording decision needed)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Unchanged on main. A fix (e.g. "missing 1 required argument: 'a'" for positional-or-keyword parameters, keeping "positional"/"keyword-only" for the restricted kinds) is small but changes a widely matched message; needs consensus on wording, as the closed <a href="https://github.com/python/cpython/pull/139678">PR <a class="h" href="https://github.com/python/cpython/issues/139678">#139678</a></a> shows.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139678">PR #139678</a> closed: gh-90795: Fix error message incorrectly including &quot;positional&quot;</li></ul></div></details><details class="t" id="gh-90691" data-s="#90691 specialize for staticmethods and classmethods type-feature performance interpreter-core 3.13  core: eval loop performance rfe-open (still relevant: load_attr on `x.cm()`, `x.sm()`, `c.cm()`, `c.sm()` stays unspecialized on main and 3.14; specialize.c still reports python_classmethod as a failure kind; moderate-size optimizer work for the faster-cpython team)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90691</span><span class="yr">2022</span><span class="ti">Specialize for staticmethods and classmethods</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> RFE-OPEN (still relevant: LOAD_ATTR on <code>x.cm()</code>, <code>x.sm()</code>, <code>C.cm()</code>, <code>C.sm()</code> stays unspecialized on main and 3.14; specialize.c still reports PYTHON_CLASSMETH…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90691">Open issue #90691</a> · opened 2022-01-26 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: LOAD_ATTR on <code>x.cm()</code>, <code>x.sm()</code>, <code>C.cm()</code>, <code>C.sm()</code> stays unspecialized on main and 3.14; specialize.c still reports PYTHON_CLASSMETHOD as a failure kind; moderate-size optimizer work for the faster-cpython team)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/specialize.c:specialize_instance_load_attr / specialize_class_load_attr
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>dis.dis(..., adaptive=True)</code> after warm-up)
+</li>
+<li><span class="k">Cause</span> specialize.c has no LOAD_ATTR variants for classmethod/staticmethod descriptors
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not specialized on main: <code>LOAD_ATTR</code> for classmethod/staticmethod lookups stays generic (failure kind <code>SPEC_FAIL_ATTR_CLASS_METHOD_OBJ</code>). Keep open for the specializer.
+</li></ul></div></details><details class="t" id="gh-90254" data-s="#90254 support pyobject interface for global variables in local scope and debugger type-bug interpreter-core 3.9 (eol)  core: eval loop feature rfe-open (still relevant: with a dict-subclass globals, store_global/delete_global and the globals fallback of load_name bypass the subclass&#x27;s `__setitem__`/`__delitem__`/`__getitem__`, while load_global honours `__getitem__`; small change but has performance/semantics implications, needs core-dev buy-in)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90254</span><span class="yr">2021</span><span class="ti">Support PyObject interface for global variables in local scope and debugger</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: with a dict-subclass globals, STORE_GLOBAL/DELETE_GLOBAL and the globals fallback of LOAD_NAME bypass the subclass's <code>__setitem__</code>/`_…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90254">Open issue #90254</a> · opened 2021-12-16 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: with a dict-subclass globals, STORE_GLOBAL/DELETE_GLOBAL and the globals fallback of LOAD_NAME bypass the subclass's <code>__setitem__</code>/<code>__delitem__</code>/<code>__getitem__</code>, while LOAD_GLOBAL honours <code>__getitem__</code>; small change but has performance/semantics implications, needs core-dev buy-in)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c STORE_GLOBAL/DELETE_GLOBAL, Python/ceval.c:_PyEval_LoadName
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (dict subclass passed to exec)
+</li>
+<li><span class="k">Cause</span> STORE_GLOBAL uses PyDict_SetItem/PyDict_Pop on GLOBALS() and _PyEval_LoadName uses dict lookups for globals, without a PyDict_CheckExact fallback
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/30141">#30141</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (feature, design decision needed)
+</li>
+<li><span class="k">Labels</span> +type-feature -type-bug -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case on main: only LOAD_GLOBAL respects <code>__getitem__</code> of a dict-subclass globals; STORE_GLOBAL, DELETE_GLOBAL and LOAD_NAME's globals lookup use the dict API directly. Making them consistent is a small change in bytecodes.c/ceval.c if the slow path is limited to non-exact dicts; needs a decision whether dict-subclass globals are supported.
+</li>
+<li><span class="k">Related</span> <a class="h" href="features-core-builtins-and-sys.html#gh-100068">#100068</a>, <a class="h" href="bugs-other-areas.html#gh-131811">#131811</a> (dict-subclass globals in exec/eval)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/30141">PR #30141</a> closed: gh-90254: Support PyObject interface for global variables in local scope and debugger</li></ul></div></details><details class="t" id="gh-83997" data-s="#83997 more descriptive error message than &quot;too many values to unpack&quot; type-feature interpreter-core 3.9 (eol)  core: eval loop feature rfe-open (partly done: since 3.14.0a1 (3597642ed57, gh-122239, gh-pr 122244) the actual count is shown for list/tuple/dict, e.g. `too many values to unpack (expected 2, got 3)`; the object type, which reviewers here preferred, is still not shown; small/easy)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83997</span><span class="yr">2020</span><span class="ti">More descriptive error message than &quot;too many values to unpack&quot;</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (partly done: since 3.14.0a1 (<a class="h" href="https://github.com/python/cpython/commit/3597642ed57">3597642ed5</a>, <a class="h" href="https://github.com/python/cpython/issues/122239">gh-122239</a>, <a href="https://github.com/python/cpython/pull/122244">PR <a class="h" href="https://github.com/python/cpython/issues/122244">#122244</a></a>) the actual count is shown for list/tuple/dict, e.g. `too many values to unpack (ex…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83997">Open issue #83997</a> · opened 2020-03-01 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (partly done: since 3.14.0a1 (<a class="h" href="https://github.com/python/cpython/commit/3597642ed57">3597642ed5</a>, <a class="h" href="https://github.com/python/cpython/issues/122239">gh-122239</a>, <a href="https://github.com/python/cpython/pull/122244">PR <a class="h" href="https://github.com/python/cpython/issues/122244">#122244</a></a>) the actual count is shown for list/tuple/dict, e.g. <code>too many values to unpack (expected 2, got 3)</code>; the object type, which reviewers here preferred, is still not shown; small/easy)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEval_UnpackIterableStackRef
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>a, b = "abc"</code> gives <code>too many values to unpack (expected 2)</code> on all; <code>a, b = (1, 2, 3)</code> shows <code>got 3</code> only on 3.14+
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; wording needs agreement)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Part of this request was done in 3.14 (<a class="h" href="https://github.com/python/cpython/issues/122239">gh-122239</a>): the number of values is now shown for lists, tuples and dicts. Adding the type name (<code>... from object of type 'str'</code>) is still open and would be a small change in the unpacking code. Keep open, or retitle to cover only the type name.
+</li></ul></div></details><details class="t" id="gh-75569" data-s="#75569 provide a way to defer sigint handling in the current thread type-feature interpreter-core 3.7 (eol) signal issues 📡 (todo) threading issues 🧵 core: eval loop feature rfe-open (still relevant: 4958f5d69dd (3.10+) made c-implemented `__exit__` safe, but there is still no way to defer keyboardinterrupt in python-level cleanup code; design is non-trivial (thread vs. context state, pyerr_checksignals call sites), needs discourse discussion/pep)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75569</span><span class="yr">2017</span><span class="ti">Provide a way to defer SIGINT handling in the current thread</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: <a class="h" href="https://github.com/python/cpython/commit/4958f5d69dd">4958f5d69d</a> (3.10+) made C-implemented <code>__exit__</code> safe, but there is still no way to defer KeyboardInterrupt in Python-level cleanup …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75569">Open issue #75569</a> · opened 2017-09-07 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.7 (EOL)</span> · projects: Signal issues 📡 (Todo), Threading issues 🧵</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <a class="h" href="https://github.com/python/cpython/commit/4958f5d69dd">4958f5d69d</a> (3.10+) made C-implemented <code>__exit__</code> safe, but there is still no way to defer KeyboardInterrupt in Python-level cleanup code; design is non-trivial (thread vs. context state, PyErr_CheckSignals call sites), needs Discourse discussion/PEP)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval_gil.c (eval breaker), Modules/signalmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython
+</li>
+<li><span class="k">Prototype</span> none (design-level feature)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still open as of the 2024 comment: no deferral mechanism exists. Needs a concrete design (scope of the deferral state, an explicit "run deferred handlers" primitive) proposed on Discourse.
+</li></ul></div></details><details class="t" id="gh-66842" data-s="#66842 add suggestion about keyword arguments to this error message: &quot;builtins.typeerror: my_func() takes 1 positional argument but 2 were given&quot; type-feature interpreter-core 3.9 (eol)  core: eval loop feature rfe-open (still relevant: `def f(a, *, b)`; `f(1, 2)` still says only &quot;takes 1 positional argument but 2 were given&quot;; small but needs consensus on wording; error messages for python and c functions should change consistently)" data-a="core: eval loop" data-t="feature" data-p="pr-merged"><summary><span class="id"><span class="pe" title="PR merged">🟢</span>#66842</span><span class="yr">2014</span><span class="ti">Add suggestion about keyword arguments to this error message: &quot;builtins.TypeError: my_func() takes 1 positional argument but 2 were given&quot;</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (still relevant: <code>def f(a, *, b)</code>; <code>f(1, 2)</code> still says only "takes 1 positional argument but 2 were given"; small but needs consensus on wording; err…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66842">Open issue #66842</a> · opened 2014-10-16 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="since"><div class="lab">🟢 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/164089">PR #164089</a> (merged): gh-66842: Deduplicate the too many positional arguments code</li><li>🔧 <a href="https://github.com/python/cpython/pull/164094">PR #164094</a> (open): gh-66842: Suggest a keyword argument for extra positional arguments</li><li>💬 2026-12-19 <strong>cmaloney</strong>: Working on this, made a PR to refactor into one helper GH-164089. After that lands plan to add a &quot;Did you mean&quot; to the message. draft wording: ```python &gt;&gt;&gt; def f(*, x): pass ... &gt;&gt;&gt; f(1) Traceback (…</li></ul></div><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: <code>def f(a, *, b)</code>; <code>f(1, 2)</code> still says only "takes 1 positional argument but 2 were given"; small but needs consensus on wording; error messages for Python and C functions should change consistently)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:too_many_positional
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> too_many_positional() mentions keyword-only arguments only when some were given, not when the function merely has them.
+</li>
+<li><span class="k">Linked PRs</span> none (the old bpo patch was abandoned)
+</li>
+<li><span class="k">Prototype</span> none (feature; wording undecided)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unchanged on main. A hint like "(f() also has keyword-only parameter 'b')" could be added in <code>too_many_positional()</code> when the function has keyword-only parameters and none were passed. It needs agreement on the wording; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-63061" data-s="#63061 problems with recursive automatic exception chaining type-bug interpreter-core 3.11  core: eval loop feature rfe-open (`raise ... from none` hides the whole context chain, including outer handlers&#x27; exceptions; changing it is a semantics/display change needing discussion on discourse)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63061</span><span class="yr">2013</span><span class="ti">Problems with recursive automatic exception chaining</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> RFE-OPEN (<code>raise ... from None</code> hides the whole context chain, including outer handlers' exceptions; changing it is a semantics/display change needing discussi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63061">Open issue #63061</a> · opened 2013-08-28 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (<code>raise ... from None</code> hides the whole context chain, including outer handlers' exceptions; changing it is a semantics/display change needing discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c do_raise, Lib/traceback.py (<code>__suppress_context__</code> display)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (chain Third -&gt; Second -&gt; First is kept, <code>__suppress_context__=True</code> hides all of it in the traceback)
+</li>
+<li><span class="k">Cause</span> <code>__suppress_context__</code> is a single boolean on the raised exception; traceback display stops at the first suppressed link, so it cannot distinguish the inner handled exception from outer active handlers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (design change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Behaviour is unchanged on main: nothing is lost (<code>e.__context__.__context__</code> is still the original exception), only the display is suppressed. Irit's 2021 proposal (a sentinel instead of <code>None</code> so the outer context survives display) would need a Discourse discussion; reclassify as a feature or close as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

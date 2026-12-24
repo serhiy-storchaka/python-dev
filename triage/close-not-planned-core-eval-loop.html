@@ -1,0 +1,363 @@
+<title>CPython Issue Triage: Close as not planned — core: eval loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — core: eval loop</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: eval loop">core: eval loop (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (5)</option><option value="feature">feature (1)</option><option value="meta">meta (1)</option><option value="performance">performance (5)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">12</span></h2><details class="t" id="gh-135177" data-s="#135177 potential integer overflow in instrumentation.c type-bug interpreter-core  core: eval loop bug not-a-bug (`co_code` is limited to int_max bytes, so instruction offsets are at most int_max/2 and `to * sizeof(_py_codeunit)` cannot overflow, as @markshannon said)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135177</span><span class="yr">2025</span><span class="ti">Potential integer overflow in instrumentation.c</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: eval loop</span> NOT-A-BUG (<code>co_code</code> is limited to INT_MAX bytes, so instruction offsets are at most INT_MAX/2 and <code>to * sizeof(_Py_CODEUNIT)</code> cannot overflow, as @markshannon…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135177">Open issue #135177</a> · opened 2025-06-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>co_code</code> is limited to INT_MAX bytes, so instruction offsets are at most INT_MAX/2 and <code>to * sizeof(_Py_CODEUNIT)</code> cannot overflow, as @markshannon said)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c:_Py_call_instrumentation_jump
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Objects/codeobject.c rejects <code>co_code larger than INT_MAX</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/135179">#135179</a> closed; <a class="h" href="https://github.com/python/cpython/issues/135202">#135202</a> open: not needed, should be closed
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As explained above, the bytecode size is bounded by INT_MAX bytes (checked when a code object is created), so the offset in bytes always fits in an <code>int</code>. Close as not planned, and close <a class="h" href="https://github.com/python/cpython/issues/135202">gh-135202</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/135179">PR #135179</a> closed: gh-135177: Add assert to catch potential overflow</li><li><a href="https://github.com/python/cpython/pull/135202">PR #135202</a> open: gh-135177: Raise OverflowError in _Py_call_instrumentation_jump to handle potential integer overflow</li></ul></div></details><details class="t" id="gh-134216" data-s="#134216 `trace` function is cleared after `recursionerror` is fired type-bug interpreter-core pending  core: eval loop bug not-a-bug (documented: an error in the trace function unsets it; the recursionerror is raised when calling the tracer at the recursion limit; still the same on 3.16, 3.15, 3.14, 3.13)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134216</span><span class="yr">2025</span><span class="ti">`trace` function is cleared after `RecursionError` is fired</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> NOT-A-BUG (documented: an error in the trace function unsets it; the RecursionError is raised when calling the tracer at the recursion limit; still the same on…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134216">Open issue #134216</a> · opened 2025-05-19 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: an error in the trace function unsets it; the RecursionError is raised when calling the tracer at the recursion limit; still the same on 3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c (sys.settrace)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script: <code>sys.gettrace()</code> is None afterwards)
+</li>
+<li><span class="k">Cause</span> calling the trace function at the recursion limit raises RecursionError inside the tracing trampoline, which unsets the trace function as documented in sys.settrace.
+</li>
+<li><span class="k">Linked PRs</span> none listed
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok (has pending)
+</li>
+<li><span class="k">Suggested action</span> This is the documented "error in the trace function unsets it" behaviour; the trace function shares the recursion limit with the traced code. Close as not planned (a sentence in sys.settrace docs could mention RecursionError).
+</li></ul></div></details><details class="t" id="gh-128310" data-s="#128310 move type checks from switch cases to beginning of `_py_specialize_binaryop` type-feature interpreter-core  core: eval loop feature outdated (binary_op now also specializes nb_subscr for mixed operand types, e.g. list[int], dict[key], list[slice], so the same-type check cannot be hoisted before the switch)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128310</span><span class="yr">2024</span><span class="ti">Move type checks from switch cases to beginning of `_Py_Specialize_BinaryOp`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: eval loop</span> OUTDATED (BINARY_OP now also specializes NB_SUBSCR for mixed operand types, e.g. list[int], dict[key], list[slice], so the same-type check cannot be hoisted be…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128310">Open issue #128310</a> · opened 2024-12-28 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>OUTDATED (BINARY_OP now also specializes NB_SUBSCR for mixed operand types, e.g. list[int], dict[key], list[slice], so the same-type check cannot be hoisted before the switch)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/specialize.c:_Py_Specialize_BinaryOp
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128311">#128311</a> open: obsolete (hoisting the check would break the NB_SUBSCR and extended specializations; also rejected in review for running on unrelated opargs)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since <code>BINARY_SUBSCR</code> was folded into <code>BINARY_OP</code>, the switch has cases that do not require <code>type(lhs) is type(rhs)</code>, so the check must stay per case. Suggest closing as not planned, and closing <a class="h" href="https://github.com/python/cpython/issues/128311">gh-128311</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128311">PR #128311</a> open: gh-128310: Move type checks from switch cases to begining of `_Py_Specialize_BinaryOp`</li></ul></div></details><details class="t" id="gh-120325" data-s="#120325 tier 2 optimizer: refactor to reuse constant symbols type-feature performance  core: eval loop performance superseded (promoted class attributes are now known-value symbols, and `_guard_tos_int`/`_guard_nos_int` become `_nop` when `sym_is_compact_int()` sees a known compact int, so the duplicate guards in the example are removed without tracking constant identity)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#120325</span><span class="yr">2024</span><span class="ti">Tier 2 optimizer: refactor to reuse constant symbols</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> SUPERSEDED (promoted class attributes are now known-value symbols, and <code>_GUARD_TOS_INT</code>/<code>_GUARD_NOS_INT</code> become <code>_NOP</code> when <code>sym_is_compact_int()</code> sees a known…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120325">Open issue #120325</a> · opened 2024-06-10 · <span class="lbl">type-feature</span> <span class="lbl">performance</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as not planned</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>SUPERSEDED (promoted class attributes are now known-value symbols, and <code>_GUARD_TOS_INT</code>/<code>_GUARD_NOS_INT</code> become <code>_NOP</code> when <code>sym_is_compact_int()</code> sees a known compact int, so the duplicate guards in the example are removed without tracking constant identity)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JItier 2) · Python/optimizer_bytecodes.c, Python/optimizer_symbols.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading only (the reference builds lack the tier-2 optimizer: <code>sys._jit.is_available()</code> is False and no executor is created)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (optimizer design)
+</li>
+<li><span class="k">Labels</span> +topic-JIT; ask assignee
+</li>
+<li><span class="k">Suggested action</span> On main, <code>_LOAD_ATTR_CLASS</code> promotes the attribute via <code>lookup_attr()</code> to a known-value symbol, and the int guards are NOPed for known compact ints, so the motivating <code>Foo.attr + Foo.attr</code> case should no longer repeat guards. Ask the assignee to confirm with a tier-2 build and close if the identity tracking is no longer needed.
+</li></ul></div></details><details class="t" id="gh-118540" data-s="#118540 tier 2 trace projection does not insert necessary guards interpreter-core  core: eval loop bug outdated (trace projection was replaced by a trace-recording frontend in 3.15: 4fa80ce74c6, gh-pr 140310, 3.15.0a2; gh-118095 prs merged earlier)" data-a="core: eval loop" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#118540</span><span class="yr">2024</span><span class="ti">Tier 2 trace projection does not insert necessary guards</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> OUTDATED (trace projection was replaced by a trace-recording frontend in 3.15: <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, <a href="https://github.com/python/cpython/pull/140310">PR <a class="h" href="https://github.com/python/cpython/issues/140310">#140310</a></a>, 3.15.0a2; <a href="https://github.com/python/cpython/pull/118095">GH-118095</a> PRs merged earlier)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118540">Open issue #118540</a> · opened 2024-05-03 · <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as not planned</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>OUTDATED (trace projection was replaced by a trace-recording frontend in 3.15: <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, <a href="https://github.com/python/cpython/pull/140310">PR <a class="h" href="https://github.com/python/cpython/issues/140310">#140310</a></a>, 3.15.0a2; <a href="https://github.com/python/cpython/pull/118095">GH-118095</a> PRs merged earlier)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c (JIT trace frontend)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118322">#118322</a> merged, <a class="h" href="https://github.com/python/cpython/issues/120793">#120793</a> merged: made the tier-1 specializations suitable for tier 2 (the motivating cases)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The projection frontend this describes no longer exists on main since <a class="h" href="close-completed-core-eval-loop.html#gh-139109">gh-139109</a> (trace recording). Suggest that JIT maintainers confirm and close as not planned, or retitle if guard insertion is still a concern for the recording frontend.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/118322">PR #118322</a> merged: GH-118095: Use broader specializations in tier 1, for better tier 2 support of calls.</li><li><a href="https://github.com/python/cpython/pull/120793">PR #120793</a> merged: GH-118095: Make BINARY_SUBSCR_GETITEM suitable for tier 2</li></ul></div></details><details class="t" id="gh-115727" data-s="#115727 generation of tier 2 traces is overly optimistic about the accuracy of profiling for branches. type-bug interpreter-core 3.13  core: eval loop performance superseded (projection-based trace building with branch &quot;confidence&quot; was replaced by the recording trace frontend, gh-139109 4fa80ce74c6, 3.15.0a2, plus fitness/exit-quality mechanism gh-146073 618b726d68c, 3.15.0b1)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#115727</span><span class="yr">2024</span><span class="ti">Generation of tier 2 traces is overly optimistic about the accuracy of profiling for branches.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> SUPERSEDED (projection-based trace building with branch "confidence" was replaced by the recording trace frontend, <a class="h" href="close-completed-core-eval-loop.html#gh-139109">gh-139109</a> <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, 3.15.0a2, plus fitnes…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115727">Open issue #115727</a> · opened 2024-02-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>SUPERSEDED (projection-based trace building with branch "confidence" was replaced by the recording trace frontend, <a class="h" href="close-completed-core-eval-loop.html#gh-139109">gh-139109</a> <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, 3.15.0a2, plus fitness/exit-quality mechanism <a class="h" href="https://github.com/python/cpython/issues/146073">gh-146073</a> <a class="h" href="https://github.com/python/cpython/commit/618b726d68c">618b726d68</a>, 3.15.0b1)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c (trace projection / branch confidence)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (3.14, 3.15, main)
+</li>
+<li><span class="k">Cause</span> The original fix (<a class="h" href="https://github.com/python/cpython/commit/4ee6bdfbaa7">4ee6bdfbaa</a>, <a href="https://github.com/python/cpython/pull/115748">GH-115748</a>: multiply by 0.9 even on 100%-biased jumps) was deliberately reverted in <a class="h" href="https://github.com/python/cpython/commit/6810928927e">6810928927</a> (<a href="https://github.com/python/cpython/pull/118093">GH-118093</a>, "Don't lose confidence when tracing through 100% biased branches", 2024-10), so 3.14 again keeps full confidence on 100%-biased branches; 3.15+ no longer has <code>CONFIDENCE_CUTOFF</code> at all — traces follow the actually executed path.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/115728">#115728</a> merged (test workaround); <a class="h" href="https://github.com/python/cpython/issues/115748">#115748</a> merged, later intentionally reverted by <a href="https://github.com/python/cpython/pull/124813">GH-124813</a>; <a class="h" href="https://github.com/python/cpython/issues/114142">#114142</a> merged (unrelated context)
+</li>
+<li><span class="k">Prototype</span> none (design question, superseded)
+</li>
+<li><span class="k">Labels</span> -3.13 -type-bug +type-feature (performance); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> The confidence heuristic discussed here was reverted on purpose in <a href="https://github.com/python/cpython/pull/124813">GH-124813</a> (<a class="h" href="https://github.com/python/cpython/issues/118093">gh-118093</a>), and since 3.15 traces are built by recording execution (<a class="h" href="close-completed-core-eval-loop.html#gh-139109">gh-139109</a>) with a separate fitness/exit-quality mechanism (<a class="h" href="https://github.com/python/cpython/issues/146073">gh-146073</a>). Close as not planned (superseded).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/114142">PR #114142</a> merged: GH-112354: Initial implementation of warm up on exits and trace-stitching</li><li><a href="https://github.com/python/cpython/pull/115728">PR #115728</a> merged: GH-115727: Temporary fix of confidence score test.</li><li><a href="https://github.com/python/cpython/pull/115748">PR #115748</a> merged: gh-115727: Reduce confidence even on 100% predicted jumps</li></ul></div></details><details class="t" id="gh-113041" data-s="#113041 slowdown in 3.12 iteration microbenchmark type-bug performance  core: eval loop performance outdated (a few-percent 3.11→3.12 tight-loop regression; 3.11 and 3.12 are security-only, and the interpreter loop has been reworked since: tail-calling interpreter, new eval-breaker, jit, specialization changes in 3.13–3.15)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113041</span><span class="yr">2023</span><span class="ti">slowdown in 3.12 iteration microbenchmark</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> OUTDATED (a few-percent 3.11→3.12 tight-loop regression; 3.11 and 3.12 are security-only, and the interpreter loop has been reworked since: tail-calling interp…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113041">Open issue #113041</a> · opened 2023-12-13 · <span class="lbl">type-bug</span> <span class="lbl">performance</span></p><div class="lab">Verdict</div><p>OUTDATED (a few-percent 3.11→3.12 tight-loop regression; 3.11 and 3.12 are security-only, and the interpreter loop has been reworked since: tail-calling interpreter, new eval-breaker, JIT, specialization changes in 3.13–3.15)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (FOR_ITER_RANGE / JUMP_BACKWARD, eval breaker)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (reference builds are debug builds, timings not meaningful)
+</li>
+<li><span class="k">Cause</span> likely immortal-object refcount checks and eval-breaker changes in 3.12 (per the discussion); no specific defect identified
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (performance regression between EOL versions, no fix target)
+</li>
+<li><span class="k">Labels</span> -type-bug (keep performance)
+</li>
+<li><span class="k">Suggested action</span> The reported slowdown is between 3.11 and 3.12, both now security-only, and the interpreter loop has been substantially reworked since. If a tight-loop regression is still measurable on 3.14+ with <code>pyperformance</code>, please open a new issue; closing as not planned.
+</li></ul></div></details><details class="t" id="gh-104391" data-s="#104391 2-5x slowdown, long-standing event performance regression type-bug performance stdlib  core: eval loop performance not-a-bug (consequence of the 3.2 &quot;new gil&quot; with a 5 ms switch interval: the main thread busy-loops holding the gil, so each of the 4000 wake-ups waits ~5 ms; tunable with `sys.setswitchinterval()`)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104391</span><span class="yr">2023</span><span class="ti">2-5x slowdown, long-standing Event performance regression</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> NOT-A-BUG (consequence of the 3.2 "new GIL" with a 5 ms switch interval: the main thread busy-loops holding the GIL, so each of the 4000 wake-ups waits ~5 ms; …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104391">Open issue #104391</a> · opened 2023-05-11 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (consequence of the 3.2 "new GIL" with a 5 ms switch interval: the main thread busy-loops holding the GIL, so each of the 4000 wake-ups waits ~5 ms; tunable with <code>sys.setswitchinterval()</code>)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · GIL switch interval (Python/ceval_gil.c); threading.Event
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (debug builds unsuitable for timings; explanation confirmed in the comments: 4000 x 5 ms = 20 s)
+</li>
+<li><span class="k">Cause</span> The repro's main thread spins in <code>while thread.is_alive(): with lock: event.set()</code> without blocking, so the worker only gets the GIL after a forced switch request (default interval 0.005 s). Adding <code>time.sleep()</code> in the loop or <code>sys.setswitchinterval(0.001)</code> removes the difference.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (by design)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-performance (already) +topic-free-threading not needed
+</li>
+<li><span class="k">Suggested action</span> This is the expected behaviour of the GIL switch interval introduced in 3.2 (default 5 ms), not an <code>Event</code> regression: a busy-looping thread delays the waiter by up to one interval per hand-off. Use a blocking primitive instead of spinning, or <code>sys.setswitchinterval()</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-84883" data-s="#84883 unreachable code in _pyeval_evalcode type-bug interpreter-core  core: eval loop meta not-a-bug (the check is reachable from the c api: `_testcapi.pyobject_vectorcall(lambda x: none, (1,), (1,))` raises `typeerror: &lt;lambda&gt;() keywords must be strings` on main; it is a cheap defensive check for c callers passing invalid kwnames)" data-a="core: eval loop" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84883</span><span class="yr">2020</span><span class="ti">Unreachable code in _PyEval_EvalCode</span><span class="bd"></span><span class="vd"><span class="ty">meta · core: eval loop</span> NOT-A-BUG (the check is reachable from the C API: <code>_testcapi.pyobject_vectorcall(lambda x: None, (1,), (1,))</code> raises `TypeError: &lt;lambda&gt;() keywords must be st…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84883">Open issue #84883</a> · opened 2020-05-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the check is reachable from the C API: <code>_testcapi.pyobject_vectorcall(lambda x: None, (1,), (1,))</code> raises <code>TypeError: &lt;lambda&gt;() keywords must be strings</code> on main; it is a cheap defensive check for C callers passing invalid kwnames)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c initialize_locals
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> Python-level calls validate keyword names earlier (Objects/call.c, "keywords must be strings" without the function name), but vectorcall callers in C can pass non-str kwnames directly.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (optionally a test in Lib/test/test_capi/test_call.py could cover the branch)
+</li>
+<li><span class="k">Labels</span> -type-bug
+</li>
+<li><span class="k">Suggested action</span> The branch is reachable through the vectorcall C API (e.g. <code>_testcapi.pyobject_vectorcall(f, (1,), (1,))</code>), so it is not dead code; keeping a check that gives a clean error is preferable to an assert. A test could be added for coverage; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-77318" data-s="#77318 line traces may be missed on backward jumps when instrumented with dtrace type-bug interpreter-core 3.8 (eol)  core: eval loop bug outdated (maybe_dtrace_line() and the old line-tracing code were removed with the pep 669 rewrite in 3.12; 411b1692811, gh-103083)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77318</span><span class="yr">2018</span><span class="ti">line traces may be missed on backward jumps when instrumented with dtrace</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> OUTDATED (maybe_dtrace_line() and the old line-tracing code were removed with the PEP 669 rewrite in 3.12; <a class="h" href="https://github.com/python/cpython/commit/411b1692811">411b169281</a>, <a href="https://github.com/python/cpython/pull/103083">GH-103083</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77318">Open issue #77318</a> · opened 2018-03-25 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (maybe_dtrace_line() and the old line-tracing code were removed with the PEP 669 rewrite in 3.12; <a class="h" href="https://github.com/python/cpython/commit/411b1692811">411b169281</a>, <a href="https://github.com/python/cpython/pull/103083">GH-103083</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c (maybe_dtrace_line, removed)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> the interaction between maybe_dtrace_line() and maybe_call_line_trace() no longer exists. Related finding: since 3.12 the DTrace/SystemTap <code>line</code> probe seems never to fire: <code>PyDTrace_LINE()</code> is called nowhere and only a leftover <code>OR_DTRACE_LINE</code> macro in Python/ceval_macros.h checks <code>PyDTrace_LINE_ENABLED()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The code this issue was about was removed in 3.12 (PEP 669), so close as not planned. The <code>line</code> DTrace probe documented in Doc/howto/instrumentation.rst seems not to be emitted anymore; that deserves a separate issue.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-core-eval-loop.html#gh-98894">#98894</a> (DTrace line probe not emitted since 3.12)
+</li></ul></div></details><details class="t" id="gh-71405" data-s="#71405 improve tracing performance with f_trace set to py_none type-feature stdlib  core: eval loop performance outdated (since 3.12 sys.settrace is implemented on top of pep 669 sys.monitoring; maybe_call_line_trace and the proposed f_trace=none trick no longer exist)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#71405</span><span class="yr">2016</span><span class="ti">improve tracing performance with f_trace set to Py_None</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> OUTDATED (since 3.12 sys.settrace is implemented on top of PEP 669 sys.monitoring; maybe_call_line_trace and the proposed f_trace=None trick no longer exist)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/71405">Open issue #71405</a> · opened 2016-06-04 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>OUTDATED (since 3.12 sys.settrace is implemented on top of PEP 669 sys.monitoring; maybe_call_line_trace and the proposed f_trace=None trick no longer exist)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c (sys.settrace)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a — the eval-loop tracing path the proposal targets was replaced in 3.12.
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo lists python/cpython#16157, closed/stale)
+</li>
+<li><span class="k">Prototype</span> none (outdated)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The eval-loop tracing machinery this targeted was replaced by <code>sys.monitoring</code>-based legacy tracing in 3.12 (PEP 669), so the proposal no longer applies. Closing as not planned; a new issue can be opened for any remaining per-line overhead of <code>sys.settrace</code> on current versions.
+</li></ul></div></details><details class="t" id="gh-60724" data-s="#60724 subprocess.popen() typeerror message incorrect without args argument type-bug stdlib topic-subprocess  core: eval loop bug not-a-bug (standard interpreter wording for a missing positional-or-keyword parameter; not specific to subprocess)" data-a="core: eval loop" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#60724</span><span class="yr">2012</span><span class="ti">subprocess.Popen() TypeError message incorrect without args argument</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> NOT-A-BUG (standard interpreter wording for a missing positional-or-keyword parameter; not specific to subprocess)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60724">Open issue #60724</a> · opened 2012-11-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as duplicate</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: This is the generic message for any missing positional-or-keyword parameter, not specific to `subprocess`. The general question of the wording is tracked in gh-60747.</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (standard interpreter wording for a missing positional-or-keyword parameter; not specific to subprocess)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · argument-binding error messages (Python/ceval.c)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>Popen(shell=True)</code> -&gt; <code>Popen.__init__() missing 1 required positional argument: 'args'</code>)
+</li>
+<li><span class="k">Cause</span> Generic message for any missing positional-or-keyword parameter; the 2.7/3.2 "(2 given)" variant is long gone.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (wording change would be interpreter-wide)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> This is the generic message for every function with a missing positional-or-keyword parameter, not specific to <code>subprocess</code>; changing it would be interpreter-wide and was discussed on python-dev without consensus. Closing as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

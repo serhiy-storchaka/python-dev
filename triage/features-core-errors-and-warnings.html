@@ -1,0 +1,523 @@
+<title>CPython Issue Triage: Open feature requests — core: errors and warnings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Open feature requests — core: errors and warnings</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still relevant requests, with a short assessment.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="features-idle.html"><span class="n">141</span> idle</a><a class="navchip" href="features-interpreter-core.html"><span class="n">62</span> interpreter-core</a><a class="navchip" href="features-core-built-in-types.html"><span class="n">60</span> core: built-in types</a><a class="navchip" href="features-build.html"><span class="n">55</span> build</a><a class="navchip" href="features-c-api.html"><span class="n">52</span> c-api</a><a class="navchip" href="features-tests.html"><span class="n">47</span> tests</a><a class="navchip" href="features-unittest.html"><span class="n">47</span> unittest</a><a class="navchip" href="features-multiprocessing.html"><span class="n">42</span> multiprocessing</a><a class="navchip" href="features-urllib.html"><span class="n">40</span> urllib</a><a class="navchip" href="features-os.html"><span class="n">39</span> os</a><a class="navchip" href="features-core-eval-loop.html"><span class="n">33</span> core: eval loop</a><a class="navchip" href="features-ssl.html"><span class="n">32</span> ssl</a><a class="navchip" href="features-core-compiler.html"><span class="n">31</span> core: compiler</a><a class="navchip" href="features-socket.html"><span class="n">29</span> socket</a><a class="navchip" href="features-core-type-objects.html"><span class="n">27</span> core: type objects</a><a class="navchip" href="features-importlib.html"><span class="n">25</span> importlib</a><a class="navchip" href="features-inspect.html"><span class="n">25</span> inspect</a><a class="navchip" href="features-zipfile.html"><span class="n">25</span> zipfile</a><a class="navchip" href="features-argparse.html"><span class="n">24</span> argparse</a><a class="navchip" href="features-shutil.html"><span class="n">23</span> shutil</a><a class="navchip" href="features-tools.html"><span class="n">23</span> tools</a><a class="navchip" href="features-asyncio.html"><span class="n">22</span> asyncio</a><a class="navchip" href="features-datetime.html"><span class="n">22</span> datetime</a><a class="navchip" href="features-io.html"><span class="n">22</span> io</a><a class="navchip" href="features-core-errors-and-warnings.html"><span class="n">21</span> core: errors and warnings</a><a class="navchip" href="features-json.html"><span class="n">21</span> json</a><a class="navchip" href="features-docs.html"><span class="n">20</span> docs</a><a class="navchip" href="features-pdb.html"><span class="n">20</span> pdb</a><a class="navchip" href="features-threading.html"><span class="n">20</span> threading</a><a class="navchip" href="features-concurrent-futures.html"><span class="n">19</span> concurrent.futures</a><a class="navchip" href="features-doctest.html"><span class="n">19</span> doctest</a><a class="navchip" href="features-functools.html"><span class="n">19</span> functools</a><a class="navchip" href="features-ipaddress.html"><span class="n">19</span> ipaddress</a><a class="navchip" href="features-venv.html"><span class="n">19</span> venv</a><a class="navchip" href="features-email.html"><span class="n">18</span> email</a><a class="navchip" href="features-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="features-unittest-mock.html"><span class="n">17</span> unittest.mock</a><a class="navchip" href="features-tarfile.html"><span class="n">16</span> tarfile</a><a class="navchip" href="features-core-builtins-and-sys.html"><span class="n">15</span> core: builtins and sys</a><a class="navchip" href="features-core-startup-and-lifecycle.html"><span class="n">15</span> core: startup and lifecycle</a><a class="navchip" href="features-dataclasses.html"><span class="n">15</span> dataclasses</a><a class="navchip" href="features-configparser.html"><span class="n">14</span> configparser</a><a class="navchip" href="features-mailbox.html"><span class="n">13</span> mailbox</a><a class="navchip" href="features-traceback.html"><span class="n">13</span> traceback</a><a class="navchip" href="features-typing.html"><span class="n">13</span> typing</a><a class="navchip" href="features-xml-etree.html"><span class="n">13</span> xml.etree</a><a class="navchip" href="features-ctypes.html"><span class="n">12</span> ctypes</a><a class="navchip" href="features-pathlib.html"><span class="n">12</span> pathlib</a><a class="navchip" href="features-smtplib.html"><span class="n">12</span> smtplib</a><a class="navchip" href="features-sysconfig.html"><span class="n">12</span> sysconfig</a><a class="navchip" href="features-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="features-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="features-http-server.html"><span class="n">10</span> http.server</a><a class="navchip" href="features-pydoc.html"><span class="n">10</span> pydoc</a><a class="navchip" href="features-stdlib.html"><span class="n">10</span> stdlib</a><a class="navchip" href="features-unicodedata.html"><span class="n">10</span> unicodedata</a><a class="navchip" href="features-other-areas.html"><span class="n">448</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe cur" href="features.html" aria-current="page"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: errors and warnings">core: errors and warnings (21)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="feature">feature (20)</option><option value="meta">meta (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rfe"><h2><span class="dot c-rfe"></span>Open feature requests <span class="cnt">21</span></h2><details class="t" id="gh-139447" data-s="#139447 avoid blindly shadowing existing exceptions through `pyerr_format` type-feature interpreter-core extension-modules topic-c-api  core: errors and warnings feature rfe-open (still relevant; long-running cleanup by the assignee, no commits referencing gh-139447 yet)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139447</span><span class="yr">2025</span><span class="ti">Avoid blindly shadowing existing exceptions through `PyErr_Format`</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant; long-running cleanup by the assignee, no commits referencing <a class="h" href="#gh-139447">gh-139447</a> yet)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139447">Open issue #139447</a> · opened 2025-09-30 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; long-running cleanup by the assignee, no commits referencing <a class="h" href="#gh-139447">gh-139447</a> yet)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/errors.c:PyErr_Format callers (Objects/longobject.c, Python/getargs.c, buffer API users)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git log)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139329">#139329</a> merged: related sqlite3 cleanup (<a class="h" href="https://github.com/python/cpython/issues/139327">gh-139327</a>), does not address this issue
+</li>
+<li><span class="k">Prototype</span> none (large, incremental cleanup owned by the assignee)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Keep open as the assignee's tracker; individual fixes should be split into per-module PRs.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139329">PR #139329</a> merged: gh-139327: consolidate `sqlite3_finalize` and `sqlite3_reset` usages</li></ul></div></details><details class="t" id="gh-138206" data-s="#138206 eliminate duplication of the check for the ms_windows macro. interpreter-core type-refactor  core: errors and warnings meta rfe-open (trivial cosmetic refactor; the two consecutive `#ifdef ms_windows` blocks are still on main)" data-a="core: errors and warnings" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138206</span><span class="yr">2025</span><span class="ti">Eliminate duplication of the check for the MS_WINDOWS macro.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">meta · core: errors and warnings</span> RFE-OPEN (trivial cosmetic refactor; the two consecutive <code>#ifdef MS_WINDOWS</code> blocks are still on main)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138206">Open issue #138206</a> · opened 2025-08-27 · <span class="lbl">interpreter-core</span> <span class="lbl">type-refactor</span></p><div class="lab">Verdict</div><p>RFE-OPEN (trivial cosmetic refactor; the two consecutive <code>#ifdef MS_WINDOWS</code> blocks are still on main)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pythonrun.c (includes)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> Python/pythonrun.c has <code>#ifdef MS_WINDOWS #include "malloc.h" #endif</code> immediately followed by <code>#ifdef MS_WINDOWS #undef BYTE #include "windows.h" #endif</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138207">#138207</a> open: still applies, trivial and sound
+</li>
+<li><span class="k">Prototype</span> none (<a href="https://github.com/python/cpython/pull/138207">PR <a class="h" href="https://github.com/python/cpython/issues/138207">#138207</a></a> already exists)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <a href="https://github.com/python/cpython/pull/138207">PR <a class="h" href="https://github.com/python/cpython/issues/138207">#138207</a></a> still applies; merge it or close both as not planned (cosmetic-only change).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138207">PR #138207</a> open: gh-138206: Eliminate duplication of the check for the MS_WINDOWS macro.</li></ul></div></details><details class="t" id="gh-132502" data-s="#132502 collect timestamps on most exceptions for optional display on tracebacks. type-feature interpreter-core  core: errors and warnings feature rfe-open (now pep 830, under discussion on discourse; implementation pr open; needs pep acceptance)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132502</span><span class="yr">2025</span><span class="ti">Collect timestamps on most exceptions for optional display on tracebacks.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (now PEP 830, under discussion on Discourse; implementation PR open; needs PEP acceptance)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132502">Open issue #132502</a> · opened 2025-04-14 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (now PEP 830, under discussion on Discourse; implementation PR open; needs PEP acceptance)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c, Lib/traceback.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no PEP 830 commit on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129337">#129337</a> open: still needed, the PEP 830 reference implementation; waits for the PEP decision
+</li>
+<li><span class="k">Prototype</span> none (feature needing a PEP)
+</li>
+<li><span class="k">Labels</span> +3.16 +topic-exception-groups (optional)
+</li>
+<li><span class="k">Suggested action</span> Tracked by PEP 830 (<a href="https://discuss.python.org/t/pep-830-add-timestamps-to-exceptions-and-tracebacks/106942">https://discuss.python.org/t/pep-830-add-timestamps-to-exceptions-and-tracebacks/106942</a>). Keep open until the SC decides; then merge <a class="h" href="https://github.com/python/cpython/issues/129337">gh-129337</a> or close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129337">PR #129337</a> open: gh-132502: Implements PEP-830 adding timestamps to tracebacks</li></ul></div></details><details class="t" id="gh-130713" data-s="#130713 treat `keyboardinterrupt` or `systemexit` the same on program exit even if they are inside exception groups type-feature interpreter-core  core: errors and warnings feature rfe-open (still relevant; behaviour change of exit codes, needs consensus on the discourse thread before a pr; semantics for groups with several such exceptions must be specified)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130713</span><span class="yr">2025</span><span class="ti">Treat `KeyboardInterrupt` or `SystemExit` the same on program exit even if they are inside exception groups</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant; behaviour change of exit codes, needs consensus on the Discourse thread before a PR; semantics for groups with several such exception…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130713">Open issue #130713</a> · opened 2025-03-01 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; behaviour change of exit codes, needs consensus on the Discourse thread before a PR; semantics for groups with several such exceptions must be specified)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pythonrun.c:_Py_HandleSystemExitAndKeyboardInterrupt
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>BaseExceptionGroup</code> containing <code>KeyboardInterrupt</code> or <code>SystemExit(3)</code> exits with status 1)
+</li>
+<li><span class="k">Cause</span> exit handling only uses <code>PyErr_ExceptionMatches(SystemExit/KeyboardInterrupt)</code> on the top-level exception, so groups fall into the generic "uncaught exception" path.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs design decision)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the current behaviour on main. Needs a decision (Discourse thread linked in the issue) on precedence when a group holds several <code>SystemExit</code>/<code>KeyboardInterrupt</code> and on whether the traceback is still printed; until then keep open.
+</li></ul></div></details><details class="t" id="gh-111405" data-s="#111405 missing signature info for builtin exceptions in help() and docs type-bug docs interpreter-core 3.11 3.12 3.13  core: errors and warnings feature rfe-open (still true on main and 3.14: `inspect.signature()` fails and `__text_signature__` is none for every builtin exception; only oserror, syntaxerror and (base)exceptiongroup have a signature in the docs. medium-sized: several types (oserror, syntaxerror) take several call forms that `__text_signature__` cannot express)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#111405</span><span class="yr">2023</span><span class="ti">Missing Signature Info for Builtin Exceptions in help() and Docs</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still true on main and 3.14: <code>inspect.signature()</code> fails and <code>__text_signature__</code> is None for every builtin exception; only OSError, SyntaxError and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/111405">Open issue #111405</a> · opened 2023-10-27 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still true on main and 3.14: <code>inspect.signature()</code> fails and <code>__text_signature__</code> is None for every builtin exception; only OSError, SyntaxError and (Base)ExceptionGroup have a signature in the docs. Medium-sized: several types (OSError, SyntaxError) take several call forms that <code>__text_signature__</code> cannot express)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (tp_init/tp_new of exception types); docs · Doc/builtins/exceptions.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (inspect.signature / __text_signature__ for 12 exception types)
+</li>
+<li><span class="k">Cause</span> Objects/exceptions.c: exception types have no <code>__text_signature__</code> in their docstrings, so help() falls back to the generic <code>object.__init__</code> text.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (touches many types and needs decisions on multi-form signatures; not small)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.11 -3.12 -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies. Single-form types (StopIteration, SystemExit, ImportError, NameError, AttributeError, the Unicode*Error types, (Base)ExceptionGroup) could get <code>__text_signature__</code> docstrings, and the docs could list their signatures. OSError/SyntaxError need multi-signature support, so leave those out for now.
+</li></ul></div></details><details class="t" id="gh-109714" data-s="#109714 improve oserror constructor type-feature interpreter-core 3.16  core: errors and warnings feature rfe-open (implementation pr pending review; discourse discussion generally in favour)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109714</span><span class="yr">2023</span><span class="ti">Improve OSError constructor</span><span class="bd"><span class="prb" title="open linked PRs">4 PR</span></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (implementation PR pending review; Discourse discussion generally in favour)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109714">Open issue #109714</a> · opened 2023-09-22 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.16</span></p><div class="lab">Verdict</div><p>RFE-OPEN (implementation PR pending review; Discourse discussion generally in favour)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c:OSError_new/oserror_parse_args
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>FileNotFoundError(filename='x')</code> still raises "takes no keyword arguments"; no <a class="h" href="#gh-109714">gh-109714</a> commit on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/156430">#156430</a> open: the implementation, still needed; <a class="h" href="https://github.com/python/cpython/issues/156440">#156440</a>, <a class="h" href="https://github.com/python/cpython/issues/156441">#156441</a> open: follow-ups depending on <a class="h" href="https://github.com/python/cpython/issues/156430">#156430</a>; <a class="h" href="https://github.com/python/cpython/issues/109720">#109720</a> open (WIP): superseded by <a class="h" href="https://github.com/python/cpython/issues/156441">#156441</a>, can be closed
+</li>
+<li><span class="k">Prototype</span> none (feature, PRs exist)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet; review and merge <a class="h" href="https://github.com/python/cpython/issues/156430">gh-156430</a>, then the follow-ups <a class="h" href="https://github.com/python/cpython/issues/156440">gh-156440</a>/gh-156441. The old WIP <a class="h" href="https://github.com/python/cpython/issues/109720">gh-109720</a> can be closed as superseded.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/109720">PR #109720</a> open: WIP: Always pass errno argument for OSError subclasses</li><li><a href="https://github.com/python/cpython/pull/156430">PR #156430</a> open: gh-109714: Improve the OSError constructor</li><li><a href="https://github.com/python/cpython/pull/156440">PR #156440</a> open: gh-109714: Omit redundant arguments when raising OSError subclasses</li><li><a href="https://github.com/python/cpython/pull/156441">PR #156441</a> open: gh-109714: Pass the file name and a message when raising OSError subclasses</li></ul></div></details><details class="t" id="gh-93431" data-s="#93431 include the current working dir in filenotfounderror type-feature interpreter-core 3.13  core: errors and warnings feature rfe-open (not implemented on main; needs discussion: getcwd() may fail or be misleading for `*at` calls with a dirfd, after a chdir race, or when the error is raised from python code; it also changes widely seen error text)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93431</span><span class="yr">2022</span><span class="ti">Include the current working dir in FileNotFoundError</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (not implemented on main; needs discussion: getcwd() may fail or be misleading for <code>*at</code> calls with a dirfd, after a chdir race, or when the error is …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93431">Open issue #93431</a> · opened 2022-06-02 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented on main; needs discussion: getcwd() may fail or be misleading for <code>*at</code> calls with a dirfd, after a chdir race, or when the error is raised from Python code; it also changes widely seen error text)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c:OSError_str / Modules/posixmodule.c path_error
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>open('nope/x')</code> -&gt; "[Errno 2] No such file or directory: 'nope/x'"
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116071">#116071</a> open: still relevant (nothing equivalent on main), but the approach (getcwd at error time) needs agreement on the dirfd and cost concerns before review
+</li>
+<li><span class="k">Prototype</span> none (feature, design questions)
+</li>
+<li><span class="k">Labels</span> -3.13 +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet. The open PR <a class="h" href="https://github.com/python/cpython/issues/116071">gh-116071</a> needs a decision on whether a cwd belongs in the message at all (dirfd-relative calls, cost of getcwd on every failure, error text changes); a Discourse thread would help settle that before review.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116071">PR #116071</a> open: gh-93431: Add cwd to file not found errors</li></ul></div></details><details class="t" id="gh-92921" data-s="#92921 repr(permissionerror) lacks filename information type-feature interpreter-core  core: errors and warnings feature rfe-open (still `permissionerror(13, &#x27;permission denied&#x27;)` on main while `str()` includes the filename; small to implement (an `oserror_repr` that appends filename/filename2), but changing a widely seen repr needs agreement)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#92921</span><span class="yr">2022</span><span class="ti">repr(PermissionError) lacks filename information</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still <code>PermissionError(13, 'Permission denied')</code> on main while <code>str()</code> includes the filename; small to implement (an <code>OSError_repr</code> that appends file…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92921">Open issue #92921</a> · opened 2022-05-18 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still <code>PermissionError(13, 'Permission denied')</code> on main while <code>str()</code> includes the filename; small to implement (an <code>OSError_repr</code> that appends filename/filename2), but changing a widely seen repr needs agreement)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (OSError uses BaseException_repr, which shows only <code>args</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>repr(PermissionError(13, 'Permission denied', '/x'))</code> omits '/x'
+</li>
+<li><span class="k">Cause</span> OSError truncates <code>args</code> to <code>(errno, strerror)</code> when a filename is given (for backward compatibility) and has no own <code>__repr__</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature; output change affects doctests and logs)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still applies on main. An <code>OSError.__repr__</code> that includes <code>filename</code> (and <code>filename2</code>) as extra positional arguments, e.g. <code>PermissionError(13, 'Permission denied', '/x')</code>, would round-trip through eval; this seems reasonable but is a visible change, so it is worth asking for opinions (Discourse) before a PR.
+</li></ul></div></details><details class="t" id="gh-90810" data-s="#90810 use code.co_qualname to provide richer information type-feature interpreter-core 3.11  core: errors and warnings feature rfe-open (still relevant: tracebacks on main still show `in __init__`, not `in foo.__init__`; the code change is small but alters output parsed by many tools, so needs a discourse discussion and possibly a pep, as suggested in the thread)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90810</span><span class="yr">2022</span><span class="ti">Use code.co_qualname to provide richer information</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant: tracebacks on main still show <code>in __init__</code>, not <code>in Foo.__init__</code>; the code change is small but alters output parsed by many tools, …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90810">Open issue #90810</a> · opened 2022-02-05 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant: tracebacks on main still show <code>in __init__</code>, not <code>in Foo.__init__</code>; the code change is small but alters output parsed by many tools, so needs a Discourse discussion and possibly a PEP, as suggested in the thread)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/traceback.c, Lib/traceback.py (frame name in tracebacks)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main
+</li>
+<li><span class="k">Cause</span> traceback formatting uses co_name
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/31150">#31150</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (needs discussion)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still unimplemented on main. As suggested above, this needs a Discourse discussion (traceback output is parsed by many tools) before a new PR; keep open as a feature or close until there is consensus.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/31150">PR #31150</a> closed: gh-90810: Use code.co_qualname to provide richer information</li></ul></div></details><details class="t" id="gh-89757" data-s="#89757 feature request: add ehostunreach subclass to connectionerror type-feature stdlib 3.11  core: errors and warnings feature rfe-open (still not implemented; adding a new builtin exception is small to code, but pep 3151 deliberately left out ehostunreach/enetunreach, so this needs a discourse discussion)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89757</span><span class="yr">2021</span><span class="ti">Feature Request: add EHOSTUNREACH subclass to ConnectionError</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still not implemented; adding a new builtin exception is small to code, but PEP 3151 deliberately left out EHOSTUNREACH/ENETUNREACH, so this needs a …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89757">Open issue #89757</a> · opened 2021-10-24 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented; adding a new builtin exception is small to code, but PEP 3151 deliberately left out EHOSTUNREACH/ENETUNREACH, so this needs a Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (PEP 3151 errno mapping)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>type(OSError(errno.EHOSTUNREACH, 'x'))</code> is plain <code>OSError</code>; exceptions.c only #undefs EHOSTUNREACH for Windows)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (new builtin name needs approval)
+</li>
+<li><span class="k">Labels</span> -3.11 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still not present on main. A new builtin exception name (and probably <code>NetworkUnreachableError</code> with it) needs agreement on Discourse first; PEP 3151 chose not to map these errnos.
+</li></ul></div></details><details class="t" id="gh-87314" data-s="#87314 call sys.unraisablehook in the repl when sys.excepthook is broken interpreter-core 3.10 (eol) topic-repl  core: errors and warnings feature rfe-open (still prints &quot;error in sys.excepthook: … original exception was: …&quot; directly to stderr; small change, approved in principle by vstinner)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87314</span><span class="yr">2021</span><span class="ti">Call sys.unraisablehook in the REPL when sys.excepthook is broken</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still prints "Error in sys.excepthook: … Original exception was: …" directly to stderr; small change, approved in principle by vstinner)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87314">Open issue #87314</a> · opened 2021-02-06 · <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-repl</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still prints "Error in sys.excepthook: … Original exception was: …" directly to stderr; small change, approved in principle by vstinner)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pythonrun.c _PyErr_PrintEx; Lib/code.py InteractiveInterpreter._showtraceback
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: pythonrun.c lines ~750-760 and Lib/code.py _showtraceback, used by PyREPL, both print directly to stderr)
+</li>
+<li><span class="k">Cause</span> Python/pythonrun.c <code>_PyErr_PrintEx</code> and Lib/code.py <code>_showtraceback</code> print the hook's failure themselves instead of calling <code>sys.unraisablehook</code> (e.g. via <code>PyErr_FormatUnraisable("Exception ignored in sys.excepthook")</code> followed by displaying the original exception).
+</li>
+<li><span class="k">Linked PRs</span> none in cache
+</li>
+<li><span class="k">Prototype</span> none (feature; the code.py/PyREPL path needs the same change to stay consistent)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case: both the C path (<code>_PyErr_PrintEx</code>) and the Python REPL path (<code>code.InteractiveInterpreter._showtraceback</code>, used by the new REPL) report a failing <code>sys.excepthook</code> by printing to stderr. Routing the secondary error through <code>sys.unraisablehook</code> is a small change in both places; a PR is welcome.
+</li></ul></div></details><details class="t" id="gh-83854" data-s="#83854 map errno==etime to timeouterror type-feature interpreter-core 3.13  core: errors and warnings feature rfe-open (small/easy; `oserror(errno.etime, ...)` still yields plain `oserror` on 3.16; a core dev (ericvsmith) agreed to accept the pr in 2020)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83854</span><span class="yr">2020</span><span class="ti">Map errno==ETIME to TimeoutError</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (small/easy; <code>OSError(errno.ETIME, ...)</code> still yields plain <code>OSError</code> on 3.16; a core dev (ericvsmith) agreed to accept the PR in 2020)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83854">Open issue #83854</a> · opened 2020-02-18 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (small/easy; <code>OSError(errno.ETIME, ...)</code> still yields plain <code>OSError</code> on 3.16; a core dev (ericvsmith) agreed to accept the PR in 2020)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (ADD_ERRNO table)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14
+</li>
+<li><span class="k">Cause</span> Objects/exceptions.c maps only ETIMEDOUWSAETIMEDOUT to TimeoutError.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/20253">#20253</a> open: still needed (one <code>#ifdef ETIME ADD_ERRNO(TimeoutError, ETIME)</code> line plus docs/tests); probably needs a rebase, a test in test_pep3151 and a <code>versionchanged</code> in Doc/library/exceptions.rst
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.13
+</li>
+<li><span class="k">Suggested action</span> The mapping is still missing; <a href="https://github.com/python/cpython/pull/20253">PR <a class="h" href="https://github.com/python/cpython/issues/20253">#20253</a></a> implements it and was pre-approved in the discussion. Ask the author to rebase and add a test/<code>versionchanged</code> note, or take it over, targeting 3.16.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/20253">PR #20253</a> open: gh-83854: Map `errno==ETIME` to `TimeoutError`</li></ul></div></details><details class="t" id="gh-81698" data-s="#81698 improve error messages for windows reserved file names type-feature os-windows 3.8 (eol)  core: errors and warnings feature rfe-open (still relevant; small to medium: special-case the error message when getfullpathnamew resolves the name to a dos device or drops trailing dots/spaces, as eryksun outlined; nothing implemented)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81698</span><span class="yr">2019</span><span class="ti">Improve error messages for Windows reserved file names</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant; small to medium: special-case the error message when GetFullPathNameW resolves the name to a DOS device or drops trailing dots/spaces…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81698">Open issue #81698</a> · opened 2019-07-07 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; small to medium: special-case the error message when GetFullPathNameW resolves the name to a DOS device or drops trailing dots/spaces, as eryksun outlined; nothing implemented)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/errors.c PyErr_SetExcFromWindowsErrWithFilenameObjects
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no related commit on main)
+</li>
+<li><span class="k">Cause</span> OSError messages show only the given filename, so failures on names such as <code>con</code>, <code>nul</code>, <code>lpt9</code> or <code>spam.</code> give no hint of the device/normalisation.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs Windows)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Still open and unimplemented. A contribution adding the resolved path to Windows OSError messages only when the name maps to a device or is normalised (as suggested above) would be welcome.
+</li></ul></div></details><details class="t" id="gh-80872" data-s="#80872 systemexit &amp; sys.exit : allow both exit status and message type-feature  core: errors and warnings feature rfe-open (not implemented: systemexit still takes a single `code`; low demand, the main motivating case (argparse --help) needs stdout rather than stderr, and the workaround of printing then calling sys.exit(status) is simple; would need a discourse discussion)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80872</span><span class="yr">2019</span><span class="ti">SystemExit &amp; sys.exit : Allow both exit status and message</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (not implemented: SystemExit still takes a single <code>code</code>; low demand, the main motivating case (argparse --help) needs stdout rather than stderr, and …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80872">Open issue #80872</a> · opened 2019-04-21 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: SystemExit still takes a single <code>code</code>; low demand, the main motivating case (argparse --help) needs stdout rather than stderr, and the workaround of printing then calling sys.exit(status) is simple; would need a Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c SystemExit; Python/pythonrun.c handle_system_exit
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>SystemExit</code> still has a single <code>code</code> argument, and nobody has given a strong use case in the five years since the idea was raised (argparse prints <code>--help</code> to stdout, so it would not use this). Suggest closing as not planned unless someone takes the idea to Discourse.
+</li></ul></div></details><details class="t" id="gh-74283" data-s="#74283 command-line option to suppress &quot;from none&quot; for debugging type-feature interpreter-core  core: errors and warnings feature rfe-open (not implemented: no `-x` option or environment variable ignores `__suppress_context__`; small to moderate, needs discussion on discourse)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74283</span><span class="yr">2017</span><span class="ti">Command-line option to suppress &quot;from None&quot; for debugging</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (not implemented: no <code>-X</code> option or environment variable ignores <code>__suppress_context__</code>; small to moderate, needs discussion on Discourse)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74283">Open issue #74283</a> · opened 2017-04-18 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (not implemented: no <code>-X</code> option or environment variable ignores <code>__suppress_context__</code>; small to moderate, needs discussion on Discourse)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Lib/traceback.py / Python/pythonrun.c exception display
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>-X help</code> has no such option; traceback.py and the C printer always honour <code>__suppress_context__</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Not implemented yet. A <code>-X show_suppressed_context</code> style dev option (perhaps enabled by <code>-X dev</code>) that makes traceback printing ignore <code>__suppress_context__</code> would cover this; it needs to be handled both in <code>traceback.TracebackException</code> and in the C fallback printer. Propose it on Discourse.
+</li></ul></div></details><details class="t" id="gh-65776" data-s="#65776 help for importerror should show a more useful signature. type-feature interpreter-core  core: errors and warnings feature rfe-open (still relevant; small/easy: add a text signature to importerror&#x27;s docstring)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#65776</span><span class="yr">2014</span><span class="ti">Help for ImportError should show a more useful signature.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65776.patch">patch</a></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant; small/easy: add a text signature to ImportError's docstring)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/65776">Open issue #65776</a> · opened 2014-05-26 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; small/easy: add a text signature to ImportError's docstring)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (ImportError tp_doc)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — <code>help(ImportError)</code> still shows <code>__init__(self, /, *args, **kwargs)</code>, <code>inspect.signature(ImportError)</code> raises ValueError
+</li>
+<li><span class="k">Cause</span> ImportError.__init__ is Argument Clinic-converted (<a class="h" href="https://github.com/python/cpython/issues/161242">gh-161242</a>), but slot <code>__init__</code> docstrings are not used; the type's <code>tp_doc</code> has no <code>--</code> signature line.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/65776.patch">65776.patch</a> (17 changed lines, test test_exceptions.ImportErrorTests.test_signature; updates test_inspect's good_exceptions)
+</li>
+<li><span class="k">Labels</span> +3.16 (feature, main only); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> Add <code>ImportError(*args, name=None, path=None)\n--\n\n</code> to the ImportError docstring so that <code>help()</code> and <code>inspect.signature()</code> show the documented keyword-only parameters (subclasses ModuleNotFoundError/ImportCycleError inherit it). The undocumented <code>name_from</code> keyword is left out on purpose.
+</li></ul></div></details><details class="t" id="gh-62363" data-s="#62363 add a &#x27;key&#x27; attribute to keyerror type-feature interpreter-core  core: errors and warnings feature rfe-open (needs a pep, as said in the 2026-05 discussion; pep 473 covering this was rejected)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62363</span><span class="yr">2013</span><span class="ti">Add a &#x27;key&#x27; attribute to KeyError</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (needs a PEP, as said in the 2026-05 discussion; PEP 473 covering this was rejected)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62363">Open issue #62363</a> · opened 2013-06-07 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (needs a PEP, as said in the 2026-05 discussion; PEP 473 covering this was rejected)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (KeyError)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>KeyError</code> has no <code>key</code> attribute
+</li>
+<li><span class="k">Cause</span> n/a (not implemented)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (API addition that needs a PEP)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Still requested (May 2026 discussion: an explicit <code>key</code> argument like <code>OSError.filename</code>, possibly also <code>obj</code>). A PEP is required for changes to built-in exceptions, so the next step is a Discourse thread or a PEP; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-62362" data-s="#62362 add index attribute to indexerror type-feature interpreter-core  core: errors and warnings feature rfe-open (needs a pep: structured exception attributes are covered by pep 473, which was rejected as a whole; core devs were split (-1 from rhettinger))" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62362</span><span class="yr">2013</span><span class="ti">Add index attribute to IndexError</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (needs a PEP: structured exception attributes are covered by PEP 473, which was rejected as a whole; core devs were split (-1 from rhettinger))</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62362">Open issue #62362</a> · opened 2013-06-07 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>RFE-OPEN (needs a PEP: structured exception attributes are covered by PEP 473, which was rejected as a whole; core devs were split (-1 from rhettinger))</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c (IndexError)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>IndexError</code> has no extra attributes; <code>[][5]</code> -&gt; "list index out of range" (no index/length)
+</li>
+<li><span class="k">Cause</span> n/a (not implemented)
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patch from 2015, attachment unavailable)
+</li>
+<li><span class="k">Prototype</span> none (API addition that needs a PEP)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Adding attributes to built-in exceptions now needs a PEP, and PEP 473, which proposed exactly this, was rejected. Unless someone champions a new PEP on Discourse, close as not planned.
+</li></ul></div></details><details class="t" id="gh-61820" data-s="#61820 python interactive console doesn&#x27;t use sys.stdin for input type-feature 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: errors and warnings feature rfe-open (still true: after replacing `sys.stdin`, both the basic repl and the default pyrepl (3.13+) keep reading c stdin / fd 0; changing it needs a new readline/stdin api and design discussion)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61820</span><span class="yr">2013</span><span class="ti">Python interactive console doesn&#x27;t use sys.stdin for input</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still true: after replacing <code>sys.stdin</code>, both the basic REPL and the default PyREPL (3.13+) keep reading C stdin / fd 0; changing it needs a new read…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61820">Open issue #61820</a> · opened 2013-04-02 · <span class="lbl">type-feature</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still true: after replacing <code>sys.stdin</code>, both the basic REPL and the default PyREPL (3.13+) keep reading C stdin / fd 0; changing it needs a new readline/stdin API and design discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pythonrun.c (<code>PyRun_InteractiveLoopFlags</code>), Parser tokenizer / <code>PyOS_Readline</code>; Lib/_pyrepl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14: <code>echo 'print("from C stdin")' | python -i -c 'sys.stdin = io.StringIO(...)'</code> runs the code from C stdin, with and without <code>PYTHON_BASIC_REPL=1</code>
+</li>
+<li><span class="k">Cause</span> the interactive loop is FILE*-based (<code>PyRun_InteractiveLoopFlags(stdin, ...)</code>); PyREPL reads the terminal fd directly. Only <code>input()</code> and <code>code.interact()</code> honour <code>sys.stdin</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, needs design)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -3.9 (EOL) -3.10 (EOL) +3.16 +topic-repl
+</li>
+<li><span class="k">Suggested action</span> Still reproducible with both the basic REPL and PyREPL. Since 3.13 the default REPL is written in Python, so honouring a replaced <code>sys.stdin</code> (e.g. falling back to the <code>code</code>-based console when <code>sys.stdin is not sys.__stdin__</code>) may now be feasible; it needs a design discussion.
+</li></ul></div></details><details class="t" id="gh-55216" data-s="#55216 add method class names in stack tracebacks type-feature interpreter-core traceback issues 🐾 (todo) core: errors and warnings feature rfe-open (still relevant; now easy to implement since code objects have `co_qualname` (3.11), but changes the traceback format for everyone, so needs a short discourse discussion)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#55216</span><span class="yr">2011</span><span class="ti">Add method class names in stack tracebacks</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still relevant; now easy to implement since code objects have <code>co_qualname</code> (3.11), but changes the traceback format for everyone, so needs a short D…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/55216">Open issue #55216</a> · opened 2011-01-25 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> · projects: Traceback issues 🐾 (Todo)</p><div class="lab">Verdict</div><p>RFE-OPEN (still relevant; now easy to implement since code objects have <code>co_qualname</code> (3.11), but changes the traceback format for everyone, so needs a short Discourse discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/traceback.c (tb_displayline), Lib/traceback.py (StackSummary._extract_from_extended_frame_gen)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (method frame still shown as <code>in bomb</code>, not <code>in C.bomb</code>)
+</li>
+<li><span class="k">Cause</span> both the C and Python traceback printers use <code>co_name</code>; <code>co_qualname</code> (added in 3.11) gives <code>C.bomb</code> directly, removing the original "no path from code to class" objection.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature, output-format change needs consensus first)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Since 3.11 code objects carry <code>co_qualname</code>, so showing <code>C.bomb</code> in tracebacks is a small change in <code>Python/traceback.c</code> and <code>Lib/traceback.py</code> (<code>FrameSummary.name</code>). It changes output that tools parse, so this needs agreement on Discourse first.
+</li></ul></div></details><details class="t" id="gh-47169" data-s="#47169 patch to print symbolic value of errno in oserror.__str__() type-feature interpreter-core 3.13  core: errors and warnings feature rfe-open (still not implemented: `str(oserror(2, &#x27;x&#x27;))` is `[errno 2] x` on 3.16; moderate change — needs a static errno-name table in exceptions.c (no import in `__str__`) and care for subclasses that abuse `errno` such as `socket.gaierror`/`herror`; may affect doctests that match the message, so worth a short discourse/core discussion)" data-a="core: errors and warnings" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#47169</span><span class="yr">2008</span><span class="ti">Patch to print symbolic value of errno in OSError.__str__()</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: errors and warnings</span> RFE-OPEN (still not implemented: <code>str(OSError(2, 'x'))</code> is <code>[Errno 2] x</code> on 3.16; moderate change — needs a static errno-name table in exceptions.c (no import …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/47169">Open issue #47169</a> · opened 2008-05-19 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>RFE-OPEN (still not implemented: <code>str(OSError(2, 'x'))</code> is <code>[Errno 2] x</code> on 3.16; moderate change — needs a static errno-name table in exceptions.c (no import in <code>__str__</code>) and care for subclasses that abuse <code>errno</code> such as <code>socket.gaierror</code>/<code>herror</code>; may affect doctests that match the message, so worth a short Discourse/core discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/exceptions.c:OSError_str
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14
+</li>
+<li><span class="k">Cause</span> Objects/exceptions.c:OSError_str formats only the numeric errno.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/14988">#14988</a> closed (unmerged); <a class="h" href="https://github.com/python/cpython/issues/150041">#150041</a> closed (unmerged, 2026 sprint attempt)
+</li>
+<li><span class="k">Prototype</span> none (feature needing a design decision on output format and subclasses)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.13
+</li>
+<li><span class="k">Suggested action</span> Still open as a feature. A fix should use a static errno→name table (no <code>import errno</code> while formatting), skip <code>gaierror</code>/<code>herror</code>-style subclasses, and decide whether to include <code>winerror</code> names too; both PRs were closed, so it is free for a new contributor.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/14988">PR #14988</a> closed: gh-47169: Use the symbolic errno name in OSError error messages</li><li><a href="https://github.com/python/cpython/pull/150041">PR #150041</a> closed: gh-47169: Adding errno Symbolic Values to `OSError.__str__()`</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

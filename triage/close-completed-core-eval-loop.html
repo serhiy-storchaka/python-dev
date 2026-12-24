@@ -1,0 +1,1015 @@
+<title>CPython Issue Triage: Close as completed — core: eval loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — core: eval loop</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-core-eval-loop.html"><span class="n">47</span> core: eval loop</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-completed-core-compiler.html"><span class="n">19</span> core: compiler</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">17</span> interpreter-core</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-core-type-objects.html"><span class="n">14</span> core: type objects</a><a class="navchip" href="close-completed-email.html"><span class="n">13</span> email</a><a class="navchip" href="close-completed-core-startup-and-lifecycle.html"><span class="n">12</span> core: startup and lifecycle</a><a class="navchip" href="close-completed-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-completed-inspect.html"><span class="n">11</span> inspect</a><a class="navchip" href="close-completed-os.html"><span class="n">10</span> os</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">263</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: eval loop">core: eval loop (47)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="crash">crash (5)</option><option value="docs">docs (1)</option><option value="feature">feature (13)</option><option value="meta">meta (1)</option><option value="performance">performance (14)</option><option value="tests">tests (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">47</span></h2><details class="t" id="gh-141794" data-s="#141794 compiling executors can result in excessively large amounts of machine code. type-feature performance interpreter-core topic-jit  core: eval loop performance implemented (3.15; 62423c9c36f, gh-142228, 2025-12-03, 3.15.0a3)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#141794</span><span class="yr">2025</span><span class="ti">Compiling executors can result in excessively large amounts of machine code.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/62423c9c36f">62423c9c36</a>, <a href="https://github.com/python/cpython/pull/142228">GH-142228</a>, 2025-12-03, 3.15.0a3)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141794">Open issue #141794</a> · opened 2025-11-20 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as completed</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/62423c9c36f">62423c9c36</a>, <a href="https://github.com/python/cpython/pull/142228">GH-142228</a>, 2025-12-03, 3.15.0a3)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/bytecodes.c (uop bodies), Python/jit.c, Python/optimizer.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> <a href="https://github.com/python/cpython/pull/142228">GH-142228</a> factored out the bodies of the largest uops and a common assert into helper functions, and capped the JIT code of one executor at 1 MB. Later work keeps reducing per-uop code (splitting call uops into smaller ones, <a class="h" href="features-core-eval-loop.html#gh-131798">gh-131798</a>; smaller debug stencils, <a href="https://github.com/python/cpython/pull/148960">GH-148960</a>); hot/cold splitting is tracked in <a class="h" href="features-core-eval-loop.html#gh-143158">#143158</a>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142228">#142228</a> merged: main fix; <a class="h" href="https://github.com/python/cpython/issues/142257">#142257</a> merged: refleak follow-up; <a class="h" href="https://github.com/python/cpython/issues/142263">#142263</a>/#142386/#142409 merged: smaller compiler stress tests (Android warnings); <a class="h" href="https://github.com/python/cpython/issues/142365">#142365</a>, <a class="h" href="https://github.com/python/cpython/issues/144550">#144550</a> unrelated (iOS CI, Windows FT tail calling)
+</li>
+<li><span class="k">Prototype</span> none (performance)
+</li>
+<li><span class="k">Labels</span> +3.15
+</li>
+<li><span class="k">Suggested action</span> <a href="https://github.com/python/cpython/pull/142228">GH-142228</a> (3.15.0a3) moved the largest uop bodies into helpers and limited executor code size to 1 MB; further code-size work continues in <a class="h" href="features-core-eval-loop.html#gh-131798">gh-131798</a> and <a class="h" href="features-core-eval-loop.html#gh-143158">#143158</a>. Close as completed unless the DECREF_INPUTS helper idea should stay tracked here.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142228">PR #142228</a> merged: GH-141794: Limit size of generated machine code.</li><li><a href="https://github.com/python/cpython/pull/142257">PR #142257</a> merged:  GH-141794: Fix reference leaks introduced in GH-142228</li><li><a href="https://github.com/python/cpython/pull/142263">PR #142263</a> merged: gh-141794: Reduce size of compiler stress tests to fix Android warnings</li><li><a href="https://github.com/python/cpython/pull/142365">PR #142365</a> merged: gh-140189: Temporarily allow CI failures for iOS</li><li><a href="https://github.com/python/cpython/pull/142386">PR #142386</a> merged: [3.14] gh-141794: Reduce size of compiler stress tests to fix Android warnings (GH-142263)</li><li><a href="https://github.com/python/cpython/pull/142409">PR #142409</a> merged: [3.13] gh-141794: Reduce size of compiler stress tests to fix Android warnings (GH-142263)</li><li><a href="https://github.com/python/cpython/pull/144550">PR #144550</a> merged: gh-144549: Fix tail calling interpreter on Windows for FT</li></ul></div></details><details class="t" id="gh-141753" data-s="#141753 limit size of generated machine code to allow more efficient branching. type-feature interpreter-core  core: eval loop feature implemented (3.15.0a3; 62423c9c36, gh-pr 142228, 2025-12-03)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#141753</span><span class="yr">2025</span><span class="ti">Limit size of generated machine code to allow more efficient branching.</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15.0a3; <a class="h" href="https://github.com/python/cpython/commit/62423c9c36">62423c9c36</a>, <a href="https://github.com/python/cpython/pull/142228">PR <a class="h" href="https://github.com/python/cpython/issues/142228">#142228</a></a>, 2025-12-03)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141753">Open issue #141753</a> · opened 2025-11-19 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as not planned</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a3; <a class="h" href="https://github.com/python/cpython/commit/62423c9c36">62423c9c36</a>, <a href="https://github.com/python/cpython/pull/142228">PR <a class="h" href="https://github.com/python/cpython/issues/142228">#142228</a></a>, 2025-12-03)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/jit.c:jit_alloc, Include/internal/pycore_jit.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> <a href="https://github.com/python/cpython/pull/142228">GH-142228</a> (for the near-identical <a class="h" href="#gh-141794">#141794</a> by the same author) factored out the bodies of the largest uops (e.g. CALL_KW_NON_PY) into helpers and added <code>PY_MAX_JIT_CODE_SIZE</code> (1 MB) with a check in <code>jit_alloc()</code>, i.e. exactly the limit requested here (1 MB fits AArch64 near branches).
+</li>
+<li><span class="k">Linked PRs</span> none (fix landed via <a class="h" href="#gh-141794">#141794</a>'s <a href="https://github.com/python/cpython/pull/142228">PR <a class="h" href="https://github.com/python/cpython/issues/142228">#142228</a></a>)
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> +topic-JIT
+</li>
+<li><span class="k">Suggested action</span> The executor code size is now limited to 1 MB (<code>PY_MAX_JIT_CODE_SIZE</code>, checked in <code>jit_alloc()</code>) and the biggest uops were factored out, in <a href="https://github.com/python/cpython/pull/142228">GH-142228</a> (3.15.0a3). Close as completed (duplicate of <a class="h" href="#gh-141794">#141794</a>, which can also be closed since its PR is merged).
+</li></ul></div></details><details class="t" id="gh-141542" data-s="#141542 memory leak in `_pyjit_tryinitializetracing` type-bug interpreter-core topic-jit  core: eval loop bug fixed (3.15; 29840247ff6, gh-144077 for gh-144068, 2026-01-24, 3.15.0a6)" data-a="core: eval loop" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#141542</span><span class="yr">2025</span><span class="ti">memory leak in `_PyJit_TryInitializeTracing`</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/29840247ff6">29840247ff</a>, <a href="https://github.com/python/cpython/pull/144077">GH-144077</a> for <a class="h" href="https://github.com/python/cpython/issues/144068">gh-144068</a>, 2026-01-24, 3.15.0a6)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141542">Open issue #141542</a> · opened 2025-11-14 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as not planned</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/29840247ff6">29840247ff</a>, <a href="https://github.com/python/cpython/pull/144077">GH-144077</a> for <a class="h" href="https://github.com/python/cpython/issues/144068">gh-144068</a>, 2026-01-24, 3.15.0a6)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/optimizer.c:_PyJit_TryInitializeTracing, Python/pystate.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading; the fix adds the regression test <code>test_144068_daemon_thread_jit_cleanup</code> (hot loop in a daemon thread abandoned at shutdown, checked with LeakSanitizer), which is the same scenario as the reporter's scripts
+</li>
+<li><span class="k">Cause</span> The per-thread JIT tracer buffer allocated by <code>_PyJit_TryInitializeTracing</code> was not freed for daemon threads abandoned at shutdown. <a href="https://github.com/python/cpython/pull/144077">GH-144077</a> frees it (<code>_PyJit_TracerFree</code>) on that path in Python/pystate.c too. 3.14 is unaffected (no trace-recording frontend).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.15 (affected only 3.15 prereleases)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/144077">GH-144077</a> (<a class="h" href="https://github.com/python/cpython/issues/144068">gh-144068</a>) in 3.15.0a6, which frees the JIT tracer state of daemon threads at shutdown and adds an ASan regression test for this scenario. Close as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/144068">gh-144068</a>).
+</li></ul></div></details><details class="t" id="gh-139834" data-s="#139834 jit: segfault in _py_lazyjittrampoline with asan/ubsan enabled type-bug interpreter-core topic-jit  core: eval loop crash fixed (3.15; 9633c5239da, gh-148872 for gh-126910, 2026-04-23, 3.15.0b1; the misaligned-access reports were fixed earlier by bedaea05987, gh-139271)" data-a="core: eval loop" data-t="crash" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#139834</span><span class="yr">2025</span><span class="ti">JIT: Segfault in _Py_LazyJitTrampoline with ASan/UBSan enabled</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: eval loop</span> FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9633c5239da">9633c5239d</a>, <a href="https://github.com/python/cpython/pull/148872">GH-148872</a> for <a href="https://github.com/python/cpython/pull/126910">GH-126910</a>, 2026-04-23, 3.15.0b1; the misaligned-access reports were fixed earlier by <a class="h" href="https://github.com/python/cpython/commit/bedaea05987">bedaea0598</a>, <a href="https://github.com/python/cpython/pull/139271">GH-139271</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139834">Open issue #139834</a> · opened 2025-10-09 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as not planned</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/9633c5239da">9633c5239d</a>, <a href="https://github.com/python/cpython/pull/148872">GH-148872</a> for <a href="https://github.com/python/cpython/pull/126910">GH-126910</a>, 2026-04-23, 3.15.0b1; the misaligned-access reports were fixed earlier by <a class="h" href="https://github.com/python/cpython/commit/bedaea05987">bedaea0598</a>, <a href="https://github.com/python/cpython/pull/139271">GH-139271</a>)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/jit.c:_Py_LazyJitTrampoline (removed), Tools/jit/shim.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main built with clang-21 <code>--with-pydebug --with-undefined-behavior-sanitizer --enable-experimental-jit</code>: the build (frozen modules) succeeds, a hot-loop + <code>rlcompleter</code> "ins" completion script ran 40 times with no UBSan report, and test_inspect, test_capi.test_opt, test_sys, test_generators, test_rlcompleter, test_pyrepl pass. 3.14 is not affected (no lazy JIT trampoline there).
+</li>
+<li><span class="k">Cause</span> The faulting read was 8 bytes before the page-aligned, mmapped JIT entry shim (fault address = rax - 8), which matches clang's <code>-fsanitize=function</code> check reading the callee's type prologue on the indirect call <code>_Py_jit_entry(...)</code> in <code>_Py_LazyJitTrampoline</code>; it crashed only when the preceding page was unmapped, which is why it was intermittent and GCC builds never crashed. Since <a href="https://github.com/python/cpython/pull/148872">GH-148872</a> the shim is compiled by Tools/jit (without the sanitizer flags) and linked into the interpreter, and the lazily compiled trampoline is gone.
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/139271">GH-139271</a> fixed the misaligned <code>patch_*</code> loads/stores reported first)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.15
+</li>
+<li><span class="k">Suggested action</span> The misaligned accesses were fixed by <a href="https://github.com/python/cpython/pull/139271">GH-139271</a>, and the SEGV disappeared when the JIT shim became a normal linked function in <a href="https://github.com/python/cpython/pull/148872">GH-148872</a> (3.15.0b1); a clang UBSan JIT build of main builds and runs cleanly. Close as completed (<a class="h" href="duplicates.html#gh-141621">#141621</a> is the same crash).
+</li></ul></div></details><details class="t" id="gh-139653" data-s="#139653 python 3.14 stack overflow detection is incompatible with c++ boost make_fcontext() coroutines interpreter-core 3.14 release and deferred blockers 🚫 (in progress) core: eval loop crash fixed (3.14.1; 69021e9acf, gh-pr 141711 / 141944, 2025-11-26; plus pyunstable_threadstate_setstackprotection() from gh-139668)" data-a="core: eval loop" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139653</span><span class="yr">2025</span><span class="ti">Python 3.14 stack overflow detection is incompatible with C++ Boost make_fcontext() coroutines</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: eval loop</span> FIXED (3.14.1; <a class="h" href="https://github.com/python/cpython/commit/69021e9acf">69021e9acf</a>, <a href="https://github.com/python/cpython/pull/141711">PR <a class="h" href="https://github.com/python/cpython/issues/141711">#141711</a></a> / 141944, 2025-11-26; plus PyUnstable_ThreadState_SetStackProtection() from <a href="https://github.com/python/cpython/pull/139668">GH-139668</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139653">Open issue #139653</a> · opened 2025-10-06 · <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span> · projects: Release and Deferred blockers 🚫 (In Progress)</p><div class="lab">Verdict</div><p>FIXED (3.14.1; <a class="h" href="https://github.com/python/cpython/commit/69021e9acf">69021e9acf</a>, <a href="https://github.com/python/cpython/pull/141711">PR <a class="h" href="https://github.com/python/cpython/issues/141711">#141711</a></a> / 141944, 2025-11-26; plus PyUnstable_ThreadState_SetStackProtection() from <a href="https://github.com/python/cpython/pull/139668">GH-139668</a>)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_Py_CheckRecursiveCall, Python/pystate.c (PyUnstable_ThreadState_SetStackProtection)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a C extension that runs a Python callback on a <code>makecontext</code>/<code>swapcontext</code> stack (malloc'd 64 KiB/256 KiB, mmap'd 1 MiB/8 MiB, also from a non-main thread): no false "Stack overflow" fatal error/RecursionError on 3.14+. Downside: real C-stack exhaustion on such a stack (repr of a 200000-level nested list on a 256 KiB stack) now segfaults on main/3.14 but raises RecursionError on 3.13 unless the embedder calls <code>PyUnstable_ThreadState_SetStackProtection()</code>
+</li>
+<li><span class="k">Cause</span> the 3.14 stack-pointer-based check compared against the thread's original stack bounds; <a href="https://github.com/python/cpython/pull/141711">GH-141711</a> treats a stack pointer far outside them as stack switching and skips the check.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139668">#139668</a>/#141661 merged (new unstable API, main and 3.14); <a class="h" href="https://github.com/python/cpython/issues/141551">#141551</a> merged (assertions removed); <a class="h" href="https://github.com/python/cpython/issues/141711">#141711</a>/#141944 merged: fixed the false positives; <a class="h" href="https://github.com/python/cpython/issues/139667">#139667</a>, <a class="h" href="https://github.com/python/cpython/issues/141892">#141892</a> closed (superseded). Follow-up <a href="https://github.com/python/cpython/pull/157520">PR <a class="h" href="https://github.com/python/cpython/issues/157520">#157520</a></a> (mentioned in comments, not in the linked list) not checked
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 only if kept open for the follow-up; project "Release and Deferred blockers" Status → Done
+</li>
+<li><span class="k">Suggested action</span> Since 3.14.1 (<a href="https://github.com/python/cpython/pull/141711">GH-141711</a>, backported in <a href="https://github.com/python/cpython/pull/141944">GH-141944</a>), a stack pointer far outside the thread's stack is treated as a stack switch, so user-space coroutines (Boost fcontext, ucontext, Argobots, Julia tasks) no longer trip the check. Embedders who want overflow protection on their own stacks can call <code>PyUnstable_ThreadState_SetStackProtection()</code>. Suggest closing as completed; the open question about platforms without a stack-limits API is tracked on Discourse/GH-157520.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139667">PR #139667</a> closed: gh-139653: If platform API doesn&#x27;t give the current stack, use generic fallback</li><li><a href="https://github.com/python/cpython/pull/139668">PR #139668</a> merged: gh-139653: Add PyUnstable_ThreadState_SetStackProtection()</li><li><a href="https://github.com/python/cpython/pull/141551">PR #141551</a> merged: gh-139653: Remove assertions in _Py_InitializeRecursionLimits()</li><li><a href="https://github.com/python/cpython/pull/141661">PR #141661</a> merged: [3.14] gh-139653: Add PyUnstable_ThreadState_SetStackProtection() (GH-139668) </li><li><a href="https://github.com/python/cpython/pull/141711">PR #141711</a> merged: GH-139653: Only raise an exception (or fatal error) when the stack pointer is about to overflow the stack.</li><li><a href="https://github.com/python/cpython/pull/141892">PR #141892</a> closed: [3.14] GH-139653: Only raise an exception (or fatal error) when the stack pointer is about to overflow the stack. (GH-141711)</li><li><a href="https://github.com/python/cpython/pull/141944">PR #141944</a> merged: [3.14] GH-139653: Only raise an exception (or fatal error) when the stack pointer is about to overflow the stack. (GH-141711)</li></ul></div></details><details class="t" id="gh-139109" data-s="#139109 trace recording jit type-feature interpreter-core topic-jit  core: eval loop feature implemented (3.15; 4fa80ce74c6, gh-140310, 2025-11-13, 3.15.0a2)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#139109</span><span class="yr">2025</span><span class="ti">Trace recording JIT</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, <a href="https://github.com/python/cpython/pull/140310">GH-140310</a>, 2025-11-13, 3.15.0a2)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139109">Open issue #139109</a> · opened 2025-09-18 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as completed</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/4fa80ce74c6">4fa80ce74c</a>, <a href="https://github.com/python/cpython/pull/140310">GH-140310</a>, 2025-11-13, 3.15.0a2)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/optimizer.c, Python/bytecodes.c (tracing interpreter)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> The trace-recording frontend landed in 3.15.0a2, followed by switch-dispatch support (<a href="https://github.com/python/cpython/pull/141703">GH-141703</a>), value recording, internal docs (<a href="https://github.com/python/cpython/pull/146110">GH-146110</a>) and data-structure rework (<a href="https://github.com/python/cpython/pull/144105">GH-144105</a>). The "confidence estimate" follow-up is covered by the fitness/exit-quality mechanism (<a class="h" href="https://github.com/python/cpython/issues/146073">gh-146073</a>, <a href="https://github.com/python/cpython/pull/148089">GH-148089</a>), and <code>_CHECK_STACK_SPACE_OPERAND</code> was done in <a href="https://github.com/python/cpython/pull/144394">GH-144394</a>. Remaining cleanup from the 2025-11-11 list: storing the trace buffer on the interpreter, and setting the previous instruction to <code>NOP</code> when tracing starts.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139111">#139111</a>, <a class="h" href="https://github.com/python/cpython/issues/140310">#140310</a>, <a class="h" href="https://github.com/python/cpython/issues/141573">#141573</a>, <a class="h" href="https://github.com/python/cpython/issues/141703">#141703</a>, <a class="h" href="https://github.com/python/cpython/issues/143033">#143033</a>, <a class="h" href="https://github.com/python/cpython/issues/144105">#144105</a>, <a class="h" href="https://github.com/python/cpython/issues/144394">#144394</a>, <a class="h" href="https://github.com/python/cpython/issues/146110">#146110</a> merged: the feature is complete; <a class="h" href="https://github.com/python/cpython/issues/142529">#142529</a> is unrelated (traceback colors)
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +3.15
+</li>
+<li><span class="k">Suggested action</span> The trace recording JIT shipped in 3.15 (<a href="https://github.com/python/cpython/pull/140310">GH-140310</a> and follow-ups), and the confidence/fitness item was done in <a class="h" href="https://github.com/python/cpython/issues/146073">gh-146073</a>. As suggested in the thread, open separate issues for the two remaining cleanup items (per-interpreter trace buffer, NOP de-duplication), then close this one as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139111">PR #139111</a> merged: gh-139109: Dynamic opcode targets</li><li><a href="https://github.com/python/cpython/pull/140310">PR #140310</a> merged: gh-139109: A new tracing JIT compiler frontend for CPython</li><li><a href="https://github.com/python/cpython/pull/141573">PR #141573</a> merged: gh-139109: JIT _EXIT_TRACE to ENTER_EXECUTOR rather than _DEOPT</li><li><a href="https://github.com/python/cpython/pull/141703">PR #141703</a> merged: GH-139109: Support switch/case dispatch with the tracing interpreter.</li><li><a href="https://github.com/python/cpython/pull/142529">PR #142529</a> merged: gh-130273: Fix traceback color output with unicode characters</li><li><a href="https://github.com/python/cpython/pull/143033">PR #143033</a> merged: gh-139109: Add terminator to JIT code when  halting due to invalid dependencies</li><li><a href="https://github.com/python/cpython/pull/144105">PR #144105</a> merged: GH-139109: Partial reworking of JIT data structures</li><li><a href="https://github.com/python/cpython/pull/144394">PR #144394</a> merged: gh-139109: Replace `_CHECK_STACK_SPACE` with `_CHECK_STACK_SPACE_OPERAND` in JIT optiimizer</li><li><a href="https://github.com/python/cpython/pull/146110">PR #146110</a> merged: gh-139109: Document the trace recording interpreter in internaldocs</li></ul></div></details><details class="t" id="gh-138912" data-s="#138912 performance improvements for the match_class opcode type-feature performance interpreter-core  core: eval loop performance implemented (3.15; 75d4839fa90, gh-pr 138915, 2026-02-13: early return without sub-patterns, tuple instead of list, no `seen` set for keyword-only or single attribute; plus 3.16 fast path 972cfaae3f1, gh-pr 144820, 2026-09-26)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138912</span><span class="yr">2025</span><span class="ti">Performance improvements for the MATCH_CLASS opcode</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/75d4839fa90">75d4839fa9</a>, <a href="https://github.com/python/cpython/pull/138915">PR <a class="h" href="https://github.com/python/cpython/issues/138915">#138915</a></a>, 2026-02-13: early return without sub-patterns, tuple instead of list, no <code>seen</code> set for keyword-only or single at…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138912">Open issue #138912</a> · opened 2025-09-15 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/75d4839fa90">75d4839fa9</a>, <a href="https://github.com/python/cpython/pull/138915">PR <a class="h" href="https://github.com/python/cpython/issues/138915">#138915</a></a>, 2026-02-13: early return without sub-patterns, tuple instead of list, no <code>seen</code> set for keyword-only or single attribute; plus 3.16 fast path <a class="h" href="https://github.com/python/cpython/commit/972cfaae3f1">972cfaae3f</a>, <a href="https://github.com/python/cpython/pull/144820">PR <a class="h" href="https://github.com/python/cpython/issues/144820">#144820</a></a>, 2026-09-26)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyEval_MatchClass, Python/codegen.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.15 <code>_PyEval_MatchClass</code>); commits found with <code>git log --grep</code>
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/138915">#138915</a> merged (3.15.0a7): implements all three proposals; <a class="h" href="https://github.com/python/cpython/issues/139080">#139080</a> closed; <a class="h" href="https://github.com/python/cpython/issues/144820">#144820</a> merged (3.16.0a1): intrinsic fast path for patterns without sub-patterns; <a class="h" href="https://github.com/python/cpython/issues/158258">#158258</a> merged: magic number bump; <a class="h" href="https://github.com/python/cpython/issues/158303">#158303</a> open: further speedup for keyword-only patterns, optional follow-up
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 (feature landed in these)
+</li>
+<li><span class="k">Suggested action</span> All three proposed improvements are in 3.15 (<a href="https://github.com/python/cpython/pull/138915">GH-138915</a>) with a further fast path in 3.16 (<a href="https://github.com/python/cpython/pull/144820">GH-144820</a>). Close as completed once <a class="h" href="https://github.com/python/cpython/issues/158303">#158303</a> is merged or declined (or track it separately).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/138915">PR #138915</a> merged: gh-138912: Improve MATCH_CLASS opcode performance</li><li><a href="https://github.com/python/cpython/pull/139080">PR #139080</a> closed: gh-138912: Add dedicated opcodes for MatchClass without positional sub-patterns</li><li><a href="https://github.com/python/cpython/pull/144820">PR #144820</a> merged: gh-138912: Add fast path for match class patterns without sub-patterns</li><li><a href="https://github.com/python/cpython/pull/158258">PR #158258</a> merged: gh-138912: Bump magic number post GH-144820</li><li><a href="https://github.com/python/cpython/pull/158303">PR #158303</a> open: gh-138912: Speedup match class patterns with only keyword sub-patterns</li></ul></div></details><details class="t" id="gh-136996" data-s="#136996 jit: `executor-&gt;vm_data.valid` assertion failure in `unlink_executor` interpreter-core type-crash 3.14 topic-jit  core: eval loop crash fixed (3.15; e4058d7cb11, gh-142931 for gh-142513, 2025-12-18, 3.15.0a4)" data-a="core: eval loop" data-t="crash" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#136996</span><span class="yr">2025</span><span class="ti">JIT: `executor-&gt;vm_data.valid` assertion failure in `unlink_executor`</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: eval loop</span> FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/e4058d7cb11">e4058d7cb1</a>, <a href="https://github.com/python/cpython/pull/142931">GH-142931</a> for <a href="https://github.com/python/cpython/pull/142513">GH-142513</a>, 2025-12-18, 3.15.0a4)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136996">Open issue #136996</a> · opened 2025-07-22 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span> <span class="lbl">3.14</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/e4058d7cb11">e4058d7cb1</a>, <a href="https://github.com/python/cpython/pull/142931">GH-142931</a> for <a href="https://github.com/python/cpython/pull/142513">GH-142513</a>, 2025-12-18, 3.15.0a4)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT) · Python/optimizer.c:unlink_executor
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main JIT debug build (--enable-experimental-jit, LLVM 21): both reduced repros and the long repro, with lowered thresholds via PYTHON_JIT_*_INITIAL_VALUE/BACKOFF env vars and with PYTHON_JIT_STRESS, 40 runs each: no abort. 3.14 not tested (needs LLVM 19); code reading shows the assertion is still there.
+</li>
+<li><span class="k">Cause</span> <code>unlink_executor</code> asserted <code>vm_data.valid</code>, but invalidated executors are legitimately cleared from side exits (<code>_EXIT_TRACE</code>/<code>_START_EXECUTOR</code> → <code>_PyExecutor_ClearExit</code>). The executor-management rewrite in <a href="https://github.com/python/cpython/pull/142931">GH-142931</a> replaced the linked list by a bloom array with swap-remove and dropped the assertion. 3.14 still has <code>assert(executor-&gt;vm_data.valid)</code> in <code>unlink_executor</code> (debug builds only).
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/136411">PR <a class="h" href="https://github.com/python/cpython/issues/136411">#136411</a></a> mentioned in the discussion)
+</li>
+<li><span class="k">Prototype</span> none (fixed on main/3.15; for 3.14 the fix would be deleting the assertion, but the JIT maintainers declined to backport executor-lifetime changes)
+</li>
+<li><span class="k">Labels</span> ok (3.14 label can stay if a 3.14 assertion removal is wanted)
+</li>
+<li><span class="k">Suggested action</span> Not reproducible on main/3.15 since the executor management rewrite (<a href="https://github.com/python/cpython/pull/142931">GH-142931</a>, 3.15.0a4) removed the assertion. 3.14 still asserts in debug JIT builds; since the JIT is experimental there and the maintainers prefer not to backport, close as completed (or remove the single <code>assert</code> on 3.14 if wanted).
+</li></ul></div></details><details class="t" id="gh-132554" data-s="#132554 use tagged ints for faster iteration type-feature performance interpreter-core  core: eval loop performance implemented (3.15.0a1; f6f4e8a662, gh-132555, 2025-05-27)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132554</span><span class="yr">2025</span><span class="ti">Use tagged ints for faster iteration</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/f6f4e8a662">f6f4e8a662</a>, <a class="h" href="https://github.com/python/cpython/issues/132555">gh-132555</a>, 2025-05-27)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132554">Open issue #132554</a> · opened 2025-04-15 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/f6f4e8a662">f6f4e8a662</a>, <a class="h" href="https://github.com/python/cpython/issues/132555">gh-132555</a>, 2025-05-27)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c GET_ITER/FOR_ITER
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: GET_ITER pushes <code>iter, null_or_index</code>; FOR_ITER_VIRTUAL, GET_ITER_SELF/GET_ITER_VIRTUAL exist)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132555">#132555</a> merged: the core change (virtual iterators); <a class="h" href="https://github.com/python/cpython/issues/132592">#132592</a> merged (stats); <a class="h" href="https://github.com/python/cpython/issues/135137">#135137</a> merged (tier-2 fixes); <a class="h" href="https://github.com/python/cpython/issues/161867">#161867</a> merged (dis docs); <a class="h" href="https://github.com/python/cpython/issues/135063">#135063</a> open: probably superseded or needs a large rebase, since GET_ITER was specialized meanwhile by <a class="h" href="https://github.com/python/cpython/issues/147967">gh-147967</a> (<a class="h" href="https://github.com/python/cpython/issues/145668">gh-145668</a>), though range is still not iterated virtually
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The design described here landed in 3.15.0a1 (<a class="h" href="https://github.com/python/cpython/issues/132555">gh-132555</a>), and later work specialized GET_ITER/FOR_ITER for virtual iterators (<a class="h" href="https://github.com/python/cpython/issues/147967">gh-147967</a>). Close as completed; decide whether <a class="h" href="https://github.com/python/cpython/issues/135063">gh-135063</a> (range specialization) is still wanted on top of the current GET_ITER family, or close it.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132555">PR #132555</a> merged: GH-132554: &quot;Virtual&quot; iterators</li><li><a href="https://github.com/python/cpython/pull/132592">PR #132592</a> merged: GH-132554: Add stats for GET_ITER</li><li><a href="https://github.com/python/cpython/pull/135063">PR #135063</a> open: GH-132554: Specialize `GET_ITER` and `FOR_ITER` for `range`</li><li><a href="https://github.com/python/cpython/pull/135137">PR #135137</a> merged: GH-132554:  Fix tier2 `FOR_ITER` implementation and optimizations</li><li><a href="https://github.com/python/cpython/pull/161867">PR #161867</a> merged: gh-145667: Update dis docs for GET_ITER, FOR_ITER and SEND changes</li></ul></div></details><details class="t" id="gh-132532" data-s="#132532 make it possible for the jit to deopt to tier1 upon interrupts type-feature interpreter-core  core: eval loop feature implemented (3.15.0a1; af15e1d13e, gh-137098)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#132532</span><span class="yr">2025</span><span class="ti">Make it possible for the jit to deopt to tier1 upon interrupts</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/af15e1d13e">af15e1d13e</a>, <a class="h" href="https://github.com/python/cpython/issues/137098">gh-137098</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132532">Open issue #132532</a> · opened 2025-04-14 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/af15e1d13e">af15e1d13e</a>, <a class="h" href="https://github.com/python/cpython/issues/137098">gh-137098</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer.c, Python/bytecodes.c (_CHECK_PERIODIC_AT_END / _TIER2_RESUME_CHECK)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_CHECK_PERIODIC_AT_END</code> is replaced by <code>_TIER2_RESUME_CHECK</code> in tier 2 and periodic exits use <code>_HANDLE_PENDING_AND_DEOPT</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132533">#132533</a> closed, <a class="h" href="https://github.com/python/cpython/issues/135772">#135772</a> closed (alternative approach: separate CHECK_PERIODIC instruction, abandoned); <a class="h" href="https://github.com/python/cpython/issues/137098">#137098</a> merged: implemented the goal with a different design (exit-at-end DSL macros, HAS_PERIODIC_FLAG)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok (+topic-JIT)
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/137098">gh-137098</a> (3.15.0a1), the check at the end of calls is <code>_CHECK_PERIODIC_AT_END</code>, which tier 2 replaces with <code>_TIER2_RESUME_CHECK</code> targeting the next instruction, so the JIT handles pending interrupts and deopts to tier 1. Close as completed unless something remains.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132533">PR #132533</a> closed: gh-132532: Add `CHECK_PERIODIC` instruction and use it for CALLs instead of the uop version.</li><li><a href="https://github.com/python/cpython/pull/135772">PR #135772</a> closed: GH-132532: Make CHECK_PERIODIC an instruction, not just a uop.</li><li><a href="https://github.com/python/cpython/pull/137098">PR #137098</a> merged: GH-132532: Add new DSL macros to better declare semantics of exits at ends of instructions/uops.</li></ul></div></details><details class="t" id="gh-132336" data-s="#132336 don&#x27;t inline slow path functions in the interpreter loop type-feature performance interpreter-core  core: eval loop performance implemented (3.14.0b1; 619edb802e1, gh-pr 132337, 2025-04-10)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#132336</span><span class="yr">2025</span><span class="ti">Don&#x27;t inline slow path functions in the interpreter loop</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/619edb802e1">619edb802e</a>, <a href="https://github.com/python/cpython/pull/132337">PR <a class="h" href="https://github.com/python/cpython/issues/132337">#132337</a></a>, 2025-04-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/132336">Open issue #132336</a> · opened 2025-04-09 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/619edb802e1">619edb802e</a>, <a href="https://github.com/python/cpython/pull/132337">PR <a class="h" href="https://github.com/python/cpython/issues/132337">#132337</a></a>, 2025-04-10)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/specialize.c, Python/instrumentation.c, Python/ceval.c:get_exception_handler
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (<code>Py_NO_INLINE</code> present on the listed specialization/instrumentation functions in main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/132337">#132337</a> merged: implemented the proposal; <a class="h" href="https://github.com/python/cpython/issues/132424">#132424</a> closed (free-threaded-only variant): obsolete
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The listed slow-path functions were marked <code>Py_NO_INLINE</code> in <a class="h" href="https://github.com/python/cpython/issues/132337">gh-132337</a> (3.14). Close as completed. Tail-call-specific inlining tuning can be a new issue if wanted.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/132337">PR #132337</a> merged: gh-132336: Mark a few &quot;slow path&quot; functions used by the interpreter loop as noinline</li><li><a href="https://github.com/python/cpython/pull/132424">PR #132424</a> closed: gh-132336: Only mark slow path functions used by the interpreter loop as noinline in free-threaded builds</li></ul></div></details><details class="t" id="gh-130595" data-s="#130595 need to keep traceback alive in with_except_start type-bug interpreter-core 3.13 3.14 3.15  core: eval loop crash fixed (3.14.0a6; 5c8e8704c39, gh-pr 130562, plus leak fix fecf8bc8f2f, gh-pr 130626; 3.13 is security-only)" data-a="core: eval loop" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130595</span><span class="yr">2025</span><span class="ti">Need to keep traceback alive in WITH_EXCEPT_START</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: eval loop</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/5c8e8704c39">5c8e8704c3</a>, <a href="https://github.com/python/cpython/pull/130562">PR <a class="h" href="https://github.com/python/cpython/issues/130562">#130562</a></a>, plus leak fix <a class="h" href="https://github.com/python/cpython/commit/fecf8bc8f2f">fecf8bc8f2</a>, <a href="https://github.com/python/cpython/pull/130626">PR <a class="h" href="https://github.com/python/cpython/issues/130626">#130626</a></a>; 3.13 is security-only)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130595">Open issue #130595</a> · opened 2025-02-26 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/5c8e8704c39">5c8e8704c3</a>, <a href="https://github.com/python/cpython/pull/130562">PR <a class="h" href="https://github.com/python/cpython/issues/130562">#130562</a></a>, plus leak fix <a class="h" href="https://github.com/python/cpython/commit/fecf8bc8f2f">fecf8bc8f2</a>, <a href="https://github.com/python/cpython/pull/130626">PR <a class="h" href="https://github.com/python/cpython/issues/130626">#130626</a></a>; 3.13 is security-only)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c WITH_EXCEPT_START
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with a C (METH_FASTCALL) <code>__exit__</code> that calls <code>PyException_SetTraceback(exc, None)</code> and then uses its <code>tb</code> argument: segfault on 3.13, fine on 3.14 and main
+</li>
+<li><span class="k">Cause</span> 3.13 Python/bytecodes.c WITH_EXCEPT_START decrefs the traceback from <code>PyException_GetTraceback()</code> before calling <code>__exit__</code>, so the borrowed <code>tb</code> argument dangles if <code>__exit__</code> replaces the exception's traceback.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/130562">#130562</a> merged: fixed it on 3.14+; <a class="h" href="https://github.com/python/cpython/issues/130626">#130626</a> merged: fixed the refleak introduced by it
+</li>
+<li><span class="k">Prototype</span> none (a 3.13 backport of <a class="h" href="https://github.com/python/cpython/commit/5c8e8704c39">5c8e8704c3</a> + <a class="h" href="https://github.com/python/cpython/commit/fecf8bc8f2f">fecf8bc8f2</a> is moot, 3.13 is security-only)
+</li>
+<li><span class="k">Labels</span> -3.15 -3.14 (fixed); -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14.0a6 (<a class="h" href="https://github.com/python/cpython/issues/130562">gh-130562</a>, <a class="h" href="https://github.com/python/cpython/issues/130626">gh-130626</a>). It only affects C <code>__exit__</code> implementations that reset the traceback; 3.13 still segfaults but is security-only, so close as completed.
+</li>
+<li><span class="k">Note</span> while testing, found an unrelated 3.14-only debug-build assertion: a staticmethod <code>__exit__</code> that suppresses the exception asserts in POP_TOP (<code>PyStackRef_CLOSE</code> on NULL); fixed in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/f6f4e8a6622">f6f4e8a662</a> (<a href="https://github.com/python/cpython/pull/132555">GH-132555</a>); release builds are not affected.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/130562">PR #130562</a> merged: gh-130595: Keep traceback alive for WITH_EXCEPT_START</li><li><a href="https://github.com/python/cpython/pull/130626">PR #130626</a> merged: gh-130595: Fix leak in WITH_EXCEPT_START error case</li></ul></div></details><details class="t" id="gh-129709" data-s="#129709 tidy up tier two type-feature interpreter-core topic-jit  core: eval loop feature implemented (3.15.0a1; 70e387c990c gh-129710 cleanup, a8d9d947843 gh-137961 moved the tier-two interpreter into its own function `_pytier2interpreter` with the jit entry signature)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#129709</span><span class="yr">2025</span><span class="ti">Tidy up tier two</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/70e387c990c">70e387c990</a> <a href="https://github.com/python/cpython/pull/129710">GH-129710</a> cleanup, <a class="h" href="https://github.com/python/cpython/commit/a8d9d947843">a8d9d94784</a> <a href="https://github.com/python/cpython/pull/137961">GH-137961</a> moved the tier-two interpreter into its own function <code>_PyTier2Interpreter</code> with the…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129709">Open issue #129709</a> · opened 2025-02-06 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/70e387c990c">70e387c990</a> <a href="https://github.com/python/cpython/pull/129710">GH-129710</a> cleanup, <a class="h" href="https://github.com/python/cpython/commit/a8d9d947843">a8d9d94784</a> <a href="https://github.com/python/cpython/pull/137961">GH-137961</a> moved the tier-two interpreter into its own function <code>_PyTier2Interpreter</code> with the JIT entry signature)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyTier2Interpreter
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_PyJitEntryFuncPtr _Py_jit_entry = _PyTier2Interpreter;</code> in Python/ceval.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129710">#129710</a> merged (first cleanup step); the follow-up ("move the tier two interpreter into its own function") was done in <a href="https://github.com/python/cpython/pull/137961">GH-137961</a>
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Both planned steps are on main: the cleanup (<a href="https://github.com/python/cpython/pull/129710">GH-129710</a>) and the separate tier-two interpreter function with the same interface as the JIT (<a href="https://github.com/python/cpython/pull/137961">GH-137961</a>, 3.15). Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129710">PR #129710</a> merged: GH-129709: Clean up tier two</li></ul></div></details><details class="t" id="gh-128590" data-s="#128590 sys.setrecursionlimit no longer affecting pickle.dump type-bug extension-modules 3.12 3.13 3.14  core: eval loop bug fixed (3.14.0a6; 2498c22fa0a, gh-91079, gh-pr 130007, 2025-02-19, stack-address based c recursion limit; 3.13 is security-only)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128590</span><span class="yr">2025</span><span class="ti">sys.setrecursionlimit no longer affecting pickle.dump</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/91079">GH-91079</a>, <a href="https://github.com/python/cpython/pull/130007">PR <a class="h" href="https://github.com/python/cpython/issues/130007">#130007</a></a>, 2025-02-19, stack-address based C recursion limit; 3.13 is security-only)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128590">Open issue #128590</a> · opened 2025-01-07 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/91079">GH-91079</a>, <a href="https://github.com/python/cpython/pull/130007">PR <a class="h" href="https://github.com/python/cpython/issues/130007">#130007</a></a>, 2025-02-19, stack-address based C recursion limit; 3.13 is security-only)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c (<code>_Py_EnterRecursiveCall</code> C recursion limit), Modules/_pickle.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script (10000-deep nested dicts, <code>setrecursionlimit(3750000)</code>): main, 3.15, 3.14 OK; 3.13 and 3.12 raise RecursionError; 50000-deep gives a clean "Stack overflow" RecursionError on 3.14+ (no crash)
+</li>
+<li><span class="k">Cause</span> 3.12/3.13 count C recursion with a fixed <code>c_recursion_remaining</code> that <code>sys.setrecursionlimit</code> does not change; 3.14 checks the actual C stack instead (<a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/91079">GH-91079</a>, <a href="https://github.com/python/cpython/pull/130007">PR <a class="h" href="https://github.com/python/cpython/issues/130007">#130007</a></a>, 3.14.0a6, 2025-02-19)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on 3.14+; the 3.13 fix is a redesign)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) -3.14 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a href="https://github.com/python/cpython/pull/91079">GH-91079</a> (C stack limits computed from addresses, not a counter): pickling deep structures is now limited only by the real C stack. That change is too large for 3.13, which is security-only anyway, so close as completed with 3.14.
+</li></ul></div></details><details class="t" id="gh-127953" data-s="#127953 sys.settrace suffers quadratic behavior for large dictionary literals on 3.12+ type-bug interpreter-core 3.12 3.13 3.14  core: eval loop performance fixed (3.13.3 and 3.14.0a5; 7239da75592, gh-pr 128350, 2025-01-21; 3.13 backport 3f3863281bb, gh-pr 129127)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#127953</span><span class="yr">2024</span><span class="ti">sys.settrace suffers quadratic behavior for large dictionary literals on 3.12+</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> FIXED (3.13.3 and 3.14.0a5; <a class="h" href="https://github.com/python/cpython/commit/7239da75592">7239da7559</a>, <a href="https://github.com/python/cpython/pull/128350">PR <a class="h" href="https://github.com/python/cpython/issues/128350">#128350</a></a>, 2025-01-21; 3.13 backport <a class="h" href="https://github.com/python/cpython/commit/3f3863281bb">3f3863281b</a>, <a href="https://github.com/python/cpython/pull/129127">PR <a class="h" href="https://github.com/python/cpython/issues/129127">#129127</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127953">Open issue #127953</a> · opened 2024-12-14 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: Fixed in 7239da75592 (3.14; #128350) and backported to 3.13.3; 3.12 only takes security fixes. cc @StanFromIreland </li></ul></div><div class="lab">Verdict</div><p>FIXED (3.13.3 and 3.14.0a5; <a class="h" href="https://github.com/python/cpython/commit/7239da75592">7239da7559</a>, <a href="https://github.com/python/cpython/pull/128350">PR <a class="h" href="https://github.com/python/cpython/issues/128350">#128350</a></a>, 2025-01-21; 3.13 backport <a class="h" href="https://github.com/python/cpython/commit/3f3863281bb">3f3863281b</a>, <a href="https://github.com/python/cpython/pull/129127">PR <a class="h" href="https://github.com/python/cpython/issues/129127">#129127</a></a>)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c (line number table for line events)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (linear: 5000 / 20000 entries traced in ~0.005 / ~0.02 s) vs 3.12 (1.2 / 19 s, quadratic); debug builds, ratios only
+</li>
+<li><span class="k">Cause</span> line events fell back to an O(N) <code>PyCode_Addr2Line</code> lookup for long code objects; the sys.monitoring line table now uses a variable-width entry so lookup is O(1)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128350">#128350</a> merged (main), <a class="h" href="https://github.com/python/cpython/issues/129127">#129127</a> merged (3.13): fixed it fully; <a class="h" href="https://github.com/python/cpython/issues/132268">#132268</a> closed (3.12 is security-only)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) -3.14; +type-performance
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/128350">gh-128350</a> (3.14.0a5) and backported to 3.13.3 (<a class="h" href="https://github.com/python/cpython/issues/129127">gh-129127</a>); 3.12 is security-only and will not get it. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128350">PR #128350</a> merged: GH-127953: Make line number lookup O(1) regardless of the size of the code object</li><li><a href="https://github.com/python/cpython/pull/129127">PR #129127</a> merged: [3.13] GH-127953: Make line number lookup O(1) regardless of the size of the code object</li><li><a href="https://github.com/python/cpython/pull/132268">PR #132268</a> closed: [3.12] GH-127953: Make line number lookup O(1) regardless of the size of the code object (GH-129127)</li></ul></div></details><details class="t" id="gh-126910" data-s="#126910 supporting stack unwinding in the jit compiler interpreter-core 3.14 topic-jit  core: eval loop feature implemented (3.15.0b1; 535b09c19d2 gh-143548, c7b7ca2cd5e gh-146071, 1e5d94274d5 gh-149104)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#126910</span><span class="yr">2024</span><span class="ti">Supporting stack unwinding in the JIT compiler</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15.0b1; <a class="h" href="https://github.com/python/cpython/commit/535b09c19d2">535b09c19d</a> <a href="https://github.com/python/cpython/pull/143548">GH-143548</a>, <a class="h" href="https://github.com/python/cpython/commit/c7b7ca2cd5e">c7b7ca2cd5</a> <a href="https://github.com/python/cpython/pull/146071">GH-146071</a>, <a class="h" href="https://github.com/python/cpython/commit/1e5d94274d5">1e5d94274d</a> <a href="https://github.com/python/cpython/pull/149104">GH-149104</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126910">Open issue #126910</a> · opened 2024-11-16 · <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span> <span class="lbl">topic-JIT</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as completed</li><li>💬 2026-12-20 <strong>hugovk</strong>: Closing because https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0b1; <a class="h" href="https://github.com/python/cpython/commit/535b09c19d2">535b09c19d</a> <a href="https://github.com/python/cpython/pull/143548">GH-143548</a>, <a class="h" href="https://github.com/python/cpython/commit/c7b7ca2cd5e">c7b7ca2cd5</a> <a href="https://github.com/python/cpython/pull/146071">GH-146071</a>, <a class="h" href="https://github.com/python/cpython/commit/1e5d94274d5">1e5d94274d</a> <a href="https://github.com/python/cpython/pull/149104">GH-149104</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Tools/jit, Python/jit.c (frame pointers, GDB JIT interface)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history; What's New 3.15 "GDB and GNU backtrace() unwinding support")
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143548">#143548</a>, <a class="h" href="https://github.com/python/cpython/issues/146071">#146071</a>, <a class="h" href="https://github.com/python/cpython/issues/149104">#149104</a>, <a class="h" href="https://github.com/python/cpython/issues/148872">#148872</a>, <a class="h" href="https://github.com/python/cpython/issues/146520">#146520</a>, <a class="h" href="https://github.com/python/cpython/issues/146521">#146521</a>, <a class="h" href="https://github.com/python/cpython/issues/146524">#146524</a>, <a class="h" href="https://github.com/python/cpython/issues/144137">#144137</a>, <a class="h" href="https://github.com/python/cpython/issues/149103">#149103</a> merged (implementation); <a class="h" href="https://github.com/python/cpython/issues/147945">#147945</a> merged then reverted by <a class="h" href="https://github.com/python/cpython/issues/147994">#147994</a> and redone in <a class="h" href="https://github.com/python/cpython/issues/149103">#149103</a>; <a class="h" href="https://github.com/python/cpython/issues/148002">#148002</a> closed; <a class="h" href="https://github.com/python/cpython/issues/136500">#136500</a>, <a class="h" href="https://github.com/python/cpython/issues/142529">#142529</a> merged (related, linked by mistake / side fixes)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.14 +3.15 +type-feature
+</li>
+<li><span class="k">Suggested action</span> JIT stencils keep frame pointers (<a href="https://github.com/python/cpython/pull/143548">GH-143548</a>, <a href="https://github.com/python/cpython/pull/146520">GH-146520</a>) and unwind info goes to GDB and libgcc <code>backtrace()</code> (<a href="https://github.com/python/cpython/pull/146071">GH-146071</a>, <a href="https://github.com/python/cpython/pull/149104">GH-149104</a>), all in 3.15. Remaining gaps (libunwind on AArch64, other platforms' unwinders) could get separate issues; suggest closing this umbrella as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/136500">PR #136500</a> merged: gh-136541: Fix several problems of perf trampolines in x86_64 and aarch64</li><li><a href="https://github.com/python/cpython/pull/142529">PR #142529</a> merged: gh-130273: Fix traceback color output with unicode characters</li><li><a href="https://github.com/python/cpython/pull/143548">PR #143548</a> merged: GH-126910: Allow native profilers and debuggers to unwind through JIT frames</li><li><a href="https://github.com/python/cpython/pull/144137">PR #144137</a> merged: GH-126910: add test for manual frame unwinding</li><li><a href="https://github.com/python/cpython/pull/146071">PR #146071</a> merged: GH-126910: Add gdb support for unwinding JIT frames</li><li><a href="https://github.com/python/cpython/pull/146520">PR #146520</a> merged: GH-126910: reserve FP on AArch64 when generating JIT stencils</li><li><a href="https://github.com/python/cpython/pull/146521">PR #146521</a> merged: GH-126910: avoid reading the FP for getting the SP</li><li><a href="https://github.com/python/cpython/pull/146524">PR #146524</a> merged: gh-126910: Verify that JIT stencils preserve frame pointer</li><li><a href="https://github.com/python/cpython/pull/147945">PR #147945</a> merged: GH-126910: Make `_Py_get_machine_stack_pointer` return the stack pointer</li><li><a href="https://github.com/python/cpython/pull/147994">PR #147994</a> merged: GH-126910: Revert &quot;Make `_Py_get_machine_stack_pointer` return the stack pointer (#147945)&quot;</li><li><a href="https://github.com/python/cpython/pull/148002">PR #148002</a> closed: GH-126910: Increase default stack size for linux platforms without working HAVE_PTHREAD_GETATTR_NP</li><li><a href="https://github.com/python/cpython/pull/148872">PR #148872</a> merged: GH-126910: Build/link the JIT shim in the Python interpreter</li><li><a href="https://github.com/python/cpython/pull/149103">PR #149103</a> merged: GH-126910: Make `_Py_get_machine_stack_pointer` return the actual stack pointer</li><li><a href="https://github.com/python/cpython/pull/149104">PR #149104</a> merged: GH-126910: Add GNU backtrace support for unwinding JIT frames</li></ul></div></details><details class="t" id="gh-126902" data-s="#126902 _check_function interferes with partial evaluation type-feature interpreter-core  core: eval loop feature implemented (3.15.0a1; 3b832573660, gh-pr 138379, 2025-09-18)" data-a="core: eval loop" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#126902</span><span class="yr">2024</span><span class="ti">_CHECK_FUNCTION interferes with partial evaluation</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/3b832573660">3b83257366</a>, <a href="https://github.com/python/cpython/pull/138379">PR <a class="h" href="https://github.com/python/cpython/issues/138379">#138379</a></a>, 2025-09-18)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126902">Open issue #126902</a> · opened 2024-11-16 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: `_CHECK_FUNCTION` was removed in 3b832573660 (3.15; #138379). cc @StanFromIreland </li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/3b832573660">3b83257366</a>, <a href="https://github.com/python/cpython/pull/138379">PR <a class="h" href="https://github.com/python/cpython/issues/138379">#138379</a></a>, 2025-09-18)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c, Python/optimizer_bytecodes.c (tier 2 optimizer)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_CHECK_FUNCTION</code> uop no longer exists; the optimizer emits <code>_CHECK_FUNCTION_VERSION_INLINE</code> with the burned-in function; 3.14 still has <code>_CHECK_FUNCTION</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/126856">#126856</a> closed (unmerged): superseded by <a class="h" href="https://github.com/python/cpython/issues/138379">gh-138379</a>
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The <code>_CHECK_FUNCTION</code> uop that read <code>frame-&gt;f_funcobj</code> was removed when the globals-to-consts pass was merged into the main optimizer pass (<a class="h" href="https://github.com/python/cpython/issues/138379">gh-138379</a>, 3.15); function checks are now burned in. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/126856">PR #126856</a> closed: gh-126902: Strength reduce _CHECK_FUNCTION</li></ul></div></details><details class="t" id="gh-125968" data-s="#125968 strange 3.14.0a1 problem in attribute assignment type-bug  core: eval loop bug fixed (3.14.0a2; b61fece8523, gh-pr 125876, 2024-11-19)" data-a="core: eval loop" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#125968</span><span class="yr">2024</span><span class="ti">Strange 3.14.0a1 problem in attribute assignment</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/b61fece8523">b61fece852</a>, <a href="https://github.com/python/cpython/pull/125876">PR <a class="h" href="https://github.com/python/cpython/issues/125876">#125876</a></a>, 2024-11-19)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125968">Open issue #125968</a> · opened 2024-10-25 · <span class="lbl">type-bug</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as duplicate</li><li>💬 2026-12-21 <strong>serhiy-storchaka</strong>: This looks like the 3.14.0a1 bugs in specialization of attribute stores: gh-125868 (fixed in 3.14.0a2) and gh-125610 (fixed in 3.14.0a3, for objects whose `__dict__` was materialized, as `ABag.__init…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.14.0a2; <a class="h" href="https://github.com/python/cpython/commit/b61fece8523">b61fece852</a>, <a href="https://github.com/python/cpython/pull/125876">PR <a class="h" href="https://github.com/python/cpython/issues/125876">#125876</a></a>, 2024-11-19)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (<code>STORE_ATTR_WITH_HINT</code>), Python/specialize.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (reportlab test suite not available offline); the symptom, a 3.14.0a1-only lost attribute store after warm-up on an instance whose <code>__dict__</code> was materialized with <code>self.__dict__.update()</code>, matches <a href="https://github.com/python/cpython/pull/125868">GH-125868</a>
+</li>
+<li><span class="k">Cause</span> 3.14.0a1 mis-specialized attribute stores. <a href="https://github.com/python/cpython/pull/125868">GH-125868</a> (<code>STORE_ATTR_WITH_HINT</code> did not deopt on a NULL dict entry; its NEWS entry says "possible in 3.14.0a1 only for attribute lookup to give the wrong value"), plus <a class="h" href="https://github.com/python/cpython/issues/125610">gh-125610</a> (<a class="h" href="https://github.com/python/cpython/commit/a353455fca1">a353455fca</a>, 3.14.0a3: <code>STORE_ATTR_INSTANCE_VALUE</code> was used for objects with a materialized managed dict, which fits <code>ABag.__init__</code> exactly).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> +interpreter-core; close as duplicate of <a class="h" href="https://github.com/python/cpython/issues/125868">#125868</a>
+</li>
+<li><span class="k">Suggested action</span> This looks like the 3.14.0a1 attribute-store specialization bugs fixed by <a href="https://github.com/python/cpython/pull/125876">GH-125876</a> (<a class="h" href="https://github.com/python/cpython/issues/125868">gh-125868</a>, in 3.14.0a2) and <a href="https://github.com/python/cpython/pull/125612">GH-125612</a> (<a class="h" href="https://github.com/python/cpython/issues/125610">gh-125610</a>, in 3.14.0a3). Closing as a duplicate of <a class="h" href="https://github.com/python/cpython/issues/125868">#125868</a>. Please reopen if reportlab's tests still fail with 3.14.0 final or later.
+</li></ul></div></details><details class="t" id="gh-122762" data-s="#122762 better mapping of `sys.monitoring` branches back to source code type-feature interpreter-core  core: eval loop feature implemented (3.14; d2f1d917e8b, gh-pr 122564)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122762</span><span class="yr">2024</span><span class="ti">Better mapping of `sys.monitoring` branches back to source code</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/d2f1d917e8b">d2f1d917e8</a>, <a href="https://github.com/python/cpython/pull/122564">PR <a class="h" href="https://github.com/python/cpython/issues/122564">#122564</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122762">Open issue #122762</a> · opened 2024-08-06 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/d2f1d917e8b">d2f1d917e8</a>, <a href="https://github.com/python/cpython/pull/122564">PR <a class="h" href="https://github.com/python/cpython/issues/122564">#122564</a></a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c, Objects/codeobject.c (co_branches), Python/flowgraph.c locations
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> 3.14 added <code>BRANCH_LEFT</code>/<code>BRANCH_RIGHT</code> events and the (undocumented) <code>code.co_branches()</code> iterator listing every branch's source and its two destinations, plus fixes for <code>FOR_ITER</code> and <code>async for</code> branch locations (<a href="https://github.com/python/cpython/pull/128445">GH-128445</a>, <a href="https://github.com/python/cpython/pull/130847">GH-130847</a>). The thread (markshannon, nedbat) ended with coverage.py mapping branch offsets to lines via <code>co_positions</code> reliably; remaining location problems were to be filed as separate issues.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +3.14 (implemented in)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 <code>sys.monitoring</code> has <code>BRANCH_LEFT</code>/<code>BRANCH_RIGHT</code> events and code objects have <code>co_branches()</code>, which coverage.py now uses to map branches to source lines; the last comment confirms the mapping works. Close as completed; specific wrong locations should get their own issues.
+</li></ul></div></details><details class="t" id="gh-118095" data-s="#118095 increase the number of micro-ops that we can handle in tier 2 type-feature interpreter-core pending  core: eval loop performance implemented (3.13/3.14; umbrella issue: 10 merged prs, e.g. 77cd0428b69 gh-pr 118106 … df13a1821a9 gh-pr 120793, 2024-04-24 – 2024-08-01)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#118095</span><span class="yr">2024</span><span class="ti">Increase the number of micro-ops that we can handle in tier 2</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.13/3.14; umbrella issue: 10 merged PRs, e.g. <a class="h" href="https://github.com/python/cpython/commit/77cd0428b69">77cd0428b6</a> <a href="https://github.com/python/cpython/pull/118106">PR <a class="h" href="https://github.com/python/cpython/issues/118106">#118106</a></a> … <a class="h" href="https://github.com/python/cpython/commit/df13a1821a9">df13a1821a</a> <a href="https://github.com/python/cpython/pull/120793">PR <a class="h" href="https://github.com/python/cpython/issues/120793">#120793</a></a>, 2024-04-24 – 2024-08-01)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118095">Open issue #118095</a> · opened 2024-04-19 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">pending</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.13/3.14; umbrella issue: 10 merged PRs, e.g. <a class="h" href="https://github.com/python/cpython/commit/77cd0428b69">77cd0428b6</a> <a href="https://github.com/python/cpython/pull/118106">PR <a class="h" href="https://github.com/python/cpython/issues/118106">#118106</a></a> … <a class="h" href="https://github.com/python/cpython/commit/df13a1821a9">df13a1821a</a> <a href="https://github.com/python/cpython/pull/120793">PR <a class="h" href="https://github.com/python/cpython/issues/120793">#120793</a></a>, 2024-04-24 – 2024-08-01)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c, Python/optimizer.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading / git history
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118106">#118106</a>, <a class="h" href="https://github.com/python/cpython/issues/118180">#118180</a>, <a class="h" href="https://github.com/python/cpython/issues/118279">#118279</a>, <a class="h" href="https://github.com/python/cpython/issues/118286">#118286</a>, <a class="h" href="https://github.com/python/cpython/issues/118322">#118322</a>, <a class="h" href="https://github.com/python/cpython/issues/118380">#118380</a>, <a class="h" href="https://github.com/python/cpython/issues/118420">#118420</a>, <a class="h" href="https://github.com/python/cpython/issues/118459">#118459</a>, <a class="h" href="https://github.com/python/cpython/issues/118484">#118484</a>, <a class="h" href="https://github.com/python/cpython/issues/120793">#120793</a> merged (RETURN_GENERATOR, YIELD_VALUE, FOR_ITER_GEN, RESUME_CHECK, CALL variants, BINARY_SUBSCR_GETITEM, dynamic exits); <a class="h" href="https://github.com/python/cpython/issues/118575">#118575</a>, <a class="h" href="https://github.com/python/cpython/issues/118578">#118578</a> closed (obsolete)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -pending (or keep and close); +performance
+</li>
+<li><span class="k">Suggested action</span> The umbrella work landed in 3.13/3.14 and no further PRs reference this issue since August 2024; the question "is there more work to do?" (January 2025) got no answer. Further tier 2 coverage work is tracked in newer JIT issues. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/118106">PR #118106</a> merged: GH-118095: Convert DEOPT_IFs on likely side exits to EXIT_IFs</li><li><a href="https://github.com/python/cpython/pull/118180">PR #118180</a> merged: GH-118095: Handle `RETURN_GENERATOR` in tier 2</li><li><a href="https://github.com/python/cpython/pull/118279">PR #118279</a> merged: GH-118095: Add dynamic exit support and FOR_ITER_GEN support to tier 2</li><li><a href="https://github.com/python/cpython/pull/118286">PR #118286</a> merged: GH-118095: Allow a variant of RESUME_CHECK in tier 2</li><li><a href="https://github.com/python/cpython/pull/118322">PR #118322</a> merged: GH-118095: Use broader specializations in tier 1, for better tier 2 support of calls.</li><li><a href="https://github.com/python/cpython/pull/118380">PR #118380</a> merged: GH-118095: Add tier 2 support for YIELD_VALUE</li><li><a href="https://github.com/python/cpython/pull/118420">PR #118420</a> merged: GH-118095: Unify the behavior of tier 2 `FOR_ITER` branch micro-ops</li><li><a href="https://github.com/python/cpython/pull/118459">PR #118459</a> merged: GH-118095: Make invalidating and clearing executors memory safe</li><li><a href="https://github.com/python/cpython/pull/118484">PR #118484</a> merged: GH-118095: Make sure that progress is made if there are pending calls being handled.</li><li><a href="https://github.com/python/cpython/pull/118575">PR #118575</a> closed: gh-118095: Bump magic number</li><li><a href="https://github.com/python/cpython/pull/118578">PR #118578</a> closed: GH-118095: Use _DYNAMIC_EXIT to stitch traces ending in unbalanced returns or yields.</li><li><a href="https://github.com/python/cpython/pull/120793">PR #120793</a> merged: GH-118095: Make BINARY_SUBSCR_GETITEM suitable for tier 2</li></ul></div></details><details class="t" id="gh-118094" data-s="#118094 enter tier 2 at some function entry points as well as back edges. performance interpreter-core  core: eval loop performance implemented (3.15.0a8; 3d0824aef26, gh-pr 145905 &quot;trace from resume in the jit&quot;, 2026-03-17)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#118094</span><span class="yr">2024</span><span class="ti">Enter tier 2 at some function entry points as well as back edges.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15.0a8; <a class="h" href="https://github.com/python/cpython/commit/3d0824aef26">3d0824aef2</a>, <a href="https://github.com/python/cpython/pull/145905">PR <a class="h" href="https://github.com/python/cpython/issues/145905">#145905</a></a> "Trace from RESUME in the JIT", 2026-03-17)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118094">Open issue #118094</a> · opened 2024-04-19 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a8; <a class="h" href="https://github.com/python/cpython/commit/3d0824aef26">3d0824aef2</a>, <a href="https://github.com/python/cpython/pull/145905">PR <a class="h" href="https://github.com/python/cpython/issues/145905">#145905</a></a> "Trace from RESUME in the JIT", 2026-03-17)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:RESUME_CHECK_JIT, Python/optimizer.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main and 3.15 have <code>RESUME_CHECK_JIT</code> = <code>_RESUME_CHECK</code> + <code>_JIT</code>, which enters tier 2 at function entry)
+</li>
+<li><span class="k">Cause</span> n/a (empty issue body)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +type-feature
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/145905">gh-145905</a> (<a class="h" href="https://github.com/python/cpython/issues/127958">gh-127958</a>, 3.15) the JIT can start tracing from <code>RESUME</code> (function entry) via the <code>RESUME_CHECK_JIT</code> instruction, in addition to <code>JUMP_BACKWARD</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-116970" data-s="#116970 move tier 2 interpreter out of `_pyeval_evalframedefault` interpreter-core  core: eval loop performance implemented (3.15.0a1; a8d9d947843, gh-pr 137961, 2025-08-21)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116970</span><span class="yr">2024</span><span class="ti">Move Tier 2 interpreter out of `_PyEval_EvalFrameDefault`</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/a8d9d947843">a8d9d94784</a>, <a href="https://github.com/python/cpython/pull/137961">PR <a class="h" href="https://github.com/python/cpython/issues/137961">#137961</a></a>, 2025-08-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116970">Open issue #116970</a> · opened 2024-03-18 · <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/a8d9d947843">a8d9d94784</a>, <a href="https://github.com/python/cpython/pull/137961">PR <a class="h" href="https://github.com/python/cpython/issues/137961">#137961</a></a>, 2025-08-21)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:_PyTier2Interpreter
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (3.14: tier 2 still at <code>enter_tier_two:</code> inside _PyEval_EvalFrameDefault; main/3.15: separate function <code>_PyTier2Interpreter()</code> used as <code>_Py_jit_entry</code> when the JIT is not enabled)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/117908">#117908</a> closed (experiment only)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +type-feature +performance
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://github.com/python/cpython/pull/137959">GH-137959</a> (<a class="h" href="https://github.com/python/cpython/issues/137961">gh-137961</a>, 3.15) the tier 2 interpreter is a separate function <code>_PyTier2Interpreter()</code> in Python/ceval.c, no longer part of <code>_PyEval_EvalFrameDefault</code>. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/117908">PR #117908</a> closed: Quick test to see if removing the tier2 interpreter speeds up tier1</li></ul></div></details><details class="t" id="gh-116432" data-s="#116432 type propagate contains_op type-feature performance interpreter-core  core: eval loop performance implemented (3.13.0a5; 33c0aa3bb9b, gh-pr 116360, 2024-03-06)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116432</span><span class="yr">2024</span><span class="ti">Type propagate CONTAINS_OP</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.13.0a5; <a class="h" href="https://github.com/python/cpython/commit/33c0aa3bb9b">33c0aa3bb9</a>, <a href="https://github.com/python/cpython/pull/116360">PR <a class="h" href="https://github.com/python/cpython/issues/116360">#116360</a></a>, 2024-03-06)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116432">Open issue #116432</a> · opened 2024-03-06 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13.0a5; <a class="h" href="https://github.com/python/cpython/commit/33c0aa3bb9b">33c0aa3bb9</a>, <a href="https://github.com/python/cpython/pull/116360">PR <a class="h" href="https://github.com/python/cpython/issues/116360">#116360</a></a>, 2024-03-06)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer_bytecodes.c:_CONTAINS_OP
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>_CONTAINS_OP</code>, <code>_CONTAINS_OP_SET</code>, <code>_CONTAINS_OP_DICT</code> produce a <code>bool</code>-typed symbol, plus constant folding via REPLACE_OPCODE_IF_EVALUATES_PURE)
+</li>
+<li><span class="k">Cause</span> n/a (empty issue body)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The tier 2 optimizer has typed the result of <code>CONTAINS_OP</code> as <code>bool</code> since <a class="h" href="https://github.com/python/cpython/issues/116360">gh-116360</a> (3.13), and the specialized <code>CONTAINS_OP_SET</code>/<code>CONTAINS_OP_DICT</code> uops are typed and constant-folded on main. Close as completed.
+</li></ul></div></details><details class="t" id="gh-115816" data-s="#115816 the symbolic value lattice used in the tier 2 optimizer needs documentation and tests. tests docs  core: eval loop tests fixed (3.15; tests 10fbcd6c5dc, gh-pr 115953, 2024-02-27, in 3.13.0a5; lattice diagram/documentation ec736e7daec, gh-pr 134403, 2025-05-22, in 3.15.0a1)" data-a="core: eval loop" data-t="tests" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#115816</span><span class="yr">2024</span><span class="ti">The symbolic value lattice used in the tier 2 optimizer needs documentation and tests.</span><span class="bd"></span><span class="vd"><span class="ty">tests · core: eval loop</span> FIXED (3.15; tests <a class="h" href="https://github.com/python/cpython/commit/10fbcd6c5dc">10fbcd6c5d</a>, <a href="https://github.com/python/cpython/pull/115953">PR <a class="h" href="https://github.com/python/cpython/issues/115953">#115953</a></a>, 2024-02-27, in 3.13.0a5; lattice diagram/documentation <a class="h" href="https://github.com/python/cpython/commit/ec736e7daec">ec736e7dae</a>, <a href="https://github.com/python/cpython/pull/134403">PR <a class="h" href="https://github.com/python/cpython/issues/134403">#134403</a></a>, 2025-05-22, in 3.15.0a1)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115816">Open issue #115816</a> · opened 2024-02-22 · <span class="lbl">tests</span> <span class="lbl">docs</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>💬 2026-12-21 <strong>hugovk</strong>: Closing re: https://github.com/python/cpython/issues/163777.</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.15; tests <a class="h" href="https://github.com/python/cpython/commit/10fbcd6c5dc">10fbcd6c5d</a>, <a href="https://github.com/python/cpython/pull/115953">PR <a class="h" href="https://github.com/python/cpython/issues/115953">#115953</a></a>, 2024-02-27, in 3.13.0a5; lattice diagram/documentation <a class="h" href="https://github.com/python/cpython/commit/ec736e7daec">ec736e7dae</a>, <a href="https://github.com/python/cpython/pull/134403">PR <a class="h" href="https://github.com/python/cpython/issues/134403">#134403</a></a>, 2025-05-22, in 3.15.0a1)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/optimizer_symbols.c, Lib/test/test_optimizer.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main (<code>_Py_uop_symbols_test</code> called from test_optimizer.SymbolTests; the lattice diagram and state descriptions in the header comment of optimizer_symbols.c)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/115953">#115953</a> merged: made the symbols testable and added tests; <a class="h" href="https://github.com/python/cpython/issues/115987">#115987</a>, <a class="h" href="https://github.com/python/cpython/issues/116028">#116028</a>, <a class="h" href="https://github.com/python/cpython/issues/116077">#116077</a> merged: API cleanups as discussed; <a class="h" href="https://github.com/python/cpython/issues/116011">#116011</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/116028">#116028</a>); <a class="h" href="https://github.com/python/cpython/issues/115686">#115686</a> merged (related TO_BOOL propagation)
+</li>
+<li><span class="k">Prototype</span> none (done)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The symbols API was cleaned up and made testable (<a class="h" href="https://github.com/python/cpython/issues/115953">gh-115953</a>, <a class="h" href="https://github.com/python/cpython/issues/116028">gh-116028</a>; <code>_testinternalcapi.uop_symbols_test</code> run by test_optimizer). Python/optimizer_symbols.c now opens with a documented lattice diagram (UNKNOWN … BOTTOM). Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/115686">PR #115686</a> merged: gh-115685: Type/values propagate for TO_BOOL in tier 2</li><li><a href="https://github.com/python/cpython/pull/115953">PR #115953</a> merged: GH-115816: Make tier2 optimizer symbols testable, and add a few tests.</li><li><a href="https://github.com/python/cpython/pull/115987">PR #115987</a> merged: GH-115816: Assorted naming and formatting changes to improve maintainability.</li><li><a href="https://github.com/python/cpython/pull/116011">PR #116011</a> closed: gh-115816: Improve internal symbols API in optimizer</li><li><a href="https://github.com/python/cpython/pull/116028">PR #116028</a> merged: gh-115816: Improve internal symbols API in optimizer</li><li><a href="https://github.com/python/cpython/pull/116077">PR #116077</a> merged: gh-115816: Generate calls to sym_new_const() etc. without _Py_uop prefix</li></ul></div></details><details class="t" id="gh-115506" data-s="#115506 eliminate constant inputs and output constants for simple operations type-feature  core: eval loop feature implemented (3.15; 695ab61351c, gh-pr 132733 &quot;automatically constant evaluate pure operations&quot;, plus the `_pop_top`/`_load_const_inline_borrow` elimination in remove_unneeded_uops)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115506</span><span class="yr">2024</span><span class="ti">Eliminate constant inputs and output constants for simple operations</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/695ab61351c">695ab61351</a>, <a href="https://github.com/python/cpython/pull/132733">PR <a class="h" href="https://github.com/python/cpython/issues/132733">#132733</a></a> "Automatically constant evaluate pure operations", plus the <code>_POP_TOP</code>/<code>_LOAD_CONST_INLINE_BORROW</code> elimination in …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115506">Open issue #115506</a> · opened 2024-02-15 · <span class="lbl">type-feature</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/695ab61351c">695ab61351</a>, <a href="https://github.com/python/cpython/pull/132733">PR <a class="h" href="https://github.com/python/cpython/issues/132733">#132733</a></a> "Automatically constant evaluate pure operations", plus the <code>_POP_TOP</code>/<code>_LOAD_CONST_INLINE_BORROW</code> elimination in remove_unneeded_uops)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core (JIT / tier-2 optimizer) · Python/optimizer_bytecodes.c, Python/optimizer_analysis.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>REPLACE_OPCODE_IF_EVALUATES_PURE</code> used for BINARY_OP int/float/str ops, compare, subscript; TO_BOOL sub-issue was done earlier)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/124809">#124809</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/132733">gh-132733</a> design)
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> +topic-JIT
+</li>
+<li><span class="k">Suggested action</span> Constant inputs of pure uops are now evaluated at optimization time and the inputs removed (<a class="h" href="https://github.com/python/cpython/issues/132733">gh-132733</a>, 3.15), and the TO_BOOL part was done earlier; closing as completed. Remaining specific cases can get new focused issues.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124809">PR #124809</a> closed: GH-115506: Improve handling of constants in tier two</li></ul></div></details><details class="t" id="gh-114413" data-s="#114413 recursion limitation in python 3.13 type-bug interpreter-core 3.13  core: eval loop bug fixed (3.14.0a6; 2498c22fa0a, gh-pr 130007, 2025-02-19; plus 014223649c3, gh-pr 130398, 2025-02-25)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#114413</span><span class="yr">2024</span><span class="ti">Recursion limitation in Python 3.13</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/130007">PR <a class="h" href="https://github.com/python/cpython/issues/130007">#130007</a></a>, 2025-02-19; plus <a class="h" href="https://github.com/python/cpython/commit/014223649c3">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">PR <a class="h" href="https://github.com/python/cpython/issues/130398">#130398</a></a>, 2025-02-25)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/114413">Open issue #114413</a> · opened 2024-01-22 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/130007">PR <a class="h" href="https://github.com/python/cpython/issues/130007">#130007</a></a>, 2025-02-19; plus <a class="h" href="https://github.com/python/cpython/commit/014223649c3">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">PR <a class="h" href="https://github.com/python/cpython/issues/130398">#130398</a></a>, 2025-02-25)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c C recursion check (_Py_EnterRecursiveCallTstate / stack limits)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 debug builds: both examples reach ~1/2 and ~1/1 of the recursion limit (499/998 for limit 1000, as before 3.7); 3.13 and 3.12 debug builds still stop at 167/166 regardless of the limit
+</li>
+<li><span class="k">Cause</span> in 3.12/3.13 C-level recursion (list.extend → generator → ...) was counted against the fixed Py_C_RECURSION_LIMIT, which is small in debug builds; 3.14 replaced the counter by real stack-address checks, so only the Python recursion limit applies.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.13 (fix is a redesign, not backportable); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a href="https://github.com/python/cpython/pull/91079">GH-91079</a>, <a class="h" href="https://github.com/python/cpython/issues/130007">gh-130007</a>/gh-130398) C recursion is limited by the actual stack size instead of a counter, and both examples again reach 1/2 and the full <code>sys.getrecursionlimit()</code> as in 3.6. The 3.13 behaviour (mostly visible in debug builds) will not change. Close as completed.
+</li></ul></div></details><details class="t" id="gh-110693" data-s="#110693 the limit of 32 pending calls is too small type-feature interpreter-core topic-subinterpreters subinterpreters (todo) core: eval loop feature implemented (3.13; 1d339251769, gh-118302: per-interpreter queue raised to 300 entries (pendingcallsarraysize); the main-thread limit stays 32 on purpose)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110693</span><span class="yr">2023</span><span class="ti">The Limit of 32 Pending Calls is Too Small</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.13; <a class="h" href="https://github.com/python/cpython/commit/1d339251769">1d33925176</a>, <a class="h" href="https://github.com/python/cpython/issues/118302">gh-118302</a>: per-interpreter queue raised to 300 entries (PENDINGCALLSARRAYSIZE); the main-thread limit stays 32 on purpose)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110693">Open issue #110693</a> · opened 2023-10-11 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-subinterpreters</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>IMPLEMENTED (3.13; <a class="h" href="https://github.com/python/cpython/commit/1d339251769">1d33925176</a>, <a class="h" href="https://github.com/python/cpython/issues/118302">gh-118302</a>: per-interpreter queue raised to 300 entries (PENDINGCALLSARRAYSIZE); the main-thread limit stays 32 on purpose)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval_gil.c:_PyEval_AddPendingCall, Include/internal/pycore_interp_structs.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118296">#118296</a>, <a class="h" href="https://github.com/python/cpython/issues/118302">#118302</a> merged: cleanups and the larger queue; <a class="h" href="https://github.com/python/cpython/issues/110694">#110694</a>, <a class="h" href="https://github.com/python/cpython/issues/118329">#118329</a>, <a class="h" href="https://github.com/python/cpython/issues/125567">#125567</a> closed (linked list, timeout)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.13 (<a class="h" href="https://github.com/python/cpython/issues/118302">gh-118302</a>) the per-interpreter pending-calls queue has 300 entries; only the main-thread (signal) queue stays at 32 on purpose. Close as completed unless the unbounded linked-list design is still wanted.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/110694">PR #110694</a> closed: gh-110693: Use a Linked List for Pending Calls</li><li><a href="https://github.com/python/cpython/pull/118296">PR #118296</a> merged: gh-110693: Pending Calls Machinery Cleanups</li><li><a href="https://github.com/python/cpython/pull/118302">PR #118302</a> merged: gh-110693: Use a Larger Queue for Per-Interpreter Pending Calls</li><li><a href="https://github.com/python/cpython/pull/118329">PR #118329</a> closed: gh-110693: Add a Timeout to _PyEval_AddPendingCall()</li><li><a href="https://github.com/python/cpython/pull/125567">PR #125567</a> closed: gh-110693: refactor pending calls and use linked list implementation</li></ul></div></details><details class="t" id="gh-108214" data-s="#108214 exception handling ignored in minimal while loop type-bug interpreter-core 3.11 3.12  core: eval loop bug fixed (3.13.0a1; e5862113dde, gh-pr 106141, 2023-07-03; still present in 3.12, which is security-only)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108214</span><span class="yr">2023</span><span class="ti">Exception handling ignored in minimal while loop</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/e5862113dde">e5862113dd</a>, <a href="https://github.com/python/cpython/pull/106141">PR <a class="h" href="https://github.com/python/cpython/issues/106141">#106141</a></a>, 2023-07-03; still present in 3.12, which is security-only)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108214">Open issue #108214</a> · opened 2023-08-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/e5862113dde">e5862113dd</a>, <a href="https://github.com/python/cpython/pull/106141">PR <a class="h" href="https://github.com/python/cpython/issues/106141">#106141</a></a>, 2023-07-03; still present in 3.12, which is security-only)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:JUMP_BACKWARD (eval breaker check)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main and 3.13: SIGINT during <code>while 1: pass</code> inside try is caught; 3.12 tip: the KeyboardInterrupt escapes the handler
+</li>
+<li><span class="k">Cause</span> in 3.11/3.12 JUMP_BACKWARD checked the eval breaker after jumping, so the exception table lookup used the instruction before the loop target, which was outside the try block; <a href="https://github.com/python/cpython/pull/106141">GH-106141</a> moved the check before the jump.
+</li>
+<li><span class="k">Linked PRs</span> none listed; <a href="https://github.com/python/cpython/pull/106141">GH-106141</a> (merged, main) fixed it
+</li>
+<li><span class="k">Prototype</span> none (fixed in maintained branches)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.13 by <a href="https://github.com/python/cpython/pull/106141">GH-106141</a>, which moved the eval-breaker check in <code>JUMP_BACKWARD</code> before the jump. 3.11 and 3.12 now receive only security fixes, so closing as completed.
+</li></ul></div></details><details class="t" id="gh-105003" data-s="#105003 stack overflow protection limit the max recursion depth when using custom frame evaluation type-bug interpreter-core  core: eval loop bug fixed (3.14.0a6; 014223649c, gh-130398, 2025-02-25)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105003</span><span class="yr">2023</span><span class="ti">stack overflow protection limit the max recursion depth when using custom frame evaluation</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/014223649c">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, 2025-02-25)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105003">Open issue #105003</a> · opened 2023-05-26 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/014223649c">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, 2025-02-25)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c C recursion protection, Python/perf_trampoline.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: recursion depth 2000 (limit raised) succeeds with <code>-X perf</code> and with a minimal PEP 523 evaluator; 3.13: RecursionError at depth 790 already. At depth 10000 the debug builds hit a genuine "Stack overflow (used 8 MB)" with a custom evaluator (expected: each Python call then uses C stack)
+</li>
+<li><span class="k">Cause</span> in 3.12/3.13 each custom-evaluator call consumed <code>c_recursion_remaining</code> (fixed counter ~800); 3.14 replaced the counter with stack-address-based limits.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 C recursion protection uses the actual stack limits (<a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, <a class="h" href="https://github.com/python/cpython/issues/130396">gh-130396</a>) instead of a fixed counter, so a custom frame evaluator or <code>-X perf</code> no longer caps the recursion depth at ~800; only real C stack exhaustion stops it. 3.13 (security-only) is unchanged, and the change is too large to backport anyway. Close as completed.
+</li></ul></div></details><details class="t" id="gh-100239" data-s="#100239 specialize long tail of binary operations using a table. type-feature performance interpreter-core  core: eval loop performance implemented (3.14; 3893a92d956, gh-pr 128722, 2025-01-16; extended in 3.15 by 1f6a09fb367, gh-pr 128956, and later prs)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100239</span><span class="yr">2022</span><span class="ti">Specialize long tail of binary operations using a table.</span><span class="bd"><span class="prb" title="open linked PRs">3 PR</span></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/3893a92d956">3893a92d95</a>, <a href="https://github.com/python/cpython/pull/128722">PR <a class="h" href="https://github.com/python/cpython/issues/128722">#128722</a></a>, 2025-01-16; extended in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/1f6a09fb367">1f6a09fb36</a>, <a href="https://github.com/python/cpython/pull/128956">PR <a class="h" href="https://github.com/python/cpython/issues/128956">#128956</a></a>, and later PRs)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100239">Open issue #100239</a> · opened 2022-12-14 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.14; <a class="h" href="https://github.com/python/cpython/commit/3893a92d956">3893a92d95</a>, <a href="https://github.com/python/cpython/pull/128722">PR <a class="h" href="https://github.com/python/cpython/issues/128722">#128722</a></a>, 2025-01-16; extended in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/1f6a09fb367">1f6a09fb36</a>, <a href="https://github.com/python/cpython/pull/128956">PR <a class="h" href="https://github.com/python/cpython/issues/128956">#128956</a></a>, and later PRs)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:BINARY_OP_EXTEND, Python/specialize.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (BINARY_OP_EXTEND with a descriptor table is on main, 3.15, 3.14; BINARY_SUBSCR folded into BINARY_OP by <a class="h" href="https://github.com/python/cpython/issues/129700">gh-129700</a>)
+</li>
+<li><span class="k">Cause</span> n/a. This is a tracking issue: the table-driven BINARY_OP_EXTEND design from the issue was merged in 3.14 and is still being extended.
+</li>
+<li><span class="k">Linked PRs</span> many merged (<a class="h" href="https://github.com/python/cpython/issues/128722">#128722</a>, <a class="h" href="https://github.com/python/cpython/issues/128927">#128927</a>, <a class="h" href="https://github.com/python/cpython/issues/128956">#128956</a>, <a class="h" href="https://github.com/python/cpython/issues/128963">#128963</a>, <a class="h" href="https://github.com/python/cpython/issues/129700">#129700</a>, <a class="h" href="https://github.com/python/cpython/issues/132626">#132626</a>, <a class="h" href="https://github.com/python/cpython/issues/149413">#149413</a>, <a class="h" href="https://github.com/python/cpython/issues/148791">#148791</a>, <a class="h" href="https://github.com/python/cpython/issues/148146">#148146</a> …) and they implemented the design; <a class="h" href="https://github.com/python/cpython/issues/129431">#129431</a> (shifts), <a class="h" href="https://github.com/python/cpython/issues/156324">#156324</a> (float division), <a class="h" href="https://github.com/python/cpython/issues/156918">#156918</a> (small powers) are open follow-ups, still relevant; <a class="h" href="https://github.com/python/cpython/issues/129379">#129379</a>, <a class="h" href="https://github.com/python/cpython/issues/132383">#132383</a>, <a class="h" href="https://github.com/python/cpython/issues/149458">#149458</a> closed
+</li>
+<li><span class="k">Prototype</span> none (feature work)
+</li>
+<li><span class="k">Labels</span> +3.16 (for the open follow-ups) | ok
+</li>
+<li><span class="k">Suggested action</span> The table-based <code>BINARY_OP_EXTEND</code> was merged in 3.14 (<a class="h" href="https://github.com/python/cpython/issues/128722">gh-128722</a>) and extended in 3.15. Either close this as completed and track the remaining specializations (<a class="h" href="https://github.com/python/cpython/issues/129431">#129431</a>, <a class="h" href="https://github.com/python/cpython/issues/156324">#156324</a>, <a class="h" href="https://github.com/python/cpython/issues/156918">#156918</a>) in their own PRs/issues, or keep it open explicitly as the umbrella issue for them.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128722">PR #128722</a> merged: gh-100239: specialize long tail of binary operations</li><li><a href="https://github.com/python/cpython/pull/128927">PR #128927</a> merged: gh-100239: specialize bitwise logical binary ops on ints</li><li><a href="https://github.com/python/cpython/pull/128956">PR #128956</a> merged: gh-100239: Specialize binary operations using BINARY_OP_EXTEND</li><li><a href="https://github.com/python/cpython/pull/128963">PR #128963</a> merged: gh-100239: Handle NaN and zero division in guards</li><li><a href="https://github.com/python/cpython/pull/129379">PR #129379</a> closed: gh-100239: replace BINARY_SUBSCR &amp; family by BINARY_OP with oparg NB_SUBSCR</li><li><a href="https://github.com/python/cpython/pull/129431">PR #129431</a> open: gh-100239: specialize left and right shift ops on ints</li><li><a href="https://github.com/python/cpython/pull/129700">PR #129700</a> merged: gh-100239: replace BINARY_SUBSCR &amp; family by BINARY_OP with oparg NB_SUBSCR</li><li><a href="https://github.com/python/cpython/pull/132068">PR #132068</a> merged: gh-100239: more refined specialisation stats for BINARY_OP/SUBSCR</li><li><a href="https://github.com/python/cpython/pull/132093">PR #132093</a> merged: gh-100239: fix bug in comparison</li><li><a href="https://github.com/python/cpython/pull/132230">PR #132230</a> merged: gh-100239: more stats for BINARY_OP/SUBSCR specialization</li><li><a href="https://github.com/python/cpython/pull/132383">PR #132383</a> closed: gh-100239: specialize dict subclasses with no getitem override</li><li><a href="https://github.com/python/cpython/pull/132626">PR #132626</a> merged: gh-100239: specialize BINARY_OP/SUBSCR for list-slice</li><li><a href="https://github.com/python/cpython/pull/144826">PR #144826</a> merged: gh-100239: use PyFloat_AS_DOUBLE and _PyLong_IsZero in the float / compactlong specializations</li><li><a href="https://github.com/python/cpython/pull/148146">PR #148146</a> merged: gh-100239: Propagate type info through _BINARY_OP_EXTEND in tier 2</li><li><a href="https://github.com/python/cpython/pull/148791">PR #148791</a> merged: gh-100239: expose `sq_repeat` helpers for `BINARY_OP_EXTEND`</li><li><a href="https://github.com/python/cpython/pull/149413">PR #149413</a> merged: gh-100239: specialize mixed int/float inplace binary ops</li><li><a href="https://github.com/python/cpython/pull/149458">PR #149458</a> closed: gh-100239: specialize bytes binary operations</li><li><a href="https://github.com/python/cpython/pull/156324">PR #156324</a> open: gh-100239: Specialize exact float division with BINARY_OP_EXTEND</li><li><a href="https://github.com/python/cpython/pull/156918">PR #156918</a> open: gh-100239: specialize small integer powers (x**2, x**3) of compact ints</li><li><a href="https://github.com/python/cpython/pull/157195">PR #157195</a> merged: gh-157194: Read the opcode atomically in the specializer</li></ul></div></details><details class="t" id="gh-99298" data-s="#99298 error handling for some instructions is incorrect type-bug interpreter-core 3.11 3.12  core: eval loop bug fixed (3.11.1 / 3.12.0a2; 00ee6d506e, gh-pr 99299 + backport 99343, 2022-11-10; follow-up 99398)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99298</span><span class="yr">2022</span><span class="ti">Error handling for some instructions is incorrect</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.11.1 / 3.12.0a2; <a class="h" href="https://github.com/python/cpython/commit/00ee6d506e">00ee6d506e</a>, <a href="https://github.com/python/cpython/pull/99299">PR <a class="h" href="https://github.com/python/cpython/issues/99299">#99299</a></a> + backport 99343, 2022-11-10; follow-up 99398)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99298">Open issue #99298</a> · opened 2022-11-09 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.11.1 / 3.12.0a2; <a class="h" href="https://github.com/python/cpython/commit/00ee6d506e">00ee6d506e</a>, <a href="https://github.com/python/cpython/pull/99299">PR <a class="h" href="https://github.com/python/cpython/issues/99299">#99299</a></a> + backport 99343, 2022-11-10; follow-up 99398)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (formerly ceval.c)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history; since 3.12 the cases generator emits cache skips after the instruction body, so error branches see the right <code>next_instr</code>)
+</li>
+<li><span class="k">Cause</span> <code>JUMPBY()</code> before <code>goto error</code> in some instructions
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/99299">#99299</a>, <a class="h" href="https://github.com/python/cpython/issues/99343">#99343</a>, <a class="h" href="https://github.com/python/cpython/issues/99398">#99398</a> merged: fixed it fully; the remaining DSL question (eval-breaker checks) was resolved by the generator's <code>CHECK_PERIODIC</code>/flags
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.11.1 and 3.12 by <a href="https://github.com/python/cpython/pull/99299">GH-99299</a>/GH-99343; the instruction DSL now handles cache skipping and eval-breaker checks. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/99299">PR #99299</a> merged: GH-99298: Don&#x27;t perform jumps before error handling</li><li><a href="https://github.com/python/cpython/pull/99343">PR #99343</a> merged: [3.11] GH-99298: Don&#x27;t perform jumps before error handling</li><li><a href="https://github.com/python/cpython/pull/99398">PR #99398</a> merged: GH-99298: Clean up attribute specializations</li></ul></div></details><details class="t" id="gh-98686" data-s="#98686 quicken everything performance interpreter-core 3.12  core: eval loop performance implemented (3.12.0a2; 276d77724f, gh-pr 98687, 2022-11-02, follow-ups 99106, 99182, 99399)" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98686</span><span class="yr">2022</span><span class="ti">Quicken everything</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.12.0a2; <a class="h" href="https://github.com/python/cpython/commit/276d77724f">276d77724f</a>, <a href="https://github.com/python/cpython/pull/98687">PR <a class="h" href="https://github.com/python/cpython/issues/98687">#98687</a></a>, 2022-11-02, follow-ups 99106, 99182, 99399)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98686">Open issue #98686</a> · opened 2022-10-25 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12.0a2; <a class="h" href="https://github.com/python/cpython/commit/276d77724f">276d77724f</a>, <a href="https://github.com/python/cpython/pull/98687">PR <a class="h" href="https://github.com/python/cpython/issues/98687">#98687</a></a>, 2022-11-02, follow-ups 99106, 99182, 99399)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/specialize.c, Objects/codeobject.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/98687">#98687</a>, <a class="h" href="https://github.com/python/cpython/issues/99106">#99106</a>, <a class="h" href="https://github.com/python/cpython/issues/99182">#99182</a>, <a class="h" href="https://github.com/python/cpython/issues/99399">#99399</a> merged: implemented it fully
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.12 (EOL for features); project Status → Done if on a board
+</li>
+<li><span class="k">Suggested action</span> Quickening at code-object creation shipped in 3.12 (<a href="https://github.com/python/cpython/pull/98687">GH-98687</a> and follow-ups). The remaining idea (moving it into compile/unmarshal) has been superseded by later interpreter work (counter-based specialization, tier 2); closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/98687">PR #98687</a> merged: GH-98686: Quicken everything</li><li><a href="https://github.com/python/cpython/pull/99106">PR #99106</a> merged: GH-98686: Fix compiler warning for `HAS_ARG`</li><li><a href="https://github.com/python/cpython/pull/99182">PR #99182</a> merged: GH-98686: Get rid of &quot;adaptive&quot; and &quot;quick&quot; instructions</li><li><a href="https://github.com/python/cpython/pull/99399">PR #99399</a> merged: GH-98686: Get rid of `BINARY_OP_GENERIC` and `COMPARE_OP_GENERIC`</li></ul></div></details><details class="t" id="gh-95820" data-s="#95820 callbacks pended by `py_addpendingcall` will never be invoked if the main thread doesn&#x27;t release gil type-bug interpreter-core 3.11 3.10 (eol) 3.12  core: eval loop bug fixed (3.13.0a1; bf4bc36069e, gh-109846, 2023-10-04)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95820</span><span class="yr">2022</span><span class="ti">Callbacks pended by `Py_AddPendingCall` will never be invoked if the main thread doesn&#x27;t release GIL</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/bf4bc36069e">bf4bc36069</a>, <a href="https://github.com/python/cpython/pull/109846">GH-109846</a>, 2023-10-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95820">Open issue #95820</a> · opened 2022-08-09 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0a1; <a class="h" href="https://github.com/python/cpython/commit/bf4bc36069e">bf4bc36069</a>, <a href="https://github.com/python/cpython/pull/109846">GH-109846</a>, 2023-10-04)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval_gil.c:_PyEval_AddPendingCall()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (C extension from the thread with <code>while True: pass</code>: callbacks run); 3.12 and 3.11 hang (still broken, security-only)
+</li>
+<li><span class="k">Cause</span> before 3.13, pending calls from a non-main thread did not set the eval breaker (COMPUTE_EVAL_BREAKER checked _Py_ThreadCanHandlePendingCalls() in the calling thread); <a class="h" href="https://github.com/python/cpython/issues/109369">gh-109369</a> (<a href="https://github.com/python/cpython/pull/109846">GH-109846</a>) made SIGNAL_PENDING_CALLS set _PY_CALLS_TO_DO_BIT unconditionally, and <a class="h" href="https://github.com/python/cpython/issues/112175">gh-112175</a> later moved it to the main thread's eval breaker.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 -3.12
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.13 by the eval-breaker rework (<a class="h" href="https://github.com/python/cpython/issues/109369">gh-109369</a>, <a href="https://github.com/python/cpython/pull/109846">GH-109846</a>): a pending call added from another thread now interrupts a busy main thread. 3.12 is security-only, so closing as completed.
+</li></ul></div></details><details class="t" id="gh-95126" data-s="#95126 inline call frames for call_function_ex type-feature performance interpreter-core 3.13  core: eval loop performance implemented (3.12; ed95e8cbd4c, gh-pr 98004 for gh-98003)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#95126</span><span class="yr">2022</span><span class="ti">Inline call frames for CALL_FUNCTION_EX</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/ed95e8cbd4c">ed95e8cbd4</a>, <a href="https://github.com/python/cpython/pull/98004">PR <a class="h" href="https://github.com/python/cpython/issues/98004">#98004</a></a> for <a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95126">Open issue #95126</a> · opened 2022-07-22 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-22 as not planned</li><li>💬 2026-12-21 <strong>maurycy</strong>: Duplicate of #98003: added in ed95e8cbd4c (3.12; #98004), `CALL_FUNCTION_EX` pushes a new frame for Python functions instead of going through the C call: https://github.com/python/cpython/blob/2c9504…</li></ul></div><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/ed95e8cbd4c">ed95e8cbd4</a>, <a href="https://github.com/python/cpython/pull/98004">PR <a class="h" href="https://github.com/python/cpython/issues/98004">#98004</a></a> for <a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:_DO_CALL_FUNCTION_EX
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (3.13, 3.14 and main push the frame via <code>_PyEvalFramePushAndInit_Ex</code> and avoid a C-level recursion; main/3.15 also specialize it as <code>CALL_EX_PY</code>, <a class="h" href="https://github.com/python/cpython/commit/df355348f07">df355348f0</a>, <a href="https://github.com/python/cpython/pull/143391">PR <a class="h" href="https://github.com/python/cpython/issues/143391">#143391</a></a>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> -3.13
+</li>
+<li><span class="k">Suggested action</span> Implemented in 3.12 by <a class="h" href="https://github.com/python/cpython/issues/98004">gh-98004</a> (issue <a class="h" href="https://github.com/python/cpython/issues/98003">gh-98003</a>, which duplicates this one): CALL_FUNCTION_EX inlines Python frames, and 3.15 added the <code>CALL_EX_PY</code> specialization (<a class="h" href="https://github.com/python/cpython/issues/143391">gh-143391</a>). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-94666" data-s="#94666 keeping &#x27;stack_pointer` in sync with frame-&gt;stacktop is possibly too tricky type-bug interpreter-core  core: eval loop meta fixed (3.14; da071fa3e8e, gh-pr 124392, 2024-10-07)" data-a="core: eval loop" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#94666</span><span class="yr">2022</span><span class="ti">Keeping &#x27;stack_pointer` in sync with frame-&gt;stacktop is possibly too tricky</span><span class="bd"></span><span class="vd"><span class="ty">meta · core: eval loop</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/da071fa3e8e">da071fa3e8</a>, <a href="https://github.com/python/cpython/pull/124392">PR <a class="h" href="https://github.com/python/cpython/issues/124392">#124392</a></a>, 2024-10-07)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94666">Open issue #94666</a> · opened 2022-07-07 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/da071fa3e8e">da071fa3e8</a>, <a href="https://github.com/python/cpython/pull/124392">PR <a class="h" href="https://github.com/python/cpython/issues/124392">#124392</a></a>, 2024-10-07)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> interpreter-core · Tools/cases_generator, Python/generated_cases.c.h
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (3.13: 14 manual <code>_PyFrame_SetStackPointer</code> calls in generated_cases.c.h; 3.14: 446 generated ones)
+</li>
+<li><span class="k">Cause</span> Since <a href="https://github.com/python/cpython/pull/124392">GH-124392</a> (and follow-ups <a href="https://github.com/python/cpython/pull/128537">GH-128537</a>, <a href="https://github.com/python/cpython/pull/129618">GH-129618</a>) the cases generator automatically spills <code>stack_pointer</code> to <code>frame-&gt;stackpointer</code> around every escaping call and reloads it afterwards, so the sync is no longer maintained by hand. <code>frame-&gt;stacktop</code> itself was replaced by <code>frame-&gt;stackpointer</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (or meta)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 the cases generator spills and reloads the stack pointer around escaping calls automatically (<a class="h" href="https://github.com/python/cpython/issues/124392">gh-124392</a>), which removes the manual-synchronization hazard described here. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-93827" data-s="#93827 calling comprehensions always makes call_py_exact_args miss type-feature interpreter-core  core: eval loop performance fixed (3.12; fb713b21833, gh-pr 98525, 2022-12-09)" data-a="core: eval loop" data-t="performance" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#93827</span><span class="yr">2022</span><span class="ti">Calling comprehensions always makes CALL_PY_EXACT_ARGS miss</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/fb713b21833">fb713b2183</a>, <a href="https://github.com/python/cpython/pull/98525">PR <a class="h" href="https://github.com/python/cpython/issues/98525">#98525</a></a>, 2022-12-09)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93827">Open issue #93827</a> · opened 2022-06-15 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: List, dict and set comprehensions are inlined since c3b595e73ef (3.12; PEP 709), so there is no call left. cc @StanFromIreland </li></ul></div><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/fb713b21833">fb713b2183</a>, <a href="https://github.com/python/cpython/pull/98525">PR <a class="h" href="https://github.com/python/cpython/issues/98525">#98525</a></a>, 2022-12-09)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c:_MAKE_FUNCTION / CALL_PY_EXACT_ARGS
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.14 (adaptive <code>dis</code> of a genexpr call and a nested-function call: both stay <code>CALL_PY_EXACT_ARGS</code>); code reading
+</li>
+<li><span class="k">Cause</span> Functions created by MAKE_FUNCTION had no stable <code>func_version</code>. Since <a href="https://github.com/python/cpython/pull/98525">GH-98525</a> the code object carries <code>co_version</code> and MAKE_FUNCTION sets <code>func_version</code> from it (<code>_PyFunction_SetVersion(func, code-&gt;co_version)</code>), so repeated calls of freshly created functions hit the cache; list/set/dict comprehensions are also inlined since 3.12 (PEP 709), so they no longer call at all.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +performance -type-feature
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.12: function versions are now derived from the code object's <code>co_version</code> (<a class="h" href="https://github.com/python/cpython/issues/98525">gh-98525</a>), which is what was suggested here, and comprehensions are inlined by PEP 709. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-90530" data-s="#90530 int/float specializations should mutate the lhs in-place when possible type-feature performance interpreter-core  core: eval loop performance implemented (3.15.0a8; 951675c18a1 gh-146306 floats, 48317feec81 gh-146640 ints, 95cbd4a232d gh-146393 float division, 2026-03/04): uniquely-referenced int/float operands are now mutated in place, in the jitier-2 optimizer rather than the tier-1 specializations" data-a="core: eval loop" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90530</span><span class="yr">2022</span><span class="ti">int/float specializations should mutate the LHS in-place when possible</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: eval loop</span> IMPLEMENTED (3.15.0a8; <a class="h" href="https://github.com/python/cpython/commit/951675c18a1">951675c18a</a> <a class="h" href="https://github.com/python/cpython/issues/146306">gh-146306</a> floats, <a class="h" href="https://github.com/python/cpython/commit/48317feec81">48317feec8</a> <a class="h" href="https://github.com/python/cpython/issues/146640">gh-146640</a> ints, <a class="h" href="https://github.com/python/cpython/commit/95cbd4a232d">95cbd4a232</a> <a class="h" href="https://github.com/python/cpython/issues/146393">gh-146393</a> float division, 2026-03/04): uniquely-referenced int/flo…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90530">Open issue #90530</a> · opened 2022-01-14 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15.0a8; <a class="h" href="https://github.com/python/cpython/commit/951675c18a1">951675c18a</a> <a class="h" href="https://github.com/python/cpython/issues/146306">gh-146306</a> floats, <a class="h" href="https://github.com/python/cpython/commit/48317feec81">48317feec8</a> <a class="h" href="https://github.com/python/cpython/issues/146640">gh-146640</a> ints, <a class="h" href="https://github.com/python/cpython/commit/95cbd4a232d">95cbd4a232</a> <a class="h" href="https://github.com/python/cpython/issues/146393">gh-146393</a> float division, 2026-03/04): uniquely-referenced int/float operands are now mutated in place, in the JItier-2 optimizer rather than the tier-1 specializations</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c BINARY_OP_* int/float, Python/optimizer_bytecodes.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> In-place mutation of uniquely-referenced int and float operands was implemented in 3.15 for the JIT (<a href="https://github.com/python/cpython/pull/146307">GH-146307</a>, <a href="https://github.com/python/cpython/pull/146641">GH-146641</a>, <a href="https://github.com/python/cpython/pull/146397">GH-146397</a>). Close as completed; any tier-1 variant can be a new issue.
+</li></ul></div></details><details class="t" id="gh-89069" data-s="#89069 crash on deep call stack under windows os-windows interpreter-core 3.9 (eol) type-crash  core: eval loop crash fixed (3.14; 014223649c3, gh-130398, 2025-02-25)" data-a="core: eval loop" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89069</span><span class="yr">2021</span><span class="ti">Crash on deep call stack under Windows</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: eval loop</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/014223649c3">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, 2025-02-25)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89069">Open issue #89069</a> · opened 2021-08-13 · <span class="lbl">OS-windows</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/014223649c3">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, 2025-02-25)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c C stack protection (_Py_ReachedRecursionLimitWithMargin, GetCurrentThreadStackLimits)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> Linux main/3.14/3.13 with a 1 MB stack and recursion limit 10**7 through C-level callbacks: clean RecursionError ("Stack overflow (used … kB)" on 3.14+). Attachment unavailable. Repro for the VM: vm/Windows/89069.py
+</li>
+<li><span class="k">Cause</span> before 3.14 C stack overflow was only guarded by call counters, so a raised recursion limit plus deep C recursion overflowed the 2 MB Windows main-thread stack. Since 3.14 the actual stack limits (GetCurrentThreadStackLimits on Windows) are checked.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed by a design change)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.14, C recursion is limited by checking the real stack bounds, also on Windows (<a href="https://github.com/python/cpython/pull/130398">GH-130398</a>), so deep recursion should raise <code>RecursionError</code> instead of crashing. Please retry with 3.14; close as completed unless it still crashes.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c C stack protection
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/014223649c3">014223649c</a>, <a href="https://github.com/python/cpython/pull/130398">GH-130398</a>, 2025-02-25)
+</li>
+<li><span class="k">Tested</span> Windows 11: 3.13.14 crashes with 0xC00000FD (stack overflow) on the deep-recursion script; main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> raises <code>RecursionError</code> cleanly
+</li>
+<li><span class="k">Cause</span> before 3.14 C stack use was guarded only by counters; since 3.14 the real stack bounds (GetCurrentThreadStackLimits on Windows) are checked.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> 3.13 still crashes with a stack overflow, but since 3.14 C recursion is limited by the real stack bounds (<a href="https://github.com/python/cpython/pull/130398">GH-130398</a>) and raises <code>RecursionError</code>. Close as completed (3.13 is security-only).
+</li></ul></div></div></details><details class="t" id="gh-88809" data-s="#88809 importing does not dispatch to __builtins__.__getitem__ to lookup __import__ type-feature interpreter-core 3.11 3.10 (eol) 3.9 (eol)  core: eval loop bug fixed (3.13.0a3, backported to 3.12.2 and 3.11.8; 1161c14e8c, gh-pr 112770, 2023-12-14)" data-a="core: eval loop" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#88809</span><span class="yr">2021</span><span class="ti">importing does not dispatch to __builtins__.__getitem__ to lookup __import__</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.13.0a3, backported to 3.12.2 and 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/1161c14e8c">1161c14e8c</a>, <a href="https://github.com/python/cpython/pull/112770">PR <a class="h" href="https://github.com/python/cpython/issues/112770">#112770</a></a>, 2023-12-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88809">Open issue #88809</a> · opened 2021-07-15 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: Fixed in 1161c14e8c6 (3.13, backported to 3.11.8 and 3.12.2; #112770): https://github.com/python/cpython/blob/f9704bedd09b961dac0d9485df0eaf53b8cdd6ee/Lib/test/test_builtin.py#L1077 cc @StanFromIrela…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.13.0a3, backported to 3.12.2 and 3.11.8; <a class="h" href="https://github.com/python/cpython/commit/1161c14e8c">1161c14e8c</a>, <a href="https://github.com/python/cpython/pull/112770">PR <a class="h" href="https://github.com/python/cpython/issues/112770">#112770</a></a>, 2023-12-14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c _PyEval_ImportName
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13, 3.12: both a non-dict mapping and a dict subclass as <code>__builtins__</code> get <code>__getitem__('__import__')</code> called, <code>import sys</code> works
+</li>
+<li><span class="k">Cause</span> import_name used <code>_PyDict_GetItemWithError</code> on f_builtins; changed to <code>PyMapping_GetOptionalItem</code> by <a class="h" href="https://github.com/python/cpython/issues/112716">gh-112716</a>.
+</li>
+<li><span class="k">Linked PRs</span> none (fix was via <a class="h" href="https://github.com/python/cpython/issues/112716">gh-112716</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.10 (EOL) -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/112716">gh-112716</a> (<a href="https://github.com/python/cpython/pull/112770">GH-112770</a>), which makes IMPORT_NAME look up <code>__import__</code> via the mapping protocol, so <code>__builtins__</code> that are dict subclasses or arbitrary mappings work (3.11.8, 3.12.2, 3.13+). Closing as completed; duplicate of <a class="h" href="https://github.com/python/cpython/issues/112716">gh-112716</a>.
+</li></ul></div></details><details class="t" id="gh-86871" data-s="#86871 intercepting thread lock objects not working under context managers type-bug docs 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-profiling docs issues (todo) threading issues 🧵 core: eval loop bug fixed (3.14.0a1; 9cefcc0ee78, gh-pr 120640, 2024-10-15)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86871</span><span class="yr">2020</span><span class="ti">Intercepting thread lock objects not working under context managers</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/9cefcc0ee78">9cefcc0ee7</a>, <a href="https://github.com/python/cpython/pull/120640">PR <a class="h" href="https://github.com/python/cpython/issues/120640">#120640</a></a>, 2024-10-15)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86871">Open issue #86871</a> · opened 2020-12-21 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-profiling</span> · projects: docs issues (Todo), Threading issues 🧵</p><div class="lab">Verdict</div><p>FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/9cefcc0ee78">9cefcc0ee7</a>, <a href="https://github.com/python/cpython/pull/120640">PR <a class="h" href="https://github.com/python/cpython/issues/120640">#120640</a></a>, 2024-10-15)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bytecodes.c (<code>with</code> statement: BEFORE_WITH / LOAD_SPECIAL), sys.setprofile c_call events
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: <code>sys.setprofile</code> sees <code>c_call</code>/<code>c_return</code> for both <code>__enter__</code> and <code>__exit__</code> of <code>with lock:</code> (same as for <code>io.StringIO</code>); 3.13, 3.12, 3.11: only <code>__exit__</code> is reported, for every C context manager, not just locks
+</li>
+<li><span class="k">Cause</span> Before 3.14 the BEFORE_WITH opcode called <code>__enter__</code> internally without emitting profile events; <a href="https://github.com/python/cpython/pull/120507">GH-120507</a> lowered it to LOAD_SPECIAL plus a regular CALL, which is profiled. <code>__exit__</code> has been reported since at least 3.11.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 -3.9 -3.8 -3.7 (EOL); -docs; +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Since 3.14, <code>with lock:</code> reports <code>c_call</code>/<code>c_return</code> events for both <code>__enter__</code> and <code>__exit__</code> (<a href="https://github.com/python/cpython/pull/120640">GH-120640</a> replaced <code>BEFORE_WITH</code> with a regular call). In 3.13 only <code>__exit__</code> is reported, for every C context manager, and the opcode change cannot be backported. Close as completed.
+</li></ul></div></details><details class="t" id="gh-83393" data-s="#83393 show qualified function name when giving arguments error type-feature interpreter-core 3.9 (eol)  core: eval loop feature implemented (3.10; b5cc2089cc3, bpo-40679 gh-20236, 2020-05-22)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83393</span><span class="yr">2020</span><span class="ti">Show qualified function name when giving arguments error</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.10; <a class="h" href="https://github.com/python/cpython/commit/b5cc2089cc3">b5cc2089cc</a>, <a href="https://bugs.python.org/issue40679">bpo-40679</a> <a href="https://github.com/python/cpython/pull/20236">GH-20236</a>, 2020-05-22)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83393">Open issue #83393</a> · opened 2020-01-04 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.10; <a class="h" href="https://github.com/python/cpython/commit/b5cc2089cc3">b5cc2089cc</a>, <a href="https://bugs.python.org/issue40679">bpo-40679</a> <a href="https://github.com/python/cpython/pull/20236">GH-20236</a>, 2020-05-22)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:initialize_locals
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>Foo.__init__() takes 2 positional arguments but 3 were given</code>, <code>Foo.m() takes 1 positional argument ...</code>, <code>Foo.__init__() got an unexpected keyword argument 'y'</code>
+</li>
+<li><span class="k">Cause</span> n/a. The inconsistency raised in the 2024 comment (<code>__main__.f() argument after <strong> must be a mapping</code>) is gone too: since 3.15 (<a class="h" href="https://github.com/python/cpython/issues/136327">gh-136327</a>, <a class="h" href="https://github.com/python/cpython/commit/4f8e7b5ac59">4f8e7b5ac5</a>) that message is <code>Value after </strong> must be a mapping, not int</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already implemented)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since Python 3.10 (<a href="https://bugs.python.org/issue40679">bpo-40679</a>, <a href="https://github.com/python/cpython/pull/20236">GH-20236</a>) argument errors use the function's <code>__qualname__</code>, e.g. <code>Foo.__init__() takes 2 positional arguments but 3 were given</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-78280" data-s="#78280 provide debuggers with a way to know that a function is exiting with an unhandled exception. type-feature interpreter-core 3.8 (eol)  core: eval loop feature implemented (3.12; 411b1692811, gh-103083: pep 669 `sys.monitoring.events.py_unwind` fires when a function exits during exception unwinding)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78280</span><span class="yr">2018</span><span class="ti">Provide debuggers with a way to know that a function is exiting with an unhandled exception.</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/411b1692811">411b169281</a>, <a href="https://github.com/python/cpython/pull/103083">GH-103083</a>: PEP 669 <code>sys.monitoring.events.PY_UNWIND</code> fires when a function exits during exception unwinding)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78280">Open issue #78280</a> · opened 2018-07-11 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.12; <a class="h" href="https://github.com/python/cpython/commit/411b1692811">411b169281</a>, <a href="https://github.com/python/cpython/pull/103083">GH-103083</a>: PEP 669 <code>sys.monitoring.events.PY_UNWIND</code> fires when a function exits during exception unwinding)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/instrumentation.c (sys.monitoring)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> PEP 669 (3.12) added the <code>PY_UNWIND</code> event (plus <code>RAISE</code>, <code>RERAISE</code>, <code>EXCEPTION_HANDLED</code>), which tells a debugger exactly when a frame is exited by an exception. Close as completed.
+</li></ul></div></details><details class="t" id="gh-78136" data-s="#78136 implement pyos_checkstack on macos using pthread_get_stack*_np type-feature interpreter-core 3.8 (eol)  core: eval loop feature implemented (3.15; 7016044de91, gh-139232, gh-139231 2025-09-24: macos uses pthread_get_stackaddr_np/pthread_get_stacksize_np for the c stack limit; general address-based c stack protection since 3.14, 2498c22fa0a, gh-130007)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78136</span><span class="yr">2018</span><span class="ti">Implement PyOS_CheckStack on macOS using pthread_get_stack*_np</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/7016044de91">7016044de9</a>, <a href="https://github.com/python/cpython/pull/139232">GH-139232</a>, <a class="h" href="https://github.com/python/cpython/issues/139231">gh-139231</a> 2025-09-24: macOS uses pthread_get_stackaddr_np/pthread_get_stacksize_np for the C stack limit; general ad…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78136">Open issue #78136</a> · opened 2018-06-25 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.15; <a class="h" href="https://github.com/python/cpython/commit/7016044de91">7016044de9</a>, <a href="https://github.com/python/cpython/pull/139232">GH-139232</a>, <a class="h" href="https://github.com/python/cpython/issues/139231">gh-139231</a> 2025-09-24: macOS uses pthread_get_stackaddr_np/pthread_get_stacksize_np for the C stack limit; general address-based C stack protection since 3.14, <a class="h" href="https://github.com/python/cpython/commit/2498c22fa0a">2498c22fa0</a>, <a href="https://github.com/python/cpython/pull/130007">GH-130007</a>)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c:hardware_stack_limits
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a. PyOS_CheckStack() itself is still only compiled with USE_STACKCHECK (Windows), but all platforms now get the same protection through <code>_Py_ReachedRecursionLimit()</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/8046">#8046</a> (2018): superseded by <a href="https://github.com/python/cpython/pull/130007">GH-130007</a> and <a href="https://github.com/python/cpython/pull/139232">GH-139232</a>
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +OS-mac
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 CPython checks the C stack using real addresses (<a href="https://github.com/python/cpython/pull/130007">GH-130007</a>), and since 3.15 it gets the macOS thread stack bounds with <code>pthread_get_stackaddr_np()</code> and <code>pthread_get_stacksize_np()</code> (<a href="https://github.com/python/cpython/pull/139232">GH-139232</a>). Close as completed; <a class="h" href="https://github.com/python/cpython/issues/8046">#8046</a> can be closed.
+</li></ul></div></details><details class="t" id="gh-77211" data-s="#77211 getlasterror() may be overwritten by py_end_allow_threads type-bug os-windows interpreter-core 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: eval loop bug fixed (3.13.0; b3f0b698daf, gh-pr 104531, 2024-02-02)" data-a="core: eval loop" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77211</span><span class="yr">2018</span><span class="ti">GetLastError() may be overwritten by Py_END_ALLOW_THREADS</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: eval loop</span> FIXED (3.13.0; <a class="h" href="https://github.com/python/cpython/commit/b3f0b698daf">b3f0b698da</a>, <a href="https://github.com/python/cpython/pull/104531">PR <a class="h" href="https://github.com/python/cpython/issues/104531">#104531</a></a>, 2024-02-02)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77211">Open issue #77211</a> · opened 2018-03-08 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0; <a class="h" href="https://github.com/python/cpython/commit/b3f0b698daf">b3f0b698da</a>, <a href="https://github.com/python/cpython/pull/104531">PR <a class="h" href="https://github.com/python/cpython/issues/104531">#104531</a></a>, 2024-02-02)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval_gil.c:PyEval_RestoreThread
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13)
+</li>
+<li><span class="k">Cause</span> <code>PyEval_RestoreThread()</code> (which <code>Py_END_ALLOW_THREADS</code> calls) now saves <code>GetLastError()</code> before <code>_PyThreadState_Attach()</code> and restores it with <code>SetLastError()</code> afterwards, under <code>#ifdef MS_WINDOWS</code>. This was added with <a class="h" href="https://github.com/python/cpython/issues/104530">gh-104530</a> (native Win32 condition variables).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Since 3.13 <code>PyEval_RestoreThread()</code>, and so <code>Py_END_ALLOW_THREADS</code>, preserves the Win32 last-error value (<code>GetLastError</code>/<code>SetLastError</code> around re-attaching the thread state, <a href="https://github.com/python/cpython/pull/104531">GH-104531</a>). Closing as completed.
+</li></ul></div></details><details class="t" id="gh-69757" data-s="#69757 improve the lltrace feature with the py_debug mode type-feature interpreter-core  core: eval loop feature implemented (3.11.0b1; 8560f4a0f28, gh-pr 91463, &quot;make lltrace output human-readable&quot;)" data-a="core: eval loop" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69757</span><span class="yr">2015</span><span class="ti">Improve the lltrace feature with the Py_Debug mode</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: eval loop</span> IMPLEMENTED (3.11.0b1; <a class="h" href="https://github.com/python/cpython/commit/8560f4a0f28">8560f4a0f2</a>, <a href="https://github.com/python/cpython/pull/91463">PR <a class="h" href="https://github.com/python/cpython/issues/91463">#91463</a></a>, "Make lltrace output human-readable")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69757">Open issue #69757</a> · opened 2015-11-06 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.11.0b1; <a class="h" href="https://github.com/python/cpython/commit/8560f4a0f28">8560f4a0f2</a>, <a href="https://github.com/python/cpython/pull/91463">PR <a class="h" href="https://github.com/python/cpython/issues/91463">#91463</a></a>, "Make lltrace output human-readable")</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c (lltrace)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> lltrace output now shows opcode names, and <code>__lltrace__</code> is documented in Doc/using/configure.rst. Fixed by <a class="h" href="https://github.com/python/cpython/issues/91462">gh-91462</a> (<a href="https://github.com/python/cpython/pull/91463">GH-91463</a>) in 3.11. Close as completed.
+</li></ul></div></details><details class="t" id="gh-69034" data-s="#69034 add tests for ``from ... import ...` code type-feature tests interpreter-core  core: eval loop tests implemented (3.5+; tests added with the bpo-24492 fix 3008bc0f4ab and later, e.g. 45e6dd63b88 gh-pr 128047)" data-a="core: eval loop" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69034</span><span class="yr">2015</span><span class="ti">Add tests for ``from ... import ...` code</span><span class="bd"></span><span class="vd"><span class="ty">tests · core: eval loop</span> IMPLEMENTED (3.5+; tests added with the <a href="https://bugs.python.org/issue24492">bpo-24492</a> fix <a class="h" href="https://github.com/python/cpython/commit/3008bc0f4ab">3008bc0f4a</a> and later, e.g. <a class="h" href="https://github.com/python/cpython/commit/45e6dd63b88">45e6dd63b8</a> <a href="https://github.com/python/cpython/pull/128047">PR <a class="h" href="https://github.com/python/cpython/issues/128047">#128047</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69034">Open issue #69034</a> · opened 2015-08-12 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.5+; tests added with the <a href="https://bugs.python.org/issue24492">bpo-24492</a> fix <a class="h" href="https://github.com/python/cpython/commit/3008bc0f4ab">3008bc0f4a</a> and later, e.g. <a class="h" href="https://github.com/python/cpython/commit/45e6dd63b88">45e6dd63b8</a> <a href="https://github.com/python/cpython/pull/128047">PR <a class="h" href="https://github.com/python/cpython/issues/128047">#128047</a></a>)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/ceval.c IMPORT_FROM (import_from)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Lib/test/test_import/__init__.py on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not needed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <code>Lib/test/test_import</code> now has many tests of <code>from ... import ...</code> on odd objects in <code>sys.modules</code>: <code>test_from_import_AttributeError</code> (the <a href="https://bugs.python.org/issue24492">bpo-24492</a> case), <code>test_issue31492</code> (bad <code>__name__</code>), <code>test_non_module_from_import_error</code>, <code>test_from_import_missing_attr_*</code> and <code>test_from_import_star_invalid_type</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-55142" data-s="#55142 tracing disabled when a recursion error is triggered (even if properly handled) type-bug interpreter-core  core: eval loop docs docs-fixed (3.7; 60da99b8e2, gh-pr 5359)" data-a="core: eval loop" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#55142</span><span class="yr">2011</span><span class="ti">Tracing disabled when a recursion error is triggered (even if properly handled)</span><span class="bd"></span><span class="vd"><span class="ty">docs · core: eval loop</span> DOCS-FIXED (3.7; <a class="h" href="https://github.com/python/cpython/commit/60da99b8e2">60da99b8e2</a>, <a href="https://github.com/python/cpython/pull/5359">PR <a class="h" href="https://github.com/python/cpython/issues/5359">#5359</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/55142">Open issue #55142</a> · opened 2011-01-18 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>DOCS-FIXED (3.7; <a class="h" href="https://github.com/python/cpython/commit/60da99b8e2">60da99b8e2</a>, <a href="https://github.com/python/cpython/pull/5359">PR <a class="h" href="https://github.com/python/cpython/issues/5359">#5359</a></a>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/legacy_tracing.c (trace trampoline), Doc/library/sys.rst:settrace
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (and 3.12, 3.11). After a handled RecursionError, <code>sys.gettrace()</code> is None and no more events arrive (rebuilt repro; attachment unavailable)
+</li>
+<li><span class="k">Cause</span> The RecursionError is raised inside the trace function, which is near the recursion limit too. By design an exception in the trace function unsets the tracer. Since <a href="https://bugs.python.org/issue32532">bpo-32532</a> the <code>sys.settrace</code> docs say: "If there is any error occurred in the trace function, it will be unset, just like <code>settrace(None)</code> is called."
+</li>
+<li><span class="k">Linked PRs</span> none (the bpo docs patches were superseded by <a href="https://github.com/python/cpython/pull/5359">GH-5359</a>)
+</li>
+<li><span class="k">Prototype</span> none (works as documented)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (if the warning idea is kept) or close; ok
+</li>
+<li><span class="k">Suggested action</span> The behaviour is intentional: if the trace function raises (here a RecursionError, because it runs at the recursion limit), tracing is turned off, and this has been documented for <code>sys.settrace</code> since 3.7 (<a href="https://bugs.python.org/issue32532">bpo-32532</a>). Closing as completed. If someone wants a warning when tracing is turned off this way, that is a separate feature request.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-core-builtins-and-sys.html#gh-64800">#64800</a> (tracing disabled when the trace function raises)
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

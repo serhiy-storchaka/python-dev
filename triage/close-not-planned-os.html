@@ -1,0 +1,527 @@
+<title>CPython Issue Triage: Close as not planned — os</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — os</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="os">os (19)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (12)</option><option value="docs">docs (1)</option><option value="feature">feature (5)</option><option value="meta">meta (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">19</span></h2><details class="t" id="gh-133965" data-s="#133965 os.path.exists and os.path.stat not working on fslogix redirected containers from 3.12 onward type-bug os-windows stdlib pending os issues 💻 (todo) os bug not-a-bug (fslogix driver regression in 25.02/25.04 on windows 11 24h2, also breaking wsl and libuv (microsoft/wsl#12899, #12939); fix expected in fslogix itself; issue already labelled pending)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133965</span><span class="yr">2025</span><span class="ti">os.path.exists and os.path.stat not working on FSLogix Redirected Containers from 3.12 onward</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (FSLogix driver regression in 25.02/25.04 on Windows 11 24H2, also breaking WSL and libuv (microsoft/WSL#12899, <a class="h" href="https://github.com/python/cpython/issues/12939">#12939</a>); fix expected in FSLogix itse…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133965">Open issue #133965</a> · opened 2025-05-13 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">pending</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (FSLogix driver regression in 25.02/25.04 on Windows 11 24H2, also breaking WSL and libuv (microsoft/WSL#12899, <a class="h" href="https://github.com/python/cpython/issues/12939">#12939</a>); fix expected in FSLogix itself; issue already labelled pending)</p><ul>
+<li><span class="k">Type</span> bug (third-party filter driver)
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:win32_xstat_impl (GetFileInformationByName fast path)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; needs FSLogix on Windows 11 24H2, CANNOT-TEST here
+</li>
+<li><span class="k">Cause</span> Python 3.12+ calls <code>GetFileInformationByName</code> (<a class="h" href="https://github.com/python/cpython/issues/102765">gh-102765</a>) first; the faulty FSLogix driver returns a failure that is not one of the few error codes that trigger the fallback.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (third-party bug)
+</li>
+<li><span class="k">Labels</span> ok (keep pending)
+</li>
+<li><span class="k">Suggested action</span> This was traced to a regression in the FSLogix 25.02/25.04 driver, which also breaks WSL and libuv; updating FSLogix (or the documented <code>frxdrvvt</code> SupportedFeatures workaround) should fix it. Closing as not planned unless a reporter can show the failure with a fixed FSLogix version and the exact Win32 error code.
+</li></ul></div></details><details class="t" id="gh-128038" data-s="#128038 openssh incompatible with `mkdir(mode=0o700)` on windows with `owner rights` type-bug os-windows stdlib 3.12 3.13 3.14 os issues 💻 (todo) os bug not-a-bug (intentional security fix for gh-118486/cve-2024-4030; the acl `d:p(a;oici;fa;;;sy)(a;oici;fa;;;ba)(a;oici;fa;;;ow)` is unchanged on main; the rejection of `owner rights` is a win32-openssh check, reported upstream as powershell/win32-openssh#2317)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128038</span><span class="yr">2024</span><span class="ti">OpenSSH incompatible with `mkdir(mode=0o700)` on Windows with `OWNER RIGHTS`</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (intentional security fix for <a class="h" href="https://github.com/python/cpython/issues/118486">gh-118486</a>/CVE-2024-4030; the ACL <code>D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)</code> is unchanged on main; the reject…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128038">Open issue #128038</a> · opened 2024-12-17 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (intentional security fix for <a class="h" href="https://github.com/python/cpython/issues/118486">gh-118486</a>/CVE-2024-4030; the ACL <code>D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)</code> is unchanged on main; the rejection of <code>OWNER RIGHTS</code> is a Win32-OpenSSH check, reported upstream as PowerShell/Win32-OpenSSH#2317)</p><ul>
+<li><span class="k">Type</span> bug (interop with third-party tool)
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_mkdir_impl (Windows 0o700 SDDL); tempfile.TemporaryDirectory
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main Modules/posixmodule.c, the SDDL string is the same as in 3.12.4+)
+</li>
+<li><span class="k">Cause</span> <code>os.mkdir(mode=0o700)</code> on Windows grants access to SYSTEM, Administrators and OWNER RIGHTS (S-1-3-4); files inherit it and OpenSSH treats S-1-3-4 as "others".
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143312">#143312</a> merged: unrelated (a PickleBuffer UAF fix, mis-linked)
+</li>
+<li><span class="k">Prototype</span> none (by-design behaviour; a change would be a new option such as a mode/permissions parameter for <code>TemporaryDirectory</code>)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only); remove the mis-linked <a href="https://github.com/python/cpython/pull/143312">PR <a class="h" href="https://github.com/python/cpython/issues/143312">#143312</a></a>
+</li>
+<li><span class="k">Suggested action</span> The OWNER RIGHTS ACE is deliberate (CVE-2024-4030 fix) and is still what <code>mkdir(mode=0o700)</code> sets; OpenSSH rejecting it is an upstream issue (PowerShell/Win32-OpenSSH#2317). As a workaround, fix the key file's ACL after writing it (e.g. <code>icacls</code>). Suggest closing as not planned unless someone wants to propose an override option for <code>tempfile.TemporaryDirectory</code> as a separate feature request.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/143312">PR #143312</a> merged: gh-143308: fix UAF when PickleBuffer is concurrently mutated in a callback</li></ul></div></details><details class="t" id="gh-115104" data-s="#115104 spaces at the end of file and directory names are silently ignored on windows type-bug os-windows  os docs not-a-bug (trailing spaces/dots are stripped by windows path normalisation, not by python; the maintainer asked for a separate issue for the `os.scandir` inconsistency)" data-a="os" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115104</span><span class="yr">2024</span><span class="ti">Spaces at the end of file and directory names are silently ignored on windows</span><span class="bd"></span><span class="vd"><span class="ty">docs · os</span> NOT-A-BUG (trailing spaces/dots are stripped by Windows path normalisation, not by Python; the maintainer asked for a separate issue for the <code>os.scandir</code> incon…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115104">Open issue #115104</a> · opened 2024-02-06 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (trailing spaces/dots are stripped by Windows path normalisation, not by Python; the maintainer asked for a separate issue for the <code>os.scandir</code> inconsistency)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> os · Doc/library/os.rst (platform notes); <code>os.scandir</code>/<code>os.walk</code> with a trailing-space path
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no note about OS path normalisation in Doc/library/os.rst on main)
+</li>
+<li><span class="k">Cause</span> Win32 path normalisation trims trailing spaces; <code>os.scandir</code> appends <code>\*</code> before calling <code>FindFirstFileW</code>, so <code>"dir \\*"</code> is not trimmed and <code>os.walk("dir ")</code> yields nothing while <code>os.path.isdir("dir ")</code> is True.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (policy/docs wording not agreed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The original question (policy) has been answered: Python passes paths to Windows as-is. Close as not planned after opening a new issue for the <code>os.scandir</code>/<code>os.walk</code> trailing-space inconsistency, as zooba suggested. Optionally add a short note to the top of the <code>os</code> docs that OS path normalisation applies.
+</li></ul></div></details><details class="t" id="gh-112190" data-s="#112190 unable to send the `ctrl_break_event` signal to the process in no console mode on windows (pythonw / pyinstaller) type-bug signal issues 📡 (todo) os bug not-a-bug (windows limitation: generateconsolectrlevent needs the caller to share the target&#x27;s console; pythonw has none. the systemerror in the traceback was fixed in 3.13.2/3.14 by d997ba45ed9/939df0f9f6a, gh-128932)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112190</span><span class="yr">2023</span><span class="ti">Unable to send the `CTRL_BREAK_EVENT` signal to the process in no console mode on windows (pythonw / pyinstaller)</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (Windows limitation: GenerateConsoleCtrlEvent needs the caller to share the target's console; pythonw has none. The SystemError in the traceback was …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112190">Open issue #112190</a> · opened 2023-11-17 · <span class="lbl">type-bug</span> · projects: Signal issues 📡 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (Windows limitation: GenerateConsoleCtrlEvent needs the caller to share the target's console; pythonw has none. The SystemError in the traceback was fixed in 3.13.2/3.14 by <a class="h" href="https://github.com/python/cpython/commit/d997ba45ed9">d997ba45ed</a>/939df0f9f6a, <a href="https://github.com/python/cpython/pull/128932">GH-128932</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_kill_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main os_kill_impl now returns the OSError directly)
+</li>
+<li><span class="k">Cause</span> GenerateConsoleCtrlEvent fails with ERROR_INVALID_HANDLE without a console; 3.11's os_kill_impl set the error and fell through to OpenProcess/TerminateProcess, producing "returned a result with an exception set".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug / fixed part)
+</li>
+<li><span class="k">Labels</span> +OS-windows; project Signal issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Sending <code>CTRL_BREAK_EVENT</code> requires the sender to be attached to the target's console, which <code>pythonw.exe</code> is not (see the workarounds above: allocate a hidden console). The <code>SystemError</code> from <code>os.kill()</code> was a separate bug fixed in 3.13.2 and 3.14 (<a href="https://github.com/python/cpython/pull/128932">GH-128932</a>); it now raises <code>OSError</code> cleanly. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-109574" data-s="#109574 pyspark mounted folder + os.renames() -&gt; entire parent folders+files get deleted type-bug os issues 💻 (todo) os bug not-a-bug (third-party filesystem: removedirs() only calls rmdir(), which must fail on non-empty directories; a mount where rmdir() deletes non-empty directories is broken)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109574</span><span class="yr">2023</span><span class="ti">pyspark mounted folder + os.renames() -&gt; entire parent folders+files get deleted</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (third-party filesystem: removedirs() only calls rmdir(), which must fail on non-empty directories; a mount where rmdir() deletes non-empty directori…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109574">Open issue #109574</a> · opened 2023-09-19 · <span class="lbl">type-bug</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (third-party filesystem: removedirs() only calls rmdir(), which must fail on non-empty directories; a mount where rmdir() deletes non-empty directories is broken)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:renames, removedirs
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> <code>os.renames()</code> calls <code>removedirs()</code> only after <code>rename()</code> succeeded (in the report <code>rename()</code> raised, so <code>removedirs()</code> was not even reached from it); <code>removedirs()</code> only uses <code>os.rmdir()</code> and stops at the first OSError. Deleting non-empty directories can only come from the Azure/Synapse FUSE mount implementing rmdir incorrectly.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> -type-bug
+</li>
+<li><span class="k">Suggested action</span> <code>os.renames()</code> only calls <code>os.removedirs()</code> after a successful <code>rename()</code>, and <code>removedirs()</code> only uses <code>rmdir()</code>, which by POSIX fails on non-empty directories. If non-empty directories get deleted, the mounted filesystem's <code>rmdir</code> implementation is at fault; please report it to the storage/mount provider. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-102503" data-s="#102503 inconsistent behavior between os.scandir and os.path for mfsymlinks type-bug extension-modules os issues 💻 (todo) os bug not-a-bug (linux cifs driver with `mfsymlinks` reports `dt_reg` in readdir() for emulated symlinks; scandir() is documented to use the d_type from the directory entry)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102503</span><span class="yr">2023</span><span class="ti">Inconsistent behavior between os.scandir and os.path for mfsymlinks</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (Linux cifs driver with <code>mfsymlinks</code> reports <code>DT_REG</code> in readdir() for emulated symlinks; scandir() is documented to use the d_type from the director…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102503">Open issue #102503</a> · opened 2023-03-07 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (Linux cifs driver with <code>mfsymlinks</code> reports <code>DT_REG</code> in readdir() for emulated symlinks; scandir() is documented to use the d_type from the directory entry)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:DirEntry (d_type)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (no CIFS mount available)
+</li>
+<li><span class="k">Cause</span> third-party kernel driver bug analysed by eryksun: lstat() returns S_IFLNK but readdir() gives DT_REG.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> -type-bug +pending
+</li>
+<li><span class="k">Suggested action</span> As analysed above, the cifs driver reports these emulated symlinks as <code>DT_REG</code> in <code>readdir()</code>, and <code>os.scandir()</code> intentionally trusts <code>d_type</code> to avoid a <code>stat()</code> per entry. This needs fixing in the cifs driver; closing as not planned.
+</li></ul></div></details><details class="t" id="gh-90736" data-s="#90736 cant debug os.spawnv() os-windows 3.10 (eol) os issues 💻 (todo) os bug not-a-bug (os.spawnv on windows passes args to the crt _wspawnv without quoting, as with the c function; argv[0] must be the program name; debugger cannot step into a builtin c function)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90736</span><span class="yr">2022</span><span class="ti">cant DEBUG os.spawnv()</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (os.spawnv on Windows passes args to the CRT _wspawnv without quoting, as with the C function; argv[0] must be the program name; debugger cannot step…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90736">Open issue #90736</a> · opened 2022-01-30 · <span class="lbl">OS-windows</span> <span class="lbl">3.10 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (os.spawnv on Windows passes args to the CRT _wspawnv without quoting, as with the C function; argv[0] must be the program name; debugger cannot step into a builtin C function)</p><ul>
+<li><span class="k">Type</span> bug (user support)
+</li>
+<li><span class="k">Area</span> os · os.spawnv (Modules/posixmodule.c, MS CRT _wspawnv)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_spawnv_impl is a thin wrapper around _wspawnv, which joins arguments with spaces without quoting; the reporter also omitted argv[0]. The "Step Into" landing in ntpath is PyCharm stepping into the Python-level argument conversion.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL); +type-bug not needed
+</li>
+<li><span class="k">Suggested action</span> As explained in the discussion, <code>os.spawnv()</code> is a thin wrapper around the CRT <code>_wspawnv()</code>, which does not quote arguments containing spaces, and <code>argv[0]</code> should be the program name; use <code>subprocess</code> instead. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-90442" data-s="#90442 direntry returns invalid values for is_dir and is_file on nfs type-bug stdlib 3.9 (eol) os issues 💻 (todo) os bug not-a-bug (direntry uses d_type from readdir(); the nfs server (here exporting an ntfs volume) reports dt_dir for that entry, while stat() says regular file)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90442</span><span class="yr">2022</span><span class="ti">DirEntry returns invalid values for is_dir and is_file on NFS</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (DirEntry uses d_type from readdir(); the NFS server (here exporting an NTFS volume) reports DT_DIR for that entry, while stat() says regular file)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90442">Open issue #90442</a> · opened 2022-01-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (DirEntry uses d_type from readdir(); the NFS server (here exporting an NTFS volume) reports DT_DIR for that entry, while stat() says regular file)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · os.scandir / DirEntry.is_dir
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (Modules/posixmodule.c DirEntry_test_mode uses d_type unless DT_UNKNOWN)
+</li>
+<li><span class="k">Cause</span> wrong d_type from the filesystem/NFS server; documented that is_dir()/is_file() may use cached readdir data
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a Python bug)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>DirEntry.is_dir()</code> trusts the <code>d_type</code> returned by <code>readdir()</code>, as documented, so a wrong type for that entry comes from the NFS server/client, not from Python (<code>ls -l</code> / <code>find -type</code> on the same directory should show the same). Closing as not planned; please reopen with details if a plain <code>readdir()</code> reports the right type.
+</li></ul></div></details><details class="t" id="gh-90242" data-s="#90242 [windows] scandir returns filenotfound for long paths but os.walk does not tests os-windows 3.9 (eol) topic-io  os bug not-a-bug (os.walk() ignores scandir() errors by default as documented; pass `onerror` to see them; long paths need longpathsenabled or the `\\?\` prefix)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90242</span><span class="yr">2021</span><span class="ti">[Windows] scandir returns filenotfound for long paths but os.walk does not</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (os.walk() ignores scandir() errors by default as documented; pass <code>onerror</code> to see them; long paths need LongPathsEnabled or the <code>\\?\</code> prefix)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90242">Open issue #90242</a> · opened 2021-12-15 · <span class="lbl">tests</span> <span class="lbl">OS-windows</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (os.walk() ignores scandir() errors by default as documented; pass <code>onerror</code> to see them; long paths need LongPathsEnabled or the <code>\\?\</code> prefix)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py <code>walk</code>
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (documented behaviour of <code>os.walk</code> onerror)
+</li>
+<li><span class="k">Cause</span> Both fail identically (confirmed by neonene on Windows); os.walk just swallows the FileNotFoundError.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as documented)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -tests +type-bug? (or close)
+</li>
+<li><span class="k">Suggested action</span> As shown in the thread, <code>os.scandir()</code> and <code>os.walk()</code> fail the same way; <code>os.walk()</code> ignores errors unless *onerror* is given, which is documented. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-86627" data-s="#86627 os.statvfs_result doesn&#x27;t show f_fsid type-bug stdlib 3.10 (eol) os issues 💻 (todo) os feature not-a-bug (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence would change len()/unpacking of the result)" data-a="os" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86627</span><span class="yr">2020</span><span class="ti">os.statvfs_result doesn&#x27;t show f_fsid</span><span class="bd"></span><span class="vd"><span class="ty">feature · os</span> NOT-A-BUG (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86627">Open issue #86627</a> · opened 2020-11-25 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (f_fsid is a named-only field, like st_atime_ns/st_blksize of stat_result; structseq repr shows only the tuple fields, and adding it to the sequence would change len()/unpacking of the result)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · statvfs_result_desc (Modules/posixmodule.c), structseq repr
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: repr has 10 fields, <code>s.f_fsid</code> works, <code>len(s) == 10</code>; stat_result repr likewise omits its named-only fields
+</li>
+<li><span class="k">Cause</span> Objects/structseq.c structseq_repr iterates only over n_in_sequence fields; f_fsid was intentionally added as a non-sequence field (<a href="https://bugs.python.org/issue32143">bpo-32143</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/23511">#23511</a> closed: not needed
+</li>
+<li><span class="k">Prototype</span> none (design question)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>f_fsid</code> is deliberately a named-only attribute so that the tuple shape of <code>statvfs_result</code> stays compatible; <code>repr()</code> of all struct sequences (e.g. <code>stat_result</code>) shows only the tuple fields. Showing named-only fields in the repr would be a general structseq change that should be proposed separately. Closing as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/23511">PR #23511</a> closed: gh-86627: show f_fsid when pring os.statvfs object</li></ul></div></details><details class="t" id="gh-80796" data-s="#80796 why call _py_set_inheritable(0) from os.open() when o_cloexec? 3.8 (eol) os issues 💻 (todo) os meta not-a-bug (question; `_py_set_inheritable()` is a no-op once `atomic_flag_works` confirms o_cloexec is honoured, needed for old kernels that ignore the flag, pep 446)" data-a="os" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80796</span><span class="yr">2019</span><span class="ti">why call _Py_set_inheritable(0) from os.open() when O_CLOEXEC?</span><span class="bd"></span><span class="vd"><span class="ty">meta · os</span> NOT-A-BUG (question; <code>_Py_set_inheritable()</code> is a no-op once <code>atomic_flag_works</code> confirms O_CLOEXEC is honoured, needed for old kernels that ignore the flag, P…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80796">Open issue #80796</a> · opened 2019-04-12 · <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (question; <code>_Py_set_inheritable()</code> is a no-op once <code>atomic_flag_works</code> confirms O_CLOEXEC is honoured, needed for old kernels that ignore the flag, PEP 446)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_open_impl, Python/fileutils.c:_Py_set_inheritable
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +pending
+</li>
+<li><span class="k">Suggested action</span> As explained above, the call is needed for kernels that silently ignore <code>O_CLOEXEC</code>, and it does nothing after the first successful check (<code>atomic_flag_works</code>). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-63924" data-s="#63924 richer stat object type-feature stdlib os issues 💻 (todo) os feature superseded (the convenience needs were met elsewhere: `os.direntry` (3.5, `is_dir()`/`is_file()`/`is_symlink()` with cached stat) and `pathlib.path.info` (3.14; 718ab662991, gh-127730); `os.stat_result` itself is still a plain struct sequence, and the issue never listed concrete methods)" data-a="os" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63924</span><span class="yr">2013</span><span class="ti">Richer stat object</span><span class="bd"></span><span class="vd"><span class="ty">feature · os</span> SUPERSEDED (the convenience needs were met elsewhere: <code>os.DirEntry</code> (3.5, <code>is_dir()</code>/<code>is_file()</code>/<code>is_symlink()</code> with cached stat) and <code>pathlib.Path.info</code> (3.14…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63924">Open issue #63924</a> · opened 2013-11-22 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>SUPERSEDED (the convenience needs were met elsewhere: <code>os.DirEntry</code> (3.5, <code>is_dir()</code>/<code>is_file()</code>/<code>is_symlink()</code> with cached stat) and <code>pathlib.Path.info</code> (3.14; <a class="h" href="https://github.com/python/cpython/commit/718ab662991">718ab66299</a>, <a href="https://github.com/python/cpython/pull/127730">GH-127730</a>); <code>os.stat_result</code> itself is still a plain struct sequence, and the issue never listed concrete methods)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> os · os.stat_result / pathlib
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.14 (<code>Path.info</code> has <code>exists</code>, <code>is_dir</code>, <code>is_file</code>, <code>is_symlink</code>; <code>os.stat_result</code> has no helper methods)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The issue was opened to track wanted additions but never listed any; since then <code>os.DirEntry</code> and <code>pathlib.Path.info</code> (3.14) provide the type-query helpers on cached stat data, and <code>stat.S_ISDIR(st.st_mode)</code> etc. work on stat results. Suggest closing as not planned (superseded) unless a concrete proposal is made.
+</li></ul></div></details><details class="t" id="gh-62894" data-s="#62894 getxattr on linux zfs native filesystem happily returns partial values type-bug stdlib os issues 💻 (todo) os bug not-a-bug (filesystem bug in a 2013 zfs-on-linux release that filled a too-small buffer instead of failing with erange as getxattr(2) requires; cpython correctly relies on erange; current openzfs follows the kernel api, which i could not check here)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#62894</span><span class="yr">2013</span><span class="ti">getxattr on Linux ZFS native filesystem happily returns partial values</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (filesystem bug in a 2013 ZFS-on-Linux release that filled a too-small buffer instead of failing with ERANGE as getxattr(2) requires; CPython correct…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/62894">Open issue #62894</a> · opened 2013-08-09 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (filesystem bug in a 2013 ZFS-on-Linux release that filled a too-small buffer instead of failing with ERANGE as getxattr(2) requires; CPython correctly relies on ERANGE; current OpenZFS follows the kernel API, which I could not check here)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_getxattr_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main still retries only on ERANGE with 128 then XATTR_SIZE_MAX bytes); no ZFS available
+</li>
+<li><span class="k">Cause</span> third-party filesystem driver ignoring the getxattr(2) contract
+</li>
+<li><span class="k">Linked PRs</span> none (2013 bpo patch retried when the buffer was exactly full; never committed)
+</li>
+<li><span class="k">Prototype</span> none (workaround for a third-party bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> CPython follows the getxattr(2) contract (ERANGE when the buffer is too small); the truncation was a ZFS-on-Linux bug of that time. Unless someone can still reproduce it with current OpenZFS, close as not planned (third-party).
+</li></ul></div></details><details class="t" id="gh-60837" data-s="#60837 os.environ updates only one copy of env vars under windows (getenvironmentvariable vs. getenv) type-bug docs os issues 💻 (todo) os bug outdated (with the universal crt, `os.environ` changes reach both the win32 environment and the crt `getenv()`)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60837</span><span class="yr">2012</span><span class="ti">os.environ updates only one copy of env vars under Windows (GetEnvironmentVariable vs. getenv)</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> OUTDATED (with the Universal CRT, <code>os.environ</code> changes reach both the Win32 environment and the CRT <code>getenv()</code>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60837">Open issue #60837</a> · opened 2012-12-07 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>OUTDATED (with the Universal CRT, <code>os.environ</code> changes reach both the Win32 environment and the CRT <code>getenv()</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_putenv_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; repro script vm/Windows/60837.py
+</li>
+<li><span class="k">Cause</span> multiple CRT copies in the 2.7 era (msvcr90 vs others)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs Windows; a doc note about extensions using a different CRT would be the only possible change)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> With the Universal CRT (3.5+) and <code>_wputenv()</code> in <code>os.putenv()</code>, <code>os.environ</code> changes are visible both to <code>GetEnvironmentVariableW()</code> and to <code>getenv()</code> in extensions built with VS2015 or later. Extensions linked against a different CRT keep their own copy, which is outside CPython's control. Suggest closing as outdated if the Windows check confirms it.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_putenv_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> OUTDATED (with the Universal CRT, <code>os.environ</code> changes reach both the Win32 environment and the CRT <code>getenv()</code>)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (Debug, checked against ucrtbased) and 3.13.14 (ucrtbase): after <code>os.environ['X'] = 'one'</code>, <code>GetEnvironmentVariableW</code>, <code>getenv</code> and <code>_wgetenv</code> all return <code>one</code>; after <code>del</code> all return nothing. (The queued repro loaded <code>ucrtbase</code> from the debug build, which uses <code>ucrtbased</code>, hence its false REPRODUCED.) Variables set directly with <code>SetEnvironmentVariableW</code> are not seen by <code>os.getenv</code> — expected, <code>os.environ</code> is a snapshot.
+</li>
+<li><span class="k">Cause</span> multiple CRT copies in the 2.7 era; extensions linked against another CRT (MinGW msvcrt.dll, static CRT) still have their own copy, which CPython cannot fix.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> With the Universal CRT (3.5+) <code>os.environ</code> changes are visible to both <code>GetEnvironmentVariableW()</code> and <code>getenv()</code> in extensions built with VS2015 or later (checked on main and 3.13). Close as outdated.
+</li></ul></div></div></details><details class="t" id="gh-56086" data-s="#56086 change os.fsync() to support physical backing store syncs stdlib os issues 💻 (todo) os feature superseded (by `fcntl.fcntl(fd, fcntl.f_fullfsync)`, available on macos since python 2.6/3.0; changing `os.fsync()` itself was opposed by the macos expert)" data-a="os" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56086</span><span class="yr">2011</span><span class="ti">Change os.fsync() to support physical backing store syncs</span><span class="bd"></span><span class="vd"><span class="ty">feature · os</span> SUPERSEDED (by <code>fcntl.fcntl(fd, fcntl.F_FULLFSYNC)</code>, available on macOS since Python 2.6/3.0; changing <code>os.fsync()</code> itself was opposed by the macOS expert)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56086">Open issue #56086</a> · opened 2011-04-19 · <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>SUPERSEDED (by <code>fcntl.fcntl(fd, fcntl.F_FULLFSYNC)</code>, available on macOS since Python 2.6/3.0; changing <code>os.fsync()</code> itself was opposed by the macOS expert)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_fsync_impl
+</li>
+<li><span class="k">Platform</span> OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (Modules/fcntlmodule.c exports F_FULLFSYNC; <code>os.fsync()</code> still calls plain <code>fsync()</code>)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> +type-feature +OS-mac
+</li>
+<li><span class="k">Suggested action</span> Applications that need a full flush on macOS can call <code>fcntl.fcntl(fd, fcntl.F_FULLFSYNC)</code>; <code>os.fsync()</code> stays a thin wrapper around <code>fsync()</code>, as argued in the discussion. At most, a note in the <code>os.fsync()</code> docs could mention it. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-55564" data-s="#55564 os.mkdir() and os.mkdirat() don&#x27;t apply suid/sgid permissions extension-modules os issues 💻 (todo) os bug not-a-bug (documented: doc/library/os.rst says bits beyond the last 9 are platform-dependent and to call `chmod()` explicitly; `os.mkdir` is a thin wrapper)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#55564</span><span class="yr">2011</span><span class="ti">os.mkdir() and os.mkdirat() don&#x27;t apply SUID/SGID permissions</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> NOT-A-BUG (documented: Doc/library/os.rst says bits beyond the last 9 are platform-dependent and to call <code>chmod()</code> explicitly; <code>os.mkdir</code> is a thin wrapper)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/55564">Open issue #55564</a> · opened 2011-02-28 · <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: Doc/library/os.rst says bits beyond the last 9 are platform-dependent and to call <code>chmod()</code> explicitly; <code>os.mkdir</code> is a thin wrapper)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_mkdir_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main on Linux: <code>os.mkdir('sg', 0o7777)</code> with umask 022 gives <code>0o41755</code> (sticky kept, SUID/SGID dropped by the kernel)
+</li>
+<li><span class="k">Cause</span> Linux <code>mkdir(2)</code> ignores S_ISUID/S_ISGID in *mode* (SGID is inherited from the parent directory instead).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented behaviour)
+</li>
+<li><span class="k">Labels</span> +type-bug (until closed)
+</li>
+<li><span class="k">Suggested action</span> The <code>os.mkdir()</code> docs now state that bits other than the last 9 are platform-dependent and that <code>os.chmod()</code> should be called explicitly to set them (see <code>mkdir_modebits</code>). Close as not planned.
+</li></ul></div></details><details class="t" id="gh-50725" data-s="#50725 msvcrt&#x27;s spawnve/spawnvpe are not thread safe type-bug interpreter-core os issues 💻 (todo) threading issues 🧵 os bug outdated (the race was in the old msvcrt `_cenvarg`; with the universal crt (3.5+) concurrent `os.spawnve()` calls get their own environments)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#50725</span><span class="yr">2009</span><span class="ti">MSVCRT&#x27;s spawnve/spawnvpe are not thread safe</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> OUTDATED (the race was in the old msvcrt <code>_cenvarg</code>; with the Universal CRT (3.5+) concurrent <code>os.spawnve()</code> calls get their own environments)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/50725">Open issue #50725</a> · opened 2009-07-13 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> · projects: OS issues 💻 (Todo), Threading issues 🧵</p><div class="lab">Verdict</div><p>OUTDATED (the race was in the old msvcrt <code>_cenvarg</code>; with the Universal CRT (3.5+) concurrent <code>os.spawnve()</code> calls get their own environments)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_spawnve_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; repro vm/Windows/50725.py (concurrent <code>os.spawnve</code> with per-thread environments)
+</li>
+<li><span class="k">Cause</span> the global <code>_aenvptr</code> buffer was in the old msvcrt <code>_cenvarg</code>; since 3.5 CPython links the Universal CRT, whose <code>common_spawnv</code> packs the command line and environment into local heap buffers, so the race is probably gone. The docs note (<a href="https://bugs.python.org/issue6476">bpo-6476</a>, 2011) "spawnle/spawnve are not thread-safe on Windows" is still in Doc/library/os.rst.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs Windows confirmation)
+</li>
+<li><span class="k">Labels</span> +OS-windows; project +OS issues already
+</li>
+<li><span class="k">Suggested action</span> Docs were updated in 2011. If the VM run confirms that concurrent <code>os.spawnve()</code> calls are now safe with the UCRT, close as completed (OUTDATED for the old msvcrt) and consider removing the "not thread-safe on Windows" note.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_spawnve_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> OUTDATED (the race was in the old msvcrt <code>_cenvarg</code>; with the Universal CRT (3.5+) concurrent <code>os.spawnve()</code> calls get their own environments)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: 8 threads × 10 <code>os.spawnve(P_WAIT, …)</code> with per-call environments of different sizes all returned the exit code from their own environment. (The queued repro passed <code>-c &lt;code with spaces&gt;</code>, which spawnve does not quote; rerun with the child code in a file.)
+</li>
+<li><span class="k">Cause</span> UCRT <code>common_spawnv</code> builds the command line and environment block in local buffers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +OS-windows
+</li>
+<li><span class="k">Suggested action</span> With the Universal CRT used since 3.5, concurrent <code>os.spawnve()</code> calls no longer share an environment buffer (checked with 80 concurrent calls on main and 3.13). Close as outdated, and consider removing the "spawnle/spawnve are not thread-safe on Windows" note from Doc/library/os.rst.
+</li></ul></div></div></details><details class="t" id="gh-49975" data-s="#49975 process sysv-semaphore support type-feature stdlib  os feature superseded (multiprocessing.semaphore/boundedsemaphore (posix named semaphores) and the third-party sysv_ipc package cover the need)" data-a="os" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#49975</span><span class="yr">2009</span><span class="ti">process SysV-Semaphore support</span><span class="bd"></span><span class="vd"><span class="ty">feature · os</span> SUPERSEDED (multiprocessing.Semaphore/BoundedSemaphore (POSIX named semaphores) and the third-party sysv_ipc package cover the need)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/49975">Open issue #49975</a> · opened 2009-04-09 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>SUPERSEDED (multiprocessing.Semaphore/BoundedSemaphore (POSIX named semaphores) and the third-party sysv_ipc package cover the need)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · (new semget/semop/semctl wrappers)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Inter-process semaphores are available via <code>multiprocessing.Semaphore</code>, and full SysV IPC is provided by the maintained third-party <code>sysv_ipc</code> package; no core dev showed interest in adding SysV IPC to the stdlib in 13+ years. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-44335" data-s="#44335 posix capabilities support type-feature extension-modules os issues 💻 (todo) os feature superseded (third-party bindings: libcap-ng&#x27;s `capng` python module, python-prctl; never merged in ~20 years)" data-a="os" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#44335</span><span class="yr">2006</span><span class="ti">POSIX capabilities support</span><span class="bd"></span><span class="vd"><span class="ty">feature · os</span> SUPERSEDED (third-party bindings: libcap-ng's <code>capng</code> Python module, python-prctl; never merged in ~20 years)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/44335">Open issue #44335</a> · opened 2006-12-13 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>SUPERSEDED (third-party bindings: libcap-ng's <code>capng</code> Python module, python-prctl; never merged in ~20 years)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (no cap_* functions in posixmodule.c on main)
+</li>
+<li><span class="k">Cause</span> n/a; the 2006-2008 patches wrap libcap; discussion (2011) wanted a separate optional <code>_linuxcap</code> module to avoid a hard libcap dependency, and nobody followed up. The functions are Linux-specific (the POSIX.1e draft was withdrawn).
+</li>
+<li><span class="k">Linked PRs</span> bpo <a href="https://github.com/python/cpython/pull/15815">PR <a class="h" href="https://github.com/python/cpython/issues/15815">#15815</a></a> (2019) is not in the linked list; nothing equivalent is on main
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Capabilities are Linux-only (the POSIX.1e draft was withdrawn) and are well served by third-party bindings (libcap-ng's <code>capng</code>, <code>python-prctl</code>). Adding a new libcap dependency to the stdlib would need a Discourse discussion; suggest closing as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

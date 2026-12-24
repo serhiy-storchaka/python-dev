@@ -1,0 +1,716 @@
+<title>CPython Issue Triage: Confirmed bugs — core: type objects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: type objects</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: type objects">core: type objects (31)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (23)</option><option value="crash">crash (3)</option><option value="feature">feature (2)</option><option value="performance">performance (3)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">25</span></h2><details class="t" id="gh-142883" data-s="#142883 null pointer dereference in `array_repeat` via re-entrant `__index__` during array multiplication extension-modules type-crash struct, memoryview and array issues 🏗️ (todo) core: type objects crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142883</span><span class="yr">2025</span><span class="ti">Null pointer dereference in `array_repeat` via re-entrant `__index__` during array multiplication</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142883.patch">patch</a></span><span class="vd"><span class="ty">crash · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142883">Open issue #142883</a> · opened 2025-12-17 · <span class="lbl">extension-modules</span> <span class="lbl">type-crash</span> · projects: Struct, memoryview and array issues 🏗️ (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:PyType_GetModuleByToken_DuringGC (used by PyType_GetModuleByDef); Modules/arraymodule.c:find_array_state_by_type
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: PoC segfaults; re-entrancy is not even needed: with <code>class Bad(Good, metaclass=Hide)</code> whose <code>mro()</code> returns <code>(cls, object)</code>, plain <code>Bad('b', b'x')</code> segfaults in <code>array_new</code>
+</li>
+<li><span class="k">Cause</span> PyType_GetModuleByDef() walks only <code>tp_mro</code>; a custom <code>mro()</code> can hide <code>array.array</code> while the instance layout (the <code>tp_base</code> chain) is still an array, so it returns NULL and <code>get_array_state(NULL)</code> dereferences NULL. The same pattern affects every extension type that looks its state up via PyType_GetModuleByDef (as picnixz noted)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/143776">#143776</a> closed (array-only fix for the <code>__index__</code> case)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/142883.patch">142883.patch</a> (35 changed lines incl. NEWS, test test_array.MiscTest.test_custom_mro_without_array) - generic fix: PyType_GetModuleByToken_DuringGC falls back to the <code>tp_base</code> chain when the MRO has no match; an alternative is to reject such MROs in <code>mro_check()</code> (the solid base must be in the MRO)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core (keep extension-modules); project ok
+</li>
+<li><span class="k">Suggested action</span> The crash does not need <code>__index__</code>: any subclass with a custom <code>mro()</code> that omits <code>array.array</code> crashes on construction, because <code>PyType_GetModuleByDef()</code> only searches the MRO. Falling back to the <code>tp_base</code> chain (which always contains the defining type for layout-compatible instances) fixes all such modules at once; alternatively <code>mro_check()</code> could require the solid base to be present in the MRO.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/143776">PR #143776</a> closed: gh-142883: avoid crash when __index__ changes array type during multiplication.</li></ul></div></details><details class="t" id="gh-138870" data-s="#138870 subtype_dealloc for heap types is a footgun type-bug interpreter-core topic-c-api  core: type objects bug reproduced (3.16, 3.14)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138870</span><span class="yr">2025</span><span class="ti">subtype_dealloc for heap types is a footgun</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138870">Open issue #138870</a> · opened 2025-09-13 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:subtype_dealloc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 with a C extension (Derived heap type with its own tp_dealloc calling <code>PyType_GetSlot(Base, Py_tp_dealloc)</code>): segfault by infinite recursion
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c:subtype_dealloc starts the "find base dealloc" loop at Py_TYPE(self) and stops at the first type whose tp_dealloc is not subtype_dealloc, which is the derived type's own dealloc, so it calls it again. (Note: the reporter's example uses <code>Py_TYPE(o)</code> in the lookup, which would recurse anyway; the problem remains with the correct base lookup.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs design: subtype_dealloc does not know which level of the hierarchy called it; skipping non-subtype_dealloc types until the first subtype_dealloc would change slot/dict clearing semantics)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (or retype as docs/feature)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main. At minimum document that a heap type deriving from a heap type without its own tp_dealloc cannot chain to <code>Base-&gt;tp_dealloc</code> (it must call <code>PyObject_GC_UnTrack</code>/clear/<code>tp_free</code> itself, or the base must define a real tp_dealloc); a code fix needs discussion.
+</li></ul></div></details><details class="t" id="gh-128762" data-s="#128762 `sys.getsizeof()` does not include inline values type-bug interpreter-core  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128762</span><span class="yr">2025</span><span class="ti">`sys.getsizeof()` does not include inline values</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128762.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128762">Open issue #128762</a> · opened 2025-01-12 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:object___sizeof___impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: an instance of a plain class with two attributes reports 48 bytes, the same as a <code>__slots__</code> instance, although about 250 more bytes of inline values are allocated after it
+</li>
+<li><span class="k">Cause</span> <code>object.__sizeof__</code> returns only <code>tp_basicsize</code>; <code>_PyType_AllocNoTrack</code> also allocates <code>_PyInlineValuesSize(type)</code> bytes for <code>Py_TPFLAGS_INLINE_VALUES</code> types (3.13+)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128763">#128763</a> open: still needed (main has no equivalent change); note the per-instance capacity shrinks as instances are created (<code>_PyObject_InitInlineValues</code> decrements <code>dk_usable</code>), so the size should come from the instance's <code>values-&gt;capacity</code>, not from the type's current keys
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128762.patch">128762.patch</a> (20 changed lines, test test_sys.SizeofTest.test_objecttypes; also relaxes the exact <code>_ast.Module</code> size check in test_pythontypes)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>object.__sizeof__</code> ignores the inline values allocated after instances of ordinary classes (3.13+), so <code>sys.getsizeof()</code> underestimates them by up to ~250 bytes. A fix could add the embedded values size, computed from the instance's own <code>capacity</code> (see <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128762.patch">128762.patch</a>); <a class="h" href="https://github.com/python/cpython/issues/128763">gh-128763</a> should do the same rather than use the type's current shared-keys size.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128763">PR #128763</a> open: gh-128762: Include inline values in `sys.getsizeof()`</li></ul></div></details><details class="t" id="gh-120857" data-s="#120857  `__module__` is not defined, seeming to contradict the python data model. type-bug  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#120857</span><span class="yr">2024</span><span class="ti">`__module__` is not defined, seeming to contradict the Python Data Model.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120857">Open issue #120857</a> · opened 2024-06-21 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_new_set_module / type_module
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>exec("X = type('X', (), {})", {})</code> gives a class with no <code>__module__</code>, and <code>unittest.defaultTestLoader.loadTestsFromTestCase()</code> fails with AttributeError for such a TestCase subclass. On main the traceback is even worse: <code>AttributeError: &lt;exception str() failed&gt;</code> (see below)
+</li>
+<li><span class="k">Cause</span> type_new only sets <code>__module__</code> from <code>globals()['__name__']</code> when present (no builtins fallback, unlike the class statement, which looks up <code>__name__</code> as a global and gets 'builtins'); type.__module__ getter then raises. Docs (datamodel "Custom classes") imply it always exists. Separate main-only regression found while testing: since <a class="h" href="https://github.com/python/cpython/issues/153785">gh-153785</a> (<a class="h" href="https://github.com/python/cpython/commit/ae72d0c92bf">ae72d0c92b</a>, 3.16.0a1) <code>AttributeError.__str__</code> formats the type with <code>%N</code>, which raises when the class has no <code>__module__</code>, so <code>str()</code> of the very error raised here fails (repro: findings/attributeerror-str-missing-module.py).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120979">#120979</a> open: set <code>__module__</code> to None for such classes; still needed but the direction (None vs. documenting absence) is undecided; <a class="h" href="https://github.com/python/cpython/issues/120957">#120957</a> closed
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: None vs. documenting the attribute may be missing)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core +topic-unittest
+</li>
+<li><span class="k">Suggested action</span> Still reproducible. The options are: make <code>type()</code> set <code>__module__ = None</code> (as <a class="h" href="https://github.com/python/cpython/issues/120979">#120979</a> does, matching functions) or document that the attribute may be missing and make unittest's loader tolerate it. Separately, on main <code>str()</code> of the resulting AttributeError fails since <a class="h" href="https://github.com/python/cpython/issues/153785">gh-153785</a>, which should be fixed regardless (fall back to <code>tp_name</code> when <code>%N</code> fails).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120957">PR #120957</a> closed: gh-120857: add a temporary global ``__name__`` within ``exec``</li><li><a href="https://github.com/python/cpython/pull/120979">PR #120979</a> open: gh-120857: set __module__ to None for class created with unavailable module</li></ul></div></details><details class="t" id="gh-108946" data-s="#108946 unexpected metaclass conflict type-bug interpreter-core  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108946</span><span class="yr">2023</span><span class="ti">Unexpected metaclass conflict</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108946.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108946">Open issue #108946</a> · opened 2023-09-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:_PyType_CalculateMetaclass (and Lib/types.py:_calculate_meta)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's example on main (class statement and <code>types.new_class</code>); code identical on all branches
+</li>
+<li><span class="k">Cause</span> the single-pass algorithm raises as soon as two base metaclasses are unrelated (Meta1, Meta2), without considering that a later base's metaclass (Meta3) is a subclass of both. The reference manual ("the most derived metaclass ... is a subtype of all of these candidate metaclasses") says Meta3 should be selected.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/108949">#108949</a> closed (unmerged): the change is still needed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108946.patch">108946.patch</a> (64 changed lines incl. test and NEWS, test test_descr.ClassPropertiesAndMethods.test_metaclass_conflict_resolved_by_later_base): two-pass algorithm (find the most derived candidate, then check it against all candidates) in both C and <code>types._calculate_meta</code> Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/67157.patch">67157.patch</a> (<a class="h" href="bugs-other-areas.html#gh-67157">#67157</a>); review together.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main: <code>_PyType_CalculateMetaclass()</code> gives up on the first pair of unrelated metaclasses instead of looking for a candidate that is a subclass of all of them, contrary to the data model docs. A two-pass fix (also for <code>types._calculate_meta</code>) is small; a PR is welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="docs-docs.html#gh-99505">#99505</a>, <a class="h" href="bugs-other-areas.html#gh-67157">#67157</a> (metaclass calculation)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/108949">PR #108949</a> closed: gh-108946: correctly calculate most specific metaclass</li></ul></div></details><details class="t" id="gh-108595" data-s="#108595 tp_dictoffset and py_tpflags_managed_dict can get out of sync with multiple inheritance in c extensions using pytype_fromspecwithbases type-bug interpreter-core  core: type objects crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="crash" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#108595</span><span class="yr">2023</span><span class="ti">tp_dictoffset and Py_TPFLAGS_MANAGED_DICT can get out of sync with multiple inheritance in C extensions using PyType_FromSpecWithBases</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108595.patch">patch</a></span><span class="vd"><span class="ty">crash · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108595">Open issue #108595</a> · opened 2023-08-29 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-13 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/162929">PR #162929</a> (merged): gh-108595: Inherit managed __dict__ and __weakref__ from any base</li><li>🔧 <a href="https://github.com/python/cpython/pull/163526">PR #163526</a> (merged): [3.15] gh-108595: Raise TypeError for managed __dict__ from non-best base (GH-162929)</li><li>🔧 <a href="https://github.com/python/cpython/pull/163623">PR #163623</a> (merged): [3.14] gh-108595: Raise TypeError for managed __dict__ from non-best base (GH-162929)</li><li>💬 2026-12-01 <strong>serhiy-storchaka</strong>: #162929 makes `PyType_FromMetaclass()` inherit a managed `__dict__` and `__weakref__` from any base, as for classes defined in Python, or raise `TypeError` if the type defines its own deallocation or…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:inherit_slots (COPYSLOT(tp_dictoffset))
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> the reporter's extension built against main, 3.15, 3.14, 3.13 debug builds: <code>Example()</code> aborts with "Assertion `dictoffset != -1' failed" in _PyObject_ComputedDictPointer
+</li>
+<li><span class="k">Cause</span> inherit_slots() copies <code>tp_dictoffset == -1</code> (managed dict) from a secondary base (a Python class), but Py_TPFLAGS_MANAGED_DICPREHEADER flags are inherited only from the primary base in inherit_special(), so instances have no pre-header and the -1 offset is then treated as a classic negative offset (out-of-bounds access in release builds). Only reachable through C code creating such a type.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/108595.patch">108595.patch</a> (27 changed lines, test test_capi.test_misc.CAPITest.test_heaptype_secondary_base_with_managed_dict; <code>_testcapi.make_type_with_base()</code> now accepts a tuple of bases; NEWS entry). The type is created without a <code>__dict__</code>, so in the reporter's case <code>Example()</code> now raises AttributeError from the inherited <code>__init__</code> instead of crashing. Raising TypeError at type creation would be an alternative.
+</li>
+<li><span class="k">Labels</span> +type-crash -type-bug +3.14 +3.15 +3.16 +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> <code>inherit_slots()</code> copies a managed <code>tp_dictoffset</code> (-1) from a secondary base without the matching <code>Py_TPFLAGS_MANAGED_DICT</code>/pre-header flags, which leads to invalid dict pointer computations. A prototype skips that inheritance; the alternative is to reject such bases with TypeError in <code>PyType_FromMetaclass()</code>.
+</li></ul></div></details><details class="t" id="gh-105888" data-s="#105888 cannot set `a.__new__` back to `object.__new__` once it is set to something else. type-bug interpreter-core  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105888</span><span class="yr">2023</span><span class="ti">Cannot set `A.__new__` back to `object.__new__` once it is set to something else.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105888">Open issue #105888</a> · opened 2023-06-17 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c <code>update_one_slot</code> (special case for <code>tp_new_wrapper</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main, 3.15, 3.14, 3.13: <code>TypeError: object.__new__() takes exactly one argument</code> after <code>A.__new__ = 123; A.__new__ = object.__new__</code>; prototype tested on main
+</li>
+<li><span class="k">Cause</span> when <code>__new__</code> is a <code>tp_new_wrapper</code> builtin, <code>update_one_slot</code> sets <code>specific = type-&gt;tp_new</code>, i.e. keeps whatever is currently in the slot (<code>slot_tp_new</code> after the first reassignment) instead of the wrapped type's <code>tp_new</code>. The same shortcut also bypasses the <code>tp_new_wrapper</code> safety check (e.g. <code>class B(int): pass; B.__new__ = object.__new__; B(5)</code> returns 5 instead of raising "is not safe").
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">105888.patch</a> (47 changed lines, tests <code>test_reassigned_object_new</code>; also removes <code>@expectedFailure</code> from the existing <code>test_restored_object_new</code> and <code>test_bad_new</code> in test_descr, which now pass) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">69917.patch</a> (<a class="h" href="#gh-69917">#69917</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">76949.patch</a> (<a class="h" href="#gh-76949">#76949</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78543.patch">78543.patch</a> (<a class="h" href="#gh-78543">#78543</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a> (<a class="h" href="#gh-78577">#78577</a>); review together.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>tp_new_wrapper</code> shortcut in <code>update_one_slot</code> reuses the current <code>tp_new</code>, which is <code>slot_tp_new</code> once <code>__new__</code> was set to something else. Using the wrapped type's <code>tp_new</code> only when the static base has the same <code>tp_new</code> (the check <code>tp_new_wrapper</code> does) fixes this and two long-standing expected failures in test_descr (<a href="https://bugs.python.org/issue5322">bpo-5322</a>); unsafe combinations then raise the usual TypeError instead of silently using the base <code>tp_new</code>. A PR is welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-49572">#49572</a>, <a class="h" href="#gh-69917">#69917</a>, <a class="h" href="#gh-76949">#76949</a>, <a class="h" href="#gh-78543">#78543</a> (update_one_slot keeps stale tp_new for __new__)
+</li></ul></div></details><details class="t" id="gh-105038" data-s="#105038 __init_subclass__ not handled correctly for classes with unusual mros type-bug interpreter-core  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105038</span><span class="yr">2023</span><span class="ti">__init_subclass__ not handled correctly for classes with unusual mros</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105038">Open issue #105038</a> · opened 2023-05-28 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c <code>type_new_init_subclass</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main, 3.15, 3.14, 3.13: <code>Superclass.__init_subclass__</code> is not called although <code>issubclass(Subclass, Superclass)</code> is True
+</li>
+<li><span class="k">Cause</span> <code>type_new_init_subclass</code> calls <code>super(type, type).__init_subclass__()</code>, which only searches the MRO entries after the class itself; bases placed before the class by a custom <code>mro()</code> are skipped (related to <a class="h" href="#gh-83846">gh-83846</a> for an MRO not containing the class).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: support such MROs, e.g. by searching the whole MRO except the class itself, or reject MROs that do not start with the class)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still the case: a metaclass <code>mro()</code> that puts a base before the class makes <code>type.__new__</code> skip that base's <code>__init_subclass__</code>, because it uses <code>super(cls, cls)</code>. Such MROs are barely supported anyway; the simplest consistent fix may be to require <code>mro()</code> to return the class first (deprecation first), otherwise document the limitation.
+</li></ul></div></details><details class="t" id="gh-104297" data-s="#104297 double-inheriting from two buffer classes can cause corruption type-bug interpreter-core  core: type objects crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104297</span><span class="yr">2023</span><span class="ti">Double-inheriting from two buffer classes can cause corruption</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104297">Open issue #104297</a> · opened 2023-05-08 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c <code>inherit_slots</code> (COPYBUF)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> C extension type with only <code>bf_getbuffer</code> (basicsize of <code>object</code>), <code>class X(GetBufferOnly, bytearray)</code>, <code>with memoryview(X()): pass</code> → assertion <code>obj-&gt;ob_exports &gt;= 0</code> in <code>bytearray_releasebuffer</code> on main, 3.15, 3.14, 3.13 debug builds (in release builds the bytearray's export counter goes negative)
+</li>
+<li><span class="k">Cause</span> <code>inherit_slots</code> inherits <code>bf_getbuffer</code> and <code>bf_releasebuffer</code> independently, so <code>X</code> gets <code>bf_getbuffer</code> from the mixin and <code>bf_releasebuffer</code> from <code>bytearray</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/104227">#104227</a> merged (<a class="h" href="https://github.com/python/cpython/issues/104223">gh-104223</a>, other PEP 688 inheritance fixes; did not fix this)
+</li>
+<li><span class="k">Prototype</span> none (the obvious fix, inheriting <code>bf_releasebuffer</code> only together with <code>bf_getbuffer</code> from the same base, may break C subtypes that override only <code>bf_getbuffer</code> and rely on the inherited <code>bf_releasebuffer</code>; needs a decision)
+</li>
+<li><span class="k">Labels</span> +type-crash -type-bug +3.14 +3.15 +3.16; consider +topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: with a C mixin defining only <code>bf_getbuffer</code> and <code>bytearray</code> as second base, the subclass gets <code>bytearray</code>'s <code>bf_releasebuffer</code> and corrupts <code>ob_exports</code>. Requires a C extension type with no instance data, so low priority; a possible fix is to inherit the two slots as a pair in <code>inherit_slots</code> (or reject such layouts), needing care for C subtypes that override only <code>bf_getbuffer</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/104227">PR #104227</a> merged: gh-104223: Fix issues with inheriting from buffer classes</li></ul></div></details><details class="t" id="gh-98905" data-s="#98905 __get__ called without being bound when a bound method should be called interpreter-core  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98905</span><span class="yr">2022</span><span class="ti">__get__ called without being bound when a bound method should be called</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98905.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98905">Open issue #98905</a> · opened 2022-10-31 · <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:slot_tp_descr_get
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with the reporter's script and with <code>__get__ = staticmethod(...)</code> (called with 3 arguments instead of 2)
+</li>
+<li><span class="k">Cause</span> <code>slot_tp_descr_get()</code> looks up <code>__get__</code> on the type and calls it with <code>(self, obj, type)</code> without binding it, unlike <code>__set__</code>/<code>__delete__</code> and the other slots, which go through <code>lookup_method()</code>/<code>vectorcall_method()</code> and bind non-function descriptors
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98905.patch">98905.patch</a> (36 changed lines, test test_descr.ClassPropertiesAndMethods.test_get_is_bound, NEWS)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.16 (behaviour change, probably main only)
+</li>
+<li><span class="k">Suggested action</span> <code>slot_tp_descr_get()</code> calls the raw <code>__get__</code> found on the type instead of binding it as other slot wrappers do (<code>vectorcall_method()</code>), so <code>staticmethod</code>/<code>property</code>/callable-object <code>__get__</code> get an extra argument. Binding it through its own <code>tp_descr_get</code> (plain functions and method descriptors keep the fast path) fixes this; main only, as it changes behaviour.
+</li></ul></div></details><details class="t" id="gh-98349" data-s="#98349 misleading errors and confusing behavior with zero-argument `super()` in inner functions type-bug interpreter-core  core: type objects bug reproduced (3.16, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#98349</span><span class="yr">2022</span><span class="ti">Misleading errors and confusing behavior with zero-argument `super()` in inner functions</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98349.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98349">Open issue #98349</a> · opened 2022-10-17 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/164203">PR #164203</a> (open): gh-98349: Support zero-argument super() in functions nested in a method</li><li>💬 2026-12-21 <strong>serhiy-storchaka</strong>: #164203 is a draft implementation: zero-argument `super()` in a function nested in a method uses the first argument of the method, which is passed to the nested function through the closure, like `__…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:super_init_without_args(); docs Doc/builtins/functions.rst
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (three variants: <code>RuntimeError: super(): no arguments</code>, TypeError about obj, and <code>&lt;super: &lt;class 'Foo'&gt;, NULL&gt;</code> for <code>_=None</code>)
+</li>
+<li><span class="k">Cause</span> super_init_without_args() uses the first local of the *current* frame as the instance; in a nested function it is not <code>self</code>, and the <code>__class__</code> free variable is still found, so the result depends on the inner function's first argument. Docs only say the zero argument form "only works inside a class definition".
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/98349.patch">98349.patch</a> (4 changed lines, docs only: note in super() docs that the zero argument form does not work in nested functions and lambdas)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +docs; project +Docs
+</li>
+<li><span class="k">Suggested action</span> Still the same on main. A consistent error would need the compiler to mark which function owns <code>self</code>; at minimum the docs should say that zero-argument <code>super()</code> takes the instance from the first argument of the function where it is called, so it does not work in nested functions (a docs prototype is ready).
+</li></ul></div></details><details class="t" id="gh-95710" data-s="#95710 ability to weakly reference an instance of a class lost due to mutliple inheritance type-bug interpreter-core 3.11 3.10 (eol) 3.12  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#95710</span><span class="yr">2022</span><span class="ti">Ability to weakly reference an instance of a class lost due to mutliple inheritance</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/95710.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95710">Open issue #95710</a> · opened 2022-08-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-11 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/162773">PR #162773</a> (merged): gh-95710: Support weak references for subclasses of variable-size types with a weakrefable secondary base</li><li>🔧 <a href="https://github.com/python/cpython/pull/163478">PR #163478</a> (merged): [3.15] gh-95710: Support weak references for subclasses of variable-size types with a weakrefable secondary base (GH-162773)</li><li>💬 2026-11-27 <strong>serhiy-storchaka</strong>: #162773 fixes this.</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_new_slots()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>class D(int, C)</code> instances reject weakref.ref)
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c:type_new_slots(): without <code>__slots__</code>, <code>__weakref__</code> is only added when the primary base has <code>tp_itemsize == 0</code>, and secondary bases are only consulted (type_new_slots_bases()) when <code>__slots__</code> is defined. On main/3.15, <code>class D(int, C): __slots__ = ()</code> therefore *does* get weakrefs (managed weakrefs live in the pre-header, and <a class="h" href="https://github.com/python/cpython/issues/41779">gh-41779</a> allowed <code>__weakref__</code> for variable-size types) while the plain <code>class D(int, C): pass</code> does not; 3.13/3.14 reject both.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/95710.patch">95710.patch</a> (23 changed lines, test test_descr.ClassPropertiesAndMethods.test_weakrefs_from_secondary_base; NEWS entry): also call type_new_slots_bases() in the no-<code>__slots__</code> branch. Relies on the 3.15+ support for weakrefs in variable-size subtypes, so main/3.15 only.
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 -3.12 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/41779">gh-41779</a> (3.15), <code>class D(int, C): __slots__ = ()</code> supports weak references but <code>class D(int, C): pass</code> does not, because secondary bases are only checked when <code>__slots__</code> is present. Checking secondary bases in the no-<code>__slots__</code> case as well fixes this; this is a behaviour change, so main (maybe 3.15) only.
+</li></ul></div></details><details class="t" id="gh-93889" data-s="#93889 can&#x27;t pickle a bound method if `getattr(type(im_self), funcname)` fails type-bug stdlib pickle and copy issues 🥒 core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93889</span><span class="yr">2022</span><span class="ti">Can&#x27;t pickle a bound method if `getattr(type(im_self), funcname)` fails</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93889">Open issue #93889</a> · opened 2022-06-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/classobject.c <code>method___reduce__</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 with <code>func.__get__(42)</code>: pickling succeeds (both C and Python pickle), unpickling raises <code>AttributeError: 'int' object has no attribute 'func'</code>; <code>copy.deepcopy</code> works.
+</li>
+<li><span class="k">Cause</span> <code>method.__reduce__</code> always returns <code>(getattr, (self, name))</code>, which only round-trips when the method is reachable as an attribute of <code>__self__</code>; bound methods created by <code>func.__get__(obj)</code> or <code>types.MethodType(func, obj)</code> produce an unloadable pickle instead of failing at dump time.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: reducing to <code>(types.MethodType, (func, self))</code> requires a picklable reference to the method type, e.g. via copyreg; or at least raise PicklingError at dump time when <code>getattr(self, name)</code> is not this method)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>method.__reduce__</code> assumes <code>getattr(obj, func.__name__)</code> gives back the method, so the pickle is created but cannot be loaded. A fix could fall back to <code>MethodType(func, self)</code> (needs a picklable reference to the method type) or at least fail early with <code>PicklingError</code>.
+</li></ul></div></details><details class="t" id="gh-91086" data-s="#91086 iterating over cls.__dict__ in classmethod causes runtimeerror when printing __annotations__ type-bug interpreter-core 3.11 3.10 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91086</span><span class="yr">2022</span><span class="ti">Iterating over cls.__dict__ in classmethod causes RuntimeError when printing __annotations__</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91086">Open issue #91086</a> · opened 2022-03-05 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_get_annotations / type_get_annotate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main, 3.15, 3.14, 3.13 debug builds: all raise "RuntimeError: dictionary changed size during iteration"
+</li>
+<li><span class="k">Cause</span> the first access of <code>cls.__annotations__</code> on a class without annotations lazily stores <code>__annotations__</code> (3.13) or <code>__annotate_func__</code> and <code>__annotations_cache__</code> (3.14+) into the type's dict, mutating it during iteration of <code>cls.__dict__</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixing it needs a design decision: either eagerly populate the entries in type_new, or stop caching for annotation-less classes, which changes identity/assignment semantics added by <a href="https://bugs.python.org/issue43901">bpo-43901</a>)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) +3.14 +3.15 +3.16; consider project Typing / annotations
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on 3.13-3.16; since 3.14 the getter caches <code>__annotate_func__</code> and <code>__annotations_cache__</code> into the class dict on first access. The workaround is to iterate over <code>list(cls.__dict__.items())</code> or read <code>__annotations__</code> first (or use <code>annotationlib.get_annotations()</code>). A fix would need to populate these entries at class creation; worth discussing with the annotations maintainers.
+</li></ul></div></details><details class="t" id="gh-86069" data-s="#86069 pynumber_inplacepower ignores o3 if o1 implements __ipow__ docs 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) topic-c-api docs issues (todo) core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86069</span><span class="yr">2020</span><span class="ti">PyNumber_InPlacePower ignores o3 if o1 implements __ipow__</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86069">Open issue #86069</a> · opened 2020-10-01 · <span class="lbl">docs</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-C-API</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:slot_nb_inplace_power (C-API PyNumber_InPlacePower, datamodel <code>__ipow__</code> docs)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 via <code>_testcapi.number_inplacepower(A(), 2, 5)</code>: a Python class with <code>__ipow__</code> receives only <code>(2,)</code>, while a class with only <code>__pow__</code> gets <code>(2, 5)</code>
+</li>
+<li><span class="k">Cause</span> <code>slot_nb_inplace_power()</code> calls <code>__ipow__</code> with 2 arguments and drops the third, although the <code>__ipow__</code> wrapper and the datamodel signature accept a modulo argument; behaviour is inconsistent between Python classes, extension types and the <code>__pow__</code> fallback.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/130111">#130111</a> (+ backports <a class="h" href="https://github.com/python/cpython/issues/130211">#130211</a>, <a class="h" href="https://github.com/python/cpython/issues/130212">#130212</a>) merged: tests only; <a class="h" href="https://github.com/python/cpython/issues/130103">#130103</a> closed; <a class="h" href="https://github.com/python/cpython/issues/130225">#130225</a> open: still needed if the chosen resolution is to pass the third argument (alternative is deprecating a non-None third argument)
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/130225">PR <a class="h" href="https://github.com/python/cpython/issues/130225">#130225</a></a> already implements the fix; the remaining question is a design decision)
+</li>
+<li><span class="k">Labels</span> +type-bug +topic-C-API ok +interpreter-core +3.16 (behaviour change, main only) -3.10 -3.9 -3.8 -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still present on all maintained branches. The behaviour-change fix in <a class="h" href="https://github.com/python/cpython/issues/130225">#130225</a> (pass the modulo to <code>__ipow__</code> when it is not <code>None</code>) needs review and a decision versus deprecating the third argument; it should be main-only with a What's New entry.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/130103">PR #130103</a> closed: gh-86069: correct object.__ipow__() signature</li><li><a href="https://github.com/python/cpython/pull/130111">PR #130111</a> merged: gh-86069: Add more PyNumber_InPlacePower() tests</li><li><a href="https://github.com/python/cpython/pull/130211">PR #130211</a> merged: [3.13] gh-86069: Add more PyNumber_InPlacePower() tests (GH-130111)</li><li><a href="https://github.com/python/cpython/pull/130212">PR #130212</a> merged: [3.12] gh-86069: Add more PyNumber_InPlacePower() tests (GH-130111)</li><li><a href="https://github.com/python/cpython/pull/130225">PR #130225</a> open: gh-86069: Do not ignore the third argument in slot_nb_inplace_power()</li></ul></div></details><details class="t" id="gh-83846" data-s="#83846 cryptic error message when creating types that don&#x27;t include themselves in their mro type-bug interpreter-core 3.11 3.12 3.13  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83846</span><span class="yr">2020</span><span class="ti">Cryptic error message when creating types that don&#x27;t include themselves in their MRO</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83846.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83846">Open issue #83846</a> · opened 2020-02-17 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_new_init_subclass
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>TypeError: super(type, obj): obj (type X) is not an instance or subtype of type (X).</code>
+</li>
+<li><span class="k">Cause</span> type_new_init_subclass() calls <code>super(type, type).__init_subclass__</code>. super() checks <code>PyType_IsSubtype(type, type)</code>, which walks the MRO and fails when a metaclass <code>mro()</code> leaves out the class. Such an MRO is otherwise accepted (for example when <code>__bases__</code> is assigned), so only class creation fails, with a message about a <code>super()</code> call the user never wrote.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83846.patch">83846.patch</a> (16 changed lines, test test_descr.MroTest.test_mro_without_self): check before the super() call and raise <code>TypeError: the MRO of class X does not contain the class itself</code>; NEWS entry included
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The error comes from the implicit <code>super(cls, cls).__init_subclass__()</code> call in <code>type.__new__</code>. A direct check that the class is in its own MRO gives a clear message (prototype available, about 16 lines with a test). It could go into main only, as an error-message improvement.
+</li></ul></div></details><details class="t" id="gh-82108" data-s="#82108 no instantiation restrictions for abstractbaseclasses derived from builtin types type-bug interpreter-core 3.11 3.10 (eol) 3.9 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82108</span><span class="yr">2019</span><span class="ti">No Instantiation Restrictions for AbstractBaseClasses derived from builtin types</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82108">Open issue #82108</a> · opened 2019-08-23 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:object_new (abstract-methods check)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: ABCs with an unimplemented abstract method can be instantiated when they derive from list, dict, int, str, tuple, bytearray or Exception
+</li>
+<li><span class="k">Cause</span> The <code>Py_TPFLAGS_IS_ABSTRACT</code> check exists only in object_new(). Built-in types with their own tp_new (list_new, dict_new, long_new, BaseException_new …) never reach it. Fixing this generally (for example in type_call(), or in every tp_new) affects performance and compatibility, so it is not a small fix.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: a check in type_call or in each built-in tp_new; behaviour change)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: the <code>__abstractmethods__</code> check is done only in <code>object.__new__</code>, so built-in bases with their own <code>tp_new</code> bypass it. A general fix (for example moving the check into <code>type.__call__</code>) is a behaviour change that needs discussion. <a href="https://bugs.python.org/issue35362">bpo-35362</a> and <a href="https://bugs.python.org/issue5996">bpo-5996</a> have already been folded into this issue.
+</li></ul></div></details><details class="t" id="gh-81478" data-s="#81478 function changed when pickle bound method object type-bug stdlib 3.7 (eol) topic-multiprocessing multiprocessing issues pickle and copy issues 🥒 core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81478</span><span class="yr">2019</span><span class="ti">function changed when pickle bound method object</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81478.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81478">Open issue #81478</a> · opened 2019-06-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/classobject.c method___reduce__
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13: <code>pickle.loads(pickle.dumps(A.f.__get__(B())))</code> calls <code>B.f</code> for all protocols; <code>A.f.__get__(C())</code> (unrelated class) fails with AttributeError on unpickling
+</li>
+<li><span class="k">Cause</span> <code>method.__reduce__</code> always returns <code>getattr(__self__, __name__)</code>, ignoring <code>__func__</code>; if the subclass overrides the method (e.g. <code>pool.submit(super().f)</code> inside <code>B.f</code>, which then recurses forever in the worker), another function is called after unpickling. Not multiprocessing-specific. Related: <a class="h" href="#gh-93889">#93889</a> (getattr fails).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/81478.patch">81478.patch</a> (59 changed lines, test AbstractPickleTests.test_overridden_py_methods) — keeps the <code>getattr</code> reduction when <code>getattr(__self__, name) == method</code>, otherwise reduces to <code>func.__get__(__self__)</code> (picklable since 3.4 via method-wrapper reduction). It also fixes the <a class="h" href="#gh-93889">#93889</a>-style case where the attribute is missing. Limitation: a classmethod of a base class bound to an overriding subclass now raises PicklingError (its function is not picklable by name) instead of silently unpickling to the wrong method.
+</li>
+<li><span class="k">Labels</span> -topic-multiprocessing +interpreter-core -stdlib -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>method.__reduce__</code> ignores <code>__func__</code>, so a base-class method bound to an overriding subclass instance unpickles as the subclass method. Proposed fix: fall back to <code>func.__get__(self)</code> when <code>getattr(self, name)</code> is not an equal method. This also covers <a class="h" href="#gh-93889">#93889</a> and could be fixed together with it.
+</li></ul></div></details><details class="t" id="gh-78543" data-s="#78543 user-created types with wrong __new__ can be instantiated type-bug interpreter-core 3.8 (eol) 3.7 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78543</span><span class="yr">2018</span><span class="ti">User-created types with wrong __new__ can be instantiated</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78543.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78543">Open issue #78543</a> · opened 2018-08-08 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:update_one_slot
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>class X: __new__ = tuple.__new__</code>; <code>X()</code> succeeds and creates a plain object, while <code>X.__new__(X)</code> raises TypeError); prototype on main
+</li>
+<li><span class="k">Cause</span> update_one_slot() special-cases <code>__new__</code> that is a tp_new_wrapper and keeps the inherited <code>type-&gt;tp_new</code> (object_new), bypassing the safety checks in tp_new_wrapper(). Naively using the wrapper owner's tp_new instead would crash (assertion in tuple_subtype_new), so a check is needed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78543.patch">78543.patch</a> (same patch as <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">76949.patch</a>, 51 changed lines; <code>X()</code> now raises "tuple.__new__(X): X is not a subtype of tuple"; un-expectedFailure'd test_descr.test_bad_new with added cases) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">69917.patch</a> (<a class="h" href="#gh-69917">#69917</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">105888.patch</a> (<a class="h" href="#gh-105888">#105888</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a> (<a class="h" href="#gh-78577">#78577</a>); review together.
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> In <code>update_one_slot()</code>, use the <code>tp_new</code> of the type owning the <code>__new__</code> wrapper only when the <code>tp_new_wrapper()</code> safety check passes; otherwise use <code>slot_tp_new</code>, so the wrapper raises the proper TypeError. Fix together with <a class="h" href="#gh-76949">#76949</a> (same code); this also makes the <code>expectedFailure</code> test_bad_new pass.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-49572">#49572</a>, <a class="h" href="#gh-69917">#69917</a>, <a class="h" href="#gh-76949">#76949</a>, <a class="h" href="#gh-105888">#105888</a> (update_one_slot keeps stale tp_new for __new__)
+</li></ul></div></details><details class="t" id="gh-76949" data-s="#76949 object.__new__ does not accept arguments if __bases__ is changed type-bug interpreter-core 3.8 (eol) 3.7 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76949</span><span class="yr">2018</span><span class="ti">object.__new__ does not accept arguments if __bases__ is changed</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76949">Open issue #76949</a> · opened 2018-02-04 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:update_one_slot
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's scenario: TypeError "object.__new__() takes exactly one argument"); prototype on main
+</li>
+<li><span class="k">Cause</span> when slots are updated after <code>__bases__</code> assignment (or deleting <code>__new__</code>), Objects/typeobject.c:update_one_slot() finds <code>object.__new__</code> (tp_new_wrapper) in the MRO but keeps the stale <code>type-&gt;tp_new</code> (slot_tp_new inherited from the old base), so object_new() thinks <code>__new__</code> is overridden. Same code path as <a class="h" href="#gh-78543">#78543</a>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">76949.patch</a> (51 changed lines incl. NEWS, tests test_descr.test_object_new_after_bases_assignment, and removes <code>@expectedFailure</code> from test_restored_object_new and test_bad_new, which now pass; same patch fixes <a class="h" href="#gh-78543">#78543</a>). It uses the <code>tp_new</code> of the type owning the <code>__new__</code> wrapper, but only after the same safety check as tp_new_wrapper() (static base's tp_new must match); otherwise it falls back to slot_tp_new, so the wrapper raises TypeError. Side effect: <code>class C(list): __new__ = object.__new__; C()</code> now raises "object.__new__(C) is not safe" instead of quietly using list's tp_new (what test_bad_new expects). Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">69917.patch</a> (<a class="h" href="#gh-69917">#69917</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">105888.patch</a> (<a class="h" href="#gh-105888">#105888</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a> (<a class="h" href="#gh-78577">#78577</a>); review together.
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>update_one_slot()</code> keeps a stale <code>tp_new</code> when <code>__new__</code> resolves to a C type's <code>tp_new_wrapper</code>. Using the owner type's <code>tp_new</code> (after the safety check from <code>tp_new_wrapper()</code>) fixes this, <a class="h" href="#gh-78543">#78543</a>, and the two <code>expectedFailure</code> tests in test_descr (<a href="https://bugs.python.org/issue5322">bpo-5322</a>). A PR can be made from the prototype; fix <a class="h" href="#gh-78543">#78543</a> together with it.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-49572">#49572</a>, <a class="h" href="#gh-69917">#69917</a>, <a class="h" href="#gh-78543">#78543</a>, <a class="h" href="#gh-105888">#105888</a> (update_one_slot keeps stale tp_new for __new__)
+</li></ul></div></details><details class="t" id="gh-73055" data-s="#73055 __module__ attribute is not set correctly for a class created by direct metaclass call type-bug interpreter-core 3.9 (eol) 3.8 (eol) 3.7 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73055</span><span class="yr">2016</span><span class="ti">__module__ attribute is not set correctly for a class created by direct metaclass call</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73055">Open issue #73055</a> · opened 2016-12-04 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c (type_new_set_module); Lib/abc.py (ABCMeta.__new__)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>ABCMeta('A', (), {}).__module__ == 'abc'</code> and pickling an instance fails with PicklingError ("not found as abc.A")
+</li>
+<li><span class="k">Cause</span> type_new_set_module() takes <code>__name__</code> from the globals of the frame calling type.__new__(), which is the metaclass's own <code>__new__</code> (abc.py) when a metaclass overriding <code>__new__</code> is called directly; class statements are unaffected because the body sets <code>__module__</code>
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/14126">#14126</a> closed (ABCMeta-only caller-frame lookup); <a class="h" href="https://github.com/python/cpython/issues/14166">#14166</a> closed (skip one more frame when type.__new__ is not called from type.__call__); <a class="h" href="https://github.com/python/cpython/issues/16613">#16613</a> closed (move _abc_init to ABCMeta.__init__ so ABCMeta needs no <code>__new__</code>) — none merged, all approaches still applicable
+</li>
+<li><span class="k">Prototype</span> none (needs a design choice between the generic type.__new__ fix and an ABCMeta-specific one; the latter can now use the cheap sys._getframemodulename())
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>ABCMeta('A', (), {}).__module__</code> is <code>'abc'</code>, so instances can't be pickled. A cheap fix for ABCMeta is setting <code>__module__</code> from <code>sys._getframemodulename(1)</code> when the namespace lacks it (or reviving <a href="https://github.com/python/cpython/pull/16613">GH-16613</a>'s <code>__init__</code> approach); the generic fix would be in <code>type_new_set_module()</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/14126">PR #14126</a> closed: gh-73055: Set class module to caller module in ABCMeta.__new__</li><li><a href="https://github.com/python/cpython/pull/14166">PR #14166</a> closed: gh-73055: Skip one additional frame when type.__new__ is called not directly from type.__call__.</li><li><a href="https://github.com/python/cpython/pull/16613">PR #16613</a> closed: gh-73055: Set up inheritance registry in ABCMeta.__init__.</li></ul></div></details><details class="t" id="gh-69917" data-s="#69917 assigning and deleting __new__ attr on the class does not allow to create instances of this class type-bug interpreter-core 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69917</span><span class="yr">2015</span><span class="ti">Assigning and deleting __new__ attr on the class does not allow to create instances of this class</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">patch</a></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69917">Open issue #69917</a> · opened 2015-11-25 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:update_one_slot
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (both <code>del X.__new__</code> and <code>A.__new__ = object.__new__</code> fail with "object.__new__() takes exactly one argument"); prototype on main
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c:update_one_slot, the tp_new_wrapper (PyCFunction) branch keeps the existing <code>type-&gt;tp_new</code>, which is the stale <code>slot_tp_new</code> from the earlier Python-level <code>__new__</code>. The 2016 fix (take tp_new from the descriptor's owner) was reverted because it broke Cython multiple inheritance. Same root cause as <a class="h" href="#gh-105888">#105888</a>, and the existing <code>@expectedFailure</code> test <code>test_descr.test_restored_object_new</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">69917.patch</a> (39 changed lines, test test_descr.test_deleted_or_reset_new; also removes @expectedFailure from test_restored_object_new). Only when <code>tp_new</code> is still <code>slot_tp_new</code>, it restores the static base's tp_new, and only if it equals the tp_new of the <code>__new__</code> owner. The not-safe check (e.g. <code>object.__new__</code> on a dict subclass) and the Cython layout case are kept. Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">76949.patch</a> (<a class="h" href="#gh-76949">#76949</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78543.patch">78543.patch</a> (<a class="h" href="#gh-78543">#78543</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">105888.patch</a> (<a class="h" href="#gh-105888">#105888</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a> (<a class="h" href="#gh-78577">#78577</a>); review together.
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15
+</li>
+<li><span class="k">Suggested action</span> Still present. In <code>update_one_slot</code> the builtin <code>__new__</code> branch reuses the stale <code>slot_tp_new</code>. The proposed fix resets <code>tp_new</code> to the static base's <code>tp_new</code> when it matches the owner of the found <code>__new__</code>. This also fixes <a class="h" href="#gh-105888">#105888</a> and the long-standing expected failure <code>test_restored_object_new</code>. Close <a class="h" href="#gh-105888">#105888</a> as a duplicate of this issue.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-49572">#49572</a>, <a class="h" href="#gh-76949">#76949</a>, <a class="h" href="#gh-78543">#78543</a>, <a class="h" href="#gh-105888">#105888</a> (update_one_slot keeps stale tp_new for __new__)
+</li></ul></div></details><details class="t" id="gh-63222" data-s="#63222 improve handling of type.__abstractmethods__ descriptor type-bug interpreter-core 3.13 3.14 3.15  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63222</span><span class="yr">2013</span><span class="ti">Improve handling of type.__abstractmethods__ descriptor</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63222">Open issue #63222</a> · opened 2013-09-15 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c type_abstractmethods
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>'__abstractmethods__' in dir(type)</code> is True but <code>hasattr(type, '__abstractmethods__')</code> is False; main now says "type object 'type' has no attribute '__abstractmethods__'" instead of the bare name
+</li>
+<li><span class="k">Cause</span> type_abstractmethods raises AttributeError unless the type's own dict has the key (needed so that <code>object</code> and <code>type</code> are not considered abstract). <code>__annotations__</code> (and <code>__annotate__</code> on 3.14+) on <code>type</code> break the same <code>dir</code>/<code>hasattr</code> invariant.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a choice between the three options in the issue; option 3, filtering in a <code>type.__dir__</code>, would also have to cover <code>__annotations__</code>/<code>__annotate__</code>)
+</li>
+<li><span class="k">Labels</span> +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Still present on all branches; the error message got better on main. <code>type.__annotations__</code> and <code>type.__annotate__</code> now have the same <code>dir()</code>/<code>hasattr()</code> mismatch, so whichever approach is chosen should cover all of them. Needs a decision (Discourse, as suggested).
+</li></ul></div></details><details class="t" id="gh-59958" data-s="#59958 no-argument super in method with variable arguments raises systemerror type-bug interpreter-core 3.8 (eol)  core: type objects feature reproduced (3.16, 3.15, 3.14, 3.13) (the systemerror became `runtimeerror: super(): no arguments` in 3.3, bpo-15839; `super()` in `def f(*args)` still fails)" data-a="core: type objects" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59958</span><span class="yr">2012</span><span class="ti">No-argument super in method with variable arguments raises SystemError</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/59958.patch">patch</a></span><span class="vd"><span class="ty">feature · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) (the SystemError became <code>RuntimeError: super(): no arguments</code> in 3.3, <a href="https://bugs.python.org/issue15839">bpo-15839</a>; <code>super()</code> in <code>def f(*args)</code> still fails)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59958">Open issue #59958</a> · opened 2012-08-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) (the SystemError became <code>RuntimeError: super(): no arguments</code> in 3.3, <a href="https://bugs.python.org/issue15839">bpo-15839</a>; <code>super()</code> in <code>def f(*args)</code> still fails)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:super_init_without_args
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13; prototype on main
+</li>
+<li><span class="k">Cause</span> super_init_without_args uses local 0 as the instance and refuses <code>co_argcount == 0</code>, even when the first positional argument is available as <code>args[0]</code> of the <code>*args</code> tuple. The compiler's LOAD_SUPER_ATTR optimization already skips such functions, so only the runtime path needs changing.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/59958.patch">59958.patch</a> (60 changed lines incl. NEWS, test test_super.TestSuper.test_varargs): when there are no positional parameters but there is <code>*args</code>, take the first item of the varargs tuple (handling a cell variable too); an empty tuple or a reassigned non-tuple raises "no arguments"
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.8 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> The SystemError is long gone (RuntimeError since 3.3), but zero-argument <code>super()</code> still does not work with <code>def f(*args)</code>. This is a small change in <code>super_init_without_args</code>: use <code>args[0]</code> when the code has only <code>*args</code>. A draft patch with tests exists; it is a feature for 3.16 (needs a What's New entry), or close as not planned if the explicit <code>super(A, args[0])</code> workaround is considered enough.
+</li></ul></div></details><details class="t" id="gh-49572" data-s="#49572 object.__new__ argument calling autodetection faulty type-bug interpreter-core 3.11 3.10 (eol) 3.9 (eol)  core: type objects bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#49572</span><span class="yr">2009</span><span class="ti">object.__new__ argument calling autodetection faulty</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/49572">Open issue #49572</a> · opened 2009-02-19 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:update_one_slot (assigning a PyCFunction <code>__new__</code> in a class body)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>B(1)</code> with <code>__new__ = object.__new__</code> and a custom <code>__init__</code> raises <code>TypeError: object.__new__() takes exactly one argument</code>; <code>class Dict(dict): __new__ = object.__new__</code> still silently uses <code>dict.__new__</code>
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c:update_one_slot — when <code>__new__</code> in the class dict is the built-in <code>object.__new__</code> wrapper, the slot is not set to <code>slot_tp_new</code>, so <code>tp_new</code> stays inherited from the base, and <code>object_new</code> sees an overridden <code>tp_new</code> and rejects the arguments
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/6716">#6716</a> merged (only turned the test skips into <code>expectedFailure</code>, did not fix it); <a class="h" href="https://github.com/python/cpython/issues/111129">#111129</a> closed (tried to remove the <code>expectedFailure</code> from <code>test_bad_new</code>, not merged)
+</li>
+<li><span class="k">Prototype</span> none (the 2016 fix had to be reverted in 2.7/3.5/3.6 because it broke multiple inheritance from Cython/extension types (<a href="https://bugs.python.org/issue25731">bpo-25731</a>), so a fix needs a compatibility decision, not a small patch)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 +3.14 +3.15
+</li>
+<li><span class="k">Suggested action</span> Still present on 3.13–main; <code>test_descr.test_bad_new</code> is still <code>expectedFailure</code>. The earlier fix was reverted because it changed how <code>tp_new</code> is chosen under multiple inheritance with extension types. Either accept a behaviour change on main only (with a What's New note), or close as not planned since the workaround (a Python-level <code>__new__</code>) is easy.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-69917">#69917</a>, <a class="h" href="#gh-76949">#76949</a>, <a class="h" href="#gh-78543">#78543</a>, <a class="h" href="#gh-105888">#105888</a> (update_one_slot keeps stale tp_new for __new__)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/111129">PR #111129</a> closed: gh-111128: Remove `expectedFailure` from `test_bad_new` in `test_descr`</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">6</span></h2><details class="t" id="gh-139103" data-s="#139103 poor thread scaling when constructing instances or accessing attributes type-bug performance interpreter-core topic-free-threading  core: type objects performance partly (dataclass fixed in 3.14.1/3.15; namedtuple and enum fixed in 3.15 only; still open: refcount contention on shared class/instance attribute values)" data-a="core: type objects" data-t="performance" data-p="pr-merged"><summary><span class="id"><span class="pe" title="PR merged">🟢</span>#139103</span><span class="yr">2025</span><span class="ti">Poor thread scaling when constructing instances or accessing attributes</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · core: type objects</span> PARTLY (dataclass fixed in 3.14.1/3.15; namedtuple and enum fixed in 3.15 only; still open: refcount contention on shared class/instance attribute values)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139103">Open issue #139103</a> · opened 2025-09-18 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-free-threading</span></p><div class="since"><div class="lab">🟢 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/155876">PR #155876</a> (merged): gh-139103: Defer reference count mutable class attributes</li><li>🔧 <a href="https://github.com/python/cpython/pull/163740">PR #163740</a> (open): gh-139103: Improve scaling of class attributes loaded through instances</li></ul></div><div class="lab">Verdict</div><p>PARTLY (dataclass fixed in 3.14.1/3.15; namedtuple and enum fixed in 3.15 only; still open: refcount contention on shared class/instance attribute values)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c, Python/specialize.c
+</li>
+<li><span class="k">Platform</span> generic (free-threaded build)
+</li>
+<li><span class="k">Tested</span> code reading, git history (no optimized free-threaded build for timing)
+</li>
+<li><span class="k">Cause</span> dataclass: <a class="h" href="https://github.com/python/cpython/commit/ce791541769">ce79154176</a> (<a class="h" href="https://github.com/python/cpython/issues/141596">gh-141596</a>, v3.15.0a3; 3.14: <a class="h" href="https://github.com/python/cpython/commit/b7c25eabd6d">b7c25eabd6</a>, v3.14.1); namedtuple: <a class="h" href="https://github.com/python/cpython/commit/d891b2bbd16">d891b2bbd1</a> (<a class="h" href="https://github.com/python/cpython/issues/144332">gh-144332</a>), <a class="h" href="https://github.com/python/cpython/commit/93b27e7f6d1">93b27e7f6d</a>, <a class="h" href="https://github.com/python/cpython/commit/79c43e7c249">79c43e7c24</a> (v3.15.0a6); enum: <a class="h" href="https://github.com/python/cpython/commit/e371ce10cd4">e371ce10cd</a> (<a class="h" href="https://github.com/python/cpython/issues/148184">gh-148184</a>, <a class="h" href="https://github.com/python/cpython/issues/95004">gh-95004</a>, v3.15.0b1). The last comment reports <code>obj.attr</code> on a shared instance scaling 25x worse (LOAD_ATTR_INSTANCE_VALUE increfs the shared value).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141596">#141596</a>, <a class="h" href="https://github.com/python/cpython/issues/141750">#141750</a> (3.14), <a class="h" href="https://github.com/python/cpython/issues/144332">#144332</a>, <a class="h" href="https://github.com/python/cpython/issues/144406">#144406</a>, <a class="h" href="https://github.com/python/cpython/issues/144407">#144407</a> merged; <a class="h" href="https://github.com/python/cpython/issues/141603">#141603</a>, <a class="h" href="https://github.com/python/cpython/issues/144977">#144977</a> closed; <a class="h" href="https://github.com/python/cpython/issues/155876">#155876</a> open: still needed (deferred refcounting for mutable class attributes)
+</li>
+<li><span class="k">Prototype</span> none (performance work, PR exists)
+</li>
+<li><span class="k">Labels</span> -type-bug (performance); project Free-threading
+</li>
+<li><span class="k">Suggested action</span> The three cases in the checklist are fixed in 3.15 (dataclass also in 3.14.1). The remaining shared-attribute contention could be split into a new issue tied to <a class="h" href="https://github.com/python/cpython/issues/155876">gh-155876</a>, then close this one as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141596">PR #141596</a> merged: gh-139103: fix free-threading `dataclass.__init__` perf issue</li><li><a href="https://github.com/python/cpython/pull/141603">PR #141603</a> closed: Draft: gh-139103: Use _PyObject_GetMethodStackRef for slot_tp_new</li><li><a href="https://github.com/python/cpython/pull/141750">PR #141750</a> merged: [3.14] gh-139103: fix free-threading `dataclass.__init__` perf issue (gh-141596)</li><li><a href="https://github.com/python/cpython/pull/144332">PR #144332</a> merged: gh-139103: Improve namedtuple scaling in free-threaded build</li><li><a href="https://github.com/python/cpython/pull/144406">PR #144406</a> merged: gh-139103: Use METH_FASTCALL for tp_new_wrapper</li><li><a href="https://github.com/python/cpython/pull/144407">PR #144407</a> merged: gh-139103: Use borrowed references for positional args in _PyStack_UnpackDict</li><li><a href="https://github.com/python/cpython/pull/144977">PR #144977</a> closed: gh-139103: Improve enum free-threaded scaling</li><li><a href="https://github.com/python/cpython/pull/155876">PR #155876</a> open: gh-139103: Defer reference count mutable class attributes</li></ul></div></details><details class="t" id="gh-130399" data-s="#130399 attributeerror &#x27;did you mean&#x27; suggestions don&#x27;t appear for properties without a setter type-bug interpreter-core  core: type objects feature partly (the `del obj.typo` case got suggestions in 3.15 via gh-130425 / f27af8ba8e; the read-only-property case still sets no `.name`/`.obj`, so no suggestion)" data-a="core: type objects" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#130399</span><span class="yr">2025</span><span class="ti">AttributeError &#x27;did you mean&#x27; suggestions don&#x27;t appear for properties without a setter</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">feature · core: type objects</span> PARTLY (the <code>del obj.typo</code> case got suggestions in 3.15 via <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a> / <a class="h" href="https://github.com/python/cpython/commit/f27af8ba8e">f27af8ba8e</a>; the read-only-property case still sets no <code>.name</code>/<code>.obj</code>, so no suggestion)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/130399">Open issue #130399</a> · opened 2025-02-21 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (the <code>del obj.typo</code> case got suggestions in 3.15 via <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a> / <a class="h" href="https://github.com/python/cpython/commit/f27af8ba8e">f27af8ba8e</a>; the read-only-property case still sets no <code>.name</code>/<code>.obj</code>, so no suggestion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/descrobject.c:property_descr_set (AttributeError without .name/.obj)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14
+</li>
+<li><span class="k">Cause</span> property.__set__/__delete__ raise "property 'x' of 'A' object has no setter" without calling <code>_PyObject_SetAttributeErrorContext</code>, so traceback cannot compute a suggestion.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/158512">#158512</a> open (set .name and .obj on AttributeError from descriptor __set__): still needed for the remaining case
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> The <code>del</code> part was implemented in 3.15 by <a class="h" href="https://github.com/python/cpython/issues/130425">gh-130425</a> (<a href="https://github.com/python/cpython/pull/136588">GH-136588</a>). The property-without-setter part is still open; <a class="h" href="https://github.com/python/cpython/issues/158512">gh-158512</a> would set <code>.name</code>/<code>.obj</code> there. Whether suggesting another name for an existing read-only property is helpful was questioned in the discussion, so it needs a decision on the PR.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/158512">PR #158512</a> open: gh-130399: Set .name and .obj on AttributeError raised by descriptor __set__</li></ul></div></details><details class="t" id="gh-104231" data-s="#104231 superfluous call to `__init__` on `str(x)`/`bytes(x)` when `__new__` returns an instance of `str`/`bytes`&#x27; subclass type-bug interpreter-core  core: type objects bug partly (the plain `str(x)`/`bytes(x)` calls no longer call `__init__` as a side effect of vectorcall: `str` since 3.13, `bytes` on main only; `type.__call__(str, x)`, `pyobject_call` via `tp_call` and subclass-returning `__str__`/`__bytes__` still behave as reported)" data-a="core: type objects" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#104231</span><span class="yr">2023</span><span class="ti">Superfluous call to `__init__` on `str(x)`/`bytes(x)` when `__new__` returns an instance of `str`/`bytes`&#x27; subclass</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: type objects</span> PARTLY (the plain <code>str(x)</code>/<code>bytes(x)</code> calls no longer call <code>__init__</code> as a side effect of vectorcall: <code>str</code> since 3.13, <code>bytes</code> on main only; `type.__call__(st…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104231">Open issue #104231</a> · opened 2023-05-06 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-13 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/112583">PR #112583</a> (merged): gh-104231: Make str() and repr() always returning str, and bytes() -- bytes</li><li>💬 2026-12-13 <strong>serhiy-storchaka</strong>: 3.5 years late, but I finally merged my fix in main. &quot;Now is better than never.&quot; Numeric types are different issues.</li></ul></div><div class="lab">Verdict</div><p>PARTLY (the plain <code>str(x)</code>/<code>bytes(x)</code> calls no longer call <code>__init__</code> as a side effect of vectorcall: <code>str</code> since 3.13, <code>bytes</code> on main only; <code>type.__call__(str, x)</code>, <code>PyObject_Call</code> via <code>tp_call</code> and subclass-returning <code>__str__</code>/<code>__bytes__</code> still behave as reported)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c <code>type_call</code>; Objects/unicodeobject.c <code>unicode_new</code>, Objects/bytesobject.c <code>bytes_new</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>str(x)</code>, <code>str(object=x)</code>, <code>bytes(x)</code>, <code>bytes(source=x)</code> do not call the subclass <code>__init__</code>; <code>type.__call__(str, x)</code>/<code>type.__call__(bytes, x)</code> do; 3.15/3.14/3.13: <code>bytes(x)</code> still calls <code>B.__init__(x)</code>; 3.12: both do
+</li>
+<li><span class="k">Cause</span> <code>type_call</code> calls <code>tp_init</code> when <code>tp_new</code> returns an instance of a subclass; <code>str()</code>/<code>bytes()</code> return the result of <code>__str__</code>/<code>__bytes__</code> unchanged even if it is a strict subclass. Vectorcall (<a class="h" href="https://github.com/python/cpython/commit/044dc496e0">044dc496e0</a>, <a class="h" href="https://github.com/python/cpython/issues/117746">gh-117746</a>, 3.13.0b1 for <code>str</code>; <a class="h" href="https://github.com/python/cpython/commit/6576fb46db">6576fb46db</a>, <a class="h" href="https://github.com/python/cpython/issues/158891">gh-158891</a>, main for <code>bytes</code>) bypasses <code>type_call</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/102521">#102521</a> merged (PEP 688, unrelated); <a class="h" href="https://github.com/python/cpython/issues/104247">#104247</a>, <a class="h" href="https://github.com/python/cpython/issues/108814">#108814</a> closed; <a class="h" href="https://github.com/python/cpython/issues/112551">#112551</a>/#112555/#112556 merged (tests only); <a class="h" href="https://github.com/python/cpython/issues/112583">#112583</a> open: still relevant (makes <code>str()</code>/<code>repr()</code> return exact <code>str</code> and <code>bytes()</code> exact <code>bytes</code>), needs a decision on deprecation vs. conversion, consistent with the numeric-types Discourse discussion
+</li>
+<li><span class="k">Prototype</span> none (behaviour change under discussion; <a href="https://github.com/python/cpython/pull/112583">PR <a class="h" href="https://github.com/python/cpython/issues/112583">#112583</a></a> exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Since 3.13 <code>str(x)</code> and on main <code>bytes(x)</code> no longer call <code>__init__</code> on a subclass instance returned by <code>__str__</code>/<code>__bytes__</code>, because the vectorcall paths skip <code>type_call</code>; but <code>type.__call__(str, x)</code> still does, and a strict subclass is still returned. The real fix (always return exact <code>str</code>/<code>bytes</code>, with a deprecation period like <code>__int__</code>/<code>__index__</code>) is in <a class="h" href="https://github.com/python/cpython/issues/112583">#112583</a> and should follow the numeric-types Discourse decision.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/102521">PR #102521</a> merged: gh-102500: Implement PEP 688</li><li><a href="https://github.com/python/cpython/pull/104247">PR #104247</a> closed: gh-104231: make `str(x)` a str, `bytes(x)` a bytes</li><li><a href="https://github.com/python/cpython/pull/108814">PR #108814</a> closed: gh-104231: emit warning on `__bytes__` and `__str__` when returning strict subclass</li><li><a href="https://github.com/python/cpython/pull/112551">PR #112551</a> merged: gh-104231: Add more tests for str(), repr(), ascii(), and bytes()</li><li><a href="https://github.com/python/cpython/pull/112555">PR #112555</a> merged: [3.12] gh-104231: Add more tests for str(), repr(), ascii(), and bytes() (GH-112551)</li><li><a href="https://github.com/python/cpython/pull/112556">PR #112556</a> merged: [3.11] gh-104231: Add more tests for str(), repr(), ascii(), and bytes() (GH-112551)</li><li><a href="https://github.com/python/cpython/pull/112583">PR #112583</a> open: gh-104231: Make str() and repr() always returning str, and bytes() -- bytes</li></ul></div></details><details class="t" id="gh-83298" data-s="#83298 performance regression for making bound methods performance interpreter-core 3.11 3.10 (eol) 3.9 (eol) 3.12  core: type objects performance partly (the cause named here, removing the bound-method free list (bpo-37340), was undone in 3.14.0a4: ff39e3ff7be, gh-pr 128594, 2025-01-14; the remaining extra cost of a bare `a.m` comes from later load_attr/managed-dict changes)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83298</span><span class="yr">2019</span><span class="ti">Performance regression for making bound methods</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: type objects</span> PARTLY (the cause named here, removing the bound-method free list (<a href="https://bugs.python.org/issue37340">bpo-37340</a>), was undone in 3.14.0a4: <a class="h" href="https://github.com/python/cpython/commit/ff39e3ff7be">ff39e3ff7b</a>, <a href="https://github.com/python/cpython/pull/128594">PR <a class="h" href="https://github.com/python/cpython/issues/128594">#128594</a></a>, 2025-01-14; the remaining ext…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83298">Open issue #83298</a> · opened 2019-12-21 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>PARTLY (the cause named here, removing the bound-method free list (<a href="https://bugs.python.org/issue37340">bpo-37340</a>), was undone in 3.14.0a4: <a class="h" href="https://github.com/python/cpython/commit/ff39e3ff7be">ff39e3ff7b</a>, <a href="https://github.com/python/cpython/pull/128594">PR <a class="h" href="https://github.com/python/cpython/issues/128594">#128594</a></a>, 2025-01-14; the remaining extra cost of a bare <code>a.m</code> comes from later LOAD_ATTR/managed-dict changes)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/classobject.c:PyMethod_New
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (debug builds only, timings not meaningful); <code>_Py_FREELIST_POP(PyMethodObject, pymethodobjects)</code> present on main
+</li>
+<li><span class="k">Cause</span> <a href="https://bugs.python.org/issue37340">bpo-37340</a> removed the PyMethodObject free list in 3.9; <a class="h" href="https://github.com/python/cpython/issues/126703">gh-126703</a> added it back in 3.14. A 2026 comment blames the remaining slowdown on managed dicts and on merging LOAD_METHOD into LOAD_ATTR (<a class="h" href="https://github.com/python/cpython/issues/93429">gh-93429</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (performance design; a dedicated opcode was suggested in the comments)
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 -3.11 -3.12 (EOL/security) +3.16
+</li>
+<li><span class="k">Suggested action</span> The free list for bound methods was restored in 3.14 (<a class="h" href="https://github.com/python/cpython/issues/128594">gh-128594</a>), which fixes the regression reported here. Creating a bound method without calling it is still a little slower than in 3.8 because of LOAD_ATTR changes. Suggest closing this issue and opening a new feature issue if a specialized opcode for this case is wanted.
+</li></ul></div></details><details class="t" id="gh-78577" data-s="#78577 certain methods that heap allocated subtypes inherit suffer a 50-80% performance penalty performance topic-c-api 3.12  core: type objects performance partly (the `__getitem__` part is fixed in 3.14 (a23ed8b3793, gh-132284, 2025-04-17): subclasses of dict/list keep the c `mp_subscript`. `__contains__` of dict, set and frozenset subclasses still goes through the generic `slot_sq_contains` wrapper on 3.13–3.16)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78577</span><span class="yr">2018</span><span class="ti">Certain methods that heap allocated subtypes inherit suffer a 50-80% performance penalty</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">patch</a></span><span class="vd"><span class="ty">performance · core: type objects</span> PARTLY (the <code>__getitem__</code> part is fixed in 3.14 (<a class="h" href="https://github.com/python/cpython/commit/a23ed8b3793">a23ed8b379</a>, <a class="h" href="https://github.com/python/cpython/issues/132284">gh-132284</a>, 2025-04-17): subclasses of dict/list keep the C <code>mp_subscript</code>. <code>__contains__</code> of dict…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78577">Open issue #78577</a> · opened 2018-08-13 · <span class="lbl">performance</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>PARTLY (the <code>__getitem__</code> part is fixed in 3.14 (<a class="h" href="https://github.com/python/cpython/commit/a23ed8b3793">a23ed8b379</a>, <a class="h" href="https://github.com/python/cpython/issues/132284">gh-132284</a>, 2025-04-17): subclasses of dict/list keep the C <code>mp_subscript</code>. <code>__contains__</code> of dict, set and frozenset subclasses still goes through the generic <code>slot_sq_contains</code> wrapper on 3.13–3.16)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:update_one_slot (METH_COEXIST methods of dict/list/set)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a small C extension comparing slot pointers of <code>class D(dict): pass</code> and the base: on 3.14+ <code>mp_subscript</code> is the same for dict and list (different on 3.13); <code>sq_contains</code> differs for dict, set and frozenset on all branches
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c:update_one_slot keeps the inherited slot only if the METH_COEXIST method's <code>ml_meth</code> equals the slot function. That holds for <code>dict_subscript</code>/<code>list_subscript</code>, but not for <code>dict.__contains__</code> (the clinic wrapper <code>dict___contains__</code>, not <code>dict_contains</code>) or <code>set.__contains__</code>, so the subclass gets <code>slot_sq_contains</code>, which does a method lookup and call for every <code>in</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a> (43 changed lines incl. NEWS; also keeps the inherited slot when the METH_COEXIST descriptor's static owner type has the same slot value; test <code>test_types.ClassCreationTests.test_subclass_inherited_coexist_slot_update</code>) Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69917.patch">69917.patch</a> (<a class="h" href="#gh-69917">#69917</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/76949.patch">76949.patch</a> (<a class="h" href="#gh-76949">#76949</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78543.patch">78543.patch</a> (<a class="h" href="#gh-78543">#78543</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105888.patch">105888.patch</a> (<a class="h" href="#gh-105888">#105888</a>); review together.
+</li>
+<li><span class="k">Labels</span> -3.12 (EOL) +3.16; project: none
+</li>
+<li><span class="k">Suggested action</span> The <code>__getitem__</code> case was fixed in 3.14 by <a class="h" href="https://github.com/python/cpython/issues/132284">gh-132284</a>. <code>x in d</code> for dict/set/frozenset subclasses still goes through the generic <code>__contains__</code> wrapper, because the METH_COEXIST <code>__contains__</code> is a different C function from <code>sq_contains</code>. A follow-up could treat a METH_COEXIST method of a static type as equivalent to that type's own slot (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78577.patch">78577.patch</a>).
+</li></ul></div></details><details class="t" id="gh-70682" data-s="#70682 super() does not work in nested functions, genexps, listcomps, and gives misleading exceptions interpreter-core  core: type objects bug partly (list/set/dict comprehensions work since 3.12 (pep 709, c3b595e73ef, gh-pr 101441, 2023-05-09); generator expressions and nested functions with arguments still bind the wrong first argument and raise a misleading typeerror)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70682</span><span class="yr">2016</span><span class="ti">super() does not work in nested functions, genexps, listcomps, and gives misleading exceptions</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> PARTLY (list/set/dict comprehensions work since 3.12 (PEP 709, <a class="h" href="https://github.com/python/cpython/commit/c3b595e73ef">c3b595e73e</a>, <a href="https://github.com/python/cpython/pull/101441">PR <a class="h" href="https://github.com/python/cpython/issues/101441">#101441</a></a>, 2023-05-09); generator expressions and nested functions with argument…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70682">Open issue #70682</a> · opened 2016-03-06 · <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (list/set/dict comprehensions work since 3.12 (PEP 709, <a class="h" href="https://github.com/python/cpython/commit/c3b595e73ef">c3b595e73e</a>, <a href="https://github.com/python/cpython/pull/101441">PR <a class="h" href="https://github.com/python/cpython/issues/101441">#101441</a></a>, 2023-05-09); generator expressions and nested functions with arguments still bind the wrong first argument and raise a misleading TypeError)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:super_init_without_args
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (listcomp OK; genexp and nested <code>def g(x)</code> give "super(type, obj): obj (instance of list/int) is not an instance or subtype of type (Bar)"; nested function without arguments gives "super(): no arguments"); 3.11 (listcomp also fails)
+</li>
+<li><span class="k">Cause</span> zero-argument super() takes the first local of the *current* frame (<code>.0</code> iterator or the nested function's first parameter), and the nested code can see the <code>__class__</code> cell.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (changing the semantics needs a design decision; a better error message could be a small follow-up)
+</li>
+<li><span class="k">Labels</span> +type-bug
+</li>
+<li><span class="k">Suggested action</span> Comprehensions were fixed by PEP 709 inlining in 3.12. Generator expressions and nested functions still pick the wrong <code>self</code>, which may silently bind an unrelated instance of the right type. At least the error message could say that zero-argument <code>super()</code> is used outside the method's own frame. Otherwise document the limitation.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

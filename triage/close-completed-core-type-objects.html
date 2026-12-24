@@ -1,0 +1,397 @@
+<title>CPython Issue Triage: Close as completed — core: type objects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — core: type objects</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-core-eval-loop.html"><span class="n">47</span> core: eval loop</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-completed-core-compiler.html"><span class="n">19</span> core: compiler</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">17</span> interpreter-core</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-core-type-objects.html"><span class="n">14</span> core: type objects</a><a class="navchip" href="close-completed-email.html"><span class="n">13</span> email</a><a class="navchip" href="close-completed-core-startup-and-lifecycle.html"><span class="n">12</span> core: startup and lifecycle</a><a class="navchip" href="close-completed-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-completed-inspect.html"><span class="n">11</span> inspect</a><a class="navchip" href="close-completed-os.html"><span class="n">10</span> os</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">263</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: type objects">core: type objects (14)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (6)</option><option value="crash">crash (2)</option><option value="feature">feature (1)</option><option value="meta">meta (1)</option><option value="performance">performance (4)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">14</span></h2><details class="t" id="gh-141681" data-s="#141681 `isinstance` removes `cls.__dict__[&quot;__annotations__&quot;]` in a complex setup with protocol and abcmeta type-bug stdlib topic-typing 3.13  core: type objects bug fixed (3.14.0b1; 07b8d3117fd, gh-pr 132345, 2025-04-10)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141681</span><span class="yr">2025</span><span class="ti">`isinstance` removes `cls.__dict__[&quot;__annotations__&quot;]` in a complex setup with Protocol and ABCMeta</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/07b8d3117fd">07b8d3117f</a>, <a href="https://github.com/python/cpython/pull/132345">PR <a class="h" href="https://github.com/python/cpython/issues/132345">#132345</a></a>, 2025-04-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141681">Open issue #141681</a> · opened 2025-11-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-typing</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/07b8d3117fd">07b8d3117f</a>, <a href="https://github.com/python/cpython/pull/132345">PR <a class="h" href="https://github.com/python/cpython/issues/132345">#132345</a></a>, 2025-04-10)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c <code>type_get_annotations</code> (metaclass <code>__annotations__</code> shadowing)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: annotations end up on <code>SequenceLayer2</code>, <code>ABCMeta.__dict__</code> untouched; 3.13: <code>ABCMeta.__dict__['__annotations__']</code> becomes <code>{'name': str | None}</code> and the subclass has none
+</li>
+<li><span class="k">Cause</span> on &lt;= 3.13, <code>getattr(ABCMeta, '__annotations__')</code> (done by typing's protocol machinery) caches an empty dict in the metaclass's <code>__dict__</code>; for a class without own annotations, <code>cls.__annotations__</code> then finds that shared metaclass dict and mutates it (PEP 749 "pre-existing bugs"). 3.14 stores the cache under the hidden <code>__annotations_cache__</code> key, so the metaclass no longer shadows the getter.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed in 3.14; maintainer declined to change 3.13)
+</li>
+<li><span class="k">Labels</span> -3.13 (won't be fixed there)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a class="h" href="https://github.com/python/cpython/issues/132261">gh-132261</a> (annotations stored at hidden internal keys); as discussed, 3.13 will not be changed, and <code>annotationlib.get_annotations()</code> / <code>inspect.get_annotations()</code> is the reliable way to read annotations. Close as completed.
+</li></ul></div></details><details class="t" id="gh-135385" data-s="#135385 objects with both `__slots__` and `__dict__` have much larger size than needed (up to 4x) on python 3.13 type-bug performance interpreter-core 3.13 3.14  core: type objects performance fixed (3.14.0a1; a4fd7aa4a6, gh-123192, 2024-08-21; follow-up 974a7f70b3, gh-pr 156656, 2026-10-31, in 3.16.0a2)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135385</span><span class="yr">2025</span><span class="ti">Objects with both `__slots__` and `__dict__` have much larger size than needed (up to 4x) on Python 3.13</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: type objects</span> FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/a4fd7aa4a6">a4fd7aa4a6</a>, <a href="https://github.com/python/cpython/pull/123192">GH-123192</a>, 2024-08-21; follow-up <a class="h" href="https://github.com/python/cpython/commit/974a7f70b3">974a7f70b3</a>, <a href="https://github.com/python/cpython/pull/156656">PR <a class="h" href="https://github.com/python/cpython/issues/156656">#156656</a></a>, 2026-10-31, in 3.16.0a2)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135385">Open issue #135385</a> · opened 2025-06-11 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/a4fd7aa4a6">a4fd7aa4a6</a>, <a href="https://github.com/python/cpython/pull/123192">GH-123192</a>, 2024-08-21; follow-up <a class="h" href="https://github.com/python/cpython/commit/974a7f70b3">974a7f70b3</a>, <a href="https://github.com/python/cpython/pull/156656">PR <a class="h" href="https://github.com/python/cpython/issues/156656">#156656</a></a>, 2026-10-31, in 3.16.0a2)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_ready_managed_dict, Objects/dictobject.c:_PyDict_NewKeysForClass
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (100k instances, tracemalloc). 3.13: slots+dict 41.6 MB vs dict-only 10.4 MB (4x); 3.14/3.15: 12.0 MB vs 10.4 MB; main: 10.4 MB, same as dict-only.
+</li>
+<li><span class="k">Cause</span> In 3.13, <code>type_ready_managed_dict()</code> gave inline values only to types with <code>tp_basicsize == sizeof(PyObject)</code>, so a subclass of a slotted class materialized a full dict per instance. <a href="https://github.com/python/cpython/pull/123192">GH-123192</a> (3.14) allows inline values for any fixed-size object. <a class="h" href="https://github.com/python/cpython/issues/156656">gh-156656</a> (main) also stops reserving inline-value space for names that are stored in slots.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/135389">#135389</a> closed (superseded by <a href="https://github.com/python/cpython/pull/123192">GH-123192</a>); <a class="h" href="https://github.com/python/cpython/issues/156656">#156656</a> merged: fixed the remaining overhead (main only)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.13 -3.14 (fixed); ok otherwise
+</li>
+<li><span class="k">Suggested action</span> The 3.13 regression was fixed in 3.14 by <a href="https://github.com/python/cpython/pull/123192">GH-123192</a> (inline values for any fixed-size object), which is not backportable to 3.13. The remaining reserved space for slot names was removed on main by <a class="h" href="https://github.com/python/cpython/issues/156656">gh-156656</a>. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/135389">PR #135389</a> closed: gh-135385: Fix memory regression for classes with both __slots__ and __dict__</li><li><a href="https://github.com/python/cpython/pull/156656">PR #156656</a> merged: gh-135385: Do not reserve inline values for attributes stored in slots</li></ul></div></details><details class="t" id="gh-128108" data-s="#128108 incorrect mro cache entry is populated for types that do not have a version assigned type-bug interpreter-core  core: type objects performance fixed (main only, unreleased; daf09e17bf9, gh-pr 150160, 2026-07-21)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128108</span><span class="yr">2024</span><span class="ti">Incorrect MRO cache entry is populated for types that do not have a version assigned</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: type objects</span> FIXED (main only, unreleased; <a class="h" href="https://github.com/python/cpython/commit/daf09e17bf9">daf09e17bf</a>, <a href="https://github.com/python/cpython/pull/150160">PR <a class="h" href="https://github.com/python/cpython/issues/150160">#150160</a></a>, 2026-07-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128108">Open issue #128108</a> · opened 2024-12-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (main only, unreleased; <a class="h" href="https://github.com/python/cpython/commit/daf09e17bf9">daf09e17bf</a>, <a href="https://github.com/python/cpython/pull/150160">PR <a class="h" href="https://github.com/python/cpython/issues/150160">#150160</a></a>, 2026-07-21)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:_PyType_LookupStackRefAndVersion
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14)
+</li>
+<li><span class="k">Cause</span> in 3.15/3.14 the global method cache entry is chosen with <code>MCACHE_HASH_METHOD(type, name)</code> before <code>assign_version_tag()</code>, and the result is stored in that same entry with the new version, so the next lookup hashes to a different slot (one extra miss, some thrash). On main the global cache was replaced by a per-type cache keyed only by the name (Python/typecache.c, <a class="h" href="https://github.com/python/cpython/issues/145685">gh-145685</a>), so the problem no longer exists.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on main; on 3.15/3.14 it is performance-only — recomputing <code>entry</code> after assigning the version would be a two-line fix if a backport is wanted)
+</li>
+<li><span class="k">Labels</span> -type-bug +performance
+</li>
+<li><span class="k">Suggested action</span> The per-type method cache introduced in <a class="h" href="https://github.com/python/cpython/issues/150160">gh-150160</a> (<a class="h" href="https://github.com/python/cpython/issues/145685">gh-145685</a>) removed the version-tag-based hashing, so this cannot happen on main. On 3.15/3.14 it only costs one extra cache miss; suggest closing as completed.
+</li></ul></div></details><details class="t" id="gh-123951" data-s="#123951 the examples of &quot;c extern&quot; in the &quot;doc/includes/newtypes&quot; directory of python 3.11 and later versions need to be optimized, the memory structure of the `__dict__` in the c extern example under `doc/includes/newtypes` is outdated. docs  core: type objects performance fixed (3.14.0a1; a4fd7aa4a64, gh-pr 123192, 2024-08-21)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#123951</span><span class="yr">2024</span><span class="ti">The examples of &quot;c extern&quot; in the &quot;Doc/includes/newtypes&quot; directory of Python 3.11 and later versions need to be optimized, the memory structure of the `__dict__` in the C extern example under `Doc/includes/newtypes` is outdated.</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: type objects</span> FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/a4fd7aa4a64">a4fd7aa4a6</a>, <a href="https://github.com/python/cpython/pull/123192">PR <a class="h" href="https://github.com/python/cpython/issues/123192">#123192</a></a>, 2024-08-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/123951">Open issue #123951</a> · opened 2024-09-11 · <span class="lbl">docs</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/a4fd7aa4a64">a4fd7aa4a6</a>, <a href="https://github.com/python/cpython/pull/123192">PR <a class="h" href="https://github.com/python/cpython/issues/123192">#123192</a></a>, 2024-08-21)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_ready_managed_dict (Doc/includes/newtypes/custom2.c example)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (built Doc/includes/newtypes/custom2.c, subclassed it in Python with 2 attributes, measured with tracemalloc)
+</li>
+<li><span class="k">Cause</span> Up to 3.13, inline values were only enabled for heap types with <code>tp_basicsize == sizeof(PyObject)</code>, so Python subclasses of the C <code>Custom</code> type used a full dict (≈424 bytes/object on 3.13). <a href="https://github.com/python/cpython/pull/115776">GH-115776</a> allowed inline values for any fixed-size object. On 3.14+ the subclass has inline values (≈121 bytes/object vs 97 for a plain class), so no change to the example is needed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -docs +performance +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Since 3.14 (<a href="https://github.com/python/cpython/pull/115776">GH-115776</a>, <a class="h" href="https://github.com/python/cpython/issues/123192">gh-123192</a>), subclasses of C types with a fixed size get inline values with the plain <code>tp_alloc</code> call used in the tutorial, so the example does not need the suggested <code>PyBaseObject_Type.tp_new</code> workaround. Close as completed (the 3.13 behaviour is a performance limitation that will not be backported).
+</li></ul></div></details><details class="t" id="gh-118492" data-s="#118492 type cache can expose previous values during finalization of an object type-bug  core: type objects bug fixed (3.13.0b1; 5a1618a2c8, gh-pr 118454, 2024-05-06)" data-a="core: type objects" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#118492</span><span class="yr">2024</span><span class="ti">Type cache can expose previous values during finalization of an object</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.13.0b1; <a class="h" href="https://github.com/python/cpython/commit/5a1618a2c8">5a1618a2c8</a>, <a href="https://github.com/python/cpython/pull/118454">PR <a class="h" href="https://github.com/python/cpython/issues/118454">#118454</a></a>, 2024-05-06)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/118492">Open issue #118492</a> · opened 2024-05-01 · <span class="lbl">type-bug</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-05 as completed</li><li>💬 2026-12-05 <strong>maurycy</strong>: Fixed in 5a1618a2c8c (#118362, 3.13), including exactly this reproducer as a test: https://github.com/python/cpython/commit/5a1618a2c8c108b8c73aa9459b63f0dbd66b60f6#diff-bf3be6f0945680546707ba6d4c9bb…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.13.0b1; <a class="h" href="https://github.com/python/cpython/commit/5a1618a2c8">5a1618a2c8</a>, <a href="https://github.com/python/cpython/pull/118454">PR <a class="h" href="https://github.com/python/cpython/issues/118454">#118454</a></a>, 2024-05-06)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_setattro
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script on main, 3.15, 3.14, 3.13 (all True); 3.12 prints False
+</li>
+<li><span class="k">Cause</span> type_setattro decref'd the old value (running <code>__del__</code>) before invalidating the type version; the fix assigns, calls type_modified, then decrefs. The commit contains a NEWS entry for <a class="h" href="#gh-118492">gh-118492</a> and a test in test_class.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/118454">#118454</a> merged: fixed it fully
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> (fixed); close as completed
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/118454">#118454</a> (in 3.13.0b1), which reorders the type dict update, cache invalidation and decref; the reproducer prints True on 3.13+. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/118454">PR #118454</a> merged: gh-118362: Fix thread safety around lookups from the type cache in the face of concurrent mutators</li></ul></div></details><details class="t" id="gh-117482" data-s="#117482 weird `int.__str__` behaviour inside sub-interpreters type-bug topic-subinterpreters 3.12 3.13 3.14 subinterpreters (todo) core: type objects bug fixed (3.12.5, 3.13.0b4; 5250a031332, gh-pr 121602, 2024-07-11; simplified by d8f3c1e8f9c, gh-pr 122865)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117482</span><span class="yr">2024</span><span class="ti">Weird `int.__str__` behaviour inside sub-interpreters</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.12.5, 3.13.0b4; <a class="h" href="https://github.com/python/cpython/commit/5250a031332">5250a03133</a>, <a href="https://github.com/python/cpython/pull/121602">PR <a class="h" href="https://github.com/python/cpython/issues/121602">#121602</a></a>, 2024-07-11; simplified by <a class="h" href="https://github.com/python/cpython/commit/d8f3c1e8f9c">d8f3c1e8f9</a>, <a href="https://github.com/python/cpython/pull/122865">PR <a class="h" href="https://github.com/python/cpython/issues/122865">#122865</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117482">Open issue #117482</a> · opened 2024-04-02 · <span class="lbl">type-bug</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.12.5, 3.13.0b4; <a class="h" href="https://github.com/python/cpython/commit/5250a031332">5250a03133</a>, <a href="https://github.com/python/cpython/pull/121602">PR <a class="h" href="https://github.com/python/cpython/issues/121602">#121602</a></a>, 2024-07-11; simplified by <a class="h" href="https://github.com/python/cpython/commit/d8f3c1e8f9c">d8f3c1e8f9</a>, <a href="https://github.com/python/cpython/pull/122865">PR <a class="h" href="https://github.com/python/cpython/issues/122865">#122865</a></a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:add_operators / type_ready for static builtin types
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with legacy and isolated subinterpreters: the <code>_simple_enum(IntEnum)</code> repro prints <code>1</code> and <code>int/float/bool/complex.__str__</code> are <code>object.__str__</code> in every interpreter
+</li>
+<li><span class="k">Cause</span> Objects/typeobject.c: static builtin types re-ran <code>add_operators()</code> in each subinterpreter after slots had been inherited, creating own <code>__str__</code> wrappers (regression from <a class="h" href="https://github.com/python/cpython/commit/de64e756168">de64e75616</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121602">#121602</a>/#121630/#121632, <a class="h" href="https://github.com/python/cpython/issues/122865">#122865</a> (+3.12/3.13 backports), test PRs <a class="h" href="https://github.com/python/cpython/issues/122192">#122192</a>, <a class="h" href="https://github.com/python/cpython/issues/122248">#122248</a>, <a class="h" href="https://github.com/python/cpython/issues/122867">#122867</a> and backports merged: fixed it fully; <a class="h" href="https://github.com/python/cpython/issues/117660">#117660</a>, <a class="h" href="https://github.com/python/cpython/issues/121636">#121636</a>, <a class="h" href="https://github.com/python/cpython/issues/121862">#121862</a>, <a class="h" href="https://github.com/python/cpython/issues/121882">#121882</a>, <a class="h" href="https://github.com/python/cpython/issues/122866">#122866</a> closed: superseded
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only); project Subinterpreters Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/121602">gh-121602</a> (3.12.5, 3.13.0b4) and simplified in <a class="h" href="https://github.com/python/cpython/issues/122865">gh-122865</a>; thorough regression tests exist (<a class="h" href="https://github.com/python/cpython/issues/122867">gh-122867</a>). The issue was kept open only for a possible future cleanup; suggest closing as completed and opening a separate issue if that refactoring is still planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/117660">PR #117660</a> closed: gh-117482: Cleaning up tp_dict for static builtin types in subinterpreters</li><li><a href="https://github.com/python/cpython/pull/121602">PR #121602</a> merged: gh-117482: Fix Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/121630">PR #121630</a> merged: [3.13] gh-117482: Fix Builtin Types Slot Wrappers (gh-121602)</li><li><a href="https://github.com/python/cpython/pull/121632">PR #121632</a> merged: [3.12] gh-117482: Fix Builtin Types Slot Wrappers (gh-121602)</li><li><a href="https://github.com/python/cpython/pull/121636">PR #121636</a> closed: gh-117482: Fix Builtin Types Slot Wrappers When Embedded</li><li><a href="https://github.com/python/cpython/pull/121862">PR #121862</a> closed: [3.12] gh-117482: Simplify the Fix For Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/121882">PR #121882</a> closed: gh-117482: Simplify the Fix For Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/121932">PR #121932</a> merged: [3.13] gh-117482: Simplify the Fix For Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/122192">PR #122192</a> merged: gh-117482: Expand Tests for Slot Wrappers of Inherited Slots of Static Builtin Types</li><li><a href="https://github.com/python/cpython/pull/122195">PR #122195</a> merged: [3.13] gh-117482: Expand Tests for Slot Wrappers of Inherited Slots of Static Builtin Types (gh-122192)</li><li><a href="https://github.com/python/cpython/pull/122197">PR #122197</a> merged: [3.12] gh-117482: Expand Tests for Slot Wrappers of Inherited Slots of Static Builtin Types (gh-122192)</li><li><a href="https://github.com/python/cpython/pull/122241">PR #122241</a> merged: [3.12] gh-117482: Simplify the Fix For Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/122248">PR #122248</a> merged: gh-117482: Fix the Slot Wrapper Inheritance Tests</li><li><a href="https://github.com/python/cpython/pull/122249">PR #122249</a> merged: [3.13] gh-117482: Fix the Slot Wrapper Inheritance Tests</li><li><a href="https://github.com/python/cpython/pull/122250">PR #122250</a> merged: [3.12] gh-117482: Fix the Slot Wrapper Inheritance Tests</li><li><a href="https://github.com/python/cpython/pull/122865">PR #122865</a> merged: gh-117482: Simplify the Fix For Builtin Types Slot Wrappers</li><li><a href="https://github.com/python/cpython/pull/122866">PR #122866</a> closed: gh-117482: Preserve the Mapping Between Type Slot Name and Attributes</li><li><a href="https://github.com/python/cpython/pull/122867">PR #122867</a> merged: gh-117482: Make the Slot Wrapper Inheritance Tests Much More Thorough</li></ul></div></details><details class="t" id="gh-104954" data-s="#104954 potential memory leak from `textiowrapper` which would hold unnecessary number of arenas type-bug topic-io  core: type objects performance fixed (main only, unreleased; daf09e17bf9, gh-pr 150160, 2026-07-21)" data-a="core: type objects" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104954</span><span class="yr">2023</span><span class="ti">Potential memory leak from `TextIOWrapper` which would hold unnecessary number of arenas</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: type objects</span> FIXED (main only, unreleased; <a class="h" href="https://github.com/python/cpython/commit/daf09e17bf9">daf09e17bf</a>, <a href="https://github.com/python/cpython/pull/150160">PR <a class="h" href="https://github.com/python/cpython/issues/150160">#150160</a></a>, 2026-07-21)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104954">Open issue #104954</a> · opened 2023-05-26 · <span class="lbl">type-bug</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>FIXED (main only, unreleased; <a class="h" href="https://github.com/python/cpython/commit/daf09e17bf9">daf09e17bf</a>, <a href="https://github.com/python/cpython/pull/150160">PR <a class="h" href="https://github.com/python/cpython/issues/150160">#150160</a></a>, 2026-07-21)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c (type attribute cache, MCACHE_CACHEABLE_NAME)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (sys._debugmallocstats arena count after 50 iterations of json.loads interleaved with creating a TextIOWrapper: 3.13–3.15 keep 45–55 arenas, main keeps 6–7, baseline 5; the same happens with <code>getattr(obj, &lt;fresh non-interned str&gt;)</code> instead of TextIOWrapper)
+</li>
+<li><span class="k">Cause</span> not a real leak. Until 3.15 the global type method cache (keyed by the name's address) stores strong references to non-interned attribute-name strings, e.g. names that PyObject_CallMethod()/PyObject_GetAttrString() create from C strings. Up to 4096 such small strings stay alive, scattered across arenas, so pymalloc cannot free those arenas. The per-type cache on main (<a class="h" href="https://github.com/python/cpython/issues/145685">gh-145685</a>) caches only interned names.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on main; the retention is bounded by the cache size)
+</li>
+<li><span class="k">Labels</span> +performance -type-bug; +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> This was retention, not a leak. The type attribute cache kept references to non-interned attribute names created from C strings, and those pinned pymalloc arenas. On main the new per-type cache (<a class="h" href="https://github.com/python/cpython/issues/145685">gh-145685</a>, <a class="h" href="https://github.com/python/cpython/issues/150160">gh-150160</a>) caches only interned names, and the arena count drops back to baseline. Close as completed (main only; a backport would mean limiting <code>MCACHE_CACHEABLE_NAME</code> to interned names on 3.14/3.15, which is probably not worth it).
+</li></ul></div></details><details class="t" id="gh-101603" data-s="#101603 `_pystatictype_dealloc` should not exist. type-bug interpreter-core  core: type objects meta fixed (3.13.0b2/3.14.0a1; 105f22ea46a, gh-pr 119929, 2024-06-03)" data-a="core: type objects" data-t="meta" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101603</span><span class="yr">2023</span><span class="ti">`_PyStaticType_Dealloc` should not exist.</span><span class="bd"></span><span class="vd"><span class="ty">meta · core: type objects</span> FIXED (3.13.0b2/3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/105f22ea46a">105f22ea46</a>, <a href="https://github.com/python/cpython/pull/119929">PR <a class="h" href="https://github.com/python/cpython/issues/119929">#119929</a></a>, 2024-06-03)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101603">Open issue #101603</a> · opened 2023-02-06 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0b2/3.14.0a1; <a class="h" href="https://github.com/python/cpython/commit/105f22ea46a">105f22ea46</a>, <a href="https://github.com/python/cpython/pull/119929">PR <a class="h" href="https://github.com/python/cpython/issues/119929">#119929</a></a>, 2024-06-03)</p><ul>
+<li><span class="k">Type</span> meta
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:_PyStaticType_FiniBuiltin
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13)
+</li>
+<li><span class="k">Cause</span> The function was renamed to <code>_PyStaticType_FiniBuiltin()</code> (built on <code>fini_static_type()</code>) in <a class="h" href="https://github.com/python/cpython/issues/119929">gh-119929</a> (backported as <a class="h" href="https://github.com/python/cpython/commit/e5fb3a23858">e5fb3a2385</a>, <a class="h" href="https://github.com/python/cpython/issues/120009">gh-120009</a>); it no longer deallocates anything, only clears per-interpreter state and subclasses. Two stale comments still mention <code>_PyStaticType_Dealloc()</code> (Objects/typeobject.c <code>clear_tp_subclasses</code>, Objects/weakrefobject.c).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/101697">#101697</a> merged: unrelated part (version-tag invalidation), not the rename
+</li>
+<li><span class="k">Prototype</span> none (trivial comment cleanup only)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-refactor (or just close)
+</li>
+<li><span class="k">Suggested action</span> <code>_PyStaticType_Dealloc()</code> was renamed to <code>_PyStaticType_FiniBuiltin()</code> in <a class="h" href="https://github.com/python/cpython/issues/119929">gh-119929</a> (3.13.0b2/3.14), which only finalizes the per-interpreter state of static builtin types. Close as completed; two stale comments mentioning the old name could be updated.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/101697">PR #101697</a> merged: GH-101696: invalidate type version tag in `_PyStaticType_Dealloc `</li></ul></div></details><details class="t" id="gh-101497" data-s="#101497 cannot patch __call__ on an object with vectorcall defined type-bug topic-c-api  core: type objects bug fixed (3.12.0a1; 7b370b73055, gh-pr 95437, 2022-08-04)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#101497</span><span class="yr">2023</span><span class="ti">Cannot patch __call__ on an object with vectorcall defined</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.12.0a1; <a class="h" href="https://github.com/python/cpython/commit/7b370b73055">7b370b7305</a>, <a href="https://github.com/python/cpython/pull/95437">PR <a class="h" href="https://github.com/python/cpython/issues/95437">#95437</a></a>, 2022-08-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/101497">Open issue #101497</a> · opened 2023-02-01 · <span class="lbl">type-bug</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>FIXED (3.12.0a1; <a class="h" href="https://github.com/python/cpython/commit/7b370b73055">7b370b7305</a>, <a href="https://github.com/python/cpython/pull/95437">PR <a class="h" href="https://github.com/python/cpython/issues/95437">#95437</a></a>, 2022-08-04)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c (type_setattro clears Py_TPFLAGS_HAVE_VECTORCALL)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>_testcapi.make_vectorcall_class()</code>: after <code>T.__call__ = ...</code> the override is used)
+</li>
+<li><span class="k">Cause</span> Before 3.12, vectorcall bypassed tp_call even after <code>__call__</code> was reassigned on a mutable class. Since <a class="h" href="https://github.com/python/cpython/issues/93274">gh-93274</a>, setting <code>__call__</code> on a heap type clears <code>Py_TPFLAGS_HAVE_VECTORCALL</code>. Static (non-heap) types like the reporter's are immutable anyway.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/95437">#95437</a> merged (fixed it fully; test test_call.test_vectorcall_override_on_mutable_class)
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.12 by <a href="https://github.com/python/cpython/pull/95437">GH-95437</a>: assigning <code>__call__</code> on a mutable class now disables vectorcall for that class and its subclasses. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/95437">PR #95437</a> merged: gh-93274: Make vectorcall safe on mutable classes</li></ul></div></details><details class="t" id="gh-99293" data-s="#99293 assertion errors/stale cache in typeobject.c when tp_version_tag is not cleared. interpreter-core type-crash  core: type objects crash fixed (3.13.0b3; 00257c746c on main / b8fd80f91b on 3.13, gh-pr 120731 / 120748, 2024-06-20)" data-a="core: type objects" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99293</span><span class="yr">2022</span><span class="ti">Assertion errors/stale cache in typeobject.c when tp_version_tag is not cleared.</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: type objects</span> FIXED (3.13.0b3; <a class="h" href="https://github.com/python/cpython/commit/00257c746c">00257c746c</a> on main / <a class="h" href="https://github.com/python/cpython/commit/b8fd80f91b">b8fd80f91b</a> on 3.13, <a href="https://github.com/python/cpython/pull/120731">PR <a class="h" href="https://github.com/python/cpython/issues/120731">#120731</a></a> / 120748, 2024-06-20)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99293">Open issue #99293</a> · opened 2022-11-09 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>FIXED (3.13.0b3; <a class="h" href="https://github.com/python/cpython/commit/00257c746c">00257c746c</a> on main / <a class="h" href="https://github.com/python/cpython/commit/b8fd80f91b">b8fd80f91b</a> on 3.13, <a href="https://github.com/python/cpython/pull/120731">PR <a class="h" href="https://github.com/python/cpython/issues/120731">#120731</a></a> / 120748, 2024-06-20)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c (type version / method cache)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13: <code>Py_TPFLAGS_VALID_VERSION_TAG</code> is no longer referenced in Objects/typeobject.c; Include/object.h marks it "Unused. Legacy flag")
+</li>
+<li><span class="k">Cause</span> the cache used to trust <code>Py_TPFLAGS_VALID_VERSION_TAG</code>, which old SWIG code cleared without resetting <code>tp_version_tag</code>; <a href="https://github.com/python/cpython/pull/119462">GH-119462</a> removed all uses of the flag, so clearing it is now a no-op
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/99294">#99294</a> closed: superseded by <a href="https://github.com/python/cpython/pull/120731">GH-120731</a>; <a class="h" href="https://github.com/python/cpython/issues/101736">#101736</a> merged: documented that the flag shouldn't be used
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.13 (<a href="https://github.com/python/cpython/pull/120731">GH-120731</a>, "Enforce invariants of type versioning") CPython no longer uses <code>Py_TPFLAGS_VALID_VERSION_TAG</code> at all, so extensions clearing it (old SWIG) can no longer trigger the assertion or a stale cache. Closing as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/99294">PR #99294</a> closed: GH-99293: Fix stale method caches and assertion errors in SWIG-generated modules</li><li><a href="https://github.com/python/cpython/pull/101736">PR #101736</a> merged: GH-99293: Document that `Py_TPFLAGS_VALID_VERSION_TAG` shouldn&#x27;t be used.</li></ul></div></details><details class="t" id="gh-87053" data-s="#87053 100000 assignments of .__sizeof__  cause a segfault on del interpreter-core 3.10 (eol) type-crash  core: type objects crash fixed (3.10.0; bfc2d5a5c4, gh-pr 27678, 2021-08-11; also 3.9.7)" data-a="core: type objects" data-t="crash" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#87053</span><span class="yr">2021</span><span class="ti">100000 assignments of .__sizeof__  cause a segfault on del</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: type objects</span> FIXED (3.10.0; <a class="h" href="https://github.com/python/cpython/commit/bfc2d5a5c4">bfc2d5a5c4</a>, <a href="https://github.com/python/cpython/pull/27678">PR <a class="h" href="https://github.com/python/cpython/issues/27678">#27678</a></a>, 2021-08-11; also 3.9.7)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87053">Open issue #87053</a> · opened 2021-01-11 · <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">type-crash</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as duplicate</li><li>💬 2026-12-06 <strong>maurycy</strong>: Duplicate of #78111, fixed in bfc2d5a5c45 (3.11; #27678, backported to 3.8.12, 3.9.7 and 3.10.0): https://github.com/python/cpython/blob/f9704bedd09b961dac0d9485df0eaf53b8cdd6ee/Lib/test/test_excepti…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.10.0; <a class="h" href="https://github.com/python/cpython/commit/bfc2d5a5c4">bfc2d5a5c4</a>, <a href="https://github.com/python/cpython/pull/27678">PR <a class="h" href="https://github.com/python/cpython/issues/27678">#27678</a></a>, 2021-08-11; also 3.9.7)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/methodobject.c:meth_dealloc
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13, 3.12, 3.10 (1,000,000 chained <code>m = m.__sizeof__</code> then <code>del m</code>): no crash
+</li>
+<li><span class="k">Cause</span> recursive meth_dealloc for a long chain of bound methods; <a href="https://bugs.python.org/issue33930">bpo-33930</a> added the trashcan to meth_dealloc (since 3.14, <a class="h" href="https://github.com/python/cpython/issues/132280">gh-132280</a> moved the trashcan into Py_Dealloc).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL); close
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/27678">GH-27678</a> (<a href="https://bugs.python.org/issue33930">bpo-33930</a>), which added the trashcan mechanism to method deallocation, in 3.9.7 and 3.10.0. Close as duplicate of <a href="https://bugs.python.org/issue33930">bpo-33930</a> / completed.
+</li></ul></div></details><details class="t" id="gh-79229" data-s="#79229 can&#x27;t reassign __class__ despite the assigned class having identical slots interpreter-core 3.7 (eol)  core: type objects bug fixed (3.11 for the reported `__dict__` slot case; a8b9350964f/8319114feed, bpo-45340/bpo-45947 managed dicts, 2021; the 2024 abc follow-up case fixed in 3.15.0a1; 29d026f93e1, gh-pr 137585, 2025-09-15)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79229</span><span class="yr">2018</span><span class="ti">Can&#x27;t reassign __class__ despite the assigned class having identical slots</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.11 for the reported <code>__dict__</code> slot case; <a class="h" href="https://github.com/python/cpython/commit/a8b9350964f">a8b9350964</a>/8319114feed, <a href="https://bugs.python.org/issue45340">bpo-45340</a>/bpo-45947 managed dicts, 2021; the 2024 ABC follow-up case fixed in 3.15.…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79229">Open issue #79229</a> · opened 2018-10-23 · <span class="lbl">interpreter-core</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.11 for the reported <code>__dict__</code> slot case; <a class="h" href="https://github.com/python/cpython/commit/a8b9350964f">a8b9350964</a>/8319114feed, <a href="https://bugs.python.org/issue45340">bpo-45340</a>/bpo-45947 managed dicts, 2021; the 2024 ABC follow-up case fixed in 3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/29d026f93e1">29d026f93e</a>, <a href="https://github.com/python/cpython/pull/137585">PR <a class="h" href="https://github.com/python/cpython/issues/137585">#137585</a></a>, 2025-09-15)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:compatible_for_assignment / compatible_layout
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (all cases ok); 3.14, 3.13, 3.12, 3.11 (<code>__dict__</code> slots ok, ABC case fails); 3.10 (both fail)
+</li>
+<li><span class="k">Cause</span> Before 3.11 the explicit <code>__dict__</code> slot changed <code>tp_dictoffset</code>, which made the comparison against the base fail. The ABC case (<code>A(ABC)</code> -&gt; <code>C(B, A)</code>) failed on the <code>tp_dictoffset</code>/<code>tp_weaklistoffset</code> checks in <code>compatible_with_tp_base</code>, which were relaxed by the <a class="h" href="https://github.com/python/cpython/issues/37817">gh-37817</a> rework.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +type-bug
+</li>
+<li><span class="k">Suggested action</span> The original example works since 3.11 (managed dicts), and the ABC example from the 2024 comment works since 3.15 (<a class="h" href="https://github.com/python/cpython/issues/37817">gh-37817</a>, <a href="https://github.com/python/cpython/pull/137585">GH-137585</a>). That second fix is not backported to 3.14, which is reasonable because it relaxes a check. Close as completed.
+</li></ul></div></details><details class="t" id="gh-72837" data-s="#72837 make objects with empty __slots__ gc types interpreter-core 3.7 (eol)  core: type objects bug fixed (3.8.7/3.9.1/3.10; c13b847a6f, gh-22701, 2020-10-14 — &quot;gc track all user classes&quot;, bpo-41984)" data-a="core: type objects" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72837</span><span class="yr">2016</span><span class="ti">Make objects with empty __slots__ GC types</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: type objects</span> FIXED (3.8.7/3.9.1/3.10; <a class="h" href="https://github.com/python/cpython/commit/c13b847a6f">c13b847a6f</a>, <a href="https://github.com/python/cpython/pull/22701">GH-22701</a>, 2020-10-14 — "GC track all user classes", <a href="https://bugs.python.org/issue41984">bpo-41984</a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72837">Open issue #72837</a> · opened 2016-11-09 · <span class="lbl">interpreter-core</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.8.7/3.9.1/3.10; <a class="h" href="https://github.com/python/cpython/commit/c13b847a6f">c13b847a6f</a>, <a href="https://github.com/python/cpython/pull/22701">GH-22701</a>, 2020-10-14 — "GC track all user classes", <a href="https://bugs.python.org/issue41984">bpo-41984</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c (type_new_alloc)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13, 3.12, 3.11, 3.10 (class with <code>__slots__ = ()</code> has Py_TPFLAGS_HAVE_GC and instances are tracked)
+</li>
+<li><span class="k">Cause</span> type_new used to enable GC only if the subclass added instance variables
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://bugs.python.org/issue41984">bpo-41984</a> (<a href="https://github.com/python/cpython/pull/22701">GH-22701</a>, backported to 3.8.7 and 3.9.1): all heap types are now GC types, including those with empty <code>__slots__</code>. Close as completed.
+</li></ul></div></details><details class="t" id="gh-66277" data-s="#66277 ensure in pytype_ready() that base class of static type is static type-feature interpreter-core topic-c-api  core: type objects feature implemented (3.5; e09bcc874a2, bpo-22079, 2015; 3.4/2.7 got only a warning)" data-a="core: type objects" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#66277</span><span class="yr">2014</span><span class="ti">Ensure in PyType_Ready() that base class of static type is static</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: type objects</span> IMPLEMENTED (3.5; <a class="h" href="https://github.com/python/cpython/commit/e09bcc874a2">e09bcc874a</a>, <a href="https://bugs.python.org/issue22079">bpo-22079</a>, 2015; 3.4/2.7 got only a warning)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66277">Open issue #66277</a> · opened 2014-07-26 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.5; <a class="h" href="https://github.com/python/cpython/commit/e09bcc874a2">e09bcc874a</a>, <a href="https://bugs.python.org/issue22079">bpo-22079</a>, 2015; 3.4/2.7 got only a warning)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Objects/typeobject.c:type_ready_mro
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: type_ready_mro raises <code>TypeError: type '...' is not dynamically allocated but its base type '...' is dynamically allocated</code>)
+</li>
+<li><span class="k">Cause</span> The check was added in 2015 and has been there ever since. The later comments (Cython, 2020–2021) ask for the opposite: remove or relax the check, because Cython has to set <code>Py_TPFLAGS_HEAPTYPE</code> temporarily to get around it.
+</li>
+<li><span class="k">Linked PRs</span> none listed by the cache
+</li>
+<li><span class="k">Prototype</span> none (implemented)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The check has been in <code>PyType_Ready()</code> since 3.5 (<a href="https://bugs.python.org/issue22079">bpo-22079</a>), so close as completed. Cython's request to drop or relax it (see the 2020–2021 comments, possibly safe since <a href="https://bugs.python.org/issue35810">bpo-35810</a>) should get a new issue, with a concrete reason why static-on-heap inheritance is unsafe or safe now.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

@@ -1,0 +1,386 @@
+<title>CPython Issue Triage: Confirmed bugs — concurrent.futures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — concurrent.futures</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="concurrent.futures">concurrent.futures (13)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="docs">docs (1)</option><option value="tests">tests (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">12</span></h2><details class="t" id="gh-136659" data-s="#136659 interpreterpoolexecutor failure when `__name__ == &#x27;__main__&#x27;`: idiom not used type-bug stdlib topic-subinterpreters multiprocessing issues subinterpreters (todo) concurrent.futures docs reproduced (3.16, 3.15, 3.14)" data-a="concurrent.futures" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#136659</span><span class="yr">2025</span><span class="ti">InterpreterPoolExecutor Failure When `__name__ == &#x27;__main__&#x27;`: Idiom Not Used</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136659.patch">patch</a></span><span class="vd"><span class="ty">docs · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136659">Open issue #136659</a> · opened 2025-07-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subinterpreters</span> · projects: Multiprocessing issues, Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/interpreter.py, Python/crossinterp.c (runpy_run_path "&lt;fake __main__&gt;")
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: the unguarded script fails with <code>AttributeError: module '__main__' has no attribute 'fib'</code> -&gt; <code>NotShareableError: args not shareable</code>; with an <code>if __name__ == '__main__':</code> guard it works
+</li>
+<li><span class="k">Cause</span> functions from <code>__main__</code> are pickled by name; the worker re-runs the script under a fake module name, so unguarded executor code runs again (recursively) in the worker and the lookup fails. The docs (concurrent.futures "InterpreterPoolExecutor" section) still do not mention the guard.
+</li>
+<li><span class="k">Linked PRs</span> none printed by the cache (batch metadata lists 1)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136659.patch">136659.patch</a> (6 changed lines, docs only: note recommending the <code>__main__</code> guard, linking the multiprocessing "safe importing of main module" section)
+</li>
+<li><span class="k">Labels</span> +docs +3.14 +3.15 +3.16; project Subinterpreters ok
+</li>
+<li><span class="k">Suggested action</span> Still fails on main without the <code>__main__</code> guard. As proposed in the issue, document the requirement (prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136659.patch">136659.patch</a>) and possibly improve the error message to hint at the idiom.
+</li></ul></div></details><details class="t" id="gh-136655" data-s="#136655 `processpoolexecutor` fails to notify when called with `shutdown(cancel_futures=true)` type-bug stdlib topic-multiprocessing multiprocessing issues concurrent.futures bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#136655</span><span class="yr">2025</span><span class="ti">`ProcessPoolExecutor` fails to notify when called with `shutdown(cancel_futures=True)`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136655.patch">patch</a><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136655">Open issue #136655</a> · opened 2025-07-14 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/162970">PR #162970</a> (open): gh-131598: Fix ProcessPoolExecutor.shutdown from a done callback</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py:_ExecutorManagerThread (cancel_futures handling)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script hangs in <code>as_completed()</code> on main, 3.14, 3.13 (Linux)
+</li>
+<li><span class="k">Cause</span> process.py cancels pending items with <code>future.cancel()</code> only; <code>cancel()</code> does not notify <code>_Waiter</code>s, which needs <code>set_running_or_notify_cancel()</code>. The thread-pool counterpart is <a class="h" href="#gh-109934">#109934</a>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140021">#140021</a> open (same fix for the process pool: still needed); <a class="h" href="https://github.com/python/cpython/issues/134618">#134618</a> open (thread pool fix for <a class="h" href="#gh-109934">gh-109934</a>, plus this one: still needed)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/136655.patch">136655.patch</a> (22 changed lines, test test_shutdown.ProcessPoolShutdownTest.test_cancel_futures_notifies_waiters, NEWS). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87893.patch">87893.patch</a> (<a class="h" href="duplicates.html#gh-87893">#87893</a>) in Lib/concurrent/futures/process.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main: futures cancelled by <code>shutdown(cancel_futures=True)</code> never wake up <code>wait()</code>/<code>as_completed()</code>. The fix is to call <code>set_running_or_notify_cancel()</code> after a successful <code>cancel()</code>, as in <a class="h" href="https://github.com/python/cpython/issues/140021">gh-140021</a>; that PR looks ready for review and backport together with <a class="h" href="https://github.com/python/cpython/issues/134618">gh-134618</a>.
+</li>
+<li><span class="k">Related</span> <a class="h" href="docs-other-areas.html#gh-66820">#66820</a>, <a class="h" href="features-concurrent-futures.html#gh-66918">#66918</a>, <a class="h" href="#gh-92001">#92001</a>, <a class="h" href="#gh-109934">#109934</a> (futures cancelled without notifying waiters)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134618">PR #134618</a> open: gh-109934: notify cancelled futures on thread pool shutdown</li><li><a href="https://github.com/python/cpython/pull/140021">PR #140021</a> open: gh-136655: ensure cancelled futures are notified on process pool shutdown</li></ul></div></details><details class="t" id="gh-131598" data-s="#131598 concurrent.futures.processpoolexecutor raises during shutdown type-bug stdlib topic-multiprocessing  concurrent.futures bug reproduced (3.16, 3.14; same code on 3.15, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#131598</span><span class="yr">2025</span><span class="ti">concurrent.futures.ProcessPoolExecutor raises during shutdown</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/131598.patch">patch</a></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131598">Open issue #131598</a> · opened 2025-03-23 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/162970">PR #162970</a> (open): gh-131598: Fix ProcessPoolExecutor.shutdown from a done callback</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; same code on 3.15, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py: ProcessPoolExecutor.shutdown
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (reporter's script: "exception calling callback ... RuntimeError: cannot join current thread")
+</li>
+<li><span class="k">Cause</span> done callbacks of ProcessPoolExecutor futures run in the executor manager thread; <code>shutdown(wait=True)</code> called there joins that thread itself. Skipping only the join is not enough: with <code>wait=True</code> shutdown also closes <code>_result_queue</code>, which the manager thread is still using.
+</li>
+<li><span class="k">Linked PRs</span> none (<a class="h" href="https://github.com/python/cpython/issues/140021">#140021</a> for <a class="h" href="#gh-136655">#136655</a>, about notifying cancelled futures, is a different problem)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/131598.patch">131598.patch</a> (25 changed lines, test test_shutdown_from_done_callback): when called from the manager thread, <code>shutdown()</code> behaves as <code>wait=False</code>
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -topic-multiprocessing +topic-concurrent.futures (if available)
+</li>
+<li><span class="k">Suggested action</span> Still present: a done callback runs in the executor manager thread, so <code>shutdown(wait=True)</code> there tries to join the current thread. The fix is to treat the call as <code>wait=False</code> when it comes from the manager thread (it cannot wait for itself, and must not close the result queue it is reading); a PR can be based on the prototype.
+</li></ul></div></details><details class="t" id="gh-131466" data-s="#131466 `concurrent.futures.executor.map` temporarily exceeds its `buffersize` while collecting the next result type-bug stdlib topic-multiprocessing  concurrent.futures bug reproduced (3.16, 3.15, 3.14)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#131466</span><span class="yr">2025</span><span class="ti">`concurrent.futures.Executor.map` temporarily exceeds its `buffersize` while collecting the next result</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/131466">Open issue #131466</a> · opened 2025-03-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py: Executor.map result_iterator
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (ThreadPoolExecutor, <code>buffersize=2</code>: up to 3 tasks submitted and not yet collected)
+</li>
+<li><span class="k">Cause</span> <code>result_iterator()</code> submits the next task before waiting for the oldest result, so while blocking in <code>next()</code> there are <code>buffersize + 1</code> tasks in flight. <code>buffersize</code> was added in 3.14 (<a class="h" href="https://github.com/python/cpython/issues/125663">gh-125663</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131467">#131467</a> open (wait for the result first, then refill the buffer): still needed and small; a trade-off of one task less of parallelism versus the documented bound, so it needs a maintainer's decision (or a doc clarification instead).
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/131467">PR <a class="h" href="https://github.com/python/cpython/issues/131467">#131467</a></a> does exactly this)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -topic-multiprocessing +topic-concurrent.futures (if available)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on 3.14+ (where <code>buffersize</code> was introduced): while waiting for a result, <code>buffersize + 1</code> tasks are in flight. Either merge <a class="h" href="https://github.com/python/cpython/issues/131467">#131467</a> (collect before refilling) and backport to 3.14, or document that the bound is <code>buffersize + 1</code> during <code>next()</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131467">PR #131467</a> open: gh-131466: `concurrent.futures.Executor.map`: avoid temporarily exceeding `buffersize` while collecting the next result</li></ul></div></details><details class="t" id="gh-126714" data-s="#126714 interpreterpoolexecutor workers do not inherit modifications made to sys.path before starting. type-bug stdlib topic-subinterpreters 3.14 subinterpreters (todo) concurrent.futures bug reproduced (3.16, 3.15, 3.14)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126714</span><span class="yr">2024</span><span class="ti">InterpreterPoolExecutor workers do not inherit modifications made to sys.path before starting.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/126714.patch">patch</a></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126714">Open issue #126714</a> · opened 2024-11-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.14</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/interpreter.py:WorkerContext.initialize
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: an entry inserted into <code>sys.path</code> before submitting is missing from the worker's <code>sys.path</code>
+</li>
+<li><span class="k">Cause</span> New subinterpreters compute <code>sys.path</code> from the startup config; nothing copies the parent's runtime <code>sys.path</code> (unlike <code>multiprocessing</code> spawn, which passes it in the preparation data).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/126714.patch">126714.patch</a> (16 changed lines, test test_concurrent_futures.test_interpreter_pool…test_inherit_sys_path): <code>WorkerContext.initialize()</code> copies the parent's <code>sys.path</code> into the new interpreter before running the initializer
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible. Copying <code>sys.path</code> at worker start (as <code>ProcessPoolExecutor</code> with spawn effectively does) is a small executor-level fix; whether <code>concurrent.interpreters.create()</code> itself should do this is a separate design question (see also <a class="h" href="features-core-startup-and-lifecycle.html#gh-126977">#126977</a>).
+</li></ul></div></details><details class="t" id="gh-125920" data-s="#125920 interpreterpoolexecutor doesn&#x27;t respect &quot;thread_name_prefix&quot; type-bug extension-modules topic-subinterpreters 3.14 subinterpreters (todo) concurrent.futures bug reproduced (3.16, 3.15, 3.14)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125920</span><span class="yr">2024</span><span class="ti">InterpreterPoolExecutor doesn&#x27;t respect &quot;thread_name_prefix&quot;</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/125920.patch">patch</a></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125920">Open issue #125920</a> · opened 2024-10-24 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.14</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/interpreter.py:WorkerContext.run / do_call
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14: <code>threading.current_thread().name</code> inside a task is <code>Dummy-1</code> although the worker <code>Thread</code> is <code>test_ipe_0</code> (the OS-level thread name is already correct since <a class="h" href="https://github.com/python/cpython/issues/136470">gh-136470</a>)
+</li>
+<li><span class="k">Cause</span> Each <code>Interpreter.call()</code> runs on a fresh thread state in the subinterpreter, whose <code>threading</code> module only sees an anonymous <code>_DummyThread</code>; the worker name is never passed in.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/136472">#136472</a> merged (<a class="h" href="https://github.com/python/cpython/issues/136470">gh-136470</a>): fixed only the default prefix / OS thread name, not <code>threading.current_thread().name</code> in the subinterpreter
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/125920.patch">125920.patch</a> (17 changed lines, test test_concurrent_futures.test_interpreter_pool…test_thread_name_in_subinterpreter): <code>do_call()</code> takes the worker thread name and sets it on the subinterpreter's current (dummy) thread
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 -extension-modules +stdlib
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. A small fix is to pass the worker thread's name into <code>do_call()</code> and assign it to <code>threading.current_thread()</code> in the subinterpreter before running the task (see prototype); a more general fix (dummy threads picking up the native thread name) would be a larger behaviour change.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/136472">PR #136472</a> merged: gh-136470: Correct InterpreterPoolExecutor&#x27;s default thread name</li></ul></div></details><details class="t" id="gh-125886" data-s="#125886 keyboardinterrupt causes concurrent.futures worker race condition type-bug  concurrent.futures bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125886</span><span class="yr">2024</span><span class="ti">KeyboardInterrupt causes concurrent.futures worker race condition</span><span class="bd"></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125886">Open issue #125886</a> · opened 2024-10-23 · <span class="lbl">type-bug</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py _process_worker
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux (SIGINT to the whole process group, reporter's script shortened): with <code>shutdown(cancel_futures=True)</code> a 4th task still starts after Ctrl-C (worker gets KI first, reports it as the task's exception and pulls the next call item before the main process cancels); without it all 30 queued tasks run to completion
+</li>
+<li><span class="k">Cause</span> process.py <code>_process_worker</code> treats <code>KeyboardInterrupt</code> from the task like any <code>BaseException</code> and keeps consuming <code>call_queue</code>; the call queue is pre-filled beyond the running items, so cancellation in the parent races with the workers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change: should a worker exit on KeyboardInterrupt, and what about pools whose tasks catch it? needs a design decision)
+</li>
+<li><span class="k">Labels</span> +topic-multiprocessing +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: workers swallow Ctrl-C as a task exception and start the next queued item before <code>shutdown(cancel_futures=True)</code> can cancel it. Since 3.14, <code>executor.terminate_workers()</code> (<a class="h" href="https://github.com/python/cpython/issues/128041">gh-128041</a>) in the <code>except KeyboardInterrupt</code> handler is a workaround; making workers exit on <code>KeyboardInterrupt</code> (as proposed) is a reasonable fix but changes behaviour. Related: <a class="h" href="close-completed-other-areas.html#gh-70096">#70096</a>, <a class="h" href="features-concurrent-futures.html#gh-130975">#130975</a>.
+</li></ul></div></details><details class="t" id="gh-111873" data-s="#111873 processpoolexecutor worker processes stay alive after parent process is killed type-bug topic-multiprocessing  concurrent.futures bug reproduced (3.16, 3.14; fork, spawn and forkserver)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#111873</span><span class="yr">2023</span><span class="ti">ProcessPoolExecutor worker processes stay alive after parent process is killed</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/111873.patch">patch</a></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.14; fork, spawn and forkserver)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/111873">Open issue #111873</a> · opened 2023-11-09 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; fork, spawn and forkserver)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py: _process_worker
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reduced reporter's script (SIGKILL the parent with an idle pool) on main and 3.14, all three start methods: every worker survives indefinitely
+</li>
+<li><span class="k">Cause</span> <code>_process_worker</code> blocks forever in <code>call_queue.get(block=True)</code>; the workers hold the queue's own lock/pipe ends, so the parent's death is never noticed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/111873.patch">111873.patch</a> (54 changed lines incl. NEWS, test test_workers_exit_when_parent_killed): idle workers use <code>get(timeout=1.0)</code> and exit when <code>multiprocessing.parent_process().is_alive()</code> is false (sentinel-based, so no PID-reuse problem). Costs one wakeup per second per idle worker; a wait on both the queue and the parent sentinel would avoid polling but conflicts with the queue's read lock.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (may be considered type-feature by maintainers)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on main. Workers could check the parent sentinel (<code>multiprocessing.parent_process().is_alive()</code>) while idle and exit when the parent died; see prototype. Needs a maintainer decision on polling vs. a sentinel-based wait.
+</li></ul></div></details><details class="t" id="gh-109934" data-s="#109934 concurrent.futures.wait returns cancelled as &quot;not done&quot; type-bug stdlib  concurrent.futures bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#109934</span><span class="yr">2023</span><span class="ti">concurrent.futures.wait returns cancelled as &quot;not done&quot;</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/109934">Open issue #109934</a> · opened 2023-09-26 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/thread.py ThreadPoolExecutor.shutdown, process.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (reporter's script: cancelled future stays in <code>CANCELLED</code>, reported in <code>not_done</code>; <code>wait()</code> without timeout hangs); ProcessPoolExecutor <code>shutdown(cancel_futures=True)</code> likewise leaves 8 of 10 futures in <code>CANCELLED</code> on main
+</li>
+<li><span class="k">Cause</span> <code>ThreadPoolExecutor.shutdown(cancel_futures=True)</code> drains the queue and calls <code>future.cancel()</code> but never <code>set_running_or_notify_cancel()</code>, so the futures never reach <code>CANCELLED_AND_NOTIFIED</code> and waiters are not woken; process pool has the same gap (<a class="h" href="#gh-136655">gh-136655</a>). A bare <code>Future().cancel()</code> behaves the same, which is by design (the executor is expected to notify).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134618">#134618</a> open: still needed (thread pool, matches the cause); <a class="h" href="https://github.com/python/cpython/issues/140021">#140021</a> open (<a class="h" href="#gh-136655">gh-136655</a>, process pool): still needed, complementary
+</li>
+<li><span class="k">Prototype</span> none (open PRs implement it)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: <code>shutdown(cancel_futures=True)</code> cancels queued futures without calling <code>set_running_or_notify_cancel()</code>, so <code>wait()</code>/<code>as_completed()</code> treat them as pending (or hang). <a href="https://github.com/python/cpython/pull/134618">GH-134618</a> (thread pool) and <a href="https://github.com/python/cpython/pull/140021">GH-140021</a> (process pool) fix this and should be reviewed together. Older report of the same root cause: <a class="h" href="duplicates.html#gh-87893">#87893</a> (as_completed() not yielding futures cancelled by shutdown) — close it as a duplicate of this one.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-136655">#136655</a>, <a class="h" href="docs-other-areas.html#gh-66820">#66820</a>, <a class="h" href="features-concurrent-futures.html#gh-66918">#66918</a>, <a class="h" href="#gh-92001">#92001</a> (futures cancelled without notifying waiters)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134618">PR #134618</a> open: gh-109934: notify cancelled futures on thread pool shutdown</li><li><a href="https://github.com/python/cpython/pull/140021">PR #140021</a> open: gh-136655: ensure cancelled futures are notified on process pool shutdown</li></ul></div></details><details class="t" id="gh-92001" data-s="#92001 concurrent.futures.wait() waits forever if given a cancelled future type-bug topic-multiprocessing multiprocessing issues concurrent.futures bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#92001</span><span class="yr">2022</span><span class="ti">concurrent.futures.wait() waits forever if given a cancelled future</span><span class="bd"></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/92001">Open issue #92001</a> · opened 2022-04-27 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/163141">PR #163141</a> (open): gh-92001: Count cancelled futures as done in wait() and as_completed()</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py (wait, as_completed, Future.cancel)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (pool busy with a blocking job, second future cancelled, <code>wait([f], timeout=2)</code> returns it in <code>not_done</code> with state=cancelled)
+</li>
+<li><span class="k">Cause</span> <code>wait()</code>/<code>as_completed()</code> treat only <code>CANCELLED_AND_NOTIFIED</code> and <code>FINISHED</code> as done; a future in state <code>CANCELLED</code> is considered done only after the executor dequeues it and calls <code>set_running_or_notify_cancel()</code>, which notifies the waiters. With a busy pool that can take arbitrarily long. This contradicts the docs ("return when any future finishes or is cancelled"), but test_wait (test_first_completed, test_first_exception_some_already_complete) explicitly asserts that <code>CANCELLED_FUTURE</code> lands in <code>not_done</code>, so it is a deliberate PEP 3148 era design.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change that touches the waiter protocol: <code>cancel()</code> would have to notify waiters and <code>set_running_or_notify_cancel()</code> stop doing it, to avoid double-counting in <code>_AllCompletedWaiter</code>; existing tests encode the old behaviour)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; consider -topic-multiprocessing (it is concurrent.futures generic)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on 3.13–main: a future cancelled while still queued is not reported as done by <code>wait()</code>/<code>as_completed()</code> until a worker dequeues it. Making <code>cancel()</code> notify the waiters directly (and treating <code>CANCELLED</code> as done) would match the documentation; this changes behaviour that tests currently assert, so it needs a decision from the concurrent.futures maintainers.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-136655">#136655</a>, <a class="h" href="docs-other-areas.html#gh-66820">#66820</a>, <a class="h" href="features-concurrent-futures.html#gh-66918">#66918</a>, <a class="h" href="#gh-109934">#109934</a> (futures cancelled without notifying waiters)
+</li></ul></div></details><details class="t" id="gh-86935" data-s="#86935 concurrent.futures.processpoolexecutor is unable to forward exceptions with state. type-bug stdlib 3.9 (eol) topic-multiprocessing multiprocessing issues pickle and copy issues 🥒 concurrent.futures bug reproduced (3.16, 3.13; same code on 3.15, 3.14) — an exception whose `__init__` signature differs from its `args` breaks the whole pool" data-a="concurrent.futures" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86935</span><span class="yr">2020</span><span class="ti">concurrent.futures.ProcessPoolExecutor is unable to forward exceptions with state.</span><span class="bd"></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.13; same code on 3.15, 3.14) — an exception whose <code>__init__</code> signature differs from its <code>args</code> breaks the whole pool</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86935">Open issue #86935</a> · opened 2020-12-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues, Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; same code on 3.15, 3.14) — an exception whose <code>__init__</code> signature differs from its <code>args</code> breaks the whole pool</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/process.py:_ExecutorManagerThread.wait_result_broken_or_wakeup (and BaseException pickling)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (<code>class E(Exception): __init__(self, a, b): super().__init__(a)</code>; the future gets BrokenProcessPool and later submits fail)
+</li>
+<li><span class="k">Cause</span> the exception pickles fine in the worker but <code>E(*args)</code> fails when unpickled in the parent; the recv() failure in wait_result_broken_or_wakeup cannot be tied to a work item, so the pool is marked broken. Underlying limitation is the generic BaseException.__reduce__ (args only), a long-standing separate issue.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design choice: round-trip-check exceptions in the worker and fall back to a substitute exception, or fix exception pickling generally)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: the exception unpickles incorrectly in the parent (<code>BaseException.__reduce__</code> passes only <code>args</code> to <code>__init__</code>), and that turns into <code>BrokenProcessPool</code> for the whole executor. Users can define <code>__reduce__</code> on such exceptions. On the executor side, the worker could check that the exception round-trips through pickle and send a substitute exception carrying the traceback text if it does not, which would keep the pool usable.
+</li></ul></div></details><details class="t" id="gh-73919" data-s="#73919 concurrent.futures as_completed raise timeouterror wrong type-bug topic-multiprocessing multiprocessing issues concurrent.futures bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="concurrent.futures" data-t="bug" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#73919</span><span class="yr">2017</span><span class="ti">concurrent.futures as_completed raise TimeoutError wrong</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73919.patch">patch</a></span><span class="vd"><span class="ty">bug · concurrent.futures</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73919">Open issue #73919</a> · opened 2017-03-06 · <span class="lbl">type-bug</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-12-17 <strong>LarryHu0217</strong>: I can still reproduce this on macOS with both `ThreadPoolExecutor` and `ProcessPoolExecutor`, including on Python 3.14.6 and 3.15.0b4. I used a 450 ms timeout and let the second task finish right aft…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/concurrent/futures/_base.py:as_completed
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a ThreadPoolExecutor variant of the reporter's script (consumer sleeps longer than the timeout; all futures done, yet TimeoutError "3 (of 4) futures unfinished")
+</li>
+<li><span class="k">Cause</span> <code>as_completed()</code> checks <code>end_time - time.monotonic() &lt; 0</code> and raises before looking at <code>waiter.finished_futures</code>, so futures that completed before the deadline but have not been yielded yet are lost. The docs say it raises only if "the result isn't available" after the timeout. (The time.time remark is obsolete: it uses time.monotonic now.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73919.patch">73919.patch</a> (31 changed lines, test test_as_completed.test_completed_after_timeout_expired; NEWS entry) — clamps the remaining timeout to 0 and raises only if <code>waiter.event.wait()</code> returns false
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +stdlib; project Multiprocessing issues ok
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>as_completed()</code> raises <code>TimeoutError</code> as soon as the deadline passes, even when the pending futures have already finished. Fix: do a non-blocking check (<code>event.wait(0)</code>) after the deadline and raise only if nothing has completed; PR welcome (prototype available).
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">1</span></h2><details class="t" id="gh-117344" data-s="#117344 worker management race conditions in `threadpoolexecutor` and `processpoolexecutor` tests  concurrent.futures tests partly (the race is still there: the future is set before the worker releases `_idle_semaphore`. #117355 only skips the tests on free-threaded builds, and the same copied test in test_interpreter_pool.py is skipped too. with a `time.sleep(0.01)` injected after `work_item.run()`, `interpreterpoolexecutortest.test_idle_thread_reuse` fails `3 != 1` on a gil build of main)" data-a="concurrent.futures" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117344</span><span class="yr">2024</span><span class="ti">Worker management race conditions in `ThreadPoolExecutor` and `ProcessPoolExecutor`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117344.patch">patch</a></span><span class="vd"><span class="ty">tests · concurrent.futures</span> PARTLY (the race is still there: the future is set before the worker releases <code>_idle_semaphore</code>. <a class="h" href="https://github.com/python/cpython/issues/117355">#117355</a> only skips the tests on free-threaded builds, and the …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117344">Open issue #117344</a> · opened 2024-03-28 · <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>PARTLY (the race is still there: the future is set before the worker releases <code>_idle_semaphore</code>. <a class="h" href="https://github.com/python/cpython/issues/117355">#117355</a> only skips the tests on free-threaded builds, and the same copied test in test_interpreter_pool.py is skipped too. With a <code>time.sleep(0.01)</code> injected after <code>work_item.run()</code>, <code>InterpreterPoolExecutorTest.test_idle_thread_reuse</code> fails <code>3 != 1</code> on a GIL build of main)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> concurrent.futures · Lib/test/test_concurrent_futures (test_idle_thread_reuse, test_idle_process_reuse_one); Lib/concurrent/futures/thread.py <code>_worker</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (sleep injection; prototype under the sleep injection and under <code>-F</code> for 10 min; full test_concurrent_futures)
+</li>
+<li><span class="k">Cause</span> thread.py <code>_worker</code> releases <code>executor._idle_semaphore</code> only on the next loop iteration, after <code>work_item.run()</code> has already completed the future. process.py releases <code>_idle_worker_semaphore</code> after <code>process_result_item()</code>. Spawning an extra worker in that window is harmless (max_workers is still respected), so this is a test problem, not an executor bug.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/117355">#117355</a> merged (skips the tests without the GIL; a workaround, not a fix)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117344.patch">117344.patch</a> (27 changed lines, tests test_idle_thread_reuse (thread and interpreter pools) and test_idle_process_reuse_one: wait until the idle semaphore is released before submitting again, and drop <code>requires_gil_enabled</code>)
+</li>
+<li><span class="k">Labels</span> +3.16 +3.15 +3.14 +topic-free-threading
+</li>
+<li><span class="k">Suggested action</span> The executors themselves are fine: briefly spawning an extra worker is allowed. The tests can wait until the idle semaphore has been released (<code>support.sleeping_retry</code> on <code>executor._idle_semaphore._value</code>) before submitting the next task, and then run on free-threaded builds again (draft in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/117344.patch">117344.patch</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/117355">PR #117355</a> merged: gh-117344: Skip flaky tests in free-threaded build</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

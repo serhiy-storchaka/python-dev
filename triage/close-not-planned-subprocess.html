@@ -1,0 +1,397 @@
+<title>CPython Issue Triage: Close as not planned — subprocess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — subprocess</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="subprocess">subprocess (14)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (9)</option><option value="feature">feature (5)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">14</span></h2><details class="t" id="gh-125879" data-s="#125879 32-bit python 3.12.7 subprocess.run() cannot run executables from windows\system32 type-bug os-windows  subprocess bug not-a-bug (windows wow64 file-system redirection: a 32-bit process sees `system32` redirected to `syswow64`, where no openssh exists; `c:\windows\sysnative\...` works, as confirmed by the reporter)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#125879</span><span class="yr">2024</span><span class="ti">32-bit Python 3.12.7 subprocess.run() cannot run executables from Windows\System32</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (Windows WOW64 file-system redirection: a 32-bit process sees <code>System32</code> redirected to <code>SysWOW64</code>, where no OpenSSH exists; `C:\Windows\SysNative\...…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/125879">Open issue #125879</a> · opened 2024-10-23 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (Windows WOW64 file-system redirection: a 32-bit process sees <code>System32</code> redirected to <code>SysWOW64</code>, where no OpenSSH exists; <code>C:\Windows\SysNative\...</code> works, as confirmed by the reporter)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen._execute_child (Windows), _winapi.CreateProcess
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (not testable here: needs 32-bit Python on 64-bit Windows)
+</li>
+<li><span class="k">Cause</span> OS behaviour for 32-bit processes, not CPython; disabling redirection (<code>Wow64DisableWow64FsRedirection</code>) is per-thread and affects DLL loading, so doing it around <code>CreateProcess</code> would be risky.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OS behaviour)
+</li>
+<li><span class="k">Labels</span> +OS-windows (already); consider +pending
+</li>
+<li><span class="k">Suggested action</span> This is Windows' WOW64 file-system redirection for 32-bit processes; use <code>C:\Windows\SysNative\OpenSSH\ssh.exe</code> (or a 64-bit Python). Unless the Windows experts want to disable redirection around <code>CreateProcess</code>, suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-105309" data-s="#105309 subprocess.check_call&#x27;s `stdout=` write to the underlying file opened by bz2.open type-bug stdlib topic-subprocess compression issues 🗜 subprocess bug not-a-bug (subprocess passes the os file descriptor from `fileno()`; `bz2file`/`gzipfile`/`lzmafile.fileno()` are documented to return the underlying file&#x27;s descriptor, so the child writes uncompressed bytes into it)" data-a="subprocess" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#105309</span><span class="yr">2023</span><span class="ti">subprocess.check_call&#x27;s `stdout=` write to the underlying file opened by bz2.open</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (subprocess passes the OS file descriptor from <code>fileno()</code>; <code>BZ2File</code>/<code>GzipFile</code>/<code>LZMAFile.fileno()</code> are documented to return the underlying file's de…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105309">Open issue #105309</a> · opened 2023-06-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span> · projects: Compression issues 🗜</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-17 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163872">PR #163872</a> (merged): gh-105309: Document that Popen bypasses the file object</li><li>🔧 <a href="https://github.com/python/cpython/pull/163894">PR #163894</a> (merged): [3.15] gh-105309: Document that Popen bypasses the file object (GH-163872)</li><li>🔧 <a href="https://github.com/python/cpython/pull/163895">PR #163895</a> (merged): [3.14] gh-105309: Document that Popen bypasses the file object (GH-163872)</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: This is how it works: the child process writes directly to the file descriptor returned by `fileno()`, which for `BZ2File` is the descriptor of the underlying file, so no compression can happen. Use …</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (subprocess passes the OS file descriptor from <code>fileno()</code>; <code>BZ2File</code>/<code>GzipFile</code>/<code>LZMAFile.fileno()</code> are documented to return the underlying file's descriptor, so the child writes uncompressed bytes into it)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py (<code>Popen._get_handles</code>), Lib/bz2.py <code>BZ2File.fileno</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (bz2, gzip and lzma: child output lands uncompressed in the file, interleaved with the compressed stream)
+</li>
+<li><span class="k">Cause</span> the child process writes directly to the fd; no Python-level compression can happen. Use <code>stdout=PIPE</code> and copy into the compressed file.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (by design)
+</li>
+<li><span class="k">Labels</span> ok (close as not planned)
+</li>
+<li><span class="k">Suggested action</span> This is inherent: a subprocess can only write to an OS file descriptor, and <code>BZ2File.fileno()</code> returns the descriptor of the underlying raw file. Use <code>stdout=subprocess.PIPE</code> and copy <code>proc.stdout</code> into the <code>bz2</code> file (e.g. <code>shutil.copyfileobj</code>). Closing as not planned; a note in the subprocess docs that wrapper file objects (compressed files, <code>TextIOWrapper</code> encodings) are bypassed could be added.
+</li></ul></div></details><details class="t" id="gh-100191" data-s="#100191 software executed using subprocess.popen() or os.system() may encounter errors due to dlls. type-bug os-windows topic-subprocess  subprocess bug not-a-bug (third-party/environment problem: the launched installer runs `regsvr32`, which needs elevation/its working directory; the reporter&#x27;s app was packaged with auto-py-to-exe; no cpython defect identified and no repro available)" data-a="subprocess" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#100191</span><span class="yr">2022</span><span class="ti">Software executed using subprocess.Popen() or os.system() may encounter errors due to DLLs.</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (third-party/environment problem: the launched installer runs <code>regsvr32</code>, which needs elevation/its working directory; the reporter's app was package…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100191">Open issue #100191</a> · opened 2022-12-12 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as not planned</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: This does not look like a bug in `subprocess` or `os.system()`: the child process gets the working directory and environment of the parent (which a PyInstaller bundle may change), and registering a D…</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (third-party/environment problem: the launched installer runs <code>regsvr32</code>, which needs elevation/its working directory; the reporter's app was packaged with auto-py-to-exe; no CPython defect identified and no repro available)</p><ul>
+<li><span class="k">Type</span> bug (support request)
+</li>
+<li><span class="k">Area</span> subprocess · Windows CreateProcess / os.system
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (no repro: proprietary Backup.exe and DLL)
+</li>
+<li><span class="k">Cause</span> Likely the child inherits a different working directory / PATH / non-elevated token (and, for PyInstaller-style bundles, a modified PATH and DLL search dir) than when launched from Explorer; the reporter's last comment points to missing administrator privileges.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> -type-bug +pending (or close)
+</li>
+<li><span class="k">Suggested action</span> This looks like an environment issue (elevation, working directory or DLL search path of the frozen app), not a bug in <code>subprocess</code>/<code>os.system</code>. Try <code>cwd=</code> set to the program's directory and run elevated; PyInstaller bundles also change <code>PATH</code>/DLL directories for children. Closing as not planned; please reopen with a reproducer that does not depend on a proprietary program.
+</li></ul></div></details><details class="t" id="gh-99821" data-s="#99821 subprocess - getting info logs in stderr with no error message and returncode is 0 type-bug stdlib  subprocess bug not-a-bug (the child program `wal-g` writes its info log to stderr; the same output appears in the terminal; subprocess just captures it)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#99821</span><span class="yr">2022</span><span class="ti">Subprocess - Getting INFO logs in stderr with no error message and returncode is 0</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (the child program <code>wal-g</code> writes its INFO log to stderr; the same output appears in the terminal; subprocess just captures it)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/99821">Open issue #99821</a> · opened 2022-11-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the child program <code>wal-g</code> writes its INFO log to stderr; the same output appears in the terminal; subprocess just captures it)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · <code>Popen.communicate</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> n/a (stderr is a normal output stream used for diagnostics, not only for errors)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (user error)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> stderr is not reserved for errors; the program writes its log messages there (as shown when running it in the terminal), and subprocess faithfully captures it. Use the return code to detect failure. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-89882" data-s="#89882 subprocess stdin.flush freezes when running python interpreter type-bug stdlib 3.10 (eol) topic-subprocess  subprocess bug not-a-bug (non-tty stdin makes python read the whole script until eof; use `-i`, newline-terminated input and unbuffered pipes)" data-a="subprocess" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#89882</span><span class="yr">2021</span><span class="ti">SubProcess stdin.flush freezes when running python interpreter</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (non-tty stdin makes Python read the whole script until EOF; use <code>-i</code>, newline-terminated input and unbuffered pipes)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89882">Open issue #89882</a> · opened 2021-11-05 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as not planned</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: As @eryksun explained, when stdin is not a terminal, Python reads the whole script until EOF before running it, so the example waits forever. To interact with it, run `python -i` and end each stateme…</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (non-tty stdin makes Python read the whole script until EOF; use <code>-i</code>, newline-terminated input and unbuffered pipes)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · (usage)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> The child interpreter is not interactive without a tty, so it waits for EOF before executing anything; the reader blocks on stdout.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (user error)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL); close as not planned
+</li>
+<li><span class="k">Suggested action</span> As explained above, <code>python</code> reading from a pipe waits for EOF before running the code. Use <code>python -i -q</code> with <code>bufsize=0</code> and newline-terminated statements (see the example in the comments), or close stdin / use <code>communicate()</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-83873" data-s="#83873 subprocess using list vs string type-bug stdlib 3.8 (eol) 3.7 (eol) topic-subprocess  subprocess bug not-a-bug (documented: with shell=true a sequence runs as `[&#x27;/bin/sh&#x27;, &#x27;-c&#x27;, args[0], args[1], ...]`, the extra items are arguments to the shell)" data-a="subprocess" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#83873</span><span class="yr">2020</span><span class="ti">Subprocess using list vs string</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (documented: with shell=True a sequence runs as <code>['/bin/sh', '-c', args[0], args[1], ...]</code>, the extra items are arguments to the shell)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83873">Open issue #83873</a> · opened 2020-02-20 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as not planned</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: This is documented: with `shell=True`, if *args* is a sequence, the first item is the command string and the remaining items are additional arguments to the shell itself, i.e. `Popen([&#x27;/bin/sh&#x27;, &#x27;-c&#x27;…</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (documented: with shell=True a sequence runs as <code>['/bin/sh', '-c', args[0], args[1], ...]</code>, the extra items are arguments to the shell)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen._execute_child (shell=True)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading; docs text present since 2010/2012 (<a class="h" href="https://github.com/python/cpython/commit/5973e4d0a3a4">5973e4d0a3</a>, <a class="h" href="https://github.com/python/cpython/commit/470ee39883c1">470ee39883</a>)
+</li>
+<li><span class="k">Cause</span> <code>sh -c exit 1</code> runs <code>exit</code> with <code>$0='1'</code>, as the shell defines it.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as documented)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL); close as not planned
+</li>
+<li><span class="k">Suggested action</span> The docs for <code>Popen</code> say this explicitly: "If *args* is a sequence, the first item specifies the command string, and any additional items will be treated as additional arguments to the shell itself", followed by the <code>Popen(['/bin/sh', '-c', args[0], args[1], ...])</code> equivalent. Pass a string with <code>shell=True</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-81840" data-s="#81840 subprocess.list2cmdline() should not escape wrapping single/double quotes type-bug os-windows stdlib 3.9 (eol) topic-subprocess  subprocess feature not-a-bug (list2cmdline escapes literal quotes on purpose, following the ms c runtime argv rules; the real problem is using shlex.split(posix=false) to tokenize a windows command line)" data-a="subprocess" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#81840</span><span class="yr">2019</span><span class="ti">subprocess.list2cmdline() should not escape wrapping single/double quotes</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> NOT-A-BUG (list2cmdline escapes literal quotes on purpose, following the MS C runtime argv rules; the real problem is using shlex.split(posix=False) to tokeniz…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81840">Open issue #81840</a> · opened 2019-07-23 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as not planned</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: `list2cmdline()` works as intended: quotes inside an argument are passed as literal characters, as eryksun explained. To run an existing Windows command line, pass it to `Popen` as a string. Splittin…</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (list2cmdline escapes literal quotes on purpose, following the MS C runtime argv rules; the real problem is using shlex.split(posix=False) to tokenize a Windows command line)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:list2cmdline; shlex.split
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main on Linux (<code>list2cmdline(['"do things"'])</code> → <code>"\"do things\""</code>, unchanged); shlex.split still has no Windows mode
+</li>
+<li><span class="k">Cause</span> Lib/subprocess.py:list2cmdline quotes each argument as a literal string; shlex implements Unix shell rules only.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no list2cmdline change wanted)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.9 (EOL) (if kept for a shlex feature)
+</li>
+<li><span class="k">Suggested action</span> <code>list2cmdline()</code> behaves as designed: an argument containing quotes is passed as those literal characters. To run an existing Windows command line, pass it to <code>Popen</code> as a string. What remains (zooba's idea of a Windows-compatible <code>shlex.split</code> that round-trips with <code>list2cmdline</code>) is a separate feature request; close this issue as not planned or retitle it for that.
+</li></ul></div></details><details class="t" id="gh-80795" data-s="#80795 popen output on windows server 2019 type-bug os-windows stdlib 3.7 (eol)  subprocess bug outdated (no reproducer or clarification ever provided, only eol 3.5–3.7 reported; per core dev, a windows server 2019 behaviour change, not python)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80795</span><span class="yr">2019</span><span class="ti">Popen output on windows server 2019</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> OUTDATED (no reproducer or clarification ever provided, only EOL 3.5–3.7 reported; per core dev, a Windows Server 2019 behaviour change, not Python)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80795">Open issue #80795</a> · opened 2019-04-12 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>OUTDATED (no reproducer or clarification ever provided, only EOL 3.5–3.7 reported; per core dev, a Windows Server 2019 behaviour change, not Python)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (attachment unavailable)
+</li>
+<li><span class="k">Cause</span> unknown; the reporter never explained what "does not output binary" means, and the attached script cannot be fetched.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no reproducer)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> There is no reproducer here and no reply to the questions since 2019; nothing in subprocess is specific to Windows Server 2019. Closing; please open a new issue with a minimal script and the observed vs. expected output if this still happens on 3.14.
+</li></ul></div></details><details class="t" id="gh-80248" data-s="#80248 subprocess terminate() &quot;invalid handle&quot; error when process is gone type-feature os-windows stdlib topic-subprocess  subprocess feature not-a-bug (error_invalid_handle means that the popen process handle was closed by other code; popen never closes its own handle before finalization, and terminating an already-dead process still yields error_access_denied, which is already handled)" data-a="subprocess" data-t="feature" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#80248</span><span class="yr">2019</span><span class="ti">subprocess terminate() &quot;invalid handle&quot; error when process is gone</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> NOT-A-BUG (ERROR_INVALID_HANDLE means that the Popen process handle was closed by other code; Popen never closes its own handle before finalization, and termin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80248">Open issue #80248</a> · opened 2019-02-21 · <span class="lbl">type-feature</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-17 as not planned</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: `Popen` keeps the process handle open until it is destroyed, and `terminate()` already handles the error for an exited process (`ERROR_ACCESS_DENIED`). `ERROR_INVALID_HANDLE` means that the handle wa…</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (ERROR_INVALID_HANDLE means that the Popen process handle was closed by other code; Popen never closes its own handle before finalization, and terminating an already-dead process still yields ERROR_ACCESS_DENIED, which is already handled)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py:Popen.terminate (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (Popen.terminate on main still only handles PermissionError, as it has since 2017)
+</li>
+<li><span class="k">Cause</span> The psutil failure came from code that closed or reused the handle; silencing ERROR_INVALID_HANDLE could hide that bug or act on an unrelated object (eryksun, izbyshev).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no change recommended)
+</li>
+<li><span class="k">Labels</span> ok (or +pending)
+</li>
+<li><span class="k">Suggested action</span> <code>Popen</code> keeps its process handle open for its whole lifetime, and terminating an already-exited process gives <code>ERROR_ACCESS_DENIED</code>, which <code>terminate()</code> already handles. <code>ERROR_INVALID_HANDLE</code> therefore means that some other code closed the handle, and hiding that error would hide a real bug. Closing as not planned, unless someone wants to follow eryksun's suggestion to validate the PID and creation time.
+</li></ul></div></details><details class="t" id="gh-77052" data-s="#77052 interrupt .communicate() on sigterm/int type-bug stdlib  subprocess feature not-a-bug (by design: a `popen` object does not own the child&#x27;s lifetime; `subprocess.run()` already kills the child on any exception including keyboardinterrupt (bpo-25942, f4d644f36ff, 3.7), and sigterm&#x27;s default action ends python without unwinding, which python cannot intercept without a user handler)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77052</span><span class="yr">2018</span><span class="ti">Interrupt .communicate() on SIGTERM/INT</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> NOT-A-BUG (by design: a <code>Popen</code> object does not own the child's lifetime; <code>subprocess.run()</code> already kills the child on any exception including KeyboardInterru…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77052">Open issue #77052</a> · opened 2018-02-18 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (by design: a <code>Popen</code> object does not own the child's lifetime; <code>subprocess.run()</code> already kills the child on any exception including KeyboardInterrupt (<a href="https://bugs.python.org/issue25942">bpo-25942</a>, <a class="h" href="https://github.com/python/cpython/commit/f4d644f36ff">f4d644f36f</a>, 3.7), and SIGTERM's default action ends Python without unwinding, which Python cannot intercept without a user handler)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen.communicate / run
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (bare <code>Popen.communicate()</code>: child survives when the parent gets SIGINT or SIGTERM, as expected; <code>run()</code> kills it by code reading)
+</li>
+<li><span class="k">Cause</span> n/a (POSIX semantics: children are not killed with their parent)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature
+</li>
+<li><span class="k">Suggested action</span> <code>subprocess.run()</code> (and a <code>with Popen(...)</code> block plus <code>terminate()</code> in an exception handler) already cleans up the child on Ctrl-C since 3.7 (<a href="https://bugs.python.org/issue25942">bpo-25942</a>). For SIGTERM, install a handler that raises (e.g. <code>SystemExit</code>). Closing as not planned; a docs note could be added if wanted.
+</li></ul></div></details><details class="t" id="gh-73659" data-s="#73659 subprocces check_output os-windows  subprocess bug not-a-bug (the child&#x27;s output is in the console/ansi code page, not utf-8; no command or output was ever supplied)" data-a="subprocess" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73659</span><span class="yr">2017</span><span class="ti">subprocces check_output</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (the child's output is in the console/ANSI code page, not UTF-8; no command or output was ever supplied)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73659">Open issue #73659</a> · opened 2017-02-07 · <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (the child's output is in the console/ANSI code page, not UTF-8; no command or output was ever supplied)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · check_output
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> Windows console programs write in the OEM/ANSI code page, so byte 0x8d is not valid UTF-8. Decode with <code>text=True</code> (locale encoding), <code>encoding='oem'</code>, or whatever encoding the program uses.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +topic-subprocess -type-bug
+</li>
+<li><span class="k">Suggested action</span> The reporter never answered the request for the command and its output. The bytes come from the child program's own code page, not UTF-8; decode them with <code>encoding="oem"</code>/<code>"mbcs"</code> or the encoding the program uses. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-66852" data-s="#66852 subprocess.popen.communicate causing local tty terminal settings to change inconsistently type-bug stdlib topic-subprocess  subprocess bug not-a-bug (the child programs — `ssh -tt`, mplayer — put the inherited terminal (stdin is not redirected) into raw mode; concurrent children save/restore it racily; subprocess never touches tty settings)" data-a="subprocess" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#66852</span><span class="yr">2014</span><span class="ti">subprocess.Popen.communicate causing local tty terminal settings to change inconsistently</span><span class="bd"></span><span class="vd"><span class="ty">bug · subprocess</span> NOT-A-BUG (the child programs — <code>ssh -tt</code>, mplayer — put the inherited terminal (stdin is not redirected) into raw mode; concurrent children save/restore it ra…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/66852">Open issue #66852</a> · opened 2014-10-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as not planned</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: `subprocess` does not change the terminal settings. The child process inherits the terminal as its standard input, and programs like `ssh -t` or `mplayer` switch it to raw mode and restore the saved …</li></ul></div><div class="lab">Verdict</div><p>NOT-A-BUG (the child programs — <code>ssh -tt</code>, mplayer — put the inherited terminal (stdin is not redirected) into raw mode; concurrent children save/restore it racily; subprocess never touches tty settings)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> subprocess · Popen.communicate
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (Lib/subprocess.py has no termios calls); the repros need ssh/mplayer and a real tty
+</li>
+<li><span class="k">Cause</span> stdin is inherited from the parent's terminal; programs like <code>ssh -t</code> and mplayer change and restore its termios state. With two of them running at once (the multiprocessing repro) or when killed early, the "restored" state is the other's raw state. Python only passes fd 0 through.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a Python bug)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> <code>subprocess</code> does not change terminal settings. The child inherits the terminal as its stdin, and <code>ssh -t</code>/mplayer switch it to raw mode and restore it on exit, which races when several run at once. Pass <code>stdin=subprocess.DEVNULL</code> (or use <code>ssh -n</code>) to keep children away from the terminal. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-59854" data-s="#59854 subprocess.popen.communicate: accept str for input parameter if universal_newlines is false type-feature stdlib topic-subprocess  subprocess feature superseded (the `encoding`/`errors` (3.6) and `text` (3.7) parameters make text mode easy to request; mixing str input with bytes output was disliked in the discussion)" data-a="subprocess" data-t="feature" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#59854</span><span class="yr">2012</span><span class="ti">subprocess.Popen.communicate: accept str for input parameter if universal_newlines is False</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> SUPERSEDED (the <code>encoding</code>/<code>errors</code> (3.6) and <code>text</code> (3.7) parameters make text mode easy to request; mixing str input with bytes output was disliked in the di…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59854">Open issue #59854</a> · opened 2012-08-14 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: @asvetlov, do you still need this feature? For str input with bytes output, the input can be encoded explicitly: `input=data.encode()`, and since 3.6 you can specify *encoding* and *errors* for text …</li></ul></div><div class="lab">Verdict</div><p>SUPERSEDED (the <code>encoding</code>/<code>errors</code> (3.6) and <code>text</code> (3.7) parameters make text mode easy to request; mixing str input with bytes output was disliked in the discussion)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Popen.communicate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>run(['cat'], input='x')</code> without text mode still raises TypeError, as designed)
+</li>
+<li><span class="k">Cause</span> n/a (by design: input type follows text mode)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since 3.6/3.7 you can pass <code>text=True</code> or <code>encoding=...</code> to get str input and output; accepting str input while returning bytes would be inconsistent. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-52087" data-s="#52087 popen should raise valueerror if pass a string when shell=false or a list when shell=true type-feature stdlib pending  subprocess feature rejected (in the issue: ncoghlan -1 in 2012 (legitimate uses with `executable=` and on windows, tests rely on it); the reporter himself proposed in 2025 to leave it alone; label `pending` already set)" data-a="subprocess" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52087</span><span class="yr">2010</span><span class="ti">Popen should raise ValueError if pass a string when shell=False or a list when shell=True</span><span class="bd"></span><span class="vd"><span class="ty">feature · subprocess</span> REJECTED (in the issue: ncoghlan -1 in 2012 (legitimate uses with <code>executable=</code> and on Windows, tests rely on it); the reporter himself proposed in 2025 to lea…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52087">Open issue #52087</a> · opened 2010-02-02 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>REJECTED (in the issue: ncoghlan -1 in 2012 (legitimate uses with <code>executable=</code> and on Windows, tests rely on it); the reporter himself proposed in 2025 to leave it alone; label <code>pending</code> already set)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen._execute_child
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (behaviour unchanged on main)
+</li>
+<li><span class="k">Cause</span> n/a (by design; documented in the subprocess "Frequently Used Arguments" section)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (rejected design)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As discussed, raising errors would break working code (custom shells via <code>executable=</code>, Windows command strings) and the documented behaviour; the original reporter now agrees to leave it as is. Close as not planned. (Side note: the <code>close_fds</code> default concern raised here was already changed to True in 3.2.)
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

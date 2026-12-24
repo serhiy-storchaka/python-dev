@@ -1,0 +1,365 @@
+<title>CPython Issue Triage: Close as completed — os</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — os</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-core-eval-loop.html"><span class="n">47</span> core: eval loop</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-completed-core-compiler.html"><span class="n">19</span> core: compiler</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">17</span> interpreter-core</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-core-type-objects.html"><span class="n">14</span> core: type objects</a><a class="navchip" href="close-completed-email.html"><span class="n">13</span> email</a><a class="navchip" href="close-completed-core-startup-and-lifecycle.html"><span class="n">12</span> core: startup and lifecycle</a><a class="navchip" href="close-completed-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-completed-inspect.html"><span class="n">11</span> inspect</a><a class="navchip" href="close-completed-os.html"><span class="n">10</span> os</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">263</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="os">os (10)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (6)</option><option value="build">build (1)</option><option value="docs">docs (1)</option><option value="performance">performance (1)</option><option value="tests">tests (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">10</span></h2><details class="t" id="gh-119885" data-s="#119885 wrong `follow_symlinks` default fallback implementation type-bug os issues 💻 (todo) os bug fixed (3.14.0b1; 5a57248b22, gh-pr 132517, 2025-05-04)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#119885</span><span class="yr">2024</span><span class="ti">Wrong `follow_symlinks` default fallback implementation</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/5a57248b22">5a57248b22</a>, <a href="https://github.com/python/cpython/pull/132517">PR <a class="h" href="https://github.com/python/cpython/issues/132517">#132517</a></a>, 2025-05-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119885">Open issue #119885</a> · opened 2024-05-31 · <span class="lbl">type-bug</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.14.0b1; <a class="h" href="https://github.com/python/cpython/commit/5a57248b22">5a57248b22</a>, <a href="https://github.com/python/cpython/pull/132517">PR <a class="h" href="https://github.com/python/cpython/issues/132517">#132517</a></a>, 2025-05-04)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c <code>os_link_impl</code>
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14: <code>os.link('link', 'h')</code> creates a hard link to the target (follows); 3.13, 3.12: links the symlink itself (not backported, behaviour change)
+</li>
+<li><span class="k">Cause</span> <code>os_link_impl</code> called <code>link()</code> when <code>follow_symlinks=True</code>, which does not follow symlinks on Linux; <a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a> changed it to always use <code>linkat()</code> when available.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/119886">#119886</a> open: obsolete (superseded by <a href="https://github.com/python/cpython/pull/132517">GH-132517</a>)
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> +OS-linux; project OS issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a href="https://github.com/python/cpython/pull/132517">GH-132517</a> (<a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a>): <code>os.link()</code> now always calls <code>linkat()</code> when available, so the default <code>follow_symlinks=True</code> is honoured on Linux. Not backported to 3.13 as a behaviour change. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a>); <a class="h" href="https://github.com/python/cpython/issues/119886">#119886</a> can be closed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119886">PR #119886</a> open: gh-119885: follow_symlinks in os.link()</li></ul></div></details><details class="t" id="gh-119169" data-s="#119169 improve performance of `os.walk()` performance os issues 💻 (todo) os performance fixed (3.15.0a1; b19ad110278, gh-pr 121431, 2025-09-03; the `for` loop over `scandir()` part in 3.14.0a1, db00fee3a22, gh-pr 121435)" data-a="os" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#119169</span><span class="yr">2024</span><span class="ti">Improve performance of `os.walk()`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">performance · os</span> FIXED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/b19ad110278">b19ad11027</a>, <a href="https://github.com/python/cpython/pull/121431">PR <a class="h" href="https://github.com/python/cpython/issues/121431">#121431</a></a>, 2025-09-03; the <code>for</code> loop over <code>scandir()</code> part in 3.14.0a1, <a class="h" href="https://github.com/python/cpython/commit/db00fee3a22">db00fee3a2</a>, <a href="https://github.com/python/cpython/pull/121435">PR <a class="h" href="https://github.com/python/cpython/issues/121435">#121435</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/119169">Open issue #119169</a> · opened 2024-05-19 · <span class="lbl">performance</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/b19ad110278">b19ad11027</a>, <a href="https://github.com/python/cpython/pull/121431">PR <a class="h" href="https://github.com/python/cpython/issues/121431">#121431</a></a>, 2025-09-03; the <code>for</code> loop over <code>scandir()</code> part in 3.14.0a1, <a class="h" href="https://github.com/python/cpython/commit/db00fee3a22">db00fee3a2</a>, <a href="https://github.com/python/cpython/pull/121435">PR <a class="h" href="https://github.com/python/cpython/issues/121435">#121435</a></a>)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> os · Lib/os.py <code>walk</code>, <code>fwalk</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main Lib/os.py and git history
+</li>
+<li><span class="k">Cause</span> n/a (both items of the issue are implemented)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121431">#121431</a>, <a class="h" href="https://github.com/python/cpython/issues/121435">#121435</a>, <a class="h" href="https://github.com/python/cpython/issues/119573">#119573</a> (+#119750 backport) merged: implemented the requested changes; <a class="h" href="https://github.com/python/cpython/issues/119186">#119186</a>, <a class="h" href="https://github.com/python/cpython/issues/119473">#119473</a>, <a class="h" href="https://github.com/python/cpython/issues/121433">#121433</a> closed; <a class="h" href="https://github.com/python/cpython/issues/121432">#121432</a> open: optional <code>fwalk()</code> cleanup, not required for this issue
+</li>
+<li><span class="k">Prototype</span> none (already done)
+</li>
+<li><span class="k">Labels</span> project OS issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Both proposed improvements landed: the <code>for</code> loop over <code>scandir()</code> (<a href="https://github.com/python/cpython/pull/121435">GH-121435</a>, 3.14) and the single <code>os.path.join()</code> in top-down mode (<a href="https://github.com/python/cpython/pull/121431">GH-121431</a>, 3.15). Closing as completed; <a href="https://github.com/python/cpython/pull/121432">GH-121432</a> can be reviewed separately or closed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/119186">PR #119186</a> closed: GH-119169: Speed up `os.walk(topdown=False)`</li><li><a href="https://github.com/python/cpython/pull/119473">PR #119473</a> closed: GH-119169: Skip reversing sibling directories in `os.[f]walk(topdown=False)`</li><li><a href="https://github.com/python/cpython/pull/119573">PR #119573</a> merged: GH-119169: Implement `pathlib.Path.walk()` using `os.walk()`</li><li><a href="https://github.com/python/cpython/pull/119750">PR #119750</a> merged: [3.13] GH-119169: Implement `pathlib.Path.walk()` using `os.walk()` (GH-119573)</li><li><a href="https://github.com/python/cpython/pull/121431">PR #121431</a> merged: GH-119169: Slightly speed up `os.walk(topdown=True)`</li><li><a href="https://github.com/python/cpython/pull/121432">PR #121432</a> open: GH-119169: Simplify `os.fwalk()` exception handling</li><li><a href="https://github.com/python/cpython/pull/121433">PR #121433</a> closed: GH-119169: Speed up `os.fwalk(topdown=False)`</li><li><a href="https://github.com/python/cpython/pull/121435">PR #121435</a> merged: GH-119169: Simplify `os.walk()` exception handling</li></ul></div></details><details class="t" id="gh-103758" data-s="#103758 add test case in os.register_at_fork to verify new and old forkers get executed type-feature tests  os tests implemented (3.7; 163468a766e, bpo-16500 — test_register_at_fork already registers four separate callback sets and asserts that all six run, including the order of earlier and later `before` hooks, `ba`)" data-a="os" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103758</span><span class="yr">2023</span><span class="ti">Add test case in os.register_at_fork to verify new and old forkers get executed</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">tests · os</span> IMPLEMENTED (3.7; <a class="h" href="https://github.com/python/cpython/commit/163468a766e">163468a766</a>, <a href="https://bugs.python.org/issue16500">bpo-16500</a> — test_register_at_fork already registers four separate callback sets and asserts that all six run, including the orde…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103758">Open issue #103758</a> · opened 2023-04-24 · <span class="lbl">type-feature</span> <span class="lbl">tests</span></p><div class="lab">Verdict</div><p>IMPLEMENTED (3.7; <a class="h" href="https://github.com/python/cpython/commit/163468a766e">163468a766</a>, <a href="https://bugs.python.org/issue16500">bpo-16500</a> — test_register_at_fork already registers four separate callback sets and asserts that all six run, including the order of earlier and later <code>before</code> hooks, <code>BA</code>)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> os · Lib/test/test_os/test_posix.py (PosixTester.test_register_at_fork)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103759">#103759</a> open and <a class="h" href="https://github.com/python/cpython/issues/159705">#159705</a> open: both redundant with the existing test, unless they check something the current test lacks (e.g. several registrations of the same hook kind for after_in_child/after_in_parent with order checks, which the existing test only partly covers)
+</li>
+<li><span class="k">Prototype</span> none (already covered)
+</li>
+<li><span class="k">Labels</span> -type-feature
+</li>
+<li><span class="k">Suggested action</span> <code>test_register_at_fork</code> already checks that every registered hook runs, with before hooks in reverse order and after hooks in registration order. Suggest closing as completed and closing both PRs unless they add a distinct check.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/103759">PR #103759</a> open: gh-103758: ensure previously registered forkers get executed along with new ones</li><li><a href="https://github.com/python/cpython/pull/159705">PR #159705</a> open: gh-103758: Add test for multiple os.register_at_fork registrations</li></ul></div></details><details class="t" id="gh-85527" data-s="#85527 os.link(..., follow_symlinks=false) without linkat(3) type-bug extension-modules 3.10 (eol) os issues 💻 (todo) os bug fixed (3.14; 5a57248b22a, gh-pr 132517, 2025-05-04)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85527</span><span class="yr">2020</span><span class="ti">os.link(..., follow_symlinks=False) without linkat(3)</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/5a57248b22a">5a57248b22</a>, <a href="https://github.com/python/cpython/pull/132517">PR <a class="h" href="https://github.com/python/cpython/issues/132517">#132517</a></a>, 2025-05-04)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85527">Open issue #85527</a> · opened 2020-07-21 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/5a57248b22a">5a57248b22</a>, <a href="https://github.com/python/cpython/pull/132517">PR <a class="h" href="https://github.com/python/cpython/issues/132517">#132517</a></a>, 2025-05-04)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_link_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14: os.link(symlink, x) now follows the symlink (default True honoured via linkat(AT_SYMLINK_FOLLOW)), follow_symlinks=False links the symlink itself; 3.13 still ignores the default (both create a link to the symlink)
+</li>
+<li><span class="k">Cause</span> os.link() called link() unless dir_fd/follow_symlinks=False was given; <a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a> made it always call linkat() when available, and raise NotImplementedError for a follow_symlinks value link() cannot honour when linkat() is missing (code comment cites this issue).
+</li>
+<li><span class="k">Linked PRs</span> none shown in the cache (fix was committed under <a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL); project OS issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a href="https://github.com/python/cpython/pull/132517">GH-132517</a> (<a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a>): <code>os.link()</code> always uses <code>linkat()</code> when available, and without <code>linkat()</code> an unsupported <code>follow_symlinks</code> value raises <code>NotImplementedError</code>. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/81793">gh-81793</a>).
+</li></ul></div></details><details class="t" id="gh-84276" data-s="#84276 incorrect st_ino returned for refs on windows 10 type-bug os-windows stdlib 3.9 (eol) 3.8 (eol) os issues 💻 (todo) os bug fixed (3.12; 0f175766e27, gh-pr 102149, 2023-03-16)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84276</span><span class="yr">2020</span><span class="ti">Incorrect st_ino returned for ReFS on Windows 10</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/0f175766e27">0f175766e2</a>, <a href="https://github.com/python/cpython/pull/102149">PR <a class="h" href="https://github.com/python/cpython/issues/102149">#102149</a></a>, 2023-03-16)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84276">Open issue #84276</a> · opened 2020-03-28 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/0f175766e27">0f175766e2</a>, <a href="https://github.com/python/cpython/pull/102149">PR <a class="h" href="https://github.com/python/cpython/issues/102149">#102149</a></a>, 2023-03-16)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:win32_xstat_slow_impl, Python/fileutils.c:_Py_attribute_data_to_stat
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main): os.stat() queries GetFileInformationByHandleEx(FileIdInfo) and fills st_ino from the 128-bit FILE_ID_128 (st_ino + st_ino_high); no ReFS volume available here
+</li>
+<li><span class="k">Cause</span> Before 3.12 os.stat() used the 64-bit file index of GetFileInformationByHandle, which ReFS folds from its 128-bit ID.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 (EOL); project OS issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/99726">gh-99726</a>, <a href="https://github.com/python/cpython/pull/102149">GH-102149</a>) <code>os.stat()</code> on Windows uses <code>FileIdInfo</code> and <code>st_ino</code> may be up to 128 bits, matching <code>fsutil file queryfileid</code> on ReFS. Closing as completed; please reopen if 3.12+ still shows a different value on ReFS.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:win32_xstat_slow_impl, Python/fileutils.c:_Py_attribute_data_to_stat
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> FIXED (3.12; <a class="h" href="https://github.com/python/cpython/commit/0f175766e27">0f175766e2</a>, <a href="https://github.com/python/cpython/pull/102149">PR <a class="h" href="https://github.com/python/cpython/issues/102149">#102149</a></a>, 2023-03-16)
+</li>
+<li><span class="k">Tested</span> code reading (main): os.stat() fills st_ino from the 128-bit FILE_ID_128; no ReFS volume on the VM
+</li>
+<li><span class="k">Cause</span> before 3.12 os.stat() used the 64-bit file index, which ReFS folds from its 128-bit ID.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 (EOL); project OS issues Status → Done
+</li>
+<li><span class="k">Suggested action</span> Since 3.12 (<a class="h" href="https://github.com/python/cpython/issues/99726">gh-99726</a>, <a href="https://github.com/python/cpython/pull/102149">GH-102149</a>) <code>os.stat()</code> on Windows uses <code>FileIdInfo</code> and <code>st_ino</code> may be up to 128 bits, matching <code>fsutil file queryfileid</code> on ReFS. Close as completed; reopen if 3.12+ still differs on ReFS.
+</li></ul></div></div></details><details class="t" id="gh-77068" data-s="#77068 os: users of path_converter don&#x27;t handle fd == -1 properly type-bug extension-modules 3.7 (eol) os issues 💻 (todo) os bug fixed (3.15; 52c8efa87d, gh-pr 145439, 2026-03-03)" data-a="os" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#77068</span><span class="yr">2018</span><span class="ti">os: Users of path_converter don&#x27;t handle fd == -1 properly</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/52c8efa87d">52c8efa87d</a>, <a href="https://github.com/python/cpython/pull/145439">PR <a class="h" href="https://github.com/python/cpython/issues/145439">#145439</a></a>, 2026-03-03)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77068">Open issue #77068</a> · opened 2018-02-20 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-05 as completed</li><li>💬 2026-12-05 <strong>maurycy</strong>: Fixed in 52c8efa87d0 (3.15) On macOS, `os.chdir(-1)`, `os.listdir(-1)` and `os.stat(-1)` now all raise `OSError` with `errno.EBADF`. `os.fchdir(-1)` still raises the `ValueError` ```bash 2026-12-05T1…</li><li>💬 2026-12-05 <strong>picnixz</strong>: I would suggest alignin macOS with the rest if possible, otherwise leave it as is.</li><li>💬 2026-12-05 <strong>maurycy</strong>: @picnixz Sorry for not being clear. macOS meant where I ran it. The behaviour on Linux is the same: ```bash 2026-12-05T16:39:49.081800928+0000 maurycy@weiss /home/maurycy/cpython (main 2424c1d) % una…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.15; <a class="h" href="https://github.com/python/cpython/commit/52c8efa87d">52c8efa87d</a>, <a href="https://github.com/python/cpython/pull/145439">PR <a class="h" href="https://github.com/python/cpython/issues/145439">#145439</a></a>, 2026-03-03)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c: path_converter / path_t.is_fd
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15: <code>os.chdir(-1)</code>, <code>os.stat(-1)</code>, <code>os.listdir(-1)</code> raise <code>OSError(EBADF)</code>; 3.14/3.13 still give EFAULT and <code>os.listdir(-1)</code> lists the cwd (not backported on purpose: documented as <code>versionchanged:: 3.15</code>)
+</li>
+<li><span class="k">Cause</span> path_t now has an <code>is_fd</code> flag (<a class="h" href="https://github.com/python/cpython/commit/5c3a47b94a">5c3a47b94a</a>, <a class="h" href="https://github.com/python/cpython/issues/145390">gh-145390</a>, also backported to 3.14 for the pathconf crash; <a class="h" href="https://github.com/python/cpython/commit/52c8efa87d">52c8efa87d</a> switched all users to it).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/145335">gh-145335</a> (<a href="https://github.com/python/cpython/pull/145439">GH-145439</a>, in 3.15.0a7): fd <code>-1</code> is now treated as a file descriptor everywhere and gives EBADF. The remaining minor difference (<code>os.fchdir(-1)</code> raises ValueError via <code>PyObject_AsFileDescriptor</code>) is a separate design choice. Close as completed.
+</li></ul></div></details><details class="t" id="gh-64857" data-s="#64857 os.environ.clear() fails with empty keys (posix.unsetenv) interpreter-core 3.11 os issues 💻 (todo) os bug fixed (3.15.0a1; 35e9d41a9c, gh-pr 139965, 2025-10-14)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64857</span><span class="yr">2014</span><span class="ti">os.environ.clear() fails with empty keys (posix.unsetenv)</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/35e9d41a9c">35e9d41a9c</a>, <a href="https://github.com/python/cpython/pull/139965">PR <a class="h" href="https://github.com/python/cpython/issues/139965">#139965</a></a>, 2025-10-14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64857">Open issue #64857</a> · opened 2014-02-17 · <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.15.0a1; <a class="h" href="https://github.com/python/cpython/commit/35e9d41a9c">35e9d41a9c</a>, <a href="https://github.com/python/cpython/pull/139965">PR <a class="h" href="https://github.com/python/cpython/issues/139965">#139965</a></a>, 2025-10-14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:_Environ.clear
+</li>
+<li><span class="k">Platform</span> generic (glibc / POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux (process re-executed via libc execve() with <code>=value</code> in envp; recent coreutils <code>env</code> refuses to create it): <code>os.environ.clear()</code> succeeds on main and 3.15, raises <code>OSError: [Errno 22]</code> on 3.14 and 3.13. <code>del os.environ['']</code> still fails everywhere (glibc unsetenv("") → EINVAL, as documented).
+</li>
+<li><span class="k">Cause</span> Lib/os.py now uses <code>posix._clearenv()</code> (C clearenv()) in <code>_Environ.clear()</code> when available (<a class="h" href="https://github.com/python/cpython/issues/139482">gh-139482</a>), instead of unsetenv() for each key.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.15 by <a class="h" href="https://github.com/python/cpython/issues/139482">gh-139482</a> (<a href="https://github.com/python/cpython/pull/139965">GH-139965</a>): <code>os.environ.clear()</code> now calls <code>clearenv()</code> where it exists, so an empty-named variable inherited from the environment no longer breaks it. Removing a single empty-named variable still fails because libc <code>unsetenv("")</code> rejects it, which is libc behaviour. Close as completed.
+</li></ul></div></details><details class="t" id="gh-60482" data-s="#60482 improve os.rename documentation and tests type-feature tests docs stdlib os issues 💻 (todo) os docs docs-fixed (3.9; a55f75a6e3e, gh-14262, 2019-07-05) — the docs now describe all file/empty-dir/non-empty-dir cases on unix and windows; the test part is still missing (only a refcount test for `os.rename`)" data-a="os" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60482</span><span class="yr">2012</span><span class="ti">Improve os.rename documentation and tests</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/60482.patch">patch</a></span><span class="vd"><span class="ty">docs · os</span> DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/a55f75a6e3e">a55f75a6e3</a>, <a href="https://github.com/python/cpython/pull/14262">GH-14262</a>, 2019-07-05) — the docs now describe all file/empty-dir/non-empty-dir cases on Unix and Windows; the test part is still …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60482">Open issue #60482</a> · opened 2012-10-18 · <span class="lbl">type-feature</span> <span class="lbl">tests</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>DOCS-FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/a55f75a6e3e">a55f75a6e3</a>, <a href="https://github.com/python/cpython/pull/14262">GH-14262</a>, 2019-07-05) — the docs now describe all file/empty-dir/non-empty-dir cases on Unix and Windows; the test part is still missing (only a refcount test for <code>os.rename</code>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> os · Doc/library/os.rst (os.rename), Lib/test/test_os/test_os.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (doc reading; new tests run on Linux)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/60482.patch">60482.patch</a> (47 changed lines, tests test_rename_to_new_path, test_rename_existing_dst_posix, test_rename_existing_dst_windows)
+</li>
+<li><span class="k">Labels</span> -type-feature; +3.16 if kept for the tests
+</li>
+<li><span class="k">Suggested action</span> The documentation was rewritten in <a href="https://github.com/python/cpython/pull/14262">GH-14262</a> (3.9) and now covers every src/dst combination. What remains is test coverage for the documented behaviour; a small test patch for <code>FileTests</code> would let this be closed.
+</li></ul></div></details><details class="t" id="gh-59761" data-s="#59761 os.stat fails for file pending delete on windows os-windows stdlib os issues 💻 (todo) os bug fixed (3.5.3/3.6.0; 0b4dc4846b6, issue #28075, 2016-09-17)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59761</span><span class="yr">2012</span><span class="ti">os.stat fails for file pending delete on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> FIXED (3.5.3/3.6.0; <a class="h" href="https://github.com/python/cpython/commit/0b4dc4846b6">0b4dc4846b</a>, issue <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a>, 2016-09-17)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59761">Open issue #59761</a> · opened 2012-08-04 · <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.5.3/3.6.0; <a class="h" href="https://github.com/python/cpython/commit/0b4dc4846b6">0b4dc4846b</a>, issue <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a>, 2016-09-17)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:win32_xstat_slow_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; repro script vm/Windows/59761.py (forces a classic pending delete via SetFileInformationByHandle)
+</li>
+<li><span class="k">Cause</span> CreateFileW fails with ERROR_ACCESS_DENIED on a delete-pending file; the fallback to attributes_from_dir now covers that.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs Windows)
+</li>
+<li><span class="k">Labels</span> +type-bug
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a> (3.5.3/3.6) <code>os.stat()</code> falls back to reading the parent directory on ERROR_ACCESS_DENIED, which should cover files pending delete. If the Windows check confirms it, close as completed.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:win32_xstat_slow_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> FIXED (3.5.3/3.6.0; <a class="h" href="https://github.com/python/cpython/commit/0b4dc4846b6">0b4dc4846b</a>, issue <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a>, 2016-09-17)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/59761.py, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a>: for a file put into classic pending-delete state (SetFileInformationByHandle FileDispositionInfo, handle kept open), <code>os.listdir</code> lists it, <code>os.path.exists()</code> is True and <code>os.stat()</code> succeeds.
+</li>
+<li><span class="k">Cause</span> CreateFileW fails with ERROR_ACCESS_DENIED on a delete-pending file; since <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a> os.stat() falls back to the directory entry.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> +type-bug
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/28075">#28075</a> (3.5.3/3.6) <code>os.stat()</code> falls back to the parent directory listing on ERROR_ACCESS_DENIED, and a file pending deletion can be stat'ed on current Windows. Close as completed.
+</li></ul></div></div></details><details class="t" id="gh-57878" data-s="#57878 xattr_size_max and xattr_list_max undefined on kfreebsd/debian with eglibc extension-modules os-freebsd  os build fixed (3.4.1; 4a173bc4edf, bpo-21276, 2014-05-17)" data-a="os" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57878</span><span class="yr">2011</span><span class="ti">XATTR_SIZE_MAX and XATTR_LIST_MAX undefined on kfreebsd/debian with eglibc</span><span class="bd"></span><span class="vd"><span class="ty">build · os</span> FIXED (3.4.1; <a class="h" href="https://github.com/python/cpython/commit/4a173bc4edf">4a173bc4ed</a>, <a href="https://bugs.python.org/issue21276">bpo-21276</a>, 2014-05-17)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57878">Open issue #57878</a> · opened 2011-12-28 · <span class="lbl">extension-modules</span> <span class="lbl">OS-freebsd</span></p><div class="lab">Verdict</div><p>FIXED (3.4.1; <a class="h" href="https://github.com/python/cpython/commit/4a173bc4edf">4a173bc4ed</a>, <a href="https://bugs.python.org/issue21276">bpo-21276</a>, 2014-05-17)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c USE_XATTRS
+</li>
+<li><span class="k">Platform</span> OS-other (GNU/kFreeBSD)
+</li>
+<li><span class="k">Tested</span> code reading (main defines USE_XATTRS only <code>if defined(HAVE_LINUX_LIMITS_H) &amp;&amp; !defined(__FreeBSD_kernel__) &amp;&amp; !defined(__GNU__)</code>)
+</li>
+<li><span class="k">Cause</span> xattr support was enabled for any glibc system, but XATTR_*_MAX come from Linux kernel headers.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.4.1 by <a class="h" href="https://github.com/python/cpython/commit/4a173bc4edf">4a173bc4ed</a> (<a href="https://bugs.python.org/issue21276">bpo-21276</a>: "Don't define USE_XATTRS on KFreeBSD and the Hurd"); the guard is still in main. GNU/kFreeBSD is also no longer maintained. Closing as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

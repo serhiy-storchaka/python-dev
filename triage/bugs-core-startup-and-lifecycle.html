@@ -1,0 +1,518 @@
+<title>CPython Issue Triage: Confirmed bugs — core: startup and lifecycle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: startup and lifecycle</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: startup and lifecycle">core: startup and lifecycle (16)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (12)</option><option value="crash">crash (3)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">12</span></h2><details class="t" id="gh-142570" data-s="#142570 `pymain_run_file_obj`: validate file type before reading type-bug extension-modules  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13; the code order is unchanged, but harmless)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142570</span><span class="yr">2025</span><span class="ti">`pymain_run_file_obj`: validate file type before reading</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; the code order is unchanged, but harmless)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142570">Open issue #142570</a> · opened 2025-12-11 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; the code order is unchanged, but harmless)</p><ul>
+<li><span class="k">Type</span> bug (code cleanup, no user-visible effect found)
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/main.c <code>pymain_run_file_obj</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (code reading, and <code>python -x &lt;dir&gt;</code>): directories are normally caught earlier by the <code>__main__</code> importer path ("can't find '__main__' module"). When the <code>S_ISDIR</code> branch is reached, the <code>-x</code> skip loop only gets EOF/EISDIR (or raw directory bytes on old BSDs), and the directory check right after it still reports the error.
+</li>
+<li><span class="k">Cause</span> the <code>skip_source_first_line</code> loop runs before the <code>_Py_fstat_noraise()</code>/<code>S_ISDIR</code> check
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/142709">#142709</a> open (check the file type before skipping the first line): fine as a small cleanup
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/142709">PR <a class="h" href="https://github.com/python/cpython/issues/142709">#142709</a></a> does exactly this)
+</li>
+<li><span class="k">Labels</span> -extension-modules +interpreter-core; drop the type-bug urgency (low priority)
+</li>
+<li><span class="k">Suggested action</span> The order is still as described on main, but it has no visible effect: reading a directory returns EOF at once and the <code>S_ISDIR</code> check right after it still fires. <a href="https://github.com/python/cpython/pull/142709">PR <a class="h" href="https://github.com/python/cpython/issues/142709">#142709</a></a> is a reasonable cleanup and could be merged to main without backports.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/142709">PR #142709</a> open: gh-142570: Check the file type before skipping the source first line</li></ul></div></details><details class="t" id="gh-140860" data-s="#140860 indirect memory leak with audit hook type-bug interpreter-core 3.14 3.15  core: startup and lifecycle bug reproduced (3.16, 3.14)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#140860</span><span class="yr">2025</span><span class="ti">indirect memory leak with audit hook</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/140860">Open issue #140860</a> · opened 2025-10-31 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:finalize_interp_clear, Python/sysmodule.c:sys_addaudithook_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> ASan/LSan builds (--without-pymalloc) of main, 3.14 tip, v3.14.0 (also --with-pydebug). The reporter's script and the <code>def hook</code> variant leak ~5 KB in 47 allocations (struct_time heap type and its descriptors) on all of them. The variant that adds a lambda hook before calling <code>time.localtime()</code> does not leak on any of them. 3.15 not built (same finalization code); 3.13 reportedly unaffected (struct_time was a static type there).
+</li>
+<li><span class="k">Cause</span> Python-level hooks live in <code>interp-&gt;audit_hooks</code> (a list untracked by the GC), which is cleared only in <code>_PyInterpreterState_Clear()</code>, after the last GC in <code>finalize_modules()</code>. A hook whose globals keep heap types (or other cyclic garbage) alive therefore releases them only when no GC runs any more. The hooks are cleared late on purpose (<a href="https://bugs.python.org/issue41162">bpo-41162</a>), so that they still see finalization events.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/140861">#140861</a> closed (cleared the audit hooks before destroying modules; that conflicts with <a href="https://bugs.python.org/issue41162">bpo-41162</a>, which deliberately clears hooks late so they observe finalization events)
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: e.g. drop interpreter-level Python hooks right after the <code>cpython._PySys_ClearAuditHooks</code> point but before the final collection, or run a GC after clearing them)
+</li>
+<li><span class="k">Labels</span> +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible with ASan on main and 3.14. Python audit hooks are released only after the final GC, so cyclic objects they keep alive (here the heap struct_time type) leak at exit. The closed PR cleared the hooks before module teardown, which would undo <a href="https://bugs.python.org/issue41162">bpo-41162</a>. A fix needs to release the hooks before the last collection while keeping them active for finalization events. This only affects leak checkers, so it is low priority.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/140861">PR #140861</a> closed: gh-140860: Clear audit hooks before destroying modules</li></ul></div></details><details class="t" id="gh-139759" data-s="#139759 unclosed interpreter causes segfault after fork() in child process. sprint extension-modules type-crash topic-subinterpreters 3.14 3.15 3.16 sprint (todo) subinterpreters (todo) core: startup and lifecycle crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139759</span><span class="yr">2025</span><span class="ti">Unclosed interpreter causes segfault after fork() in child process.</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">crash · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139759">Open issue #139759</a> · opened 2025-10-08 · <span class="lbl">sprint</span> <span class="lbl">extension-modules</span> <span class="lbl">type-crash</span> <span class="lbl">topic-subinterpreters</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> <span class="lbl">3.16</span> · projects: Sprint (Todo), Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c:_PyInterpreterState_DeleteExceptMain (called from PyOS_AfterFork_Child)
+</li>
+<li><span class="k">Platform</span> OS-linux (all POSIX with fork)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 (<code>concurrent.interpreters</code> repro from the issue) and 3.13 (<code>_interpreters</code> variant from a comment): forked child dies with SIGSEGV (status 139) on all four
+</li>
+<li><span class="k">Cause</span> Python/pystate.c:_PyInterpreterState_DeleteExceptMain swaps the current tstate to NULL and then calls PyInterpreterState_Clear() on each subinterpreter (the in-code "XXX" comments note this), which crashes in _PyImport_ClearCore.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/145545">#145545</a> open (adds test_unclosed_interpreter_on_fork): still needed, belongs with a fix; <a class="h" href="https://github.com/python/cpython/issues/160450">#160450</a> open ("Don't delete subinterpreters after fork"): still needed, the design choice (drop vs. properly clear subinterpreter state in the child) needs review by the subinterpreters owners
+</li>
+<li><span class="k">Prototype</span> none (design decision between the approaches in <a class="h" href="https://github.com/python/cpython/issues/160450">#160450</a>; not a small local change)
+</li>
+<li><span class="k">Labels</span> +OS-linux (optional); +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still crashes on 3.13–main (child gets SIGSEGV in <code>PyOS_AfterFork_Child()</code> → <code>_PyInterpreterState_DeleteExceptMain()</code> → <code>PyInterpreterState_Clear()</code> with no current tstate). <a class="h" href="https://github.com/python/cpython/issues/160450">#160450</a> plus the test from <a class="h" href="https://github.com/python/cpython/issues/145545">#145545</a> look like the way forward; needs a review from the subinterpreters maintainers.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-io.html#gh-90368">#90368</a>, <a class="h" href="bugs-interpreter-core.html#gh-84622">#84622</a>, <a class="h" href="bugs-interpreter-core.html#gh-50891">#50891</a>, <a class="h" href="bugs-os.html#gh-69852">#69852</a> (after-fork state in child)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/145545">PR #145545</a> open: gh-139759: Add test_unclosed_interpreter_on_fork</li><li><a href="https://github.com/python/cpython/pull/160450">PR #160450</a> open: gh-139759: Don&#x27;t delete subinterpreters after `fork`</li></ul></div></details><details class="t" id="gh-129333" data-s="#129333 python 3.13.1 giving import error over nfs [windows] type-bug os-windows  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13; partly: one sys.path entry)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#129333</span><span class="yr">2025</span><span class="ti">python 3.13.1 giving import error over nfs [windows]</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; partly: one sys.path entry)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/129333">Open issue #129333</a> · opened 2025-01-27 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; partly: one sys.path entry)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core (getpath) · Modules/getpath.c:getpath_realpath
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13 all have the same code); VM script vm/Windows/129333.py
+</li>
+<li><span class="k">Cause</span> Since <a class="h" href="https://github.com/python/cpython/issues/86179">gh-86179</a> (<a class="h" href="https://github.com/python/cpython/commit/fddc829236d">fddc829236</a>, 3.13), getpath.py resolves the executable with <code>getpath_realpath()</code>, which uses <code>GetFinalPathNameByHandleW()</code>. That function strips a leading <code>\\?\</code> only when the path that remains exists (drive paths), and never converts <code>\\?\UNC\server\share</code> back to <code>\\server\share</code>. As a result, <code>sys.prefix</code> and the stdlib paths keep the <code>\\?\UNC\</code> prefix when Python runs from a network share, and extension DLL loading (numpy) fails. <code>ntpath.realpath</code> does handle the UNC case.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129616">#129616</a> open: still needed. Nothing equivalent is on main. Add a test if practical.
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it; Windows-only C code that cannot be built here)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getpath_realpath()</code> in Modules/getpath.c strips <code>\\?\</code> but does not turn <code>\\?\UNC\server\share</code> back into <code>\\server\share</code> the way <code>ntpath.realpath</code> does. This regressed in 3.13 with <a class="h" href="https://github.com/python/cpython/issues/86179">gh-86179</a>. <a class="h" href="https://github.com/python/cpython/issues/129616">gh-129616</a> fixes it and should be reviewed and backported to 3.13 and 3.14.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.c:getpath_realpath
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; partly: one sys.path entry)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14 started as <code>\\localhost\C$\…\python.exe</code> and from a mapped drive (<code>net use Y: \\localhost\C$</code>): <code>sys.prefix</code>, stdlib and site-packages keep the path as given, but sys.path gets one extra entry <code>\\?\UNC\localhost\C$\…</code> (the executable directory after <code>realpath</code>). The reporter's <code>\\?\UNC\</code> stdlib paths were not reproduced with SMB, only with NFS.
+</li>
+<li><span class="k">Cause</span> <code>getpath_realpath()</code> strips <code>\\?\</code> only when the rest exists as a path, so <code>\\?\UNC\server\share</code> stays; the executable directory entry comes from that result.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/129616">#129616</a> open: still needed
+</li>
+<li><span class="k">Prototype</span> none (open PR)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Running from a UNC path or mapped network drive still adds a <code>\\?\UNC\…</code> entry to <code>sys.path</code> (3.13 and main). <a class="h" href="https://github.com/python/cpython/issues/129616">gh-129616</a> converts <code>\\?\UNC\</code> back to <code>\\server\share</code> in <code>getpath_realpath()</code> and should be reviewed and backported to 3.15 and 3.14.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/129616">PR #129616</a> open: gh-129333: fix import error over nfs on Windows</li></ul></div></details><details class="t" id="gh-128823" data-s="#128823 failed to find real location of `python.exe` on a ram disk type-bug os-windows topic-installation  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13 — by code reading; no ram disk / non-mount-manager volume available on the vm)" data-a="core: startup and lifecycle" data-t="bug" data-p="pr-open"><summary><span class="id"><span class="pe" title="PR opened">🔧</span>#128823</span><span class="yr">2025</span><span class="ti">Failed to find real location of `python.exe` on a RAM disk</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">patch</a></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading; no RAM disk / non-Mount-Manager volume available on the VM)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128823">Open issue #128823</a> · opened 2025-01-14 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-installation</span></p><div class="since"><div class="lab">🔧 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/163459">PR #163459</a> (open): gh-128823: Do not warn when the executable&#x27;s volume cannot report its path</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading; no RAM disk / non-Mount-Manager volume available on the VM)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.py (real_executable realpath warning), Modules/getpath.c getpath_realpath (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading of getpath.py/getpath.c on main; getpath logic simulated on Linux with test_getpath's MockNTNamespace (realpath raising OSError winerror=1 produces the warning)
+</li>
+<li><span class="k">Cause</span> on Windows getpath's <code>realpath()</code> uses <code>GetFinalPathNameByHandleW(VOLUME_NAME_DOS)</code>, which fails with ERROR_INVALID_FUNCTION on volumes not registered with the Mount Manager (ImDisk, WinFsp memfs); getpath.py then warns on every startup although the unresolved path works. Warning added in 3.13 when getpath's realpath started resolving on Windows.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">128823.patch</a> (36 changed lines, test test_getpath.MockGetPathTests.test_unresolvable_executable_win32) — suppresses the warning when <code>ex.winerror == 1</code>, as suggested by the Windows maintainer in the thread
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> As suggested above, getpath.py can skip the "Failed to find real location" warning when <code>realpath()</code> fails with <code>winerror == 1</code> (ERROR_INVALID_FUNCTION), which is what non-Mount-Manager drives return. A prototype with a test_getpath case is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">128823.patch</a>; <code>os.path.realpath()</code> itself already falls back silently in non-strict mode.
+</li></ul><div class="winrun"><div class="lab">Windows 6</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.py (real_executable realpath warning), Modules/getpath.c getpath_realpath (Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading; no RAM disk / non-Mount-Manager volume available on the VM)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">128823.patch</a> (rebuilt, getpath.py is frozen): test_getpath (including the new MockGetPathTests.test_unresolvable_executable_win32), test_embed and test_site pass. The startup warning itself could not be reproduced without an ImDisk/WinFsp-style volume (installing drivers or mounting volumes is out of scope).
+</li>
+<li><span class="k">Cause</span> getpath's <code>realpath()</code> uses <code>GetFinalPathNameByHandleW(VOLUME_NAME_DOS)</code>, which fails with ERROR_INVALID_FUNCTION on volumes not registered with the Mount Manager; getpath.py then warns on every startup although the unresolved path works.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">128823.patch</a> (36 changed lines, test test_getpath.MockGetPathTests.test_unresolvable_executable_win32): no warning when <code>ex.winerror == 1</code>
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> As suggested in the thread, getpath.py can skip the "Failed to find real location" warning when <code>realpath()</code> fails with <code>winerror == 1</code> (ERROR_INVALID_FUNCTION), which drives outside the Mount Manager return. A prototype with a test_getpath case is in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/128823.patch">128823.patch</a>; it builds and the getpath/embedding tests pass on Windows.
+</li></ul></div></div></details><details class="t" id="gh-116502" data-s="#116502 memory access violation on fatal error with windows os-windows interpreter-core type-crash topic-c-api  core: startup and lifecycle crash reproduced (3.16, 3.13 on windows; 3.14 and 3.15 have the same code)" data-a="core: startup and lifecycle" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116502</span><span class="yr">2024</span><span class="ti">Memory access violation on fatal error with Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: startup and lifecycle</span> REPRODUCED (3.16, 3.13 on Windows; 3.14 and 3.15 have the same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116502">Open issue #116502</a> · opened 2024-03-08 · <span class="lbl">OS-windows</span> <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span> <span class="lbl">topic-C-API</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13 on Windows; 3.14 and 3.15 have the same code)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:fatal_output_debug / _Py_FatalErrorFormat
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15, 3.14, 3.13 all contain the bug); Windows repro script vm/Windows/116502.py (triggers <code>_Py_FatalErrorFormat()</code> through a PYTHONMALLOC=debug "bad ID" error; on Linux it aborts cleanly)
+</li>
+<li><span class="k">Cause</span> Python/pylifecycle.c:_Py_FatalErrorFormat prints the message itself and then calls <code>fatal_error(fd, 0, NULL, NULL, -1)</code>; on Windows fatal_error() calls <code>fatal_output_debug(msg)</code> unconditionally, which runs <code>strlen(NULL)</code>. Every formatted fatal error (refcount errors, bad memory API, import, parking lot …) therefore crashes with an access violation instead of aborting.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116503">#116503</a> open: still needed (passes "&lt;message not set&gt;" or skips OutputDebugString for a NULL msg); a one-line, obviously correct fix
+</li>
+<li><span class="k">Prototype</span> none (the open PR already has the fix)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The bug is still in every branch: <code>_Py_FatalErrorFormat()</code> passes <code>msg=NULL</code> to <code>fatal_error()</code>, and on Windows <code>fatal_output_debug()</code> calls <code>strlen(NULL)</code>. <a href="https://github.com/python/cpython/pull/116503">GH-116503</a> fixes it; it should be reviewed, merged and backported to 3.13+. (Better still: format the message into a buffer so that the debugger output also shows it.)
+</li></ul><div class="winrun"><div class="lab">Windows 3</div><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:fatal_output_debug / _Py_FatalErrorFormat
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13 on Windows; 3.14 and 3.15 have the same code)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (debug and release builds) and 3.13.14 (release): with <code>PYTHONMALLOC=debug</code>, freeing a <code>PyMem_Malloc()</code> block with <code>PyObject_Free()</code> prints "Fatal Python error: _PyMem_DebugRawFree: bad ID …" and the traceback, then the process takes an access violation reading address 0 instead of aborting (debug build: exit code 0xC0000005; release builds called through ctypes: <code>OSError: exception: access violation reading 0x0000000000000000</code>).
+</li>
+<li><span class="k">Cause</span> Python/pylifecycle.c:_Py_FatalErrorFormat prints the formatted message itself and calls <code>fatal_error(fd, 0, NULL, NULL, -1)</code>; on Windows fatal_error() calls <code>fatal_output_debug(msg)</code> unconditionally, which does <code>strlen(NULL)</code>. Every formatted fatal error crashes instead of calling abort().
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116503">#116503</a> open: still needed (skip or substitute the NULL message); trivial and correct
+</li>
+<li><span class="k">Prototype</span> none (the open PR has the fix)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +type-crash
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with main and 3.13: any <code>Py_FatalError</code> raised through <code>_Py_FatalErrorFormat()</code> (e.g. a "bad ID" error under <code>PYTHONMALLOC=debug</code>) prints its message and then dies with an access violation in <code>fatal_output_debug(NULL)</code>. <a href="https://github.com/python/cpython/pull/116503">GH-116503</a> fixes it; please review, merge and backport to 3.15 and 3.14.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116503">PR #116503</a> open: gh-116502: Fix memory access violation on fatal error with Windows</li></ul></div></details><details class="t" id="gh-110896" data-s="#110896 symbolic link python script windows versus linux type-bug os-windows  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110896</span><span class="yr">2023</span><span class="ti">symbolic link python script Windows versus Linux</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110896">Open issue #110896</a> · opened 2023-10-15 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pathconfig.c:_PyPathConfig_ComputeSysPath0
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> Linux main (symlink resolved as documented); code reading for Windows; repro script vm/Windows/110896.py
+</li>
+<li><span class="k">Cause</span> <code>_PyPathConfig_ComputeSysPath0</code> resolves one level of script symlink only <code>#ifdef HAVE_READLINK</code>; on Windows it only calls <code>GetFullPathNameW()</code>, which does not follow links. The <code>sys.path</code> docs say "If it's a symbolic link, resolve symbolic links", with no platform restriction.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only C change needing GetFinalPathNameByHandleW semantics; behaviour change to discuss, see the Discourse thread "Symlink resolution in starting script path")
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> On Windows, <code>sys.path[0]</code> is computed with <code>GetFullPathNameW()</code> only, but the POSIX code resolves the script's symlink (<code>readlink</code>), which is what the <code>sys.path</code> docs describe. Either implement link resolution on Windows (e.g. <code>GetFinalPathNameByHandleW</code>) or document that the behaviour is POSIX-only.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pathconfig.c:_PyPathConfig_ComputeSysPath0
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: running a script through a symlink puts the link's directory in <code>sys.path[0]</code>, so a helper module next to the real script is not found
+</li>
+<li><span class="k">Cause</span> the script symlink is resolved only <code>#ifdef HAVE_READLINK</code>, which PC/pyconfig.h does not define.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change; needs a decision)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: on Windows <code>sys.path[0]</code> is the directory of the symlink, not of the target, unlike the documented behaviour. Either resolve the link on Windows too (e.g. with <code>GetFinalPathNameByHandleW</code>) or document that it is POSIX-only.
+</li></ul></div></div></details><details class="t" id="gh-104324" data-s="#104324 destroy_gil() is not called over multiple py_initialize() / py_finalize() calls type-bug interpreter-core topic-subinterpreters subinterpreters (todo) core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#104324</span><span class="yr">2023</span><span class="ti">destroy_gil() is not called over multiple Py_Initialize() / Py_Finalize() calls</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/104324">Open issue #104324</a> · opened 2023-05-09 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-subinterpreters</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:init_interp_create_gil / finalize_interp_delete, Python/ceval_gil.c:_PyEval_FiniGIL
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (<code>_testembed test_repeated_simple_init</code> under gdb: <code>create_gil()</code> on the main GIL is hit 4 times, <code>destroy_gil()</code> never); 3.13–3.15 have the same code (code reading)
+</li>
+<li><span class="k">Cause</span> finalize_interp_delete() deliberately skips <code>_PyEval_FiniGIL()</code> (<a href="https://bugs.python.org/issue9901">bpo-9901</a>, daemon threads), and the deferred call in init_interp_create_gil() is a no-op because the re-initialized interpreter has <code>ceval.gil == NULL</code>, so the mutex/cond are re-initialized without being destroyed (CRITICAL_SECTION leak reported by Application Verifier on Windows). Own-GIL subinterpreters also never destroy theirs.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/104325">#104325</a> closed (not merged)
+</li>
+<li><span class="k">Prototype</span> none (the fix needs to settle the <a href="https://bugs.python.org/issue9901">bpo-9901</a> daemon-thread hazard; not a small change)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main: across repeated Py_Initialize()/Py_FinalizeEx() the GIL is created each time and never destroyed (the deferred <code>_PyEval_FiniGIL()</code> in init_interp_create_gil() sees <code>ceval.gil == NULL</code>). Destroying it needs a safe point that is not raced by daemon threads waiting on the GIL (<a href="https://bugs.python.org/issue9901">bpo-9901</a>).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/104325">PR #104325</a> closed: gh-104324: Reinstate GIL cleanup during interpreter deletion.</li></ul></div></details><details class="t" id="gh-90273" data-s="#90273 interrupting subprocess.popen in recursive calls by keyboardinterrupt causes fatal python error. interpreter-core 3.11 3.10 (eol) 3.9 (eol) type-crash  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90273</span><span class="yr">2021</span><span class="ti">Interrupting subprocess.popen in recursive calls by KeyboardInterrupt causes Fatal Python error.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90273.patch">patch</a></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90273">Open issue #90273</a> · opened 2021-12-17 · <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/main.c:pymain_main, Python/pylifecycle.c:init_import_site
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (SIGINT sent to a child <code>python -c pass</code> at random startup times: ~20% end with "Fatal Python error: init_import_site"; deterministic with a <code>sitecustomize.py</code> that raises KeyboardInterrupt)
+</li>
+<li><span class="k">Cause</span> Not subprocess-related: the child interpreter (same process group) receives the Ctrl+C while importing <code>site</code>; the KeyboardInterrupt makes <code>init_import_site()</code> return an error status, which <code>pymain_main()</code> reports as a fatal error (exit 1 with a traceback) instead of exiting via SIGINT like an unhandled KeyboardInterrupt in <code>Py_RunMain()</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90273.patch">90273.patch</a> (24 changed lines, test test_cmd_line.test_keyboard_interrupt_during_startup)
+</li>
+<li><span class="k">Labels</span> -type-crash +type-bug -3.9 -3.10 -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The fatal error comes from the *child* interpreter being interrupted during startup (while importing <code>site</code>). In <code>pymain_main()</code>, a pending KeyboardInterrupt from a failed initialization could be handled like an unhandled KeyboardInterrupt in <code>Py_RunMain()</code> (exit via SIGINT, no "Fatal Python error"); prototype in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/90273.patch">90273.patch</a>.
+</li></ul></div></details><details class="t" id="gh-81686" data-s="#81686 early auditing broken type-bug type-security interpreter-core 3.11 3.10 (eol) 3.9 (eol) 3.12 3.13  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81686</span><span class="yr">2019</span><span class="ti">Early auditing broken</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81686">Open issue #81686</a> · opened 2019-07-05 · <span class="lbl">type-bug</span> <span class="lbl">type-security</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c:_PyInterpreterState_New, Python/sysmodule.c:sys_audit_tstate
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (embedding program with <code>PySys_AddAuditHook()</code> before <code>Py_Initialize()</code>: the first events seen are <code>marshal.loads</code>/<code>open</code>, there is no <code>cpython.PyInterpreterState_New</code>); code reading for the others
+</li>
+<li><span class="k">Cause</span> <code>_PyInterpreterState_New()</code> skips the <code>cpython.PyInterpreterState_New</code> audit when tstate is NULL, which is always the case for the main interpreter. <code>sys_audit_tstate()</code> also returns early without a thread state, before the DTrace <code>audit</code> probe fires. So neither C hooks nor DTrace/SystemTap see interpreter start-up. The docs (c-api/subinterpreters.rst) list the event with no caveat about the main interpreter.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision: either fire the DTrace probe and C hooks with <code>args=NULL</code> before a thread state exists, as proposed in the thread, or document that the event is raised only for subinterpreters; the 2026 "solution" comments are unrelated boilerplate)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) -3.11 (EOL) -3.12 +3.14 +3.15 +3.16 -type-security
+</li>
+<li><span class="k">Suggested action</span> Still true on main: <code>cpython.PyInterpreterState_New</code> is never raised for the main interpreter, because no thread state exists yet and <code>sys_audit_tstate()</code> returns before the DTrace probe. Either call C-level hooks and the DTrace probe with <code>args=NULL</code> in that window, or document that the event covers only subinterpreters. The second is a one-line docs fix.
+</li></ul></div></details><details class="t" id="gh-70715" data-s="#70715 nameerror for built in function open when re-raising stored exception from yielded function type-bug interpreter-core  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70715</span><span class="yr">2016</span><span class="ti">NameError for built in function open when re-raising stored exception from yielded function</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70715.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70715">Open issue #70715</a> · opened 2016-03-10 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:init_set_builtins_open / finalize_restore_builtins
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script and a minimal <code>__del__</code> in a reference cycle calling <code>open</code> on main, 3.15, 3.14, 3.13: <code>NameError: name 'open' is not defined</code>
+</li>
+<li><span class="k">Cause</span> <code>pycore_init_builtins()</code> saves <code>interp-&gt;builtins_copy</code> before <code>init_set_builtins_open()</code> adds <code>builtins.open</code>; <code>finalize_modules()</code> restores builtins from that copy and only then runs the GC, so destructors of objects in cycles see builtins without <code>open</code> (also without <code>exit</code>, <code>help</code> etc. from site, which is fine).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120087">#120087</a> open (collect garbage before builtins are restored): still relevant, an alternative approach; changing the shutdown order is riskier than adding <code>open</code> to the copy
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70715.patch">70715.patch</a> (22 changed lines, test test_builtin.ShutdownTest.test_open_at_shutdown) — also stores <code>open</code> in <code>interp-&gt;builtins_copy</code>
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>builtins.open</code> is set after the builtins dict snapshot that is restored at shutdown, so it disappears before the final GC. A minimal fix is to also put <code>open</code> into <code>interp-&gt;builtins_copy</code> in <code>init_set_builtins_open()</code>; this could replace or complement <a class="h" href="https://github.com/python/cpython/issues/120087">gh-120087</a>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120087">PR #120087</a> open: gh-70715: collect garbage before builtins are restored during shutdown</li></ul></div></details><details class="t" id="gh-57393" data-s="#57393 multi-layered symlinks to python cause runtime error.  sys.path is malformed. type-bug interpreter-core  core: startup and lifecycle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57393</span><span class="yr">2011</span><span class="ti">Multi-layered symlinks to python cause runtime error.  sys.path is malformed.</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/57393.patch">patch</a></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57393">Open issue #57393</a> · opened 2011-10-15 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.c (<code>getpath_realpath_impl</code>, HAVE_READLINK branch)
+</li>
+<li><span class="k">Platform</span> generic (POSIX; Windows uses its own branch)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 reference builds, plus 3.10: layout <code>x/real -&gt; &lt;build dir&gt;</code>, <code>x/other/bin/python -&gt; ../../real/python</code>, <code>x/bin -&gt; other/bin</code>; running <code>x/bin/python</code> fails with "Could not find platform independent libraries" and "Failed to import encodings module" (3.10 runs but has no stdlib on sys.path)
+</li>
+<li><span class="k">Cause</span> <code>getpath.realpath()</code> resolves a relative link target by joining it to the *lexical* directory of the link and calling <code>_Py_normpath()</code>, so <code>x/bin/../../real/python</code> collapses to <code>&lt;parent of x&gt;/real/python</code> although <code>x/bin</code> is a symlink to <code>x/other/bin</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/57393.patch">57393.patch</a> (42 changed lines, test test_getpath.RealGetPathTests.test_relative_symlink_via_symlinked_dir; resolves the link's directory with <code>_Py_wrealpath()</code> when the relative target contains "..", NEWS entry)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: getpath joins a relative symlink target to the lexical parent of the link and normalizes <code>..</code> away, which is wrong when that parent is itself a symlink. A fix is to resolve the link's directory with <code>realpath()</code> before joining when the target contains <code>..</code> (prototype available).
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">4</span></h2><details class="t" id="gh-142183" data-s="#142183 calls across stack chunks perform badly performance interpreter-core 3.15  core: startup and lifecycle performance partly (the pathological mmap/munmap thrashing at a chunk boundary is fixed by caching one chunk per thread state: 3.15.0a8, 3.14.4 (19cbcc0f85), 3.13.13 (684e7af8cd), from 706fd4ec08, gh-pr 145789, 2026-03-11; the original proposal (move/copy the frame or use a resizable stack so repeated calls no longer cross the boundary) is still open, with two open prs)" data-a="core: startup and lifecycle" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#142183</span><span class="yr">2025</span><span class="ti">Calls across stack chunks perform badly</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">performance · core: startup and lifecycle</span> PARTLY (the pathological mmap/munmap thrashing at a chunk boundary is fixed by caching one chunk per thread state: 3.15.0a8, 3.14.4 (<a class="h" href="https://github.com/python/cpython/commit/19cbcc0f85">19cbcc0f85</a>), 3.13.13 (684e…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/142183">Open issue #142183</a> · opened 2025-12-02 · <span class="lbl">performance</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (the pathological mmap/munmap thrashing at a chunk boundary is fixed by caching one chunk per thread state: 3.15.0a8, 3.14.4 (<a class="h" href="https://github.com/python/cpython/commit/19cbcc0f85">19cbcc0f85</a>), 3.13.13 (<a class="h" href="https://github.com/python/cpython/commit/684e7af8cd">684e7af8cd</a>), from <a class="h" href="https://github.com/python/cpython/commit/706fd4ec08">706fd4ec08</a>, <a href="https://github.com/python/cpython/pull/145789">PR <a class="h" href="https://github.com/python/cpython/issues/145789">#145789</a></a>, 2026-03-11; the original proposal (move/copy the frame or use a resizable stack so repeated calls no longer cross the boundary) is still open, with two open PRs)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c:_PyThreadState_PushFrame/push_chunk (data stack chunks)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (git history)
+</li>
+<li><span class="k">Cause</span> chunked data stack; a tight loop of calls at exactly the chunk boundary used to allocate and free a 16 KiB chunk per call. With the cached chunk the syscalls go away, but each such call still takes the slow push_chunk path.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/145789">#145789</a>/#145828/#146123 merged (cache one chunk; main, 3.14, 3.13) — fixed the real-world regression; <a class="h" href="https://github.com/python/cpython/issues/145829">#145829</a> closed (superseded by <a class="h" href="https://github.com/python/cpython/issues/146123">#146123</a>); <a class="h" href="https://github.com/python/cpython/issues/148681">#148681</a> open (resizable array) and <a class="h" href="https://github.com/python/cpython/issues/149097">#149097</a> open (cache multiple chunks) — alternative designs for the remaining part, need a decision; <a class="h" href="https://github.com/python/cpython/issues/155828">#155828</a> is unrelated (mislinked gc_stats PR)
+</li>
+<li><span class="k">Prototype</span> none (design work)
+</li>
+<li><span class="k">Labels</span> +type-feature (the remaining part is an optimization) -3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The thrashing case reported by Thomas is fixed in 3.13.13/3.14.4 by caching one chunk per thread. What remains is the redesign proposed in the issue; <a class="h" href="https://github.com/python/cpython/issues/148681">#148681</a> and <a class="h" href="https://github.com/python/cpython/issues/149097">#149097</a> are competing approaches that need a decision, otherwise this can be closed as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/145789">PR #145789</a> merged: gh-142183: Cache one datachunk per tstate to prevent alloc/dealloc thrashing</li><li><a href="https://github.com/python/cpython/pull/145828">PR #145828</a> merged: [3.14] gh-142183: Cache one datachunk per tstate to prevent alloc/dealloc thrashing (GH-145789)</li><li><a href="https://github.com/python/cpython/pull/145829">PR #145829</a> closed: [3.13] gh-142183: Cache one datachunk per tstate to prevent alloc/dealloc thrashing (GH-145789)</li><li><a href="https://github.com/python/cpython/pull/146123">PR #146123</a> merged: [3.13] gh-142183: Cache one datachunk per tstate to prevent alloc/dealloc thrashing (GH-145789)</li><li><a href="https://github.com/python/cpython/pull/148681">PR #148681</a> open: gh-142183: Change data stack to use a resizable array</li><li><a href="https://github.com/python/cpython/pull/149097">PR #149097</a> open: gh-142183: Cache multiple data stack chunks</li><li><a href="https://github.com/python/cpython/pull/155828">PR #155828</a> merged: gh-155811: Add a seqcount to `gc_stats` to prevent torn reads</li></ul></div></details><details class="t" id="gh-124619" data-s="#124619 pygilstateensure() (probably) crashes if called after finalization type-bug topic-c-api 3.12 3.13 3.14  core: startup and lifecycle crash partly (fixed on 3.15+ by the pep 788 interpreter guard in pygilstate_ensure, 2b7c28a4406, gh-149116; 3.14 and 3.13 still crash; pythreadstate_new() is still unguarded on main)" data-a="core: startup and lifecycle" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124619</span><span class="yr">2024</span><span class="ti">PyGILStateEnsure() (Probably) Crashes If Called After Finalization</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/124619.patch">patch</a></span><span class="vd"><span class="ty">crash · core: startup and lifecycle</span> PARTLY (fixed on 3.15+ by the PEP 788 interpreter guard in PyGILState_Ensure, <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">GH-149116</a>; 3.14 and 3.13 still crash; PyThreadState_New() is still u…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124619">Open issue #124619</a> · opened 2024-09-26 · <span class="lbl">type-bug</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on 3.15+ by the PEP 788 interpreter guard in PyGILState_Ensure, <a class="h" href="https://github.com/python/cpython/commit/2b7c28a4406">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">GH-149116</a>; 3.14 and 3.13 still crash; PyThreadState_New() is still unguarded on main)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c:new_threadstate / PyGILState_Ensure
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> the 2026-10-30 C reproducer (64 native threads, debug builds, 40 runs each): 3.14 40/40 and 3.13 40/40 abort (assertions in unbind_gilstate_tstate/PyThreadState_Clear/bind_gilstate_tstate); 3.15 0/40, main 0/40. Patched 3.14: 0/40.
+</li>
+<li><span class="k">Cause</span> Python/pystate.c:new_threadstate adds a thread state created by a non-finalizing thread after <code>_PyThreadState_RemoveExcept()</code> has taken the others out; it is not marked shutting down, so its thread attaches and races <code>zapthreads</code>/<code>PyInterpreterState_Delete</code>. In 3.15+, <code>PyGILState_Ensure()</code> holds an interpreter guard, so finalization waits.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131087">#131087</a> merged (docs only, did not fix the crash)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/124619.patch">124619.patch</a> (against the 3.14 branch; 65 changed lines, slightly over the size guideline; no regression test, a stress test would be too flaky): a port of the sketch in the 2026-11-16 comment: a thread state created during finalization by another thread is marked <code>_Py_THREAD_SHUTTING_DOWN</code> and kept out of the interpreter list (so its thread hangs on attach), and <code>tstate_delete_common()</code> unlinks only linked thread states.
+</li>
+<li><span class="k">Labels</span> +type-crash -type-bug -3.12 (security-only) +3.15 +3.16 (for PyThreadState_New)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on 3.14 and 3.13 (debug builds abort every run of the reproducer); 3.15+ is fixed for <code>PyGILState_Ensure()</code> by the PEP 788 guard (<a href="https://github.com/python/cpython/pull/149116">GH-149116</a>). A 3.14 fix along the lines of the sketch in the latest comment (mark late thread states as shutting down and keep them out of the list in <code>new_threadstate()</code>) seems appropriate; main still needs it for <code>PyThreadState_New()</code>.
+</li>
+<li><span class="k">Related</span> <a class="h" href="close-completed-core-startup-and-lifecycle.html#gh-113793">#113793</a> (PyGILState_Ensure during finalization)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131087">PR #131087</a> merged: Docs: C API: Improve documentation around non-Python threads with subinterpreters</li></ul></div></details><details class="t" id="gh-120838" data-s="#120838 some runtime finalization constraints are not enforced nor documented type-bug docs interpreter-core topic-c-api 3.12 3.13 3.14  core: startup and lifecycle bug partly (documented and mitigated; still not enforced: py_finalize() from a non-main thread or during py_runmain() is accepted, and the main thread state is silently swapped in)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#120838</span><span class="yr">2024</span><span class="ti">Some Runtime Finalization Constraints Are Not Enforced Nor Documented</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> PARTLY (documented and mitigated; still not enforced: Py_Finalize() from a non-main thread or during Py_RunMain() is accepted, and the main thread state is sil…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/120838">Open issue #120838</a> · opened 2024-06-21 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">interpreter-core</span> <span class="lbl">topic-C-API</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>PARTLY (documented and mitigated; still not enforced: Py_Finalize() from a non-main thread or during Py_RunMain() is accepted, and the main thread state is silently swapped in)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:resolve_final_tstate / _Py_Finalize
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main; the 3.13 backports of the docs note and of <a class="h" href="https://github.com/python/cpython/issues/121060">gh-121060</a> exist)
+</li>
+<li><span class="k">Cause</span> Python/pylifecycle.c:resolve_final_tstate() switches to the main tstate on the main thread, and creates a WHENCE_FINI tstate for the main interpreter when called from another thread. The "XXX" comments say this should not be allowed, but it is not rejected.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/120839">#120839</a>/#120852/#120853 merged (docs note on Py_FinalizeEx expectations); <a class="h" href="https://github.com/python/cpython/issues/121010">#121010</a>/#121013 merged (_PyThreadState_WHENCE_FINI); <a class="h" href="https://github.com/python/cpython/issues/121060">#121060</a> merged (+3.13 backport <a href="https://github.com/python/cpython/pull/121067">GH-121067</a>: subinterpreters cleaned up and the main interpreter used); <a class="h" href="https://github.com/python/cpython/issues/121063">#121063</a> closed; <a class="h" href="https://github.com/python/cpython/issues/120840">#120840</a> open (tests for "bad" usage): still relevant, probably needs a rebase; <a class="h" href="https://github.com/python/cpython/issues/120841">#120841</a> open (disallow Py_Finalize() inside Py_RunMain()): still relevant, design not agreed
+</li>
+<li><span class="k">Prototype</span> none (enforcement is a behaviour change)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The documentation part is done (<a href="https://github.com/python/cpython/pull/120839">GH-120839</a>), and the "wrong interpreter" case is handled since 3.13 (<a href="https://github.com/python/cpython/pull/121060">GH-121060</a>). What remains is enforcement for calls from a non-main thread or a non-original tstate (open <a href="https://github.com/python/cpython/pull/120840">GH-120840</a> and <a href="https://github.com/python/cpython/pull/120841">GH-120841</a>). Decide whether to enforce (fatal error or deprecation) or close with the docs as the resolution.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/120839">PR #120839</a> merged: gh-120838: Add a Note in the Docs About Expectations for Py_Finalize()</li><li><a href="https://github.com/python/cpython/pull/120840">PR #120840</a> open: gh-120838: Add Tests For &quot;Bad&quot; Usage in Runtime Lifecycle Operations</li><li><a href="https://github.com/python/cpython/pull/120841">PR #120841</a> open: gh-120838: Disallow Py_Finalize() if Py_RunMain() is Running</li><li><a href="https://github.com/python/cpython/pull/120852">PR #120852</a> merged: [3.13] gh-120838: Add a Note in the Docs About Expectations for Py_Finalize() (gh-120839)</li><li><a href="https://github.com/python/cpython/pull/120853">PR #120853</a> merged: [3.12] gh-120838: Add a Note in the Docs About Expectations for Py_Finalize() (gh-120839)</li><li><a href="https://github.com/python/cpython/pull/121010">PR #121010</a> merged: gh-120838: Add _PyThreadState_WHENCE_FINI</li><li><a href="https://github.com/python/cpython/pull/121013">PR #121013</a> merged: [3.13] gh-120838: Add _PyThreadState_WHENCE_FINI (gh-121010)</li><li><a href="https://github.com/python/cpython/pull/121060">PR #121060</a> merged: gh-113433: Automatically Clean Up Subinterpreters in Py_Finalize()</li><li><a href="https://github.com/python/cpython/pull/121063">PR #121063</a> closed: gh-120838: Make Sure Py_Finalize() Always Runs Against the Main Interpreter</li></ul></div></details><details class="t" id="gh-86735" data-s="#86735 callers of _py_fopen/_py_wfopen may be broken after addition of audit hooks type-bug interpreter-core 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: startup and lifecycle bug partly (fixed on main by 1b41c7b722, gh-pr 153461 (v3.16.0a1); 3.15, 3.14 and 3.13 still print a bogus &quot;[errno 22] invalid argument&quot; when an audit hook rejects opening the script; needs backport or a targeted fix)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86735</span><span class="yr">2020</span><span class="ti">Callers of _Py_fopen/_Py_wfopen may be broken after addition of audit hooks</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86735.patch">patch</a></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/1b41c7b722">1b41c7b722</a>, <a href="https://github.com/python/cpython/pull/153461">PR <a class="h" href="https://github.com/python/cpython/issues/153461">#153461</a></a> (v3.16.0a1); 3.15, 3.14 and 3.13 still print a bogus "[Errno 22] Invalid argument" when an audit hook rejects…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86735">Open issue #86735</a> · opened 2020-12-04 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>PARTLY (fixed on main by <a class="h" href="https://github.com/python/cpython/commit/1b41c7b722">1b41c7b722</a>, <a href="https://github.com/python/cpython/pull/153461">PR <a class="h" href="https://github.com/python/cpython/issues/153461">#153461</a></a> (v3.16.0a1); 3.15, 3.14 and 3.13 still print a bogus "[Errno 22] Invalid argument" when an audit hook rejects opening the script; needs backport or a targeted fix)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/main.c:pymain_run_file_obj, Python/fileutils.c:_Py_wfopen
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with a sitecustomize audit hook raising on <code>open</code> of the script: main prints "can't open file ...:" followed by the hook's traceback; 3.15/3.14/3.13 print "[Errno 22] Invalid argument" and drop the hook's exception
+</li>
+<li><span class="k">Cause</span> <code>_Py_fopen()</code> was removed (<a href="https://bugs.python.org/issue32381">bpo-32381</a>, <a class="h" href="https://github.com/python/cpython/commit/ca064402079">ca06440207</a>); main.c now uses <code>Py_fopen()</code>, which raises an exception, but on 3.13–3.15 pymain_run_file_obj() clears it and formats a stale <code>errno</code>. The remaining <code>_Py_wfopen()</code> callers (Python/initconfig.c argv[0] ".exe" check, Python/pylifecycle.c PYTHONDUMPREFSFILE) still ignore a possible audit-hook exception, a minor leftover.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86735.patch">86735.patch</a> (8 changed lines, for 3.15/3.14; no test) — in pymain_run_file_obj(), if the pending exception is not an OSError, print "can't open file %R:" and the exception instead of the errno message
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 -3.10 -3.9 -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> On main this was fixed by <a class="h" href="https://github.com/python/cpython/issues/153461">gh-153461</a> (<code>Py_RunMain()</code> rework), which shows the audit hook's exception. 3.15 and 3.14 (and the security-only 3.13) still report a bogus <code>[Errno 22]</code>; a minimal fix for the 3.15/3.14 bugfix branches is to print the pending non-OSError exception in <code>pymain_run_file_obj()</code>. The remaining internal <code>_Py_wfopen()</code> callers could be audited separately.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

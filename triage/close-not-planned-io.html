@@ -1,0 +1,379 @@
+<title>CPython Issue Triage: Close as not planned — io</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — io</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="io">io (13)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (5)</option><option value="docs">docs (3)</option><option value="feature">feature (5)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">13</span></h2><details class="t" id="gh-138293" data-s="#138293 add file-like reader/(maybe writer) class for memoryview type-feature stdlib topic-io struct, memoryview and array issues 🏗️ (todo) io feature not-a-bug (io.bytesio already avoids copying a `bytes` initializer until it is written to; the proposed reader copies on `read()` just like bytesio, so it brings no gain; the reporter agreed it can be closed)" data-a="io" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#138293</span><span class="yr">2025</span><span class="ti">Add file-like reader/(maybe writer) class for memoryview</span><span class="bd"></span><span class="vd"><span class="ty">feature · io</span> NOT-A-BUG (io.BytesIO already avoids copying a <code>bytes</code> initializer until it is written to; the proposed reader copies on <code>read()</code> just like BytesIO, so it brin…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/138293">Open issue #138293</a> · opened 2025-08-31 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span> · projects: Struct, memoryview and array issues 🏗️ (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (io.BytesIO already avoids copying a <code>bytes</code> initializer until it is written to; the proposed reader copies on <code>read()</code> just like BytesIO, so it brings no gain; the reporter agreed it can be closed)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> io · Modules/_io/bytesio.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>io.BytesIO(b'A'*10_000_000)</code> allocates ~360 bytes and reads allocate only the returned chunk; a <code>bytearray</code> initializer is copied (expected, BytesIO is writable)
+</li>
+<li><span class="k">Cause</span> n/a (based on the assumption that BytesIO always copies its input; shared-buffer optimization since 3.5)
+</li>
+<li><span class="k">Linked PRs</span> none in python/cpython (the counted cross-reference is external)
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> project Struct/memoryview/array Status → Done
+</li>
+<li><span class="k">Suggested action</span> As discussed, <code>io.BytesIO(some_bytes)</code> shares the bytes object until it is modified, so a separate zero-copy reader would not save anything for <code>bytes</code>; for <code>bytearray</code>/<code>memoryview</code>, slicing the <code>memoryview</code> directly is the zero-copy option. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-136965" data-s="#136965 python `io.open` intermittently throw `permissionerror` on windows type-bug os-windows topic-io pending  io bug not-a-bug (environment-specific sharing violation from another process (explorer.exe/indexer) holding the file on windows server 2019 on a gce disk; not reproducible on windows 11 or server 2025 or linux; python just reports the os error; the windows expert recommended retrying)" data-a="io" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#136965</span><span class="yr">2025</span><span class="ti">Python `io.open` intermittently throw `PermissionError` on windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · io</span> NOT-A-BUG (environment-specific sharing violation from another process (explorer.exe/indexer) holding the file on Windows Server 2019 on a GCE disk; not reprod…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/136965">Open issue #136965</a> · opened 2025-07-22 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">topic-IO</span> <span class="lbl">pending</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (environment-specific sharing violation from another process (explorer.exe/indexer) holding the file on Windows Server 2019 on a GCE disk; not reproducible on Windows 11 or Server 2025 or Linux; Python just reports the OS error; the Windows expert recommended retrying)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> io · open() → CreateFileW (Modules/_io/fileio.c)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (Windows Server 2019 only, per the reporter)
+</li>
+<li><span class="k">Cause</span> The OS/file-system driver fails CreateFileW with ERROR_SHARING_VIOLATION/ACCESS_DENIED while another process has the file open; open() maps it to PermissionError as documented.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> ok (pending already set)
+</li>
+<li><span class="k">Suggested action</span> As zooba explained, this comes from the file system/OS on Windows Server 2019, and Python correctly reports the error the OS returns; retrying in the application is the recommended workaround. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-133521" data-s="#133521 document bytesio buffer size docs topic-io docs issues (todo) io docs not-a-bug (`bytesio.getbuffer()` is documented to return a memoryview, and `memoryview.nbytes`/`len()` are documented in stdtypes; nothing bytesio-specific is missing)" data-a="io" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133521</span><span class="yr">2025</span><span class="ti">Document BytesIO buffer size</span><span class="bd"></span><span class="vd"><span class="ty">docs · io</span> NOT-A-BUG (<code>BytesIO.getbuffer()</code> is documented to return a memoryview, and <code>memoryview.nbytes</code>/<code>len()</code> are documented in stdtypes; nothing BytesIO-specific is …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133521">Open issue #133521</a> · opened 2025-05-06 · <span class="lbl">docs</span> <span class="lbl">topic-IO</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>BytesIO.getbuffer()</code> is documented to return a memoryview, and <code>memoryview.nbytes</code>/<code>len()</code> are documented in stdtypes; nothing BytesIO-specific is missing)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> io · Doc/library/io.rst:BytesIO.getbuffer
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/io.rst on main)
+</li>
+<li><span class="k">Cause</span> The request is to repeat generic memoryview documentation under BytesIO. Splitting stdtypes.rst is tracked separately (<a class="h" href="docs-docs.html#gh-126052">#126052</a>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no change needed; an optional one-line example <code>len(b.getbuffer())</code> could go in the getbuffer() entry, but holding the view blocks resizing, so it would need a caveat)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The size is available via the memoryview returned by <code>getbuffer()</code> (<code>nbytes</code>/<code>len()</code>), both documented; <code>b.getbuffer().nbytes</code> or <code>len(b.getvalue())</code> work. Closing as not planned; splitting the big stdtypes page is tracked in <a class="h" href="docs-docs.html#gh-126052">#126052</a>.
+</li></ul></div></details><details class="t" id="gh-126468" data-s="#126468 failure during the print of select.select output with unblocking sys.stdin  type-bug extension-modules topic-socket  io bug not-a-bug (stdin and stdout share the same terminal open file description, so `os.set_blocking(stdin, false)` also makes stdout non-blocking; `print()` then legitimately fails with blockingioerror)" data-a="io" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126468</span><span class="yr">2024</span><span class="ti">Failure during the print of select.select output with unblocking sys.stdin</span><span class="bd"></span><span class="vd"><span class="ty">bug · io</span> NOT-A-BUG (stdin and stdout share the same terminal open file description, so <code>os.set_blocking(stdin, False)</code> also makes stdout non-blocking; <code>print()</code> then le…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126468">Open issue #126468</a> · opened 2024-11-06 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (stdin and stdout share the same terminal open file description, so <code>os.set_blocking(stdin, False)</code> also makes stdout non-blocking; <code>print()</code> then legitimately fails with BlockingIOError)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> io · sys.stdout write on a non-blocking fd
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (needs an interactive tty; a comment already reproduced the BlockingIOError on main and explained it)
+</li>
+<li><span class="k">Cause</span> O_NONBLOCK is a file-status flag of the shared open file description; a full tty buffer makes stdout's write() return EAGAIN, raised as BlockingIOError (and reported as unraisable at shutdown flush). <code>select</code> is not involved.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -extension-modules -topic-socket +topic-IO; +pending
+</li>
+<li><span class="k">Suggested action</span> The failure is in <code>print()</code>, not <code>select</code>: stdin and stdout refer to the same terminal open file description, so making stdin non-blocking also makes stdout non-blocking, and writing raises <code>BlockingIOError</code> when the terminal buffer is full. This is expected POSIX behaviour; suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-91112" data-s="#91112 textiowrapper.seek silently wraps around on very large offsets type-bug 3.7 (eol) topic-io  io bug not-a-bug (text-mode `seek()` takes an opaque cookie; the docs say any offset other than 0 or a value returned by `tell()` &quot;produces undefined behaviour&quot;)" data-a="io" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91112</span><span class="yr">2022</span><span class="ti">TextIOWrapper.seek silently wraps around on very large offsets</span><span class="bd"></span><span class="vd"><span class="ty">bug · io</span> NOT-A-BUG (text-mode <code>seek()</code> takes an opaque cookie; the docs say any offset other than 0 or a value returned by <code>tell()</code> "produces undefined behaviour")</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91112">Open issue #91112</a> · opened 2022-03-08 · <span class="lbl">type-bug</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (text-mode <code>seek()</code> takes an opaque cookie; the docs say any offset other than 0 or a value returned by <code>tell()</code> "produces undefined behaviour")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> io · Modules/_io/textio.c <code>textiowrapper_parse_cookie</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (<code>f.seek((1&lt;&lt;64)+1234)</code> returns the argument and seeks to 1234; the high bits become <code>dec_flags</code>)
+</li>
+<li><span class="k">Cause</span> The cookie packs start_pos, dec_flags, bytes_to_feed, chars_to_skip, need_eof into a big int; the low 64 bits are the byte position, so it does not wrap but decodes other fields.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (documented behaviour; could optionally reject cookies wider than COOKIE_BUF_LEN, but they cannot come from <code>tell()</code> anyway)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> For text files, <code>seek()</code> accepts only 0 or a cookie from <code>tell()</code>; <code>(1&lt;&lt;64)+1234</code> is a valid cookie with <code>start_pos=1234, dec_flags=1</code>, not an overflowed offset. Documented as undefined behaviour; close as not planned.
+</li></ul></div></details><details class="t" id="gh-90462" data-s="#90462 unable to iterate over lines in a file without a block of code type-feature stdlib  io feature rejected (core dev in the thread argued a lazy `read_lines()` generator only gives an illusion of safety: closing still depends on gc unless wrapped in `with`/`closing()`; a real solution needs pep 533 or `with` expressions, i.e. a language change)" data-a="io" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90462</span><span class="yr">2022</span><span class="ti">Unable to iterate over lines in a file without a block of code</span><span class="bd"></span><span class="vd"><span class="ty">feature · io</span> REJECTED (core dev in the thread argued a lazy <code>read_lines()</code> generator only gives an illusion of safety: closing still depends on GC unless wrapped in <code>with</code>/…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90462">Open issue #90462</a> · opened 2022-01-08 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REJECTED (core dev in the thread argued a lazy <code>read_lines()</code> generator only gives an illusion of safety: closing still depends on GC unless wrapped in <code>with</code>/<code>closing()</code>; a real solution needs PEP 533 or <code>with</code> expressions, i.e. a language change)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> io / pathlib · Path.read_text, open()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no <code>read_lines</code>/<code>iter_lines</code> in pathlib on main)
+</li>
+<li><span class="k">Cause</span> n/a — a generator wrapping <code>with open()</code> only closes the file when exhausted or collected.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature request)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL); +3.16 if kept open
+</li>
+<li><span class="k">Suggested action</span> No stdlib helper can close the file deterministically when used in a single expression without PEP 533-style support or <code>with</code>-expressions, which would be a language change needing a PEP. Use <code>with open(...) as f:</code> or <code>contextlib.closing()</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-89712" data-s="#89712 seek in file object didn&#x27;t treat all paths of exceptions type-bug stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol)  io bug not-a-bug (as answered in the issue: seeking beyond the end of a file is allowed by lseek() and documented posix behaviour; changing it would break code)" data-a="io" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89712</span><span class="yr">2021</span><span class="ti">Seek in file object didn&#x27;t treat all paths of exceptions</span><span class="bd"></span><span class="vd"><span class="ty">bug · io</span> NOT-A-BUG (as answered in the issue: seeking beyond the end of a file is allowed by lseek() and documented POSIX behaviour; changing it would break code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89712">Open issue #89712</a> · opened 2021-10-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (as answered in the issue: seeking beyond the end of a file is allowed by lseek() and documented POSIX behaviour; changing it would break code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> io · Modules/_io/fileio.c:_io_FileIO_seek_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (attachment unavailable; the details were only in the uploaded file)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.10 (EOL) -3.9 (EOL) -3.8 (EOL) -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The details were only in the bpo attachment, and the core developer reply says this is lseek() behaviour, documented and relied on. No follow-up from the reporter since 2021. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-76836" data-s="#76836 file mode should be a constant type-feature 3.9 (eol) topic-io  io feature not-a-bug (`mode` on textiowrapper is a plain informational instance attribute set by open(); the stdlib itself assigns it, e.g. lib/tokenize.py `text.mode = &#x27;r&#x27;`, and making it read-only would break such code)" data-a="io" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#76836</span><span class="yr">2018</span><span class="ti">File mode should be a constant</span><span class="bd"></span><span class="vd"><span class="ty">feature · io</span> NOT-A-BUG (<code>mode</code> on TextIOWrapper is a plain informational instance attribute set by open(); the stdlib itself assigns it, e.g. Lib/tokenize.py `text.mode = '…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/76836">Open issue #76836</a> · opened 2018-01-24 · <span class="lbl">type-feature</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (<code>mode</code> on TextIOWrapper is a plain informational instance attribute set by open(); the stdlib itself assigns it, e.g. Lib/tokenize.py <code>text.mode = 'r'</code>, and making it read-only would break such code)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> io · TextIOWrapper.mode (Modules/_io/_iomodule.c:_io_open_impl)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: _iomodule.c still sets it with PyObject_SetAttr, _pyio and tokenize assign it)
+</li>
+<li><span class="k">Cause</span> open() stores <code>mode</code> in the wrapper's <code>__dict__</code>; TextIOWrapper has no <code>mode</code> getter.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (would be a compatibility break)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>mode</code> is a writable informational attribute set by <code>open()</code>; the io module and stdlib (e.g. <code>tokenize.open()</code>) rely on assigning it, so making it read-only would be a compatibility break for little gain. Suggest closing as not planned.
+</li></ul></div></details><details class="t" id="gh-74615" data-s="#74615 cannot write to a tun interface file topic-io  io bug not-a-bug (einval comes from the kernel tun driver rejecting a malformed packet, not from python)" data-a="io" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74615</span><span class="yr">2017</span><span class="ti">Cannot write to a tun interface file</span><span class="bd"></span><span class="vd"><span class="ty">bug · io</span> NOT-A-BUG (EINVAL comes from the kernel TUN driver rejecting a malformed packet, not from Python)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74615">Open issue #74615</a> · opened 2017-05-22 · <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (EINVAL comes from the kernel TUN driver rejecting a malformed packet, not from Python)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> io · FileIO.write (os.write on a TUN device)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (creating a TUN device needs root; attachment unavailable)
+</li>
+<li><span class="k">Cause</span> <code>FileIO.write()</code> passes the bytes unchanged to <code>write(2)</code>; the TUN driver validates the frame (without <code>IFF_NO_PI</code> the first 4 bytes are the packet-info header; in TUN mode the payload must be a valid IP packet, so a frame starting with a 0 byte is rejected with EINVAL). The reporter's strace already shows EINVAL returned by the syscall.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a Python bug)
+</li>
+<li><span class="k">Labels</span> +OS-linux
+</li>
+<li><span class="k">Suggested action</span> The <code>EINVAL</code> is returned by the <code>write()</code> syscall itself: the TUN driver rejects frames that are not valid IP packets (or lack the <code>struct tun_pi</code> header when <code>IFF_NO_PI</code> is not set). Python passes the bytes through unchanged. Closing as not a bug.
+</li></ul></div></details><details class="t" id="gh-64604" data-s="#64604 add io.binarytransformwrapper and a &quot;transform&quot; parameter to open() type-feature interpreter-core stdlib topic-io  io feature superseded (dedicated stackable file classes (gzipfile, bz2file, lzmafile, compression.zstd.zstdfile) and codecs.streamreader/streamwriter cover the use cases; the proposal never got a pep and most core devs in the thread opposed it; the 2025 &quot;open-able objects&quot; discourse idea is a different design)" data-a="io" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64604</span><span class="yr">2014</span><span class="ti">Add io.BinaryTransformWrapper and a &quot;transform&quot; parameter to open()</span><span class="bd"></span><span class="vd"><span class="ty">feature · io</span> SUPERSEDED (dedicated stackable file classes (GzipFile, BZ2File, LZMAFile, compression.zstd.ZstdFile) and codecs.StreamReader/StreamWriter cover the use cases;…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64604">Open issue #64604</a> · opened 2014-01-27 · <span class="lbl">type-feature</span> <span class="lbl">interpreter-core</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>SUPERSEDED (dedicated stackable file classes (GzipFile, BZ2File, LZMAFile, compression.zstd.ZstdFile) and codecs.StreamReader/StreamWriter cover the use cases; the proposal never got a PEP and most core devs in the thread opposed it; the 2025 "open-able objects" Discourse idea is a different design)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> io · open(), codecs
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (no BinaryTransformWrapper or transform parameter on main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The thread did not reach agreement (several core developers found a generic binary transform wrapper not useful compared to dedicated classes like <code>GzipFile</code>, <code>BZ2File</code>, <code>LZMAFile</code> and <code>compression.zstd.ZstdFile</code>), and nobody wrote the PEP that was suggested. Closing as not planned. A new proposal, for example along the lines of the "open-able objects" Discourse thread, should start on Discourse.
+</li></ul></div></details><details class="t" id="gh-63251" data-s="#63251 unify buffered readers type-feature stdlib topic-io  io feature superseded (gzip, bz2, lzma (and compression.zstd) use io.bufferedreader over a shared decompressreader raw stream since 3.5, 2dbc6e6bce0, bpo-23529; only zipfile.zipextfile keeps its own buffering)" data-a="io" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63251</span><span class="yr">2013</span><span class="ti">Unify buffered readers</span><span class="bd"></span><span class="vd"><span class="ty">feature · io</span> SUPERSEDED (gzip, bz2, lzma (and compression.zstd) use io.BufferedReader over a shared DecompressReader raw stream since 3.5, <a class="h" href="https://github.com/python/cpython/commit/2dbc6e6bce0">2dbc6e6bce</a>, <a href="https://bugs.python.org/issue23529">bpo-23529</a>; only zipf…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63251">Open issue #63251</a> · opened 2013-09-19 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>SUPERSEDED (gzip, bz2, lzma (and compression.zstd) use io.BufferedReader over a shared DecompressReader raw stream since 3.5, <a class="h" href="https://github.com/python/cpython/commit/2dbc6e6bce0">2dbc6e6bce</a>, <a href="https://bugs.python.org/issue23529">bpo-23529</a>; only zipfile.ZipExtFile keeps its own buffering)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> io · Lib/compression/_common/_streams.py:DecompressReader, Lib/zipfile/__init__.py:ZipExtFile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (feature)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> The compression modules now share <code>compression._common._streams.DecompressReader</code> wrapped in <code>io.BufferedReader</code> (<a href="https://bugs.python.org/issue23529">bpo-23529</a>), which covers most of this proposal. Only <code>zipfile.ZipExtFile</code> still has its own buffered reading code; converting it would be a separate, specific issue. Closing as superseded.
+</li></ul></div></details><details class="t" id="gh-61606" data-s="#61606 valueerror: can&#x27;t have unbuffered text i/o for io.open(1, &#x27;wt&#x27;, 0) type-bug stdlib topic-io  io docs not-a-bug (documented: open() says buffering 0 is &quot;only allowed in binary mode&quot;; `write_through=true` on textiowrapper, added in 3.3, gives unbuffered text writes)" data-a="io" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61606</span><span class="yr">2013</span><span class="ti">ValueError: can&#x27;t have unbuffered text I/O for io.open(1, &#x27;wt&#x27;, 0)</span><span class="bd"></span><span class="vd"><span class="ty">docs · io</span> NOT-A-BUG (documented: open() says buffering 0 is "only allowed in binary mode"; <code>write_through=True</code> on TextIOWrapper, added in 3.3, gives unbuffered text wri…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61606">Open issue #61606</a> · opened 2013-03-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (documented: open() says buffering 0 is "only allowed in binary mode"; <code>write_through=True</code> on TextIOWrapper, added in 3.3, gives unbuffered text writes)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> io · Modules/_io/_iomodule.c _io_open_impl; Doc/builtins/functions.rst open()
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>io.open(1, 'wt', 0)</code> → <code>ValueError: can't have unbuffered text I/O</code>; docs checked in Doc/builtins/functions.rst
+</li>
+<li><span class="k">Cause</span> _io_open_impl rejects buffering=0 in text mode on purpose: TextIOWrapper always keeps its own pending buffer, and incremental encoders may hold data back.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134467">#134467</a> closed (<a class="h" href="bugs-io.html#gh-85393">gh-85393</a>, TextIOWrapper partial writes; not related)
+</li>
+<li><span class="k">Prototype</span> none (works as documented)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature if kept open
+</li>
+<li><span class="k">Suggested action</span> The restriction is documented ("Pass 0 to switch buffering off (only allowed in binary mode)"), and since 3.3 <code>io.TextIOWrapper(raw, write_through=True)</code> or <code>open(..., buffering=1)</code> gives the requested behaviour. The idna buffering problem mentioned here is tracked separately (<a href="https://bugs.python.org/issue35611">bpo-35611</a>). Close as not planned.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134467">PR #134467</a> closed: gh-85393: Handle partial and blocking .write in TextIOWrapper</li></ul></div></details><details class="t" id="gh-59760" data-s="#59760 default newlines of io.textiowrapper docs topic-io docs issues (todo) io docs not-a-bug (docs are correct: the default write translation is the platform line separator, i.e. the value of os.linesep; only reassigning os.linesep at run time is not honoured by the c `_io`, which is unsupported)" data-a="io" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#59760</span><span class="yr">2012</span><span class="ti">Default newlines of io.TextIOWrapper</span><span class="bd"></span><span class="vd"><span class="ty">docs · io</span> NOT-A-BUG (docs are correct: the default write translation is the platform line separator, i.e. the value of os.linesep; only reassigning os.linesep at run tim…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/59760">Open issue #59760</a> · opened 2012-08-04 · <span class="lbl">docs</span> <span class="lbl">topic-IO</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (docs are correct: the default write translation is the platform line separator, i.e. the value of os.linesep; only reassigning os.linesep at run time is not honoured by the C <code>_io</code>, which is unsupported)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> io · Doc/library/io.rst (TextIOWrapper *newline*)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main docs and Modules/_io/textio.c)
+</li>
+<li><span class="k">Cause</span> Modules/_io/textio.c uses a compile-time <code>MS_WINDOWS</code> choice of <code>"\r\n"</code>/<code>"\n"</code> while Lib/_pyio.py reads <code>os.linesep</code>; they differ only if someone mutates <code>os.linesep</code>, which is meant to be a constant.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no doc change needed)
+</li>
+<li><span class="k">Labels</span> project docs issues Status → Done (if closed)
+</li>
+<li><span class="k">Suggested action</span> The docs say translation is to <code>os.linesep</code>, which is the platform separator; <code>os.linesep</code> is a constant and rebinding it is not supported (the C implementation picks the separator at build time). Closing as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

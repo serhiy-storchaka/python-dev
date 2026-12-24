@@ -1,0 +1,330 @@
+<title>CPython Issue Triage: Confirmed bugs — core: builtins and sys</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — core: builtins and sys</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: builtins and sys">core: builtins and sys (10)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (6)</option><option value="crash">crash (2)</option><option value="feature">feature (1)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">8</span></h2><details class="t" id="gh-134644" data-s="#134644 builtin input does not always correctly handle errors from `pyos_readline` interpreter-core type-crash 3.13 3.14 3.15  core: builtins and sys crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134644</span><span class="yr">2025</span><span class="ti">Builtin input does not always correctly handle errors from `PyOS_Readline`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/134644.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134644">Open issue #134644</a> · opened 2025-05-25 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash (assertion failure in debug builds; in release builds a signal handler is called with an exception set)
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c:builtin_input_impl
+</li>
+<li><span class="k">Platform</span> generic (tested on OS-linux)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 running the reporter's script under a pseudo-terminal: <code>_PyObject_Call: Assertion '!_PyErr_Occurred(tstate)' failed</code> on all of them
+</li>
+<li><span class="k">Cause</span> Python/bltinmodule.c:builtin_input_impl calls <code>PyErr_CheckSignals()</code> when <code>PyOS_Readline()</code> returns NULL even if an exception is already set (e.g. raised by a SIGINT handler run inside <code>my_fgets</code>), so the next pending handler runs with an exception set
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/133466">#133466</a> closed (other issue); <a class="h" href="https://github.com/python/cpython/issues/134645">#134645</a> open: still needed, and has the same idea (handle exceptions set by <code>PyOS_Readline</code>)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/134644.patch">134644.patch</a> (13 changed lines incl. NEWS, no test: the repro is a timing race needing a pty): check signals only if no exception is set. The reporter's script no longer aborts in 3 runs of 8 s each; test_builtin, test_readline, test_signal pass. Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133687.patch">133687.patch</a> (<a class="h" href="#gh-133687">#133687</a>) in Python/bltinmodule.c; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> ok -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Still crashes on main and on 3.13 through 3.15. <code>builtin_input_impl</code> should call <code>PyErr_CheckSignals()</code> only if <code>PyOS_Readline()</code> returned NULL without setting an exception. <a class="h" href="https://github.com/python/cpython/issues/134645">gh-134645</a> does this and should be reviewed and backported to 3.15 and 3.14.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/133466">PR #133466</a> closed: gh-133465: Allow PyErr_CheckSignals to be called without holding the GIL.</li><li><a href="https://github.com/python/cpython/pull/134645">PR #134645</a> open: gh-134644: handle exceptions set in `PyOS_Readline`</li></ul></div></details><details class="t" id="gh-133687" data-s="#133687 heisenbug that kills process via sigalrm type-bug pending signal issues 📡 (todo) core: builtins and sys bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#133687</span><span class="yr">2025</span><span class="ti">Heisenbug that kills process via SIGALRM</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133687.patch">patch</a></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133687">Open issue #133687</a> · opened 2025-05-08 · <span class="lbl">type-bug</span> <span class="lbl">pending</span> · projects: Signal issues 📡 (Todo)</p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-20 as not planned</li><li>💬 2026-12-20 <strong>sirosen</strong>: I don&#x27;t think there&#x27;s more for CPython to do here. We already document that [raising exceptions inside of signal handlers is a bad idea](https://docs.python.org/3/library/signal.html#note-on-signal-h…</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c:builtin_input_impl, Modules/signalmodule.c:PyErr_CheckSignals
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 debug builds under a pty: the reporter's setitimer()+input() loop hits <code>Assertion '!_PyErr_Occurred(tstate)' failed</code> in gc_collect_main within seconds; a deterministic repro (handler raising during <code>input()</code> with <code>gc.set_threshold(1)</code>) aborts every time on all three
+</li>
+<li><span class="k">Cause</span> when PyOS_Readline() returns NULL because the signal handler raised, builtin_input_impl() calls PyErr_CheckSignals() again with that exception still set; since <a class="h" href="https://github.com/python/cpython/issues/97922">gh-97922</a> (<a class="h" href="https://github.com/python/cpython/commit/83eb827247d">83eb827247</a>, 3.12) PyErr_CheckSignals() runs a scheduled GC first, so the collection starts with an exception set. In release builds, GC callbacks (tp_clear, finalizers) then report the handler's exception as "Exception ignored in tp_clear of …" and drop it, and input() raises a spurious KeyboardInterrupt. The handler's exception escapes the reporter's try block, the program ends, and the process is then killed by the next SIGALRM.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/133687.patch">133687.patch</a> (29 changed lines, test test_builtin.PtyTests.test_input_interrupted_by_signal_handler_exception, NEWS): don't call PyErr_CheckSignals() in input() if an exception is already set, and don't start the GC from PyErr_CheckSignals() while an exception is set. Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/134644.patch">134644.patch</a> (<a class="h" href="#gh-134644">#134644</a>) in Python/bltinmodule.c; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> -pending +interpreter-core +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed, and not just bad timing: <code>input()</code> calls <code>PyErr_CheckSignals()</code> while the handler's exception is still set, and since 3.12 that function can run the GC, which swallows the exception as "Exception ignored in tp_clear" (debug builds fail an assertion in <code>gc_collect_main</code>). The fix is to skip that call when an exception is already set, and to not start the GC from <code>PyErr_CheckSignals()</code> while an exception is set; a patch with a pty-based regression test is ready.
+</li></ul></div></details><details class="t" id="gh-133548" data-s="#133548 `sys.exit` unpacks its argument if it is a 0- or 1-element tuple type-bug interpreter-core  core: builtins and sys bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133548</span><span class="yr">2025</span><span class="ti">`sys.exit` unpacks its argument if it is a 0- or 1-element tuple</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133548">Open issue #133548</a> · opened 2025-05-07 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/sysmodule.c:sys_exit_impl / Python/errors.c:_PyErr_CreateException
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>sys.exit(())</code> exits 0, <code>sys.exit((2,))</code> exits 2 (documented: print and exit 1); <code>sys.exit((2, 3))</code> exits 1
+</li>
+<li><span class="k">Cause</span> <code>sys.exit(status)</code> calls <code>PyErr_SetObject(PyExc_SystemExit, status)</code>, which (since the eager normalization in <a class="h" href="https://github.com/python/cpython/commit/feec49c4073">feec49c407</a>, <a class="h" href="https://github.com/python/cpython/issues/101607">gh-101607</a>, 3.12) calls the exception type with a tuple <code>status</code> as the argument tuple; before 3.12 the top-level handler saw the raw value. (Inside Python, <code>except SystemExit as e: e.code</code> already gave 42 for <code>sys.exit((42,))</code> before 3.12, and test_sys asserts that.)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/135789">#135789</a> open (fix handling of empty and 1-item tuples): still needed and under review; it must also update the old test_sys assertion that <code>sys.exit((42,))</code> gives <code>code == 42</code>
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>PyErr_SetObject()</code> treats a tuple <code>status</code> as the argument tuple, so <code>sys.exit((2,))</code> exits with 2. The fix is to wrap <code>status</code> in a 1-tuple (or create the exception explicitly) in <code>sys_exit_impl</code>, as <a class="h" href="https://github.com/python/cpython/issues/135789">gh-135789</a> does. Also document in <code>PyErr_SetObject</code> that a tuple value is unpacked.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/135789">PR #135789</a> open: gh-133548: fix handling of empty and 1-item tuples for `sys.exit`</li></ul></div></details><details class="t" id="gh-103503" data-s="#103503 calling map on maps many times causes segfault interpreter-core type-crash  core: builtins and sys crash reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103503</span><span class="yr">2023</span><span class="ti">Calling map on maps many times causes segfault</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103503.patch">patch</a></span><span class="vd"><span class="ty">crash · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103503">Open issue #103503</a> · opened 2023-04-13 · <span class="lbl">interpreter-core</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c:map_next
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> reporter's script (100 000 nested <code>map(int, ...)</code>, then <code>list()</code>): SIGSEGV on main, 3.15, 3.14, 3.13; prototype on main raises RecursionError
+</li>
+<li><span class="k">Cause</span> <code>map_next()</code> calls <code>tp_iternext</code> of the inner iterator, which for nested maps recurses in C without any stack check, overflowing the C stack. Since 3.14 the stack-pointer based <code>_Py_EnterRecursiveCallTstate()</code> makes such a check cheap (as noted in the latest comment). The same pattern exists in <code>filter</code>, <code>zip</code> and itertools.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/155848">#155848</a> closed (not merged); a fix is still needed
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/103503.patch">103503.patch</a> (22 changed lines, test test_builtin.test_map_deeply_nested; NEWS included) — wraps the <code>tp_iternext</code> call in <code>map_next()</code> with <code>_Py_EnterRecursiveCallTstate()</code>; only covers <code>map</code>.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still crashes on all maintained branches. Since 3.14 the C-stack check is cheap, so <code>map_next()</code> can guard the call to the inner iterator with <code>_Py_EnterRecursiveCallTstate()</code> and raise <code>RecursionError</code>; a prototype for <code>map</code> is ready, and <code>filter</code>/<code>zip</code>/itertools could get the same treatment.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/155848">PR #155848</a> closed: gh-103503: prevent map iterator stack overflow</li></ul></div></details><details class="t" id="gh-83363" data-s="#83363 sys.addaudithook(hook) loops indefinitely on mismatch for hook type-bug interpreter-core 3.12 3.13 3.14  core: builtins and sys bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83363</span><span class="yr">2020</span><span class="ti">sys.addaudithook(hook) loops indefinitely on mismatch for hook</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83363.patch">patch</a></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83363">Open issue #83363</a> · opened 2020-01-01 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/sysmodule.c sys_addaudithook_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 — <code>sys.addaudithook(0)</code> in the interactive interpreter (<code>-i</code>, stdin piped) loops printing "Exception ignored in audit hook: TypeError" until killed (timeout); PyREPL exits (per <a class="h" href="https://github.com/python/cpython/issues/125852">#125852</a>)
+</li>
+<li><span class="k">Cause</span> Python/sysmodule.c:sys_addaudithook_impl appends any object without validation; every later audit event (including those raised while reading the next REPL line) fails, so the REPL never gets a line.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/83363.patch">83363.patch</a> (14 changed lines, test test_audit.test_add_hook_not_callable) — raises TypeError for a non-callable hook before the sys.addaudithook event (the simpler of the two options discussed; zooba's "call it with a probe event" alternative would also catch signature mismatches)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> <code>sys.addaudithook()</code> accepts any object, and every subsequent audit event then fails, which makes the REPL loop forever. A minimal fix is to reject non-callables with <code>TypeError</code> in <code>sys_addaudithook_impl</code> (patch ready); PR welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-core-compiler.html#gh-103552">#103552</a> (REPL loops on failing audit hook)
+</li></ul></div></details><details class="t" id="gh-70539" data-s="#70539 occasionally check for ctrl-c in long-running operations like sum type-bug interpreter-core 3.7 (eol)  core: builtins and sys feature reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70539</span><span class="yr">2016</span><span class="ti">Occasionally check for Ctrl-C in long-running operations like sum</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70539">Open issue #70539</a> · opened 2016-02-12 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c (sum/min/max), Objects/listobject.c (list_extend), Modules/itertoolsmodule.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (SIGINT after 1 s: <code>sum(count())</code>, <code>list(repeat(0))</code>, <code>max(count())</code> and <code>min(range(10**15))</code> do not stop within 3 s); 3.13–3.15 code reading (no new PyErr_CheckSignals in these loops)
+</li>
+<li><span class="k">Cause</span> C loops that consume C iterators never run Python code or call PyErr_CheckSignals, so the pending SIGINT is never handled.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (each consumer or producer needs a cheap periodic check with benchmarks; a core dev objected to the cost)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.7 (EOL)
+</li>
+<li><span class="k">Suggested action</span> Still present. A low-cost approach is checking signals in the infinite producers (<code>itertools.count</code>, <code>repeat</code>, <code>cycle</code>) every N items, rather than in every consumer. This needs benchmarks and maybe a Discourse thread, since it was disputed earlier.
+</li></ul></div></details><details class="t" id="gh-64800" data-s="#64800 tracing and tests that raise an exception in a sigalrm handler type-bug stdlib  core: builtins and sys bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64800</span><span class="yr">2014</span><span class="ti">tracing and tests that raise an exception in a SIGALRM handler</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64800">Open issue #64800</a> · opened 2014-02-11 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · sys.settrace / call_trampoline (Python/sysmodule.c, Python/legacy_tracing.c)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with the reporter's script (time-bounded variant): exception from the SIGALRM handler propagates and <code>sys.gettrace()</code> is None afterwards
+</li>
+<li><span class="k">Cause</span> signal handlers run inside the trace function's frame evaluation; their exception is treated as an error in the trace function, which (as documented for <code>sys.settrace</code>) unsets tracing. The proposed fix (deferring signals while the trace function runs) is a design change, not a small fix.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision about running signal handlers during trace callbacks)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: an exception raised by a signal handler while the trace function runs disables tracing, consistent with the documented "error in the trace function unsets it" rule. Either document this explicitly or decide whether signal handlers should be deferred during trace callbacks; affected tests can use <code>@support.no_tracing</code>.
+</li>
+<li><span class="k">Related</span> <a class="h" href="close-completed-core-eval-loop.html#gh-55142">#55142</a> (tracing disabled when the trace function raises)
+</li></ul></div></details><details class="t" id="gh-60719" data-s="#60719 typeerror message incorrect for max() with one keyword arg type-bug interpreter-core  core: builtins and sys bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="core: builtins and sys" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60719</span><span class="yr">2012</span><span class="ti">TypeError message incorrect for max() with one keyword arg</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/60719.patch">patch</a></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60719">Open issue #60719</a> · opened 2012-11-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c:min_max
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: <code>max(foo=1)</code> gives "max expected at least 1 argument, got 0" (the plural "arguments" is fixed, but the unknown keyword is not reported and the message does not say "positional"); same for min()
+</li>
+<li><span class="k">Cause</span> min_max() checks <code>nargs == 0</code> before parsing the keywords, so an unknown keyword is never reported, and the message counts only positional arguments without saying so. (<code>sorted(foo=1)</code> has a similar "sorted expected 1 argument, got 0"; the general case is meta issue <a class="h" href="features-interpreter-core.html#gh-60747">#60747</a>.)
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/60719.patch">60719.patch</a> (36 changed lines incl. NEWS, tests in test_builtin.test_max/test_min): parse keywords first, then raise "max expected at least 1 positional argument, got 0"
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; maybe +easy
+</li>
+<li><span class="k">Suggested action</span> <code>min()</code>/<code>max()</code> check the positional count before parsing keywords, so <code>max(foo=1)</code> doesn't report the unknown keyword. Parse the keywords first and say "positional argument" in the message (a prototype exists); a small change to an error message, so main only.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">2</span></h2><details class="t" id="gh-98417" data-s="#98417 pyinterpreterstate.config.int_max_str_digits should not be modified type-bug interpreter-core  core: builtins and sys bug partly (runtime value lives in `interp-&gt;long_state.max_str_digits` since 3.12 (9c8dde0fa53, gh-98418), but `sys.set_int_max_str_digits()`/`pyconfig_set()` still also write `interp-&gt;config.int_max_str_digits` on main; whether that is wrong is disputed)" data-a="core: builtins and sys" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#98417</span><span class="yr">2022</span><span class="ti">PyInterpreterState.config.int_max_str_digits Should Not Be Modified</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: builtins and sys</span> PARTLY (runtime value lives in <code>interp-&gt;long_state.max_str_digits</code> since 3.12 (<a class="h" href="https://github.com/python/cpython/commit/9c8dde0fa53">9c8dde0fa5</a>, <a href="https://github.com/python/cpython/pull/98418">GH-98418</a>), but <code>sys.set_int_max_str_digits()</code>/<code>PyConfig_Set()</code> stil…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/98417">Open issue #98417</a> · opened 2022-10-18 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (runtime value lives in <code>interp-&gt;long_state.max_str_digits</code> since 3.12 (<a class="h" href="https://github.com/python/cpython/commit/9c8dde0fa53">9c8dde0fa5</a>, <a href="https://github.com/python/cpython/pull/98418">GH-98418</a>), but <code>sys.set_int_max_str_digits()</code>/<code>PyConfig_Set()</code> still also write <code>interp-&gt;config.int_max_str_digits</code> on main; whether that is wrong is disputed)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/sysmodule.c:_PySys_SetIntMaxStrDigits
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.15)
+</li>
+<li><span class="k">Cause</span> <code>_PySys_SetIntMaxStrDigits()</code> deliberately keeps the PyConfig copy in sync (vstinner's design for <code>PyConfig_Get()</code>); zooba wants the config treated as read-only.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/98418">#98418</a> merged: moved the state, fixed the original regression; <a class="h" href="https://github.com/python/cpython/issues/152869">#152869</a> closed: the one-line "stop modifying PyConfig" change, not merged
+</li>
+<li><span class="k">Prototype</span> none (design disagreement, not a size issue)
+</li>
+<li><span class="k">Labels</span> +3.16 +interpreter-core; consider +type-feature (gpshead: behaviour change, not a backportable fix)
+</li>
+<li><span class="k">Suggested action</span> The functional part is fixed in 3.12; what remains is a design decision whether <code>PyInterpreterState.config</code> stays a snapshot of the initial configuration (then <code>PyConfig_Get("int_max_str_digits")</code> must read <code>long_state</code>). Needs a decision between the C-API owners; otherwise close.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/98418">PR #98418</a> merged: gh-98417: Store int_max_str_digits on the Interpreter State</li><li><a href="https://github.com/python/cpython/pull/152869">PR #152869</a> closed: gh-98417: Stop modifying PyConfig in sys.set_int_max_str_digits()</li></ul></div></details><details class="t" id="gh-68264" data-s="#68264 sum() several times slower on python 3 64-bit type-feature performance interpreter-core  core: builtins and sys performance partly (single-digit fast path in `sum()` added in 3.11, debd804037, gh-28469, 2021-09-21; 3.14 is faster again, but 2025 same-machine measurements still show 3.x ~2x slower than 2.7 for this benchmark; remaining cost is mostly int object creation/iteration)" data-a="core: builtins and sys" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68264</span><span class="yr">2015</span><span class="ti">sum() several times slower on Python 3 64-bit</span><span class="bd"></span><span class="vd"><span class="ty">performance · core: builtins and sys</span> PARTLY (single-digit fast path in <code>sum()</code> added in 3.11, <a class="h" href="https://github.com/python/cpython/commit/debd804037">debd804037</a>, <a href="https://github.com/python/cpython/pull/28469">GH-28469</a>, 2021-09-21; 3.14 is faster again, but 2025 same-machine measurements still show …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68264">Open issue #68264</a> · opened 2015-04-29 · <span class="lbl">type-feature</span> <span class="lbl">performance</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>PARTLY (single-digit fast path in <code>sum()</code> added in 3.11, <a class="h" href="https://github.com/python/cpython/commit/debd804037">debd804037</a>, <a href="https://github.com/python/cpython/pull/28469">GH-28469</a>, 2021-09-21; 3.14 is faster again, but 2025 same-machine measurements still show 3.x ~2x slower than 2.7 for this benchmark; remaining cost is mostly int object creation/iteration)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/bltinmodule.c (builtin_sum_impl), Objects/rangeobject.c, Objects/longobject.c
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> release 3.14.4 only (debug reference builds are not meaningful for timing; no working 2.7 here for a same-machine comparison): the 10**8 variant takes ~0.3 s
+</li>
+<li><span class="k">Cause</span> Python 3 ints are arbitrary-precision PyLong objects (30-bit digits); extracting/creating small ints is costlier than Python 2's machine <code>int</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/98426">#98426</a> merged (3.11 What's New docs, unrelated to the fix); <a class="h" href="https://github.com/python/cpython/issues/107870">#107870</a> closed (O(1) <code>sum(range())</code> fast path, not accepted)
+</li>
+<li><span class="k">Prototype</span> none (performance work, no small targeted fix)
+</li>
+<li><span class="k">Labels</span> ok (type-feature + performance); maybe relate to faster-cpython ideas
+</li>
+<li><span class="k">Suggested action</span> The obvious <code>sum()</code> fast path landed in 3.11 (<a href="https://github.com/python/cpython/pull/28469">GH-28469</a>). Any further gap is general small-int allocation cost, which is being worked on elsewhere (e.g. the Discourse thread linked in 2025); consider closing this in favour of that work, or keep it open as a tracking issue as Guido and Sergey suggested.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/98426">PR #98426</a> merged: gh-95913: Edit &amp; expand Optimizations in 3.11 WhatsNew</li><li><a href="https://github.com/python/cpython/pull/107870">PR #107870</a> closed: gh-107868 Add an `O(1)` fastpath for `sum(range(...))`</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

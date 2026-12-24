@@ -1,0 +1,746 @@
+<title>CPython Issue Triage: Confirmed bugs — os</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — os</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="os">os (22)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (19)</option><option value="crash">crash (3)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">19</span></h2><details class="t" id="gh-134587" data-s="#134587 mkdtemp() created directories no longer allows for writing files when running under a windows appcontainer in 3.12.4 (but works under 3.12.3) type-bug stdlib  os bug reproduced (3.16, 3.15, 3.14, 3.13 — the protected dacl is confirmed on the vm; running under an appcontainer was not tried)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#134587</span><span class="yr">2025</span><span class="ti">mkdtemp() created directories no longer allows for writing files when running under a Windows AppContainer in 3.12.4 (but works under 3.12.3)</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — the protected DACL is confirmed on the VM; running under an AppContainer was not tried)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/134587">Open issue #134587</a> · opened 2025-05-23 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — the protected DACL is confirmed on the VM; running under an AppContainer was not tried)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os / tempfile · Modules/posixmodule.c:os_mkdir_impl (Windows <code>mode=0o700</code> branch)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main <code>os.mkdir</code> still applies <code>D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)</code>)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_mkdir_impl — since the CVE-2024-4030 fix (<a class="h" href="https://github.com/python/cpython/issues/118486">gh-118486</a>, 3.12.4) <code>mode=0o700</code> creates a protected DACL that grants only SYSTEM, Administrators and the owner. That drops the inherited ACEs for the AppContainer SID or the restricting SIDs of a write-restricted token, which are the only grants those tokens can use, so <code>mkdtemp()</code>, <code>TemporaryDirectory()</code> and pytest <code>tmp_path</code> fail.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134607">#134607</a> open (docs/suggested workaround, superseded by <a class="h" href="https://github.com/python/cpython/issues/148804">#148804</a> if that lands); <a class="h" href="https://github.com/python/cpython/issues/148804">#148804</a> open: still needed (adds the AppContainer SID); per the last comment it may not cover write-restricted tokens
+</li>
+<li><span class="k">Prototype</span> none (Windows security-descriptor code, cannot be verified here)
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.14 +3.15 +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Confirmed by the code on main: the protected 0o700 DACL omits the AppContainer or restricting SIDs. <a href="https://github.com/python/cpython/pull/148804">GH-148804</a> handles AppContainers; please make it also cover write-restricted tokens (e.g. add the token's capability and restricting SIDs), then close <a href="https://github.com/python/cpython/pull/134607">GH-134607</a>.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os / tempfile · Modules/posixmodule.c:os_mkdir_impl (Windows <code>mode=0o700</code> branch)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — the protected DACL is confirmed on the VM; running under an AppContainer was not tried)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>icacls</code> of a <code>tempfile.mkdtemp()</code> directory shows only <code>NT AUTHORITY\SYSTEM</code>, <code>BUILTIN\Administrators</code> and <code>OWNER RIGHTS</code> (full control, no inherited entries), i.e. no ACE an AppContainer or write-restricted token could use.
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_mkdir_impl — since the CVE-2024-4030 fix (<a class="h" href="https://github.com/python/cpython/issues/118486">gh-118486</a>, 3.12.4) <code>mode=0o700</code> creates a protected DACL granting only SYSTEM, Administrators and the owner.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134607">#134607</a> open (docs/workaround, superseded by <a class="h" href="https://github.com/python/cpython/issues/148804">#148804</a> if that lands); <a class="h" href="https://github.com/python/cpython/issues/148804">#148804</a> open: still needed (adds the AppContainer SID); may not cover write-restricted tokens
+</li>
+<li><span class="k">Prototype</span> none
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.14 +3.15 +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> The protected 0o700 DACL still omits the AppContainer and restricting SIDs. <a href="https://github.com/python/cpython/pull/148804">GH-148804</a> handles AppContainers; please make it also cover write-restricted tokens, then close <a href="https://github.com/python/cpython/pull/134607">GH-134607</a>.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134607">PR #134607</a> open: gh-134587: Suggest fix for tempfile.mkdtemp() in Windows AppContainer</li><li><a href="https://github.com/python/cpython/pull/148804">PR #148804</a> open: gh-134587: Fix os.mkdir(mode=0o700) under Windows AppContainer</li></ul></div></details><details class="t" id="gh-133506" data-s="#133506 pipe inheritance broken on windows since 3.13 type-bug os-windows 3.13 3.14  os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#133506</span><span class="yr">2025</span><span class="ti">Pipe inheritance broken on Windows since 3.13</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/133506">Open issue #133506</a> · opened 2025-05-06 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_pipe_impl, Python/fileutils.c:set_inheritable
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; VM script vm/Windows/133506.py (it gives NOT-REPRODUCED on Linux, as expected)
+</li>
+<li><span class="k">Cause</span> Since <a class="h" href="https://github.com/python/cpython/issues/77046">gh-77046</a> (<a class="h" href="https://github.com/python/cpython/commit/1d75fa43a25">1d75fa43a2</a>, 3.13.0a3), <code>os.pipe()</code> opens its fds with <code>_O_NOINHERIT</code>, a flag in the CRT's own fd table. <code>os.set_inheritable()</code> on Windows only changes the HANDLE flag (<code>SetHandleInformation</code>). The CRT <code>_spawn*</code> functions still skip the fd when they build the child's fd table, so the child gets an invalid fd. The CRT has no API to clear <code>FNOINHERIT</code> on an existing fd; re-creating the fd with <code>_open_osfhandle(_dup_handle, flags)</code> without <code>_O_NOINHERIT</code> would be needed.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only C, cannot be built or tested here)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/77046">gh-77046</a> (3.13), <code>os.pipe()</code> fds carry the CRT <code>_O_NOINHERIT</code> flag, and <code>os.set_inheritable()</code> only changes the OS handle flag, so <code>os.spawn*()</code> no longer passes them to the child. Either make <code>set_inheritable(fd, True)</code> also reset the CRT flag (by re-opening the handle on the same fd), or document that inheritable pipes need <code>subprocess</code> with <code>handle_list</code> and <code>msvcrt.get_osfhandle()</code>/<code>open_osfhandle()</code>.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_pipe_impl, os.set_inheritable
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: a pipe fd made inheritable with <code>os.set_inheritable()</code> and passed to <code>os.spawnv()</code> is invalid in the child (<code>OSError(9, 'Bad file descriptor')</code>)
+</li>
+<li><span class="k">Cause</span> since <a class="h" href="https://github.com/python/cpython/issues/77046">gh-77046</a> (3.13) <code>os.pipe()</code> fds carry the CRT <code>_O_NOINHERIT</code> flag, which <code>os.set_inheritable()</code> does not clear, so the CRT spawn functions skip them.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows CRT internals; needs re-creating the fd)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Confirmed: a pipe fd made inheritable is not passed to <code>os.spawn*()</code> children since 3.13. <code>os.set_inheritable(fd, True)</code> should also reset the CRT no-inherit flag (e.g. by re-opening the handle on the same fd), or this should be documented.
+</li></ul></div></div></details><details class="t" id="gh-116642" data-s="#116642 make sure that `statvfs` is used correctly type-bug extension-modules os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13; latent only: `unsigned long` fields `f_bsize`, `f_frsize`, `f_flag`, `f_namemax` and the `fsblkcnt_t`/`fsfilcnt_t` counters are still converted with signed `pylong_fromlong`/`pylong_fromlonglong`; no realistic value overflows on linux)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116642</span><span class="yr">2024</span><span class="ti">Make sure that `statvfs` is used correctly</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; latent only: <code>unsigned long</code> fields <code>f_bsize</code>, <code>f_frsize</code>, <code>f_flag</code>, <code>f_namemax</code> and the <code>fsblkcnt_t</code>/<code>fsfilcnt_t</code> counters…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116642">Open issue #116642</a> · opened 2024-03-12 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; latent only: <code>unsigned long</code> fields <code>f_bsize</code>, <code>f_frsize</code>, <code>f_flag</code>, <code>f_namemax</code> and the <code>fsblkcnt_t</code>/<code>fsfilcnt_t</code> counters are still converted with signed <code>PyLong_FromLong</code>/<code>PyLong_FromLongLong</code>; no realistic value overflows on Linux)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c <code>_pystatvfs_fromstructstatvfs</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of main; <code>os.statvfs()</code> on Linux main gives sane values
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c <code>_pystatvfs_fromstructstatvfs</code> casts every field to <code>long</code>/<code>long long</code>; correct only while values stay below <code>LONG_MAX</code>. On macOS <code>statfs()</code> is used with signed fields where -1 means "undefined", so blindly switching to unsigned converters would break that convention (see the 2025-07-13 comment).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116542">#116542</a> merged: unrelated part (error handling, <a class="h" href="https://github.com/python/cpython/issues/116541">gh-116541</a>), did not change the conversions
+</li>
+<li><span class="k">Prototype</span> none (needs a per-platform decision on signedness, e.g. <code>_PyLong_FromUnsignedChar</code>-style helpers chosen by type signedness; not a pure bug fix)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; ok
+</li>
+<li><span class="k">Suggested action</span> The conversions are unchanged on main. A safe fix would select signed/unsigned conversion according to the actual type of each field (e.g. via a macro checking <code>(type)-1 &lt; 0</code>), which also keeps -1 on platforms using signed types. Low priority, since no overflow is observed in practice.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116542">PR #116542</a> merged: gh-116541: Handle errors correctly in `_pystatvfs_fromstructstatvfs`</li></ul></div></details><details class="t" id="gh-114727" data-s="#114727 posixmodule uses pyos_setsig to save &amp; restore signal handlers extension-modules topic-free-threading  os bug reproduced (3.16, 3.15, 3.14, 3.13 free-threaded build; concurrent `os.grantpt()` calls leave the os-level sigchld handler reset to sig_dfl)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#114727</span><span class="yr">2024</span><span class="ti">posixmodule uses PyOS_setsig to save &amp; restore signal handlers</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/114727.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 free-threaded build; concurrent <code>os.grantpt()</code> calls leave the OS-level SIGCHLD handler reset to SIG_DFL)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/114727">Open issue #114727</a> · opened 2024-01-29 · <span class="lbl">extension-modules</span> <span class="lbl">topic-free-threading</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 free-threaded build; concurrent <code>os.grantpt()</code> calls leave the OS-level SIGCHLD handler reset to SIG_DFL)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_grantpt_impl, os_openpty_impl (STREAMS fallback)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main free-threaded debug build (8 threads calling os.grantpt(): Python SIGCHLD handler no longer called in 100/100 rounds; 0/100 with one thread and on the default build); code reading for 3.13–3.15 (same code)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c: <code>sig_saved = PyOS_setsig(SIGCHLD, SIG_DFL); grantpt(); PyOS_setsig(SIGCHLD, sig_saved)</code> relies on the GIL; without it a second thread saves the temporary SIG_DFL and "restores" it last. Same pattern in the openpty STREAMS fallback and the SIGHUP/TIOCNOTTY block.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/117017">#117017</a> closed (per-module lock; not merged); <a class="h" href="https://github.com/python/cpython/issues/102413">#102413</a> merged (added os.grantpt, introduced the code)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/114727.patch">114727.patch</a> (40 changed lines, test test_os.PseudoterminalTests.test_grantpt_concurrent_keeps_sigchld_handler) — one static PyMutex serializing the save/restore sections; it does not protect against a concurrent <code>signal.signal(SIGCHLD, ...)</code> from the main thread, which would need a lock shared with signalmodule.
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16; project Free-threading if not set
+</li>
+<li><span class="k">Suggested action</span> Confirmed on the free-threaded build: concurrent <code>os.grantpt()</code> calls lose the SIGCHLD handler. A static <code>PyMutex</code> around the temporary <code>PyOS_setsig()</code> sections fixes the reported race (prototype available); racing with <code>signal.signal()</code> remains a separate, smaller window.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/102413">PR #102413</a> merged: gh-85984: Add POSIX pseudo-terminal functions.</li><li><a href="https://github.com/python/cpython/pull/117017">PR #117017</a> closed: gh-114727: Update os_{openpty|grantpt}_impl to use per module lock.</li></ul></div></details><details class="t" id="gh-112563" data-s="#112563 wrong paths from nt._getfinalpathname with dos device selectors in the cwd type-bug os-windows  os bug reproduced (3.16, 3.13; 3.14, 3.15 same code)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#112563</span><span class="yr">2023</span><span class="ti">Wrong paths from nt._getfinalpathname with DOS device selectors in the CWD</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/112563">Open issue #112563</a> · opened 2023-11-30 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os / ntpath · Modules/posixmodule.c os__getfullpathname (GetFullPathNameW), os.chdir
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> not run (repro vm/Windows/112563.py); code reading: <code>nt._getfullpathname</code> is a thin wrapper over GetFullPathNameW
+</li>
+<li><span class="k">Cause</span> Windows' SetCurrentDirectoryW/GetFullPathNameW do not handle <code>\\?\</code>/<code>\\.\</code> prefixed current directories for root-relative paths; CPython only passes the strings through.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OS behaviour; a fix would mean rejecting or rewriting such paths in os.chdir, which the Windows maintainer did not want)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> As explained by the Windows maintainer, this is the OS failing to resolve root-relative paths against a device-path CWD; <code>os.path.join(os.getcwd(), path)</code> is the workaround. Unless someone proposes a docs note for <code>os.chdir</code>/<code>os.listvolumes</code>, close as not planned.
+</li></ul><div class="winrun"><div class="lab">Windows 10</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os / ntpath · Modules/posixmodule.c os__getfullpathname (GetFullPathNameW), Lib/ntpath.py abspath
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.13; 3.14, 3.15 same code)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (VM's newest main; the Linux reference sha is not in the VM repo) and installed 3.13.14: after <code>os.chdir('\\\\?\\C:\\')</code>, <code>os.getcwd()</code> is <code>\\?\C:\</code>, but <code>ntpath.abspath('\\')</code> is <code>'\\\\'</code>, <code>abspath('\\Some\\Path')</code> is the UNC path <code>'\\\\Some\\Path'</code>, and <code>abspath('.')</code> is <code>'\\\\?\\C:'</code> (the volume device, no trailing backslash). Relative names (<code>'x'</code> → <code>\\?\C:\x</code>) and absolute paths are correct.
+</li>
+<li><span class="k">Cause</span> GetFullPathNameW resolves root-relative paths and <code>.</code> incorrectly when the process CWD is a <code>\\?\</code> device path; <code>nt._getfullpathname</code> passes the result through unchanged. Python's <code>os.getcwd()</code> is correct.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OS behaviour; a fix would mean special-casing device-path CWDs in ntpath.abspath, or rejecting them in os.chdir)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on current main: with a <code>\\?\C:\</code> CWD, <code>abspath('\\Some\\Path')</code> gives the UNC path <code>\\Some\Path</code> and <code>abspath('.')</code> gives the volume device <code>\\?\C:</code>. This comes from GetFullPathNameW. <code>ntpath.abspath</code> could join with <code>os.getcwd()</code> when the CWD starts with <code>\\?\</code> or <code>\\.\</code>, or this could be documented as a limitation of <code>os.chdir()</code> with device paths. Needs a decision from the Windows maintainers.
+</li></ul></div></div></details><details class="t" id="gh-102932" data-s="#102932 `os.walk()` no longer supports late edits to `dirnames` type-bug stdlib 3.12 os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13) — regression from the iterative os.walk() in 3.12.0a4 (797edb28c3d/73097d91a64, gh-89727); os.fwalk() got the same regression in 3.12.4/3.13 (aae371bda47, gh-119638)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#102932</span><span class="yr">2023</span><span class="ti">`os.walk()` no longer supports late edits to `dirnames`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102932.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — regression from the iterative os.walk() in 3.12.0a4 (<a class="h" href="https://github.com/python/cpython/commit/797edb28c3d">797edb28c3</a>/73097d91a64, <a class="h" href="bugs-shutil.html#gh-89727">gh-89727</a>); os.fwalk() got the same regressi…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102932">Open issue #102932</a> · opened 2023-03-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.12</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — regression from the iterative os.walk() in 3.12.0a4 (<a class="h" href="https://github.com/python/cpython/commit/797edb28c3d">797edb28c3</a>/73097d91a64, <a class="h" href="bugs-shutil.html#gh-89727">gh-89727</a>); os.fwalk() got the same regression in 3.12.4/3.13 (<a class="h" href="https://github.com/python/cpython/commit/aae371bda47">aae371bda4</a>, <a href="https://github.com/python/cpython/pull/119638">GH-119638</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:walk, _fwalk
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15 (by code), 3.14, 3.13 (late <code>del dirs[1]</code> has no effect); 3.11 honours it
+</li>
+<li><span class="k">Cause</span> the iterative walk pushes all sub-directories of a top-down <code>dirs</code> list onto the stack right after yielding, so later edits to <code>dirs</code> are ignored; the old recursive version iterated <code>dirs</code> lazily.
+</li>
+<li><span class="k">Linked PRs</span> none (the mentioned <a href="https://github.com/python/cpython/pull/100703">PR <a class="h" href="https://github.com/python/cpython/issues/100703">#100703</a></a> is not in the cache)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/102932.patch">102932.patch</a> (61 changed lines incl. test and NEWS, test test_os.WalkTests.test_walk_late_dirs_modification and the Fwalk/Bytes subclasses) — keeps an iterator over <code>dirs</code> on the stack in top-down mode (walk and fwalk), consuming one name at a time; bottom-up mode unchanged
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: since 3.12 (<a class="h" href="bugs-shutil.html#gh-89727">gh-89727</a>) <code>os.walk()</code>, and since 3.12.4 <code>os.fwalk()</code>, read the top-down <code>dirnames</code> list eagerly, so edits after walking into a sibling are ignored. Keeping an iterator over <code>dirnames</code> on the explicit stack restores the old lazy behaviour without recursion; a PR could follow if we consider this behaviour worth keeping (the docs do not promise it explicitly).
+</li></ul></div></details><details class="t" id="gh-80669" data-s="#80669 os.sendfile() on bsd, macos don&#x27;t return bytes sent on eintr type-bug stdlib 3.8 (eol) 3.7 (eol) os issues 💻 (in progress) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80669</span><span class="yr">2019</span><span class="ti">os.sendfile() on BSD, macOS don&#x27;t return bytes sent on EINTR</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80669">Open issue #80669</a> · opened 2019-03-30 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: OS issues 💻 (In Progress)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_sendfile_impl (BSD/macOS branch)
+</li>
+<li><span class="k">Platform</span> OS-freebsd, OS-mac
+</li>
+<li><span class="k">Tested</span> code reading (main still retries on EINTR with the same offset/count and ignores sbytes); repro vm/FreeBSD/80669.py (also vm/macOS/80669.py); Linux is not affected (script prints NOT-REPRODUCED on main)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_sendfile_impl loops <code>while (ret &lt; 0 &amp;&amp; errno == EINTR ...)</code> without accounting for sbytes, so after a partial send interrupted by a signal the same data is sent again; only EAGAIN/EBUSY return the partial count.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/162315">#162315</a> open: still needed (main has no equivalent change)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16 +OS-mac +OS-freebsd
+</li>
+<li><span class="k">Suggested action</span> Still present on main: <code>os.sendfile()</code> retries after EINTR from the original offset even when <code>sbytes &gt; 0</code>, so data can be sent twice on BSD/macOS. Review <a class="h" href="https://github.com/python/cpython/issues/162315">gh-162315</a>.
+</li></ul><div class="winrun"><div class="lab">unix 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_sendfile_impl (BSD/macOS branch)
+</li>
+<li><span class="k">Platform</span> OS-freebsd, OS-mac
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> FreeBSD 15.1-RELEASE-p5 amd64, existing debug builds main <a class="h" href="https://github.com/python/cpython/commit/f815f74038">f815f74038</a> (the sendfile code is unchanged on current main), 3.15 <a class="h" href="https://github.com/python/cpython/commit/17bbb3b288">17bbb3b288</a>, 3.14 <a class="h" href="https://github.com/python/cpython/commit/38b79e8bbd">38b79e8bbd</a>, 3.13 <a class="h" href="https://github.com/python/cpython/commit/1dfd6d55b7">1dfd6d55b7</a>. With an interval timer firing every 5 ms, <code>os.sendfile(sock, f, 0, 16 MiB)</code> on a socketpair never returns: the peer received 696 MB from the 16 MiB file within 20 s (livelock), because the same range is resent after every EINTR. A bounded variant (stops once more than 16 MiB has been received) gives REPRODUCED 3/3 on every branch. Without signals the data is identical. (The original vm/FreeBSD/80669.py hangs instead of printing a verdict for this reason; the macOS copy probably will too.)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_sendfile_impl loops <code>do { ret = sendfile(...); } while (ret &lt; 0 &amp;&amp; errno == EINTR &amp;&amp; !PyErr_CheckSignals())</code> with the original offset/count and ignores <code>sbytes</code>. FreeBSD returns EINTR with <code>sbytes &gt; 0</code> after a partial send, so the data already sent goes out again. Only EAGAIN/EBUSY return the partial count. With frequent signals it never makes progress.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/162315">#162315</a> open: still needed (main has no equivalent change)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16 +OS-mac +OS-freebsd
+</li>
+<li><span class="k">Suggested action</span> Confirmed on FreeBSD 15.1 with 3.13 through main: when a signal interrupts <code>os.sendfile()</code> after a partial send, it resends from the original offset. Data is duplicated on the socket, and with frequent signals the call never returns. On EINTR with <code>sbytes &gt; 0</code> it should return <code>sbytes</code> (as it already does for EAGAIN). Review <a class="h" href="https://github.com/python/cpython/issues/162315">gh-162315</a>.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/162315">PR #162315</a> open: gh-80669: Fix `os.sendfile()` resending data after `EINTR` on macOS, FreeBSD and DragonFly</li></ul></div></details><details class="t" id="gh-79125" data-s="#79125 update _dirnamew to accept long path names os-windows 3.8 (eol) os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79125</span><span class="yr">2018</span><span class="ti">Update _dirnameW to accept long path names</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79125.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79125">Open issue #79125</a> · opened 2018-10-09 · <span class="lbl">OS-windows</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:_dirnameW (os._getdiskusage / shutil.disk_usage)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main still has <code>wcsnlen_s(path, MAX_PATH)</code> returning -1); repro script vm/Windows/79125.py
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:_dirnameW refuses paths ≥ MAX_PATH, so <code>shutil.disk_usage(&lt;long file path&gt;)</code> fails when GetDiskFreeSpaceExW returns ERROR_DIRECTORY. The other caller (_check_dirW) already copies into a MAX_PATH buffer, so dropping the limit is safe.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/9769">#9769</a> closed (unmerged), same idea using PathCchRemoveFileSpec
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79125.patch">79125.patch</a> (6 changed lines incl. NEWS, no test; untested, Windows only)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>_dirnameW()</code> still rejects paths of <code>MAX_PATH</code> or more characters, so <code>shutil.disk_usage()</code> on a long file path fails. The loop works on any NUL-terminated string, so using <code>wcslen()</code> is enough. A small PR could follow, once a Windows run confirms it.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:_dirnameW (os._getdiskusage / shutil.disk_usage)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/79125.py: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>shutil.disk_usage(&lt;file path ≥ MAX_PATH&gt;)</code> fails with <code>[WinError 267] The directory name is invalid</code>. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79125.patch">79125.patch</a> it returns the usage; test_os and test_shutil pass.
+</li>
+<li><span class="k">Cause</span> _dirnameW refuses paths ≥ MAX_PATH (<code>wcsnlen_s(path, MAX_PATH)</code>), so the fallback for a file path fails.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/9769">#9769</a> closed (unmerged), same idea using PathCchRemoveFileSpec
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79125.patch">79125.patch</a> (6 changed lines incl. NEWS, no test; compiled and checked on the VM)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>shutil.disk_usage()</code> on a long file path fails because <code>_dirnameW()</code> rejects paths of <code>MAX_PATH</code> or more characters. Using <code>wcslen()</code> is enough (draft patch available).
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/9769">PR #9769</a> closed: gh-79125: Update _dirnameW to accept long path names</li></ul></div></details><details class="t" id="gh-77085" data-s="#77085 os.chdir(), os.getcwd() may crash on windows in presence of races os-windows extension-modules 3.7 (eol) type-crash os issues 💻 (todo) os crash reproduced (3.16, 3.15, 3.14, 3.13 — by code reading: both functions still call `getcurrentdirectoryw()` a second time without checking that the result fits the new buffer)" data-a="os" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77085</span><span class="yr">2018</span><span class="ti">os.chdir(), os.getcwd() may crash on Windows in presence of races</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: both functions still call <code>GetCurrentDirectoryW()</code> a second time without checking that the result fits th…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77085">Open issue #77085</a> · opened 2018-02-22 · <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">type-crash</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: both functions still call <code>GetCurrentDirectoryW()</code> a second time without checking that the result fits the new buffer)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c: win32_wchdir, posix_getcwd
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading of main
+</li>
+<li><span class="k">Cause</span> if another thread changes cwd to a longer path between the two calls, the second <code>GetCurrentDirectoryW</code> returns the required size and leaves the buffer unfilled; win32_wchdir then passes uninitialized memory to SetEnvironmentVariableW, and posix_getcwd reads <code>len</code> chars from an unfilled buffer (<code>PyUnicode_FromWideChar(wbuf2, len)</code>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/5802">#5802</a> open: still needed (no equivalent change on main), needs rebase
+</li>
+<li><span class="k">Prototype</span> none (Windows-only C code, cannot compile here; open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The race is still present on main: the second <code>GetCurrentDirectoryW()</code> result is not checked against the buffer size in either function. Retrying in a loop until the result fits (as in <a href="https://github.com/python/cpython/pull/5802">PR <a class="h" href="https://github.com/python/cpython/issues/5802">#5802</a></a>) fixes it; the PR needs a rebase and review.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c: win32_wchdir, posix_getcwd
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: both functions still call <code>GetCurrentDirectoryW()</code> a second time without checking that the result fits the new buffer)
+</li>
+<li><span class="k">Tested</span> code reading of main; the race needs a cwd longer than MAX_PATH, which this VM cannot set (LongPathsEnabled=0, not changed)
+</li>
+<li><span class="k">Cause</span> if another thread changes cwd to a longer path between the two calls, the second <code>GetCurrentDirectoryW</code> returns the required size and leaves the buffer unfilled; win32_wchdir then passes uninitialized memory to SetEnvironmentVariableW, and posix_getcwd reads <code>len</code> chars from it.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/5802">#5802</a> open: still needed (no equivalent change on main), needs rebase
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The race is still present on main: the second <code>GetCurrentDirectoryW()</code> result is not checked against the buffer size in either function. Retrying until the result fits (as in <a href="https://github.com/python/cpython/pull/5802">PR <a class="h" href="https://github.com/python/cpython/issues/5802">#5802</a></a>) fixes it; the PR needs a rebase and review.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/5802">PR #5802</a> open: gh-77085: Fix a potential crash in os.chdir() and os.getcwd() on Windows</li></ul></div></details><details class="t" id="gh-77043" data-s="#77043 os.dup2(fd, fd, inheritable=false) behaves inconsistently type-bug stdlib extension-modules 3.10 (eol) 3.9 (eol) 3.8 (eol) os issues 💻 (todo) os bug reproduced (3.16, 3.14, 3.13 — on linux `os.dup2(fd, fd, inheritable=false)` still raises `oserror: [errno 22] invalid argument` (dup3 rejects equal fds); other platforms still differ as described)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77043</span><span class="yr">2018</span><span class="ti">os.dup2(fd, fd, inheritable=False) behaves inconsistently</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.14, 3.13 — on Linux <code>os.dup2(fd, fd, inheritable=False)</code> still raises <code>OSError: [Errno 22] Invalid argument</code> (dup3 rejects equal fds); othe…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77043">Open issue #77043</a> · opened 2018-02-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14, 3.13 — on Linux <code>os.dup2(fd, fd, inheritable=False)</code> still raises <code>OSError: [Errno 22] Invalid argument</code> (dup3 rejects equal fds); other platforms still differ as described)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c: os_dup2_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux
+</li>
+<li><span class="k">Cause</span> os_dup2_impl uses dup3()/F_DUP2FD_CLOEXEC without special-casing <code>fd == fd2</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/102148">#102148</a> open: still needed (no equivalent change on main), approach endorsed by vstinner; <a class="h" href="https://github.com/python/cpython/issues/5713">#5713</a> closed: superseded by <a class="h" href="https://github.com/python/cpython/issues/102148">#102148</a>
+</li>
+<li><span class="k">Prototype</span> none (open <a href="https://github.com/python/cpython/pull/102148">PR <a class="h" href="https://github.com/python/cpython/issues/102148">#102148</a></a> implements the agreed fix)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still raises EINVAL on Linux on main. <a href="https://github.com/python/cpython/pull/102148">PR <a class="h" href="https://github.com/python/cpython/issues/102148">#102148</a></a> (always make the fd non-inheritable for <code>fd == fd2</code>, validating it via dup2()) matches the behaviour vstinner asked for and needs a rebase and review.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/5713">PR #5713</a> closed: gh-77043: Make os.dup2(fd, fd) a no-op for valid fd</li><li><a href="https://github.com/python/cpython/pull/102148">PR #102148</a> open: gh-77043: Make os.dup2(fd, fd, False) always remove inheritability</li></ul></div></details><details class="t" id="gh-75754" data-s="#75754 pystructsequence_new() doesn&#x27;t validate its input type (crashes in os.wait3() and os.wait4() in case of a bad resource.struct_rusage) extension-modules 3.11 3.10 (eol) 3.9 (eol) type-crash  os crash reproduced (3.16, 3.15, 3.14, 3.13: `resource.struct_rusage = none; os.wait3(0)` segfaults; a plain class with n_fields=n_sequence_fields=16, n_unnamed_fields=0 hits `assertion pytuple_check(obj)` in structseq.c (memory corruption in release builds); the reporter&#x27;s `n_fields = none` cases now raise typeerror)" data-a="os" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75754</span><span class="yr">2017</span><span class="ti">PyStructSequence_New() doesn&#x27;t validate its input type (crashes in os.wait3() and os.wait4() in case of a bad resource.struct_rusage)</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75754.patch">patch</a></span><span class="vd"><span class="ty">crash · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13: <code>resource.struct_rusage = None; os.wait3(0)</code> segfaults; a plain class with n_fields=n_sequence_fields=16, n_unnamed_fields=…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75754">Open issue #75754</a> · opened 2017-09-25 · <span class="lbl">extension-modules</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13: <code>resource.struct_rusage = None; os.wait3(0)</code> segfaults; a plain class with n_fields=n_sequence_fields=16, n_unnamed_fields=0 hits <code>Assertion PyTuple_Check(obj)</code> in structseq.c (memory corruption in release builds); the reporter's <code>n_fields = None</code> cases now raise TypeError)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:wait_helper
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (debug builds)
+</li>
+<li><span class="k">Cause</span> wait_helper() looks up <code>resource.struct_rusage</code> at call time and casts it to PyTypeObject* without checking; PyStructSequence_New() reads n_fields from the type's dict and allocates an instance of any type.
+</li>
+<li><span class="k">Linked PRs</span> none in the cache (bpo-era <a href="https://github.com/python/cpython/pull/3750">PR <a class="h" href="https://github.com/python/cpython/issues/3750">#3750</a></a> by vstinner was never merged)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75754.patch">75754.patch</a> (28 changed lines incl. NEWS, test test_wait3.test_wait3_bad_struct_rusage): wait_helper() raises TypeError unless struct_rusage is a type and a subclass of tuple
+</li>
+<li><span class="k">Labels</span> -3.9 -3.10 -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still crashes on all branches: <code>os.wait3()</code>/<code>os.wait4()</code> pass whatever <code>resource.struct_rusage</code> holds to <code>PyStructSequence_New()</code> unchecked. A type/tuple-subclass check in <code>wait_helper()</code> is enough (patch ready). This only matters when someone replaces the module attribute, so it is low priority.
+</li></ul></div></details><details class="t" id="gh-73843" data-s="#73843 os.symlink: fileexistserror shows wrong message type-bug extension-modules os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13 — `os.symlink(&#x27;a&#x27;, &#x27;a_link&#x27;)` with existing `a_link` still gives `[errno 17] file exists: &#x27;a&#x27; -&gt; &#x27;a_link&#x27;`; missing parent dir gives `no such file or directory: &#x27;a&#x27; -&gt; &#x27;nodir/link&#x27;`)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73843</span><span class="yr">2017</span><span class="ti">os.symlink: FileExistsError shows wrong message</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — <code>os.symlink('a', 'a_link')</code> with existing <code>a_link</code> still gives <code>[Errno 17] File exists: 'a' -&gt; 'a_link'</code>; missing parent d…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73843">Open issue #73843</a> · opened 2017-02-26 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — <code>os.symlink('a', 'a_link')</code> with existing <code>a_link</code> still gives <code>[Errno 17] File exists: 'a' -&gt; 'a_link'</code>; missing parent dir gives <code>No such file or directory: 'a' -&gt; 'nodir/link'</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c: os_symlink_impl (path_error2)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13
+</li>
+<li><span class="k">Cause</span> os_symlink_impl reports errors with <code>path_error2(src, dst)</code>; OSError's two-filename str uses <code>'f1' -&gt; 'f2'</code>, which reads as the opposite of <code>ls -l</code> notation for symlinks.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on the message: Larry Hastings proposed <code>src=..., dst=...</code> for all two-filename errors; Nick Coghlan proposed reporting only the link path for symlink (<code>path_error(dst)</code>), a 1-line change that also changes <code>filename</code>/<code>filename2</code>)
+</li>
+<li><span class="k">Labels</span> +3.16 (behaviour change of the message; maybe treat as feature)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible. The simplest resolution is Nick's suggestion: report only the link path in <code>os.symlink()</code> errors (<code>path_error(dst)</code>), since the target is never accessed; this changes <code>e.filename</code> to the link path and drops <code>filename2</code>, so it should go to 3.16 only with a What's New note.
+</li></ul></div></details><details class="t" id="gh-69852" data-s="#69852 python unexpectedly ignores a signal after fork type-bug docs interpreter-core signal issues 📡 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69852</span><span class="yr">2015</span><span class="ti">Python unexpectedly ignores a signal after fork</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69852.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69852">Open issue #69852</a> · opened 2015-11-19 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">interpreter-core</span> · projects: Signal issues 📡 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_fork_impl, Modules/signalmodule.c:_PySignal_AfterFork
+</li>
+<li><span class="k">Platform</span> OS-linux (all POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: fork, then the parent immediately sends SIGTERM (Python handler calls <code>os._exit(1)</code>), and the child sleeps 2 s. The signal was lost in 92–96 of 100 forks (20 of 20 on 3.15). With the prototype: 0 of 100.
+</li>
+<li><span class="k">Cause</span> if the signal reaches the child before <code>PyOS_AfterFork_Child()</code> runs, the C handler sets the tripped flag, and <code>_PySignal_AfterFork()</code> → <code>_clear_pending_signals()</code> then clears it (that clearing is intended for signals the parent received before fork, issue9535), so the handler never runs. The window is the whole of the child's post-fork reinit, not a tiny race.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69852.patch">69852.patch</a> (52 changed lines incl. NEWS, test test_signal.PosixTests.test_signal_sent_to_child_right_after_fork). It blocks all signals with <code>pthread_sigmask()</code> around <code>fork()</code>/<code>fork1()</code>/<code>forkpty()</code> in os.fork*, and restores the mask after <code>PyOS_AfterFork_Child()</code>/<code>_Parent()</code>, so a signal sent to the child stays pending and is delivered after the flags are cleared. Blocking delays signals, it does not discard them, which answers the concern in the last comment. Overlaps <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/50891.patch">50891.patch</a> (<a class="h" href="bugs-interpreter-core.html#gh-50891">#50891</a>), <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/101437.patch">101437.patch</a> (<a class="h" href="duplicates.html#gh-101437">#101437</a>); review together.
+</li>
+<li><span class="k">Labels</span> -docs -interpreter-core +extension-modules +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: a signal that reaches the child before <code>PyOS_AfterFork_Child()</code> is dropped by <code>_PySignal_AfterFork()</code>. Blocking all signals across <code>fork()</code> (and restoring the mask after the after-fork hooks) keeps such signals pending instead of losing them. A PR with a regression test is ready to open.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-io.html#gh-90368">#90368</a>, <a class="h" href="bugs-interpreter-core.html#gh-84622">#84622</a>, <a class="h" href="bugs-interpreter-core.html#gh-50891">#50891</a>, <a class="h" href="bugs-core-startup-and-lifecycle.html#gh-139759">#139759</a> (after-fork state in child)
+</li></ul></div></details><details class="t" id="gh-68134" data-s="#68134 zero-valued timestamps are mishandled by os.stat() in windows type-bug os-windows stdlib 3.11 3.12 3.13 os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68134</span><span class="yr">2015</span><span class="ti">zero-valued timestamps are mishandled by os.stat() in Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68134">Open issue #68134</a> · opened 2015-04-14 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Python/fileutils.c:FILE_TIME_to_time_t_nsec / LARGE_INTEGER_to_time_t_nsec
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main: both converters subtract the 1601→1970 offset unconditionally, so a zero FILETIME (e.g. named pipes in <code>\\.\pipe\</code>, some WinPE/RAM-drive files) still becomes -11644473600. Repro script vm/Windows/68134.py.
+</li>
+<li><span class="k">Cause</span> no special case for an unset (0) FILETIME. The related complaint that such negative timestamps cannot be passed to <code>datetime.fromtimestamp()</code> on Windows was fixed in 3.15.0a6 (<a class="h" href="https://github.com/python/cpython/commit/f5685a266b">f5685a266b</a>, <a class="h" href="https://github.com/python/cpython/issues/80620">gh-80620</a>, <a href="https://github.com/python/cpython/pull/143463">GH-143463</a>), not backported to 3.14.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131056">#131056</a> closed (<a class="h" href="https://github.com/python/cpython/issues/81708">gh-81708</a>, negative timestamps in _PyTime_localtime; superseded by <a href="https://github.com/python/cpython/pull/143463">GH-143463</a>)
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, untested here; the fix would be <code>if (in == 0) { *time_out = 0; *nsec_out = 0; return; }</code> in both helpers, a small behaviour change)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present by code reading: a zero NT timestamp is converted to <code>-11644473600</code> (1601-01-01). As suggested earlier in the discussion, mapping 0 to 0 in <code>FILE_TIME_to_time_t_nsec()</code>/<code>LARGE_INTEGER_to_time_t_nsec()</code> is a few-line change; it needs a Windows test (e.g. <code>os.scandir(r'\\.\pipe')</code>).
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Python/fileutils.c:FILE_TIME_to_time_t_nsec / LARGE_INTEGER_to_time_t_nsec
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/68134.py: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: all entries of <code>os.scandir(r'\\.\pipe')</code> have <code>st_mtime == -11644473600</code> (zero FILETIME).
+</li>
+<li><span class="k">Cause</span> no special case for an unset (0) FILETIME. (Negative timestamps in <code>datetime.fromtimestamp()</code> on Windows were fixed in 3.15.0a6 by <a class="h" href="https://github.com/python/cpython/issues/80620">gh-80620</a>.)
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131056">#131056</a> closed (superseded by <a href="https://github.com/python/cpython/pull/143463">GH-143463</a>)
+</li>
+<li><span class="k">Prototype</span> none (not prototyped in this run; <code>if (in == 0) { *time_out = 0; *nsec_out = 0; return; }</code> in both helpers)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: a zero NT timestamp (e.g. named pipes in <code>\\.\pipe\</code>) becomes <code>-11644473600</code>. Mapping 0 to 0 in <code>FILE_TIME_to_time_t_nsec()</code>/<code>LARGE_INTEGER_to_time_t_nsec()</code> is a few-line change; <code>os.scandir(r'\\.\pipe')</code> can serve as a test.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131056">PR #131056</a> closed: gh-81708: Support negative timestamps in _PyTime_localtime for windows</li></ul></div></details><details class="t" id="gh-64147" data-s="#64147 posix semantics of path search in execvpe is not respected type-bug stdlib os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#64147</span><span class="yr">2013</span><span class="ti">POSIX semantics of PATH search in execvpe is not respected</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64147">Open issue #64147</a> · opened 2013-12-10 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:_execvpe (also subprocess / Modules/_posixsubprocess.c PATH search)
+</li>
+<li><span class="k">Platform</span> OS-linux (POSIX generic)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux: an executable shebang-less script <code>whoami</code> placed first in PATH is run by <code>sh -c</code> and by glibc <code>env</code>, but <code>os.execvp()</code> and <code>subprocess.run()</code> skip it (the ENOEXEC error is saved and the search continues) and run /usr/bin/whoami.
+</li>
+<li><span class="k">Cause</span> os._execvpe treats any OSError other than ENOENENOTDIR as "remember and continue searching" and never falls back to <code>/bin/sh file args...</code> on ENOEXEC as POSIX execvp() requires; _posixsubprocess's child_exec loop behaves the same way.
+</li>
+<li><span class="k">Linked PRs</span> none listed
+</li>
+<li><span class="k">Prototype</span> none (behaviour change affecting both os.exec*p* and subprocess; running shebang-less files through the shell needs a decision first)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>os.execvp()</code>/<code>subprocess</code> continue the PATH search after ENOEXEC instead of stopping and running the file with <code>/bin/sh</code> as POSIX <code>execvp()</code> (and glibc, bash) do. Fixing it means either delegating to the libc <code>execvp</code>/<code>execvpe</code> or emulating the ENOEXEC fallback in <code>os._execvpe</code> and <code>_posixsubprocess</code>; this is a visible behaviour change, so it should be agreed on first.
+</li></ul></div></details><details class="t" id="gh-63323" data-s="#63323 os.execv executes in background on windows type-bug os-windows stdlib extension-modules 3.10 (eol) os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#63323</span><span class="yr">2013</span><span class="ti">os.execv executes in background on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/63323">Open issue #63323</a> · opened 2013-09-29 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_execv_impl (<code>_wexecv</code>)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; repro script vm/Windows/63323.py (checks that the caller waits and gets the exit status)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c uses the UCRT <code>_wexecv</code>, which is <code>spawn(P_NOWAIT)</code> + exit.
+</li>
+<li><span class="k">Linked PRs</span> none listed
+</li>
+<li><span class="k">Prototype</span> none (Windows-only C change, cannot be tested here; the agreed fix is roughly <code>status = _wspawnv(_P_WAIT, ...); _exit(status)</code> in both exec functions, plus a doc note that the PID changes)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: on Windows <code>os.exec*()</code> returns control to the parent console immediately and loses the exit status. As agreed earlier in the thread, emulate exec by spawning with <code>_P_WAIT</code> and exiting with the child's status, and document that the new program gets a new PID on Windows.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_execv_impl (<code>_wexecv</code>)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a>: a child that <code>os.execv()</code>s a 2-s program returns to its caller after 0.1 s with exit status 0 instead of 3; the new program finishes later in the background. (The queued repro also hit the separate problem that exec/spawn do not quote arguments containing spaces; rerun with the programs in files.)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c uses the UCRT <code>_wexecv</code>, which is spawn(P_NOWAIT) + exit.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (agreed fix: <code>_wspawnv(_P_WAIT, …)</code> then <code>_exit(status)</code>, plus a doc note that the PID changes)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>os.exec*()</code> returns control to the parent immediately and loses the exit status. As agreed in the thread, emulate exec by spawning with <code>_P_WAIT</code> and exiting with the child's status, and document that the program gets a new PID on Windows.
+</li></ul></div></div></details><details class="t" id="gh-53856" data-s="#53856 os.confstr() does not handle value changing length between calls type-bug extension-modules os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13) — by code reading; no real system value changes length" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53856</span><span class="yr">2010</span><span class="ti">os.confstr() does not handle value changing length between calls</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/53856.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — by code reading; no real system value changes length</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53856">Open issue #53856</a> · opened 2010-08-19 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — by code reading; no real system value changes length</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_confstr_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading; prototype built and test_os run on main
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_confstr_impl only has <code>assert(len == len2)</code> after the second <code>confstr()</code> call (<a href="https://bugs.python.org/issue9647">bpo-9647</a> changeset from 2014). In release builds, if the value grew, it decodes <code>len2-1</code> bytes from a <code>len</code>-byte buffer (out-of-bounds read); in debug builds it aborts. A second call returning 0 is not handled either. Not triggerable from untrusted input (needs the OS value itself to change).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/53856.patch">53856.patch</a> (18 changed lines, no test: cannot make confstr() change value in a test)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Replace the <code>assert()</code> with real checks, as suggested in 2014: raise <code>RuntimeError</code> if the second <code>confstr()</code> call reports a larger size, and handle a 0 result like the first call (draft patch available).
+</li></ul></div></details><details class="t" id="gh-52284" data-s="#52284 raise valueerror for empty `path` in os.spawnv[e] type-bug os-windows stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52284</span><span class="yr">2010</span><span class="ti">raise ValueError for empty `path` in os.spawnv[e]</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52284.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52284">Open issue #52284</a> · opened 2010-03-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_spawnv_impl, os_spawnve_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main checks argv but not an empty *path*); repro vm/Windows/52284.py
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c:os_spawnv_impl/os_spawnve_impl pass an empty path to <code>_wspawnv[e]</code>, whose parameter validation raises a CRT assertion dialog in debug builds and returns EINVAL in release builds, while the other invalid-argument cases raise ValueError.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52284.patch">52284.patch</a> (20 changed lines, test test_os.SpawnTests.test_spawnv_empty_path; Windows-only code, not compiled here)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>os.spawnv()</code>/<code>os.spawnve()</code> still pass an empty path to the CRT, which only validates it with an assertion (dialog in debug builds, <code>OSError(EINVAL)</code> in release builds). Check <code>path-&gt;length == 0</code> and raise <code>ValueError</code>, like the existing argv checks (draft patch available).
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Modules/posixmodule.c:os_spawnv_impl, os_spawnve_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/52284.py: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> Debug prints the CRT assertion <code>spawnv.cpp(283) : Assertion failed: file_name[0] != '\0'</code> and raises <code>OSError(22)</code>; 3.13.14 (release) raises <code>OSError(22, 'Invalid argument')</code>. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52284.patch">52284.patch</a>: <code>ValueError: spawnv() path cannot be empty</code>; test_os passes.
+</li>
+<li><span class="k">Cause</span> os_spawnv_impl/os_spawnve_impl pass an empty path to <code>_wspawnv[e]</code>, which only validates it with an assertion.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52284.patch">52284.patch</a> (20 changed lines, test test_os.SpawnTests.test_spawnv_empty_path; compiled and tested on the VM)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>os.spawnv()</code>/<code>os.spawnve()</code> still pass an empty path to the CRT (assertion in debug builds, <code>OSError(EINVAL)</code> in release builds). Check <code>path-&gt;length == 0</code> and raise <code>ValueError</code>, like the argv checks (draft patch available).
+</li>
+<li><span class="k">Related</span> <a class="h" href="docs-other-areas.html#gh-126931">#126931</a>, <a class="h" href="docs-docs.html#gh-125562">#125562</a> (os.spawn*/exec* argument requirements)
+</li></ul></div></div></details><details class="t" id="gh-42950" data-s="#42950 patch for bug  1438185: os.renames deletes junction points type-bug stdlib pending os issues 💻 (todo) os bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#42950</span><span class="yr">2006</span><span class="ti">Patch for bug  1438185: os.renames deletes junction points</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/42950">Open issue #42950</a> · opened 2006-02-26 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">pending</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:removedirs, renames
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main: <code>removedirs()</code> still just calls <code>rmdir()</code> on each parent and stops at the first OSError); repro vm/Windows/42950.py
+</li>
+<li><span class="k">Cause</span> Lib/os.py:removedirs relies on <code>rmdir()</code> failing for non-empty directories; on Windows <code>RemoveDirectoryW</code> removes a junction (or directory symlink) regardless of its target's contents, so <code>os.renames(r'link\a.txt', ...)</code> prunes the junction <code>link</code>. On POSIX <code>rmdir()</code> of a symlink fails with ENOTDIR, so the walk stops there. The docs say parents are removed "if they are empty", which a junction to a non-empty directory is not.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patch adds an <code>os.listdir()</code> emptiness check, which also changes the "raise if leaf not empty" behaviour; it would need to be applied only to the parent walk)
+</li>
+<li><span class="k">Prototype</span> none (Windows-only; needs confirmation first)
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.14 +3.15 +3.16 -pending (until the VM result is in)
+</li>
+<li><span class="k">Suggested action</span> If the VM confirms the junction is removed, either skip links/junctions in the parent walk of <code>removedirs()</code> (e.g. stop when <code>os.path.islink(head) or os.path.isjunction(head)</code>), or document that <code>removedirs()</code>/<code>renames()</code> may remove a junction or directory symlink on Windows. Otherwise close as not planned per the 2008 comment.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os · Lib/os.py:removedirs, renames
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/42950.py: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>os.renames(r'link\a.txt', …)</code> removes the junction <code>link</code> although its target still contains <code>keep.txt</code>.
+</li>
+<li><span class="k">Cause</span> Lib/os.py:removedirs relies on <code>rmdir()</code> failing for non-empty directories; <code>RemoveDirectoryW</code> removes a junction regardless of its target's contents.
+</li>
+<li><span class="k">Linked PRs</span> none (the bpo patch's <code>listdir()</code> check would also change leaf behaviour; apply it only to the parent walk)
+</li>
+<li><span class="k">Prototype</span> none (not prototyped in this run)
+</li>
+<li><span class="k">Labels</span> +OS-windows +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>os.renames()</code>/<code>os.removedirs()</code> delete a junction whose target is not empty. Stop the parent walk at links/junctions (<code>os.path.islink(head) or os.path.isjunction(head)</code>), or at least document it.
+</li></ul></div></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">3</span></h2><details class="t" id="gh-139184" data-s="#139184 os.forkpty() and pty.fork() return fd with o_cloexec type-bug stdlib 3.15  os bug partly (master fd made non-inheritable in 3.15 by 7cafd76a7fc (gh-139408); it is still set after forkpty()/openpty() return, so another thread&#x27;s exec can inherit it (race); 3.14 still returns an inheritable fd, which was deliberately not backported)" data-a="os" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#139184</span><span class="yr">2025</span><span class="ti">os.forkpty() and pty.fork() return FD with O_CLOEXEC</span><span class="bd"></span><span class="vd"><span class="ty">bug · os</span> PARTLY (master fd made non-inheritable in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/7cafd76a7fc">7cafd76a7f</a> (<a href="https://github.com/python/cpython/pull/139408">GH-139408</a>); it is still set after forkpty()/openpty() return, so another thread's exec can inher…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/139184">Open issue #139184</a> · opened 2025-09-20 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.15</span></p><div class="lab">Verdict</div><p>PARTLY (master fd made non-inheritable in 3.15 by <a class="h" href="https://github.com/python/cpython/commit/7cafd76a7fc">7cafd76a7f</a> (<a href="https://github.com/python/cpython/pull/139408">GH-139408</a>); it is still set after forkpty()/openpty() return, so another thread's exec can inherit it (race); 3.14 still returns an inheritable fd, which was deliberately not backported)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:os_forkpty_impl, os_openpty_impl
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main and 3.15 (<code>os.get_inheritable(fd)</code> False), 3.14 (True)
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c: <code>forkpty()</code>/<code>openpty()</code> give no O_CLOEXEC option, so <code>_Py_set_inheritable(master_fd, 0)</code> runs afterwards in the parent. A race-free path would open the master with <code>posix_openpt(O_RDWR|O_NOCTTY|O_CLOEXEC)</code> (os.posix_openpt exists since 3.13) and do grantpt/unlockpt/ptsname_r plus fork+login_tty by hand.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139408">#139408</a> merged (fixed the inheritable flag on 3.15+, not the race)
+</li>
+<li><span class="k">Prototype</span> none (race-free rewrite of openpty/forkpty with platform fallbacks is larger than a small fix)
+</li>
+<li><span class="k">Labels</span> ok (3.15; add +3.16)
+</li>
+<li><span class="k">Suggested action</span> <a href="https://github.com/python/cpython/pull/139408">GH-139408</a> (3.15) makes the master fd non-inheritable, but only after <code>forkpty()</code> returns, so a concurrent <code>exec</code> in another thread can still leak it; <code>os.openpty()</code> has the same window. The remaining fix is to use <code>posix_openpt(... | O_CLOEXEC)</code> where available, as the reporter proposed. Keep open for that PR.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139408">PR #139408</a> merged: gh-139184: set O_CLOEXEC for master_fd when call os.forkpty</li></ul></div></details><details class="t" id="gh-89031" data-s="#89031 misleading error about fd / follow_symlinks from os.stat() type-bug stdlib 3.11 os issues 💻 (todo) os bug partly (the `os.fwalk(1)` trigger is gone since 3.11 (2b496e79293, bpo-42053); the message &quot;cannot use fd and follow_symlinks together&quot; is unchanged on main, 3.15, 3.14, 3.13)" data-a="os" data-t="bug" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#89031</span><span class="yr">2021</span><span class="ti">misleading error about fd / follow_symlinks from os.stat()</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89031.patch">patch</a></span><span class="vd"><span class="ty">bug · os</span> PARTLY (the <code>os.fwalk(1)</code> trigger is gone since 3.11 (<a class="h" href="https://github.com/python/cpython/commit/2b496e79293">2b496e7929</a>, <a href="https://bugs.python.org/issue42053">bpo-42053</a>); the message "cannot use fd and follow_symlinks together" is unchanged on main, 3…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89031">Open issue #89031</a> · opened 2021-08-08 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> · projects: OS issues 💻 (Todo)</p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-12-16 <strong>thunguo</strong>: I&#x27;d like to take this one. I reproduced it on macOS with a debug build of `main` (58b776b). `os.stat(1, follow_symlinks=True)` works, but the error for `False` makes it sound like neither value is al…</li></ul></div><div class="lab">Verdict</div><p>PARTLY (the <code>os.fwalk(1)</code> trigger is gone since 3.11 (<a class="h" href="https://github.com/python/cpython/commit/2b496e79293">2b496e7929</a>, <a href="https://bugs.python.org/issue42053">bpo-42053</a>); the message "cannot use fd and follow_symlinks together" is unchanged on main, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:fd_and_follow_symlinks_invalid
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>os.stat(1, follow_symlinks=False)</code> and <code>os.utime(1, follow_symlinks=False)</code> give the old message; <code>list(os.fwalk(1))</code> now raises TypeError
+</li>
+<li><span class="k">Cause</span> fd_and_follow_symlinks_invalid() and dir_fd_and_follow_symlinks_invalid() say "follow_symlinks" while the conflict is only with follow_symlinks=False.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/89031.patch">89031.patch</a> (9 changed lines, test test_os.test_posix test_stat_fd_zero_follow_symlinks updated, NEWS)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature -3.11 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>os.fwalk()</code> no longer accepts an fd, so the case from the report is gone, but the message is still ambiguous. Proposed change: "cannot use fd and follow_symlinks=False together" (and the same for dir_fd); see the attached patch.
+</li></ul></div></details><details class="t" id="gh-73069" data-s="#73069 python 3.5.2 crashers (from pypy) tests type-crash  os crash partly (only c2 remains: concurrent `direntry.stat()` leaks stat_result objects; c1, c3–c6 fixed)" data-a="os" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73069</span><span class="yr">2016</span><span class="ti">Python 3.5.2 crashers (from PyPy)</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">crash · os</span> PARTLY (only C2 remains: concurrent <code>DirEntry.stat()</code> leaks stat_result objects; C1, C3–C6 fixed)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73069">Open issue #73069</a> · opened 2016-12-06 · <span class="lbl">tests</span> <span class="lbl">type-crash</span></p><div class="lab">Verdict</div><p>PARTLY (only C2 remains: concurrent <code>DirEntry.stat()</code> leaks stat_result objects; C1, C3–C6 fixed)</p><ul>
+<li><span class="k">Type</span> crash (omnibus)
+</li>
+<li><span class="k">Area</span> extension-modules/posix · Modules/posixmodule.c:ScandirIterator_iternext, os_DirEntry_stat_impl/DirEntry_get_lstat
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> C2 repro (8 threads calling <code>entry.stat()</code> on the same DirEntry) on main and 3.14 debug builds: ~9000 leaked refs / 8000 blocks per 500 entries; C1/C3 by code reading and git history
+</li>
+<li><span class="k">Cause</span> C1 (shared scandir iterator) fixed by <a class="h" href="https://github.com/python/cpython/commit/999a046b24c">999a046b24</a> (<a class="h" href="https://github.com/python/cpython/issues/152754">gh-152754</a>, <a class="h" href="https://github.com/python/cpython/issues/153462">gh-153462</a>; v3.16.0a1, 3.15 <a class="h" href="https://github.com/python/cpython/commit/b3fae57cc5e">b3fae57cc5</a>, 3.14 <a class="h" href="https://github.com/python/cpython/commit/dacf472604c">dacf472604</a> / v3.14.9, 2026-10-21; not in 3.13). C3 fixed by the <a class="h" href="https://github.com/python/cpython/issues/111354">gh-111354</a> rework of <code>_PyGen_yf</code> (frame state FRAME_SUSPENDED_YIELD_FROM; v3.13.0a2). C4–C6 struck out earlier (C5 fixed by <a href="https://bugs.python.org/issue17611">bpo-17611</a> in 3.8, C6 by <a class="h" href="https://github.com/python/cpython/issues/66924">gh-66924</a>). C2: <code>DirEntry_fetch_stat()</code> releases the GIL, so several threads see <code>self-&gt;stat == NULL</code> and each stores a new object without releasing the previous one.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/131642">#131642</a> open: its scandir-iterator part is superseded by <a class="h" href="https://github.com/python/cpython/issues/153462">gh-153462</a>; the DirEntry stat-cache part (C2) is still needed and should be rebased onto the new locking
+</li>
+<li><span class="k">Prototype</span> none (open PR covers C2)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +extension-modules -tests; retitle to "os.DirEntry.stat() leaks when called concurrently"
+</li>
+<li><span class="k">Suggested action</span> Everything in this list is fixed except C2: C1 by <a class="h" href="https://github.com/python/cpython/issues/153462">gh-153462</a> (3.14.9+), C3 by the <a class="h" href="https://github.com/python/cpython/issues/111354">gh-111354</a> <code>_PyGen_yf</code> rework (3.13). C2 (leak in <code>DirEntry.stat()</code>/<code>lstat</code> caching under concurrent calls) still reproduces on main; <a class="h" href="https://github.com/python/cpython/issues/131642">#131642</a> should be reduced to that part and rebased.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/131642">PR #131642</a> open: gh-73069: fix race conditions in os.scandir and associated direntry</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

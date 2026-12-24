@@ -1,0 +1,363 @@
+<title>CPython Issue Triage: Documentation — subprocess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Documentation — subprocess</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The documentation still has the reported problem.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="docs-docs.html"><span class="n">359</span> docs</a><a class="navchip" href="docs-c-api.html"><span class="n">18</span> c-api</a><a class="navchip" href="docs-multiprocessing.html"><span class="n">13</span> multiprocessing</a><a class="navchip" href="docs-subprocess.html"><span class="n">12</span> subprocess</a><a class="navchip" href="docs-socket.html"><span class="n">10</span> socket</a><a class="navchip" href="docs-other-areas.html"><span class="n">221</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs cur" href="docs.html" aria-current="page"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="subprocess">subprocess (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="docs">docs (12)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="docs"><h2><span class="dot c-docs"></span>Documentation still to fix <span class="cnt">12</span></h2><details class="t" id="gh-127008" data-s="#127008 subprocess.run parameters not fully documented docs docs issues (todo) subprocess docs docs (the `run()` entry still explains only *capture_output* and the combined-stream case; how to capture just stderr (or just stdout) is left to the &quot;frequently used arguments&quot; section and the popen docs)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127008</span><span class="yr">2024</span><span class="ti">subprocess.run parameters not fully documented</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127008.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the <code>run()</code> entry still explains only *capture_output* and the combined-stream case; how to capture just stderr (or just stdout) is left to the "Frequent…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127008">Open issue #127008</a> · opened 2024-11-19 · <span class="lbl">docs</span> · projects: docs issues (Todo)</p><div class="lab">Verdict</div><p>DOCS (the <code>run()</code> entry still explains only *capture_output* and the combined-stream case; how to capture just stderr (or just stdout) is left to the "Frequently Used Arguments" section and the Popen docs)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (<code>run</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main)
+</li>
+<li><span class="k">Cause</span> the sentence "pass PIPE for the stdout and/or stderr arguments" was dropped when *capture_output* was added in 3.7 (<a class="h" href="https://github.com/python/cpython/commit/ce0f33d045">ce0f33d045</a>), as noted in the thread.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127008.patch">127008.patch</a> (3 changed lines, docs only: one sentence after the capture_output paragraph)
+</li>
+<li><span class="k">Labels</span> +easy
+</li>
+<li><span class="k">Suggested action</span> Restore the lost hint: to capture only one stream, pass <code>stdout=PIPE</code> or <code>stderr=PIPE</code> alone; the result is in the matching <code>CompletedProcess</code> attribute. A small docs patch is proposed. A broader subprocess HOWTO would be a separate issue.
+</li></ul></div></details><details class="t" id="gh-96863" data-s="#96863 incorrect exit status of an already waited process in subprocess.popen type-bug stdlib topic-subprocess  subprocess docs docs (behaviour is intended best effort: on echild returncode is set to 0; the maintainer asked for a docs note, not a behaviour change)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#96863</span><span class="yr">2022</span><span class="ti">Incorrect exit status of an already waited process in subprocess.Popen</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/96863.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (behaviour is intended best effort: on ECHILD returncode is set to 0; the maintainer asked for a docs note, not a behaviour change)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/96863">Open issue #96863</a> · opened 2022-09-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-17 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163869">PR #163869</a> (merged): gh-96863: Document that Popen.wait() can lose the exit status</li><li>🔧 <a href="https://github.com/python/cpython/pull/163923">PR #163923</a> (merged): [3.15] gh-96863: Document that Popen.wait() can lose the exit status (GH-163869)</li><li>🔧 <a href="https://github.com/python/cpython/pull/163924">PR #163924</a> (merged): [3.14] gh-96863: Document that Popen.wait() can lose the exit status (GH-163869)</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: #163869 documents this, as @gpshead suggested.</li></ul></div><div class="lab">Verdict</div><p>DOCS (behaviour is intended best effort: on ECHILD returncode is set to 0; the maintainer asked for a docs note, not a behaviour change)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen._try_wait / Popen.wait
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.14 on Linux: <code>os.wait()</code> gets 256, <code>Popen.wait()</code> returns 0
+</li>
+<li><span class="k">Cause</span> Lib/subprocess.py <code>_try_wait</code>/<code>_internal_poll</code> treat ECHILD as exit status 0 (<a href="https://bugs.python.org/issue15756">bpo-15756</a>, for ignored SIGCHLD).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/137804">#137804</a> closed: raising an exception rejected as a breaking change
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/96863.patch">96863.patch</a> (5 changed lines, docs note in Popen.wait)
+</li>
+<li><span class="k">Labels</span> +docs -type-bug +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> As discussed, raising an exception would break existing code; the exit status consumed by <code>os.wait()</code>/<code>os.waitpid()</code> (or lost because SIGCHLD is ignored) cannot be recovered and <code>returncode</code> becomes 0. Proposed a docs note for <code>Popen.wait()</code>; an optional note in <code>os.wait()</code> docs could follow.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/137804">PR #137804</a> closed: gh-96863: Fix subprocess.Popen.wait to raise ProcessLookupError for external waits</li></ul></div></details><details class="t" id="gh-94632" data-s="#94632 documentation for subprocess.popen()&#x27;s &quot;user&quot;, &quot;group&quot;, &quot;extra_groups&quot; args may need more usage info docs topic-subprocess  subprocess docs docs (the `extra_groups=()` caveat was added in gh-pr 148129; the general explanation of what these do and do not do (no environment/home/umask/session changes, unlike `su`/`runuser`) is still missing)" data-a="subprocess" data-t="docs" data-p="pr-merged"><summary><span class="id"><span class="pe" title="PR merged">🟢</span>#94632</span><span class="yr">2022</span><span class="ti">Documentation for subprocess.Popen()&#x27;s &quot;user&quot;, &quot;group&quot;, &quot;extra_groups&quot; args may need more usage info</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the <code>extra_groups=()</code> caveat was added in <a href="https://github.com/python/cpython/pull/148129">PR <a class="h" href="https://github.com/python/cpython/issues/148129">#148129</a></a>; the general explanation of what these do and do not do (no environment/HOME/umask/session changes…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/94632">Open issue #94632</a> · opened 2022-07-06 · <span class="lbl">docs</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">🟢 Since the triage (updated 2026-12-24)</div><ul><li>🔧 <a href="https://github.com/python/cpython/pull/163910">PR #163910</a> (merged): gh-94632: Document what the user parameter of Popen does not change</li><li>🔧 <a href="https://github.com/python/cpython/pull/164182">PR #164182</a> (merged): [3.15] gh-94632: Document what the user parameter of Popen does not change (GH-163910)</li><li>🔧 <a href="https://github.com/python/cpython/pull/164183">PR #164183</a> (merged): [3.14] gh-94632: Document what the user parameter of Popen does not change (GH-163910)</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: #163910 extends the note under *user*: it only changes the user ID, so *group* and *extra_groups* should also be passed, and unlike `su` or `runuser` it does not change the environment (for example, …</li></ul></div><div class="lab">Verdict</div><p>DOCS (the <code>extra_groups=()</code> caveat was added in <a href="https://github.com/python/cpython/pull/148129">PR <a class="h" href="https://github.com/python/cpython/issues/148129">#148129</a></a>; the general explanation of what these do and do not do (no environment/HOME/umask/session changes, unlike <code>su</code>/<code>runuser</code>) is still missing)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (user, group, extra_groups)
+</li>
+<li><span class="k">Platform</span> generic (POSIX)
+</li>
+<li><span class="k">Tested</span> code reading of the docs on main
+</li>
+<li><span class="k">Cause</span> n/a
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/148129">#148129</a> and backports merged: documented one caveat (supplementary groups are kept unless <code>extra_groups=()</code>); maintainer left the issue open for further docs
+</li>
+<li><span class="k">Prototype</span> none (wording needs some design)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> Still open per the maintainer's comment: add a short note that <code>user=</code>/<code>group=</code> only call <code>setreuid()</code>/<code>setregid()</code> and do not set up a login environment (<code>HOME</code>, <code>USER</code>, <code>PATH</code>, umask, PAM/session), so they are not a replacement for <code>su</code>/<code>runuser</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/148129">PR #148129</a> merged: gh-94632: document the subprocess need for extra_groups=() with user=</li><li><a href="https://github.com/python/cpython/pull/148130">PR #148130</a> merged: [3.14] gh-94632: document the subprocess need for extra_groups=() with user= (GH-148129)</li><li><a href="https://github.com/python/cpython/pull/148132">PR #148132</a> merged: [3.12] gh-94632: document the subprocess need for extra_groups=() with user= (GH-148129)</li><li><a href="https://github.com/python/cpython/pull/148133">PR #148133</a> merged: [3.11] gh-94632: document the subprocess need for extra_groups=() with user= (GH-148129)</li><li><a href="https://github.com/python/cpython/pull/148134">PR #148134</a> merged: [3.10] gh-94632: document the subprocess need for extra_groups=() with user= (GH-148129)</li></ul></div></details><details class="t" id="gh-84647" data-s="#84647 subprocess: replacement shell on windows with executable=&quot;...&quot; arg type-bug os-windows stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-subprocess  subprocess docs docs (windows semantics of `shell=true` + `executable=` are undocumented: the replacement shell always gets `/c`, so it must be cmd-compatible)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#84647</span><span class="yr">2020</span><span class="ti">subprocess: replacement shell on windows with executable=&quot;...&quot; arg</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (Windows semantics of <code>shell=True</code> + <code>executable=</code> are undocumented: the replacement shell always gets <code>/c</code>, so it must be cmd-compatible)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84647">Open issue #84647</a> · opened 2020-05-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163866">PR #163866</a> (merged): gh-84647: Document the executable argument with shell=True on Windows</li><li>🔧 <a href="https://github.com/python/cpython/pull/164162">PR #164162</a> (merged): [3.15] gh-84647: Document the executable argument with shell=True on Windows (GH-163866)</li><li>🔧 <a href="https://github.com/python/cpython/pull/164163">PR #164163</a> (merged): [3.14] gh-84647: Document the executable argument with shell=True on Windows (GH-163866)</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: Since this was reported, *executable* is also passed as argv[0] (it was `cmd.exe` before), but it is still run with `/c`, so only `cmd.exe`-compatible shells work. Supporting other shells would need …</li></ul></div><div class="lab">Verdict</div><p>DOCS (Windows semantics of <code>shell=True</code> + <code>executable=</code> are undocumented: the replacement shell always gets <code>/c</code>, so it must be cmd-compatible)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Lib/subprocess.py Popen._execute_child (Windows, shell=True)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main (<code>args = '{} /c "{}"'.format(comspec, args)</code>, comspec = executable when given)
+</li>
+<li><span class="k">Cause</span> Lib/subprocess.py <code>_execute_child</code> hardcodes cmd.exe's <code>/c</code> switch; POSIX shells such as bash need <code>-c</code>. Supporting <code>SHELL</code>/POSIX shells would be new behaviour (RFE).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (docs wording is a maintainer choice; one sentence after the COMSPEC paragraph in Doc/library/subprocess.rst)
+</li>
+<li><span class="k">Labels</span> +docs -type-bug -3.8 (EOL) -3.9 (EOL) -3.10 (EOL) -3.11 (EOL) +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> On Windows the shell is always invoked as <code>&lt;shell&gt; /c "&lt;command&gt;"</code>, with <code>executable</code> replacing COMSPEC, so only cmd.exe-compatible shells work. Document that <code>executable</code> with <code>shell=True</code> on Windows must accept <code>/c</code>; running bash-like shells is better done without <code>shell=True</code> (<code>[bash, '-c', cmd]</code>).
+</li></ul></div></details><details class="t" id="gh-77166" data-s="#77166 subprocess.popen: confusing documentation for restore_signals docs stdlib topic-subprocess  subprocess docs docs (&quot;all signals that python has set to sig_ign&quot; can still be read as including signals that the user&#x27;s program ignored)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#77166</span><span class="yr">2018</span><span class="ti">subprocess.Popen: Confusing documentation for restore_signals</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77166.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS ("all signals that Python has set to SIG_IGN" can still be read as including signals that the user's program ignored)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77166">Open issue #77166</a> · opened 2018-03-02 · <span class="lbl">docs</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163904">PR #163904</a> (merged): gh-77166: Clarify which signals restore_signals restores</li><li>🔧 <a href="https://github.com/python/cpython/pull/164166">PR #164166</a> (merged): [3.15] gh-77166: Clarify which signals restore_signals restores (GH-163904)</li><li>🔧 <a href="https://github.com/python/cpython/pull/164167">PR #164167</a> (merged): [3.14] gh-77166: Clarify which signals restore_signals restores (GH-163904)</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: #163904 makes it explicit that *restore_signals* only restores the signals that the Python interpreter itself ignores at startup (SIGPIPE, SIGXFZ and SIGXFSZ), and that other signals ignored by the p…</li></ul></div><div class="lab">Verdict</div><p>DOCS ("all signals that Python has set to SIG_IGN" can still be read as including signals that the user's program ignored)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen *restore_signals*); Modules/signalmodule.c:_Py_RestoreSignals
+</li>
+<li><span class="k">Platform</span> OS-posix
+</li>
+<li><span class="k">Tested</span> code reading (main docs unchanged; _Py_RestoreSignals still resets only SIGPIPE, SIGXFZ, SIGXFSZ)
+</li>
+<li><span class="k">Cause</span> The wording means "signals the interpreter ignores at startup", but does not say so explicitly.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77166.patch">77166.patch</a> (9 changed lines, docs only: say "signals that the Python interpreter itself sets to SIG_IGN at startup", and that other signals ignored by the program stay ignored in the child)
+</li>
+<li><span class="k">Labels</span> +docs-only; project Docs
+</li>
+<li><span class="k">Suggested action</span> <code>_Py_RestoreSignals()</code> resets only SIGPIPE, SIGXFZ and SIGXFSZ, and signals that the program itself set to SIG_IGN are inherited unchanged. A small rewording that says "the signals the interpreter itself ignores at startup" (draft patch available) would remove the ambiguity.
+</li></ul></div></details><details class="t" id="gh-75628" data-s="#75628 proc communicate not exiting on python subprocess timeout using pipes type-bug docs stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-subprocess  subprocess docs docs (communicate() docs still say &quot;wait for process to terminate&quot; and give a kill()+communicate() recipe that blocks while grandchildren hold the pipes)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#75628</span><span class="yr">2017</span><span class="ti">proc communicate not exiting on python subprocess timeout using PIPES</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75628.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (communicate() docs still say "Wait for process to terminate" and give a kill()+communicate() recipe that blocks while grandchildren hold the pipes)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/75628">Open issue #75628</a> · opened 2017-09-13 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="lab">Verdict</div><p>DOCS (communicate() docs still say "Wait for process to terminate" and give a kill()+communicate() recipe that blocks while grandchildren hold the pipes)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen.communicate)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> Linux main, 3.14 (a child that spawns <code>sleep 4</code> and exits: communicate(timeout=2) raises TimeoutExpired with the child's returncode already 0, and the recommended kill(); communicate() blocks until the grandchild exits)
+</li>
+<li><span class="k">Cause</span> Not a bug: EOF on a pipe needs all writers closed, and the grandchild inherited them (as eryksun explained). The issue was turned into a docs issue in 2021; related: <a href="https://bugs.python.org/issue38207">bpo-38207</a>, <a href="https://bugs.python.org/issue43346">bpo-43346</a>, <a href="https://bugs.python.org/issue5115">bpo-5115</a>.
+</li>
+<li><span class="k">Linked PRs</span> none listed in the cache
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/75628.patch">75628.patch</a> (7 changed lines, docs only: a paragraph explaining that inherited pipes keep communicate() waiting after the child exits, and pointing to start_new_session/process_group)
+</li>
+<li><span class="k">Labels</span> -type-bug +docs-only -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16; project Docs
+</li>
+<li><span class="k">Suggested action</span> Still the case on current versions (POSIX and Windows): <code>communicate()</code> waits for EOF, which never arrives while a grandchild holds the pipe, even after the child exits or is killed. A docs paragraph next to the timeout recipe (draft patch available) would close this.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-subprocess.html#gh-87512">#87512</a>, <a class="h" href="bugs-subprocess.html#gh-85578">#85578</a>, <a class="h" href="bugs-subprocess.html#gh-97000">#97000</a> (subprocess communicate with grandchild-held pipes)
+</li></ul></div></details><details class="t" id="gh-74981" data-s="#74981 document that subprocess.popen does not set pwd type-feature docs topic-subprocess  subprocess docs docs (the *cwd* docs still do not mention that the pwd environment variable is not updated)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#74981</span><span class="yr">2017</span><span class="ti">Document that subprocess.Popen does not set PWD</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74981.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the *cwd* docs still do not mention that the PWD environment variable is not updated)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74981">Open issue #74981</a> · opened 2017-06-29 · <span class="lbl">type-feature</span> <span class="lbl">docs</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-21 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163903">PR #163903</a> (merged): gh-74981: Document that Popen does not update PWD</li><li>🔧 <a href="https://github.com/python/cpython/pull/164164">PR #164164</a> (merged): [3.15] gh-74981: Document that Popen does not update PWD (GH-163903)</li><li>🔧 <a href="https://github.com/python/cpython/pull/164165">PR #164165</a> (merged): [3.14] gh-74981: Document that Popen does not update PWD (GH-163903)</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: #163903 documents that with `shell=False` the `PWD` environment variable is not updated when *cwd* is used. Updating it automatically was rejected in bpo-4057, and with `shell=True` the shell sets it…</li></ul></div><div class="lab">Verdict</div><p>DOCS (the *cwd* docs still do not mention that the PWD environment variable is not updated)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen *cwd*)
+</li>
+<li><span class="k">Platform</span> OS-posix (generic)
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/subprocess.rst on main; there is no mention of PWD anywhere in it)
+</li>
+<li><span class="k">Cause</span> Popen calls chdir() in the child but does not touch the environment; PWD is a shell variable. A related request to set PWD automatically (<a href="https://bugs.python.org/issue4057">bpo-4057</a>) was rejected.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74981.patch">74981.patch</a> (6 changed lines, docs only: a note under *cwd* saying that PWD is not updated and should be set in *env* if needed)
+</li>
+<li><span class="k">Labels</span> -type-feature +docs-only; project Docs
+</li>
+<li><span class="k">Suggested action</span> The behaviour is intended (<a href="https://bugs.python.org/issue4057">bpo-4057</a> was rejected), but a one-paragraph note under *cwd* would save users some confusion. A small docs PR adding such a note (see the draft patch) would resolve this.
+</li></ul></div></details><details class="t" id="gh-74265" data-s="#74265 explain why it is recommended to pass args as a string rather than as a sequence if shell is true type-feature docs  subprocess docs docs (the recommendation still has no &quot;why&quot;; the posix paragraph right after shows how a sequence is handled, but nothing ties the two together, and &quot;frequently used arguments&quot; still says a sequence is &quot;generally preferred&quot; without the shell=false qualifier)" data-a="subprocess" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74265</span><span class="yr">2017</span><span class="ti">Explain why it is recommended to pass args as a string rather than as a sequence If shell is True</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74265.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the recommendation still has no "why"; the POSIX paragraph right after shows how a sequence is handled, but nothing ties the two together, and "Frequentl…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74265">Open issue #74265</a> · opened 2017-04-16 · <span class="lbl">type-feature</span> <span class="lbl">docs</span></p><div class="lab">Verdict</div><p>DOCS (the recommendation still has no "why"; the POSIX paragraph right after shows how a sequence is handled, but nothing ties the two together, and "Frequently Used Arguments" still says a sequence is "generally preferred" without the shell=False qualifier)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (Popen *shell*, Frequently Used Arguments)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main docs)
+</li>
+<li><span class="k">Cause</span> Doc/library/subprocess.rst wording.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74265.patch">74265.patch</a> (9 changed lines, docs only). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/64543.patch">64543.patch</a> (<a class="h" href="#gh-64543">#64543</a>) in tests/docs only; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> Still unexplained on main. Suggest a short reason after the recommendation (no quoting is done for the shell; on POSIX only the first item is the command, the rest become <code>$0</code>, <code>$1</code>...), and limiting the "sequence is preferred" advice to <code>shell=False</code> (prototype available).
+</li></ul></div></details><details class="t" id="gh-69973" data-s="#69973 add an explanation what happens with subprocess parent and child processes when signals are sent docs topic-subprocess  subprocess docs docs (still no overview of signal delivery or inheritance; the docs cover only restore_signals, send_signal and negative return codes. the side issue from the comments, python signal handlers running between fork and exec and writing into the child&#x27;s stdout, has been gone since 3.2, where `_posixsubprocess` does fork+exec in c)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#69973</span><span class="yr">2015</span><span class="ti">Add an explanation what happens with subprocess parent and child processes when signals are sent</span><span class="bd"></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (still no overview of signal delivery or inheritance; the docs cover only restore_signals, send_signal and negative return codes. The side issue from the …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69973">Open issue #69973</a> · opened 2015-12-03 · <span class="lbl">docs</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-17 as not planned</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: Most of this is the behavior of the OS: handled signals are reset to default by `exec`, ignored signals are inherited, and terminal signals go to the whole foreground process group (unless `start_new…</li></ul></div><div class="lab">Verdict</div><p>DOCS (still no overview of signal delivery or inheritance; the docs cover only restore_signals, send_signal and negative return codes. The side issue from the comments, Python signal handlers running between fork and exec and writing into the child's stdout, has been gone since 3.2, where <code>_posixsubprocess</code> does fork+exec in C)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst (restore_signals, start_new_session)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading of Doc/library/subprocess.rst
+</li>
+<li><span class="k">Cause</span> most of the requested content is OS semantics (process groups, exec resetting handled signals to default, ignored signals being inherited). The Python-specific part is that Python ignores SIGPIPE/SIGXFSZ, and restore_signals resets them in the child.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a short design of what belongs in the docs)
+</li>
+<li><span class="k">Labels</span> +3.16 (docs: also 3.14, 3.15); project +Docs
+</li>
+<li><span class="k">Suggested action</span> A short note could state that handled signals are reset to default by <code>exec</code>, while ignored ones are inherited (hence <code>restore_signals</code>), and that terminal-generated signals go to the whole foreground process group unless <code>start_new_session</code>/<code>process_group</code> is used. Otherwise this is OS behaviour, and the issue could be closed as not planned.
+</li></ul></div></details><details class="t" id="gh-69667" data-s="#69667 permissionerror in subprocess.check_output() when an inaccessible directory on the path type-bug docs stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-subprocess  subprocess docs docs (the behaviour is by design but undocumented: the first error other than enoenenotdir from the path search is reported, so an unsearchable path directory gives permissionerror)" data-a="subprocess" data-t="docs" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#69667</span><span class="yr">2015</span><span class="ti">PermissionError in subprocess.check_output() when an inaccessible directory on the path</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69667.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the behaviour is by design but undocumented: the first error other than ENOENENOTDIR from the PATH search is reported, so an unsearchable PATH directory …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69667">Open issue #69667</a> · opened 2015-10-26 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: I tested the PATH search with an unsearchable directory in `PATH` and no executable `nonexistentcmd` anywhere. Report a permission error: Python on POSIX, the libc `execvp()` on Linux (glibc), NetBSD…</li><li>💬 2026-12-22 <strong>serhiy-storchaka</strong>: A related case: if the last entry in `PATH` is a regular file, `NotADirectoryError` is raised instead of `FileNotFoundError` (see gh-76848 and gh-83834).</li></ul></div><div class="lab">Verdict</div><p>DOCS (the behaviour is by design but undocumented: the first error other than ENOENENOTDIR from the PATH search is reported, so an unsearchable PATH directory gives PermissionError)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · _posixsubprocess child_exec PATH loop; os.execvpe
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.14: <code>PATH=&lt;mode-000 dir&gt;:$PATH</code> gives <code>PermissionError(13)</code> for both <code>subprocess.run</code> and <code>os.execvp</code>; <code>/bin/sh</code> (dash) also says "Permission denied", bash says "not found"
+</li>
+<li><span class="k">Cause</span> Modules/_posixsubprocess.c child_exec saves the first errno that is not ENOENENOTDIR, which matches os._execvpe, glibc execvp(3) and POSIX shells such as dash. So it is not a bug, only undocumented.
+</li>
+<li><span class="k">Linked PRs</span> none printed by the cache
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69667.patch">69667.patch</a> (7 changed lines, docs only: Doc/library/os.rst exec*p paragraph; subprocess.rst already points to os.execvpe)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-docs -3.8 -3.9 -3.10 (EOL); project +Docs
+</li>
+<li><span class="k">Suggested action</span> This matches <code>os.execvp()</code>, glibc <code>execvp(3)</code> and dash: when no PATH entry works, the first error other than ENOENENOTDIR (here EACCES from an unsearchable directory) is reported. We should document this rule rather than change it; prototype docs patch attached.
+</li></ul></div></details><details class="t" id="gh-64543" data-s="#64543 subprocess.check_output() docs misrepresent what shell=true does type-bug docs stdlib topic-subprocess  subprocess docs docs (the `popen` constructor docs explain `shell=true` with a sequence, but the &quot;frequently used arguments&quot; section that `check_output()`/`run()` point to still does not warn about it)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#64543</span><span class="yr">2014</span><span class="ti">subprocess.check_output() docs misrepresent what shell=True does</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/64543.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the <code>Popen</code> constructor docs explain <code>shell=True</code> with a sequence, but the "Frequently Used Arguments" section that <code>check_output()</code>/<code>run()</code> point to sti…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/64543">Open issue #64543</a> · opened 2014-01-22 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">stdlib</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-18 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163900">PR #163900</a> (merged): gh-64543: Document shell=True with a sequence in &quot;Frequently Used Arguments&quot;</li><li>🔧 <a href="https://github.com/python/cpython/pull/163964">PR #163964</a> (merged): [3.15] gh-64543: Document shell=True with a sequence in &quot;Frequently Used Arguments&quot; (GH-163900)</li><li>🔧 <a href="https://github.com/python/cpython/pull/163965">PR #163965</a> (merged): [3.14] gh-64543: Document shell=True with a sequence in &quot;Frequently Used Arguments&quot; (GH-163900)</li><li>💬 2026-12-17 <strong>serhiy-storchaka</strong>: #163900 adds a short warning to the *args* paragraph in &quot;Frequently Used Arguments&quot;, which `run()` and `check_output()` refer to: with `shell=True`, *args* should be a string, and on POSIX only the f…</li></ul></div><div class="lab">Verdict</div><p>DOCS (the <code>Popen</code> constructor docs explain <code>shell=True</code> with a sequence, but the "Frequently Used Arguments" section that <code>check_output()</code>/<code>run()</code> point to still does not warn about it)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst, "Frequently Used Arguments"
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (current docs on main)
+</li>
+<li><span class="k">Cause</span> Doc/library/subprocess.rst: the *args* paragraph in "Frequently Used Arguments" has no warning; the full explanation (<code>Popen(['/bin/sh', '-c', args[0], args[1], ...])</code>) exists only under <code>Popen</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/64543.patch">64543.patch</a> (5 changed lines, docs only). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/74265.patch">74265.patch</a> (<a class="h" href="#gh-74265">#74265</a>) in tests/docs only; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> Add a short warning to the *args* paragraph in "Frequently Used Arguments": with <code>shell=True</code> *args* should be a string; with a sequence only the first item is the command and the others become shell arguments (with a link to <code>Popen</code>). Draft in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/64543.patch">64543.patch</a>. Deprecating sequence+<code>shell=True</code> would be a separate discussion.
+</li></ul></div></details><details class="t" id="gh-57577" data-s="#57577 possible problem in documentation of module subprocess, method send_signal type-bug docs os-windows 3.10 (eol) 3.9 (eol) topic-subprocess  subprocess docs docs (the note still says ctrl_c_event can be sent to a `create_new_process_group` process without mentioning that the new group leader ignores ctrl+c by default)" data-a="subprocess" data-t="docs" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#57577</span><span class="yr">2011</span><span class="ti">Possible problem in documentation of module subprocess, method send_signal</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/57577.patch">patch</a></span><span class="vd"><span class="ty">docs · subprocess</span> DOCS (the note still says CTRL_C_EVENT can be sent to a <code>CREATE_NEW_PROCESS_GROUP</code> process without mentioning that the new group leader ignores Ctrl+C by defau…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57577">Open issue #57577</a> · opened 2011-11-08 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">OS-windows</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">topic-subprocess</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-16 as completed</li><li>🔧 <a href="https://github.com/python/cpython/pull/163824">PR #163824</a> (merged): gh-57577: Document that a new process group ignores CTRL_C_EVENT</li><li>🔧 <a href="https://github.com/python/cpython/pull/163827">PR #163827</a> (merged): [3.15] gh-57577: Document that a new process group ignores CTRL_C_EVENT (GH-163824)</li><li>🔧 <a href="https://github.com/python/cpython/pull/163828">PR #163828</a> (merged): [3.14] gh-57577: Document that a new process group ignores CTRL_C_EVENT (GH-163824)</li><li>💬 2026-12-16 <strong>serhiy-storchaka</strong>: #163824 documents that a new process group ignores CTRL_C_EVENT unless the process re-enables it with `SetConsoleCtrlHandler()`, so CTRL_BREAK_EVENT is more reliable.</li></ul></div><div class="lab">Verdict</div><p>DOCS (the note still says CTRL_C_EVENT can be sent to a <code>CREATE_NEW_PROCESS_GROUP</code> process without mentioning that the new group leader ignores Ctrl+C by default)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> subprocess · Doc/library/subprocess.rst, Popen.send_signal
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (current docs on main); behaviour itself is Windows-only
+</li>
+<li><span class="k">Cause</span> Doc/library/subprocess.rst <code>Popen.send_signal</code> note; a new process group starts with Ctrl+C handling disabled (inherited by its children), so the documented CTRL_C_EVENT usage silently does nothing unless the child calls <code>SetConsoleCtrlHandler(NULL, FALSE)</code>.
+</li>
+<li><span class="k">Linked PRs</span> none listed (no python/cpython PRs)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/57577.patch">57577.patch</a> (5 changed lines, docs only)
+</li>
+<li><span class="k">Labels</span> -3.9 (EOL) -3.10 (EOL) +3.14 +3.15 +3.16; project +Docs
+</li>
+<li><span class="k">Suggested action</span> Extend the <code>send_signal()</code> note: the leader of a new process group ignores CTRL_C_EVENT until it re-enables Ctrl+C handling (e.g. <code>SetConsoleCtrlHandler(NULL, FALSE)</code>), while CTRL_BREAK_EVENT cannot be ignored that way and is the reliable choice. Draft in <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/57577.patch">57577.patch</a>.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

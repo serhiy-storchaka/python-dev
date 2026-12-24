@@ -1,0 +1,664 @@
+<title>CPython Issue Triage: Confirmed bugs — socket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — socket</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="socket">socket (22)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (18)</option><option value="feature">feature (1)</option><option value="performance">performance (1)</option><option value="security">security (2)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">18</span></h2><details class="t" id="gh-127544" data-s="#127544 af_decnet is missing from socket.addressfamily type-bug stdlib 3.12 3.13 3.14 topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127544</span><span class="yr">2024</span><span class="ti">AF_DECnet is missing from socket.AddressFamily</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127544">Open issue #127544</a> · opened 2024-12-03 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py <code>IntEnum._convert_('AddressFamily', ...)</code>
+</li>
+<li><span class="k">Platform</span> generic (where AF_DECnet is defined: Linux headers, some BSDs, macOS)
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 on Linux: <code>socket.AF_DECnet</code> is plain <code>int</code> 12 and not an <code>AddressFamily</code> member
+</li>
+<li><span class="k">Cause</span> Lib/socket.py: the filter <code>C.isupper() and C.startswith('AF_')</code> excludes the mixed-case <code>AF_DECnet</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/127548">#127548</a> open: still needed, sound in approach (include AF_DECnet in the enum)
+</li>
+<li><span class="k">Prototype</span> none (one-line fix already in <a class="h" href="https://github.com/python/cpython/issues/127548">#127548</a>)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Still present on main: the <code>isupper()</code> filter drops <code>AF_DECnet</code>, so it stays a plain int. <a class="h" href="https://github.com/python/cpython/issues/127548">#127548</a> fixes it with a one-line change and can be reviewed; it is arguably main-only since it changes <code>type(socket.AF_DECnet)</code> and <code>sock.family</code> reprs.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/127548">PR #127548</a> open: gh-127544: Ensure that AF_DECnet is part of socket.AddressFamily, when available</li></ul></div></details><details class="t" id="gh-127344" data-s="#127344 compatibility issue with `socket` module and openbsd multicast options type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127344</span><span class="yr">2024</span><span class="ti">Compatibility Issue with `socket` Module and OpenBSD Multicast Options</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127344">Open issue #127344</a> · opened 2024-11-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c <code>sock_setsockopt()</code>
+</li>
+<li><span class="k">Platform</span> OS-openbsd (also Solaris/illumos per comments)
+</li>
+<li><span class="k">Tested</span> Linux main (works there, Linux accepts int-sized values); code reading: <code>sock_setsockopt()</code> on main still always passes a C <code>int</code> for an integer value, with no u_char special case for IP_MULTICAST_TTL/LOOP
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c <code>sock_setsockopt()</code>: integer values are passed as <code>int</code> (sizeof 4); OpenBSD and Solaris/illumos kernels require <code>sizeof(u_char)</code> for IP_MULTICAST_TTL/IP_MULTICAST_LOOP and return EINVAL. Passing <code>bytes([1])</code> is the documented workaround.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/158111">#158111</a> open: still needed (accepts int values for multicast TTL/LOOP on OpenBSD and Solaris), needs review by a BSD/Solaris tester
+</li>
+<li><span class="k">Prototype</span> none (PR exists; platform-specific)
+</li>
+<li><span class="k">Labels</span> +OS-openbsd +OS-solaris +3.16 (and bugfix branches if the PR is backported); -stdlib +extension-modules
+</li>
+<li><span class="k">Suggested action</span> <code>setsockopt()</code> still passes integer values as a C <code>int</code>, which OpenBSD and Solaris/illumos reject for <code>IP_MULTICAST_TTL</code>/<code>IP_MULTICAST_LOOP</code>; <code>sock.setsockopt(IPPROTO_IP, IP_MULTICAST_TTL, bytes([ttl]))</code> works everywhere as a workaround. <a class="h" href="https://github.com/python/cpython/issues/158111">#158111</a> adds the special case and needs a review and a test on those platforms. (Earlier report: <a class="h" href="https://github.com/python/cpython/issues/67316">#67316</a>.)
+</li></ul><div class="winrun"><div class="lab">unix 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c <code>sock_setsockopt()</code>
+</li>
+<li><span class="k">Platform</span> OS-openbsd, OS-solaris (illumos)
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> OpenBSD 7.9 amd64 with the VM's existing builds (main <a class="h" href="https://github.com/python/cpython/commit/f815f740381d">f815f74038</a>, 3.15 <a class="h" href="https://github.com/python/cpython/commit/17bbb3b2884">17bbb3b288</a>, 3.14 <a class="h" href="https://github.com/python/cpython/commit/38b79e8bbd1">38b79e8bbd</a>, 3.13 <a class="h" href="https://github.com/python/cpython/commit/1dfd6d55b73">1dfd6d55b7</a>; no later commit to Modules/socketmodule.c touches this path): all four fail. OpenIndiana Hipster 2026.10 (illumos) with the same main/3.15/3.14 shas: all three fail (the 3.13 tree there has no <code>_socket</code>, not tested)
+</li>
+<li><span class="k">Cause</span> <code>sock_setsockopt()</code> passes an integer value as a 4-byte C <code>int</code>; OpenBSD and illumos require <code>sizeof(u_char)</code> for <code>IP_MULTICAST_TTL</code>/<code>IP_MULTICAST_LOOP</code> and return EINVAL (<code>[Errno 22] Invalid argument</code>). Passing <code>bytes([1])</code> works on both; <code>getsockopt()</code> of these options returns the right int value. <code>IPV6_MULTICAST_HOPS</code>/<code>IPV6_MULTICAST_LOOP</code> accept an int on both OSes. test_socket has no multicast TTL/LOOP test.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/158111">#158111</a> open: still needed (accepts int values for these options on OpenBSD and Solaris); confirmed on both platforms, so it can be tested there
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +OS-openbsd +OS-solaris +3.14 +3.15 +3.16; -stdlib +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Confirmed on OpenBSD 7.9 and illumos (OpenIndiana 2026.10) on main, 3.15, 3.14 and 3.13: <code>setsockopt(IPPROTO_IP, IP_MULTICAST_TTL/IP_MULTICAST_LOOP, 1)</code> fails with EINVAL, while <code>bytes([1])</code> works. <a class="h" href="https://github.com/python/cpython/issues/158111">#158111</a> fixes it; a regression test that sets both options with an int would cover it on all platforms.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/158111">PR #158111</a> open: gh-127344: Accept int values for multicast TTL and loop options on OpenBSD and Solaris</li></ul></div></details><details class="t" id="gh-127069" data-s="#127069 socket.rds_cmsg_rdma_update doesn&#x27;t seem to be real type-bug extension-modules topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13; worse than reported: on linux *no* `rds_*` constant is defined at all, because `&lt;linux/rds.h&gt;` is never included, so the `#ifdef rds_*` blocks are dead code; `rds_cmsg_rdma_update` does not exist in any header)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#127069</span><span class="yr">2024</span><span class="ti">socket.RDS_CMSG_RDMA_UPDATE doesn&#x27;t seem to be real</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127069.patch">patch</a></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; worse than reported: on Linux *no* <code>RDS_*</code> constant is defined at all, because <code>&lt;linux/rds.h&gt;</code> is never included, so the `#…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/127069">Open issue #127069</a> · opened 2024-11-20 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; worse than reported: on Linux *no* <code>RDS_*</code> constant is defined at all, because <code>&lt;linux/rds.h&gt;</code> is never included, so the <code>#ifdef RDS_*</code> blocks are dead code; <code>RDS_CMSG_RDMA_UPDATE</code> does not exist in any header)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (RDS constants), Modules/socketmodule.h, configure.ac
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux with /usr/include/linux/rds.h present: <code>[n for n in dir(socket) if n.startswith('RDS')]</code> is <code>[]</code> (only AF_RDS/PF_RDS/SOL_RDS, which come from &lt;sys/socket.h&gt;)
+</li>
+<li><span class="k">Cause</span> since the original RDS support (<a class="h" href="https://github.com/python/cpython/commit/10b8cf4455f">10b8cf4455</a>, <a href="https://bugs.python.org/issue7777">bpo-7777</a>, 3.3) nothing includes &lt;linux/rds.h&gt; and configure has no check for it; the <code>RDS_CMSG_RDMA_UPDATE</code> name is a typo for <code>RDS_CMSG_CONG_UPDATE</code>. The documented "RDS_* constants" were therefore never available.
+</li>
+<li><span class="k">Linked PRs</span> none listed by the cache
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/127069.patch">127069.patch</a> (18 hand-written changed lines + 10 regenerated in configure/pyconfig.h.in; adds <code>linux/rds.h</code> to AC_CHECK_HEADERS, includes it under HAVE_LINUX_RDS_H, replaces RDMA_UPDATE by CONG_UPDATE; test test_socket <code>RDSConstantsTest.testRDSConstants</code>; NEWS). configure was regenerated with autoconf 2.72 (should be redone with <code>make regen-configure</code>). With it, 18 RDS_* constants appear.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +OS-linux
+</li>
+<li><span class="k">Suggested action</span> Note that on Linux none of the <code>RDS_*</code> constants exist at all: <code>&lt;linux/rds.h&gt;</code> was never included, so all the <code>#ifdef RDS_...</code> blocks are dead and <code>RDS_CMSG_RDMA_UPDATE</code> (a typo for <code>RDS_CMSG_CONG_UPDATE</code>) never mattered. Fix: add a configure check for <code>linux/rds.h</code>, include it in socketmodule.h, and rename the constant. Since exposing ~18 new names is arguably a feature, it may be main-only.
+</li></ul></div></details><details class="t" id="gh-117208" data-s="#117208 connecting a socket in timeout mode to a server with full listen backlog raises blockingioerror type-bug extension-modules topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#117208</span><span class="yr">2024</span><span class="ti">Connecting a socket in timeout mode to a server with full listen backlog raises BlockingIOError</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/117208">Open issue #117208</a> · opened 2024-03-25 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:internal_connect
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 on Linux: AF_UNIX server with listen(0), client with settimeout(0.5): second connect() raises BlockingIOError immediately instead of waiting/timing out
+</li>
+<li><span class="k">Cause</span> internal_connect waits only when connect() fails with EINPROGRESS (SOCK_INPROGRESS_ERR); Linux AF_UNIX stream sockets fail with EAGAIN when the backlog is full, and no connection is in progress, so a correct fix must poll/sleep and retry connect() until the deadline rather than waiting for writability and reading SO_ERROR
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/134688">#134688</a> open: still needed; check that it retries connect() on EAGAIN (polling for POLLOUT alone does not work for an unconnected AF_UNIX socket) and raises TimeoutError at the deadline
+</li>
+<li><span class="k">Prototype</span> none (open PR; retry-loop semantics need review)
+</li>
+<li><span class="k">Labels</span> +OS-linux +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all branches. On Linux, AF_UNIX <code>connect()</code> returns EAGAIN (not EINPROGRESS) when the listen backlog is full, so the timeout emulation must retry <code>connect()</code> until the deadline; <a class="h" href="https://github.com/python/cpython/issues/134688">#134688</a> should be reviewed with that in mind.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/134688">PR #134688</a> open: gh-117208: handle EAGAIN in non-blocking connect</li></ul></div></details><details class="t" id="gh-114915" data-s="#114915 getaddrinfo fallback doesn&#x27;t handle ai_addrconfig type-bug topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13; by code reading)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#114915</span><span class="yr">2024</span><span class="ti">getaddrinfo fallback doesn&#x27;t handle AI_ADDRCONFIG</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/114915.patch">patch</a></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/114915">Open issue #114915</a> · opened 2024-02-02 · <span class="lbl">type-bug</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/getaddrinfo.c:getaddrinfo, Modules/addrinfo.h
+</li>
+<li><span class="k">Platform</span> OS-other (platforms without a working getaddrinfo)
+</li>
+<li><span class="k">Tested</span> code reading (fallback not used on Linux); syntax check of the patched fallback
+</li>
+<li><span class="k">Cause</span> Modules/addrinfo.h defines AI_ADDRCONFIG (exported as socket.AI_ADDRCONFIG) but the fallback getaddrinfo rejects any flag outside AI_MASK with EAI_BADFLAGS
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/114915.patch">114915.patch</a> (4 changed lines, no test: fallback is not built on tested platforms)
+</li>
+<li><span class="k">Labels</span> +extension-modules +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The emulated getaddrinfo exports AI_ADDRCONFIG but rejects it. Since AI_ADDRCONFIG is only a hint, the fallback can simply ignore it (one-line change in Modules/getaddrinfo.c); a PR is welcome.
+</li></ul></div></details><details class="t" id="gh-107898" data-s="#107898 socket.send_fds and socket.recv_fds ignore optional arguments (&#x27;flags&#x27; and &#x27;address&#x27;). type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107898</span><span class="yr">2023</span><span class="ti">socket.send_fds and socket.recv_fds ignore optional arguments (&#x27;flags&#x27; and &#x27;address&#x27;).</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107898">Open issue #107898</a> · opened 2023-08-12 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:send_fds, recv_fds
+</li>
+<li><span class="k">Platform</span> OS-unix
+</li>
+<li><span class="k">Tested</span> code reading (main: send_fds does not pass flags/address to sendmsg; recv_fds does not pass flags to recvmsg)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:send_fds/recv_fds drop the optional arguments. A fix was merged under <a class="h" href="https://github.com/python/cpython/issues/127840">gh-127840</a> (<a class="h" href="https://github.com/python/cpython/commit/518c95b5529">518c95b552</a>) but reverted (<a class="h" href="https://github.com/python/cpython/commit/296a66051ed">296a66051e</a>, <a class="h" href="https://github.com/python/cpython/issues/134482">#134482</a>) after buildbot failures caused by the test
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128882">#128882</a> open: still needed, preferred by the reviewer (more complete tests, FreeBSD case); <a class="h" href="https://github.com/python/cpython/issues/108243">#108243</a> open: superseded by <a class="h" href="https://github.com/python/cpython/issues/128882">#128882</a> (credit the author)
+</li>
+<li><span class="k">Prototype</span> none (two open PRs)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main. The earlier fix (<a href="https://github.com/python/cpython/pull/127841">GH-127841</a>) was reverted because of a leaking socket in its test; <a class="h" href="https://github.com/python/cpython/issues/128882">#128882</a> should be reviewed and merged (crediting <a class="h" href="https://github.com/python/cpython/issues/108243">#108243</a>), then the duplicate PR closed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/108243">PR #108243</a> open: gh-107898 `socket.send_fds` and `socket.recv_fds` honour optional arguments.</li><li><a href="https://github.com/python/cpython/pull/128882">PR #128882</a> open: gh-107898: Do not ignore `address` and `flags` parameters in `socket.{send,recv}_fds`</li></ul></div></details><details class="t" id="gh-106283" data-s="#106283 dos vulnerability in socket.create_connection through malicious dns responses type-security stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.12 3.13 topic-socket  socket security reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106283</span><span class="yr">2023</span><span class="ti">DoS Vulnerability in socket.create_connection through malicious DNS responses</span><span class="bd"></span><span class="vd"><span class="ty">security · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106283">Open issue #106283</a> · opened 2023-06-30 · <span class="lbl">type-security</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:create_connection
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main create_connection still sets the full timeout on every address returned by getaddrinfo)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:create_connection applies <code>timeout</code> per address instead of as an overall deadline; neither code nor docs changed since the report
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/106653">#106653</a> closed unmerged (distribute timeout across hosts) — the idea is still needed
+</li>
+<li><span class="k">Prototype</span> none (behaviour change needing design: deadline splitting with a minimum per-host timeout, possible address limit; not backportable as a bugfix per discussion)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 -3.11 (EOL) +3.14 +3.15 +3.16; consider type-feature for the deadline change and a docs note for the bugfix branches
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>create_connection()</code> tries each resolved address with the full timeout. Proposed path from the discussion: document that the timeout is per address (backportable), and on main spread the timeout as an overall deadline across addresses with a per-host minimum (as Go/RFC 8305 do). <a class="h" href="https://github.com/python/cpython/issues/106653">#106653</a> was closed; a new PR is welcome.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/106653">PR #106653</a> closed: gh-106283: Distribute timeout across resolved hosts</li></ul></div></details><details class="t" id="gh-100298" data-s="#100298 socket.getfqdn() returns unqualifed hostname if the resolver is configured to trim local domains type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100298</span><span class="yr">2022</span><span class="ti">socket.getfqdn() returns unqualifed hostname if the resolver is configured to trim local domains</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100298.patch">patch</a></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100298">Open issue #100298</a> · opened 2022-12-16 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py:getfqdn
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main with mocked gethostbyaddr/gethostname; code unchanged on all branches
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:getfqdn reuses <code>name</code> as the loop variable and falls back to the (unqualified) <code>hostname</code> from gethostbyaddr() even when the input/gethostname() value already contains a dot
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100298.patch">100298.patch</a> (23 changed lines, test test_socket.GeneralModuleTests.test_getfqdn_trimmed_hostname). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79345.patch">79345.patch</a> (<a class="h" href="#gh-79345">#79345</a>) in Lib/socket.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>getfqdn()</code> overwrites an already qualified name with the trimmed name returned by <code>gethostbyaddr()</code> (e.g. with <code>trim</code> in <code>/etc/host.conf</code>). A small fix is to keep the original name when no alias is qualified but the name itself contains a dot and is not an IP address; a PR with a test would be welcome.
+</li>
+<li><span class="k">Related</span> <a class="h" href="docs-socket.html#gh-60856">#60856</a> (socket.getfqdn)
+</li></ul></div></details><details class="t" id="gh-88370" data-s="#88370 socket.connect ignores ctrl+c during timeout on win type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88370</span><span class="yr">2021</span><span class="ti">socket.connect ignores CTRL+C during timeout on Win</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88370">Open issue #88370</a> · opened 2021-05-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_call_ex/internal_select
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main); repro script vm/Windows/88370.py
+</li>
+<li><span class="k">Cause</span> on Windows a timed connect waits in <code>select()</code> (internal_select), which is not woken by console control events; the SIGINT event (<code>_PyOS_SigintEvent</code>) is not waited on, so the KeyboardInterrupt is only raised after the timeout elapses. On POSIX <code>poll()</code> returns EINTR, hence Linux works.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only; a fix would need WSAEventSelect + WaitForMultipleObjects with the SIGINT event, not small)
+</li>
+<li><span class="k">Labels</span> +OS-windows +extension-modules +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present by code reading: <code>sock_call_ex()</code> on Windows blocks in <code>select()</code> without waiting on the SIGINT event, so Ctrl+C is only noticed after the timeout. Fixing requires waiting on <code>_PyOS_SigintEvent()</code> together with the socket (e.g. <code>WSAEventSelect</code>).
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_call_ex, internal_select
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: a Ctrl+Break during a timed <code>connect()</code> to an unreachable address is acted on only when the timeout expires (the <code>KeyboardInterrupt</code> surfaces in the <code>except OSError</code> handler afterwards)
+</li>
+<li><span class="k">Cause</span> the timed connect waits in <code>select()</code>, which is not woken by console control events.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs WSAEventSelect + WaitForMultipleObjects with the SIGINT event)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: Ctrl+C/Ctrl+Break during a timed <code>connect()</code> is only noticed after the timeout. Same root cause as <a class="h" href="#gh-85609">#85609</a>; fixing both needs waiting on <code>_PyOS_SigintEvent()</code> together with the socket.
+</li></ul></div></div></details><details class="t" id="gh-85609" data-s="#85609 sigint blocked by socket operations like recv on windows type-bug os-windows 3.8 (eol) topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85609</span><span class="yr">2020</span><span class="ti">SIGINT blocked by socket operations like recv on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85609">Open issue #85609</a> · opened 2020-07-29 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_call_ex (blocking Winsock calls)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main: blocking Winsock calls are not woken by the SIGINT event; no CancelIo/APC mechanism); Windows repro script written (vm/Windows/85609.py; on Linux it is not meaningful because raise_signal() in a thread targets that thread)
+</li>
+<li><span class="k">Cause</span> Winsock implements blocking recv() as an alertable wait; the console Ctrl+C handler runs in another thread and only sets <code>sigint_event</code>, which sock_call_ex never waits on. Fixing it would mean waiting on the socket and <code>_PyOS_SigintEvent()</code> together (e.g. using WSAEventSelect/WaitForMultipleObjects for blocking sockets) or cancelling the I/O (CancelIoEx) from the handler, like eryksun suggests. Not small.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, not small)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.14 +3.15 +3.16 (if confirmed)
+</li>
+<li><span class="k">Suggested action</span> This is a long-known Windows limitation: a blocking <code>recv()</code> cannot be interrupted by Ctrl+C. Workarounds are a socket timeout or select loop, or eryksun's CancelIo APC recipe. A real fix in socketmodule would wait on <code>_PyOS_SigintEvent()</code> alongside the socket.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_call_ex
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: a SIGINT during <code>recv()</code> with a 6 s timeout is handled only when the timeout expires (<code>TimeoutError</code>, handler at 6.0 s)
+</li>
+<li><span class="k">Cause</span> blocking Winsock calls do not wait on the SIGINT event.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not small)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: Ctrl+C does not interrupt a blocking <code>recv()</code> on Windows; it is seen only when the call returns. A real fix would wait on <code>_PyOS_SigintEvent()</code> together with the socket, or cancel the I/O.
+</li></ul></div></div></details><details class="t" id="gh-85480" data-s="#85480 socket.connect() slow to time out on windows performance os-windows 3.12 topic-socket  socket performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85480</span><span class="yr">2020</span><span class="ti">socket.connect() slow to time out on Windows</span><span class="bd"></span><span class="vd"><span class="ty">performance · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85480">Open issue #85480</a> · opened 2020-07-15 · <span class="lbl">performance</span> <span class="lbl">OS-windows</span> <span class="lbl">3.12</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_connect (internal_connect)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> Linux main: connect() to a closed 127.0.0.1 port fails in 0.000 s; Windows repro script written (vm/Windows/85480.py)
+</li>
+<li><span class="k">Cause</span> Windows TCP stack behaviour: SYN retransmissions on RST to loopback (about 2 s); Python adds nothing. A fix would be to set <code>TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS</code> (WSAIoctl SIO_TCP_INITIAL_RTO) for loopback destinations in internal_connect, or to expose that option. Neither exists in main.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, needs a design decision)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only) +3.16
+</li>
+<li><span class="k">Suggested action</span> Windows retries the SYN before reporting <code>ConnectionRefusedError</code> on loopback. CPython could apply <code>SIO_TCP_INITIAL_RTO</code> with <code>TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS</code> for loopback addresses, as Microsoft recommends, or expose it so asyncio/applications can opt in. Needs a Windows maintainer's opinion.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:internal_connect
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>connect()</code> to a closed 127.0.0.1 port takes 2.0 s before <code>ConnectionRefusedError</code> (0.000 s on Linux)
+</li>
+<li><span class="k">Cause</span> Windows retransmits the SYN after an RST on loopback; Python adds nothing.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: <code>SIO_TCP_INITIAL_RTO</code> with <code>TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS</code>)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed: a refused loopback connect takes 2 s on Windows. CPython could set <code>SIO_TCP_INITIAL_RTO</code> with <code>TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS</code> for loopback, or expose it; needs a Windows maintainer's opinion.
+</li></ul></div></div></details><details class="t" id="gh-74667" data-s="#74667 socket.getservbyname(), socket.getservbyport(), socket.getprotobyname() are not threadsafe type-bug extension-modules 3.7 (eol) topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#74667</span><span class="yr">2017</span><span class="ti">socket.getservbyname(), socket.getservbyport(), socket.getprotobyname() are not threadsafe</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/74667">Open issue #74667</a> · opened 2017-05-26 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c socket_getservbyname/socket_getservbyport/socket_getprotobyname
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (reporter's two-thread getservbyname loop, local /etc/services only: thread "ssh" got 25)
+</li>
+<li><span class="k">Cause</span> the wrappers call the non-reentrant getservbyname()/getservbyport()/getprotobyname() with the GIL released and read the static result without any lock (unlike gethostbyname, which uses <code>*_r</code> or netdb_lock).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/151850">#151850</a> open: still needed (main has no equivalent change)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main with the original script. <a class="h" href="https://github.com/python/cpython/issues/151850">#151850</a> addresses it and should be reviewed; using the <code>_r</code> variants where available and the existing <code>netdb_lock</code> otherwise is the expected approach.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/151850">PR #151850</a> open: gh-74667: Make socket.getservbyname(), getservbyport() and getprotobyname() thread-safe</li></ul></div></details><details class="t" id="gh-72402" data-s="#72402 pymodule_addintconstant() wraps &gt;=2^31 values when long is 4 bytes type-bug interpreter-core  socket bug reproduced (3.16, 3.15, 3.14)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72402</span><span class="yr">2016</span><span class="ti">PyModule_AddIntConstant() wraps &gt;=2^31 values when long is 4 bytes</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/72402.patch">patch</a></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72402">Open issue #72402</a> · opened 2016-09-20 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (ADD_INT_MACRO / PyModule_AddIntConstant)
+</li>
+<li><span class="k">Platform</span> generic (32-bit <code>long</code> platforms: 32-bit Linux)
+</li>
+<li><span class="k">Tested</span> main on x86_64 (correct values, 64-bit long); 32-bit not available here; repro script vm/Alpine32/72402.py
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c: unsigned constants &gt;= 2**31 are passed through the <code>long</code> parameter of PyModule_AddIntConstant(). Same pattern likely affects other modules (e.g. select.EPOLLET = 1u&lt;&lt;31 via ADD_INT).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/72402.patch">72402.patch</a> (24 changed lines, test GeneralModuleTests.testUnsignedConstants) — adds ADD_UINT_MACRO/ADD_UINT_CONST using PyLong_FromUnsignedLong(); not verifiable on 64-bit
+</li>
+<li><span class="k">Labels</span> +extension-modules +3.14 +3.15 +3.16 -interpreter-core
+</li>
+<li><span class="k">Suggested action</span> <code>socket.CAN_EFF_FLAG</code>, <code>VMADDR_CID_ANY</code> and <code>VMADDR_PORT_ANY</code> are still added with <code>PyModule_AddIntConstant()</code> (signed <code>long</code>) and wrap to negative values on 32-bit platforms. Fix by adding them with <code>PyLong_FromUnsignedLong()</code>; other modules (e.g. <code>select.EPOLLET</code>) should be audited too.
+</li></ul><div class="winrun"><div class="lab">unix 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (ADD_INT_MACRO / PyModule_AddIntConstant)
+</li>
+<li><span class="k">Platform</span> generic (platforms with 32-bit C <code>long</code>: 32-bit Linux, 64-bit Windows)
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14)
+</li>
+<li><span class="k">Tested</span> Alpine 3.24 i686 musl, main <a class="h" href="https://github.com/python/cpython/commit/036d309cf5">036d309cf5</a> (newest main on the VM), 3.15 <a class="h" href="https://github.com/python/cpython/commit/7d95f0d09c">7d95f0d09c</a>, 3.14 <a class="h" href="https://github.com/python/cpython/commit/d9df76b893">d9df76b893</a>: <code>socket.CAN_EFF_FLAG == -2147483648</code>, <code>VMADDR_CID_ANY == VMADDR_PORT_ANY == -1</code>; <code>select.EPOLLET == -2147483648</code> too. Prototype applied to main <a class="h" href="https://github.com/python/cpython/commit/036d309cf5">036d309cf5</a>: constants correct, test_socket passes.
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c: unsigned constants &gt;= 2**31 are passed through the signed <code>long</code> parameter of PyModule_AddIntConstant(), so they wrap when <code>long</code> is 32-bit. Same pattern in Modules/selectmodule.c (<code>EPOLLET = 1u &lt;&lt; 31</code>).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/72402.patch">72402.patch</a> (24 changed lines, test GeneralModuleTests.testUnsignedConstants) — adds ADD_UINT_MACRO/ADD_UINT_CONST using PyLong_FromUnsignedLong(); verified on i686
+</li>
+<li><span class="k">Labels</span> +extension-modules +3.14 +3.15 +3.16 -interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Confirmed on 32-bit Linux (i686): <code>socket.CAN_EFF_FLAG</code>, <code>socket.VMADDR_CID_ANY</code>, <code>socket.VMADDR_PORT_ANY</code> and <code>select.EPOLLET</code> are negative because they are added with <code>PyModule_AddIntConstant()</code> (signed <code>long</code>). Add them with <code>PyLong_FromUnsignedLong()</code> instead, and audit other modules for constants &gt;= 2**31.
+</li></ul></div></div></details><details class="t" id="gh-69121" data-s="#69121 socket.recv(size, msg_trunc) returns more than size bytes type-bug extension-modules 3.7 (eol) topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13; in 3.13/3.14 recv()/recvfrom() return `size` real bytes padded with uninitialized heap memory; since 4e530b82f37 (gh-129813 / gh-157226, main and 3.15.1) recv(), recvfrom() and also recvmsg() raise `valueerror: size larger than allocated size` and the datagram is lost — regression reported as gh-160622)" data-a="socket" data-t="bug" data-p="commented"><summary><span class="id"><span class="pe" title="Commented">💬</span>#69121</span><span class="yr">2015</span><span class="ti">socket.recv(size, MSG_TRUNC) returns more than size bytes</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69121.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; in 3.13/3.14 recv()/recvfrom() return <code>size</code> real bytes padded with uninitialized heap memory; since <a class="h" href="https://github.com/python/cpython/commit/4e530b82f37">4e530b82f3</a> (<a class="h" href="https://github.com/python/cpython/issues/129813">gh-129813</a>…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69121">Open issue #69121</a> · opened 2015-08-25 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="since"><div class="lab">💬 Since the triage (updated 2026-12-24)</div><ul><li>💬 2026-11-26 <strong>vstinner</strong>: I closed issue gh-160622 as a duplicate of this issue.</li></ul></div><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; in 3.13/3.14 recv()/recvfrom() return <code>size</code> real bytes padded with uninitialized heap memory; since <a class="h" href="https://github.com/python/cpython/commit/4e530b82f37">4e530b82f3</a> (<a class="h" href="https://github.com/python/cpython/issues/129813">gh-129813</a> / <a href="https://github.com/python/cpython/pull/157226">GH-157226</a>, main and 3.15.1) recv(), recvfrom() and also recvmsg() raise <code>ValueError: size larger than allocated size</code> and the datagram is lost — regression reported as <a class="h" href="https://github.com/python/cpython/issues/160622">gh-160622</a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:_socket_socket_recv_impl, _socket_socket_recvfrom_impl, makeval_recvmsg
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> 3.16 (main), 3.15, 3.14, 3.13 on Linux with an AF_UNIX/SOCK_DGRAM socketpair; recvmsg(…, MSG_TRUNC) worked in 3.14 and fails on main/3.15.
+</li>
+<li><span class="k">Cause</span> with MSG_TRUNC Linux returns the full datagram length, which can exceed the buffer; recv/recvfrom finish the bytes object with that length (old code: <code>_PyBytes_Resize</code> grows it; new code: <code>PyBytesWriter_FinishWithSize()</code> now rejects it). recvmsg() clamped this before the PyBytesWriter conversion; main lost the clamp.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/160677">#160677</a> open (<a class="h" href="https://github.com/python/cpython/issues/160622">gh-160622</a>): still needed, same approach; check that it also covers recvmsg() and is backported to 3.15 (regression) and 3.14 (uninitialized memory exposure)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69121.patch">69121.patch</a> (35 changed lines, test GeneralModuleTests.test_recv_msg_trunc): clamps the returned length to the buffer size in recv(), recvfrom() and makeval_recvmsg(); recv_into() keeps returning the real datagram size as before
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16 +OS-linux; mention <a class="h" href="https://github.com/python/cpython/issues/160622">gh-160622</a> as duplicate/regression report
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all branches. 3.13/3.14 return uninitialized memory after the received bytes; 3.15.1+ and main raise <code>ValueError</code> and lose the datagram, and on main <code>recvmsg()</code> also fails since the PyBytesWriter conversion. The fix is to cap the result length at the buffer size (see <a class="h" href="https://github.com/python/cpython/issues/160677">gh-160677</a> / prototype) and backport to 3.15 and 3.14; <code>recv_into()</code> remains the way to learn the full datagram size.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/160677">PR #160677</a> open: gh-160622: Fix socket recv() and recvfrom() with MSG_TRUNC</li></ul></div></details><details class="t" id="gh-67365" data-s="#67365 socket.recvfrom(0) waits for data type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.14; inconsistency only: recv(0) is a no-op, recvfrom(0) performs a real zero-length recvfrom())" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67365</span><span class="yr">2015</span><span class="ti">socket.recvfrom(0) waits for data</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.14; inconsistency only: recv(0) is a no-op, recvfrom(0) performs a real zero-length recvfrom())</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67365">Open issue #67365</a> · opened 2015-01-06 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14; inconsistency only: recv(0) is a no-op, recvfrom(0) performs a real zero-length recvfrom())</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:sock_recv_guts vs sock_recvfrom_guts
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.16 (main), 3.14 on Linux, UDP and stream socket with 1 s timeout: <code>recv(0)</code> returns <code>b''</code> immediately, <code>recvfrom(0)</code> blocks until timeout.
+</li>
+<li><span class="k">Cause</span> sock_recv_guts() returns 0 early when <code>len == 0</code> ("If 0 bytes were requested, do nothing"); sock_recvfrom_guts() has no such shortcut, so the system call waits for (and on datagram sockets consumes) a datagram.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (which behaviour is "right" is a design choice; recvfrom(0) is a legitimate way to drop a datagram and learn its sender, so changing it is risky)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; maybe +docs
+</li>
+<li><span class="k">Suggested action</span> Confirmed: <code>recv(0)</code> short-circuits in <code>sock_recv_guts()</code> without calling recv(), while <code>recvfrom(0)</code> calls the OS and therefore blocks (and consumes a UDP datagram). Changing recvfrom() would break the "discard one datagram" idiom; I suggest documenting the <code>recv(0)</code> special case instead (or dropping the shortcut in a feature release), then closing.
+</li></ul></div></details><details class="t" id="gh-57553" data-s="#57553 closed sockets don&#x27;t raise ebadf anymore type-bug stdlib topic-socket  socket bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#57553</span><span class="yr">2011</span><span class="ti">closed sockets don&#x27;t raise EBADF anymore</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/57553">Open issue #57553</a> · opened 2011-11-04 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c (sock_send etc. on fd -1)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main on Linux — <code>send()</code> on a closed socket raises <code>OSError(EBADF)</code>, so Linux is fine. Windows repro in vm/Windows/57553.py.
+</li>
+<li><span class="k">Cause</span> Python 3 calls the system function with <code>INVALID_SOCKET</code> after <code>close()</code> instead of checking it first, so Windows reports <code>WSAENOTSOCK</code> (10038) instead of EBADF. The makefile() case from 2016 is by design: <code>close()</code> keeps the fd open while makefile() objects are alive, and <code>send()</code> still works.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, cosmetic errno difference)
+</li>
+<li><span class="k">Labels</span> +OS-windows
+</li>
+<li><span class="k">Suggested action</span> On Linux, a closed socket raises <code>EBADF</code> as expected. On Windows the error is <code>WSAENOTSOCK</code> because the call reaches WinSock with <code>INVALID_SOCKET</code>. Both are <code>OSError</code>, so this is cosmetic. Unless someone wants a uniform "closed socket" check in the C methods, close as not planned.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>send()</code> on a closed socket raises <code>OSError: [WinError 10038] An operation was attempted on something that is not a socket</code> (EBADF on Linux)
+</li>
+<li><span class="k">Cause</span> the call reaches WinSock with <code>INVALID_SOCKET</code>, which reports WSAENOTSOCK.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (cosmetic)
+</li>
+<li><span class="k">Labels</span> +OS-windows
+</li>
+<li><span class="k">Suggested action</span> On Windows a closed socket raises <code>WinError 10038</code> (WSAENOTSOCK) rather than EBADF. Both are <code>OSError</code>, so this is cosmetic; unless someone wants a uniform "closed socket" check in the C methods, close as not planned.
+</li></ul></div></div></details><details class="t" id="gh-53869" data-s="#53869 pep 383: socket module doesn&#x27;t handle undecodable protocol or service names type-bug extension-modules topic-socket  socket bug reproduced (3.16, 3.14 — and by code reading 3.15, 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#53869</span><span class="yr">2010</span><span class="ti">PEP 383: socket module doesn&#x27;t handle undecodable protocol or service names</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> REPRODUCED (3.16, 3.14 — and by code reading 3.15, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/53869">Open issue #53869</a> · opened 2010-08-22 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14 — and by code reading 3.15, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:getservbyport/getnameinfo/getservbyname/getprotobyname
+</li>
+<li><span class="k">Platform</span> OS-linux (POSIX)
+</li>
+<li><span class="k">Tested</span> main, 3.14 with an LD_PRELOAD shim whose <code>getservbyport()</code> returns <code>b"caf\xe9"</code>: <code>socket.getservbyport()</code> raises UnicodeDecodeError
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c decodes service names with <code>PyUnicode_FromString()</code> (strict UTF-8; <code>getservbyport</code>, and <code>Py_BuildValue("Ns", …)</code> in <code>getnameinfo</code>) and encodes name and proto arguments with the clinic <code>str</code> converter (UTF-8), not with the filesystem encoding and surrogateescape as pwd/grp do.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (the output side is a 2-line change to <code>PyUnicode_DecodeFSDefault</code>, but the inputs need clinic converter changes. Hostnames are decoded as strict UTF-8 too, so decide on one policy for the whole module first)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: non-UTF-8 entries in /etc/services make <code>getservbyport()</code>/<code>getnameinfo()</code> raise <code>UnicodeDecodeError</code>. Fixing it means using the locale/filesystem encoding with surrogateescape for the output names and the corresponding input arguments, as pwd and grp do. This is low priority since such entries are very rare.
+</li></ul></div></details><details class="t" id="gh-52619" data-s="#52619 socket: buffer overrun while reading unterminated af_unix addresses type-security extension-modules 3.7 (eol) topic-socket  socket security reproduced (3.16, 3.15, 3.14, 3.13 — by code reading; the over-read is not observable in practice here because the bytes after the buffer happened to be zero)" data-a="socket" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#52619</span><span class="yr">2010</span><span class="ti">socket: Buffer overrun while reading unterminated AF_UNIX addresses</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52619.patch">patch</a></span><span class="vd"><span class="ty">security · socket</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading; the over-read is not observable in practice here because the bytes after the buffer happened to be zero)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/52619">Open issue #52619</a> · opened 2010-04-11 · <span class="lbl">type-security</span> <span class="lbl">extension-modules</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading; the over-read is not observable in practice here because the bytes after the buffer happened to be zero)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:makesockaddr (AF_UNIX)
+</li>
+<li><span class="k">Platform</span> OS-linux (also BSDs that do not NUL-terminate sun_path)
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — a peer bound (via ctypes) to a 108-byte unterminated path; <code>getsockname()</code>, <code>accept()</code> and <code>recvfrom()</code> returned the right name in 200 tries, and valgrind showed no report. The code is unchanged since the report.
+</li>
+<li><span class="k">Cause</span> Modules/socketmodule.c:makesockaddr decodes <code>a-&gt;sun_path</code> with <code>PyUnicode_DecodeFSDefault()</code> (strlen) and ignores <code>addrlen</code>. Linux accepts a 108-byte unterminated sun_path and reports addrlen = sizeof(sockaddr_un) + 1, so the read runs past sun_path into uninitialized bytes of the <code>sock_addr_t</code> buffer (and on until a NUL byte). <code>sock_recvfrom_guts</code> and recvmsg do not even zero the buffer.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/52619.patch">52619.patch</a> (44 changed lines, test TestUnixDomain.testUnterminatedAddress) — clamps addrlen to sizeof(struct sockaddr_un), bounds the NUL search with <code>memchr</code> and decodes with <code>PyUnicode_DecodeFSDefaultAndSize</code>; the abstract-namespace branch uses the clamped length too. The test (Linux, ctypes) checks getsockname/accept/getpeername, but cannot force garbage after the buffer.
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>makesockaddr()</code> still treats <code>sun_path</code> as NUL-terminated and ignores the returned length, so a peer bound to a 108-byte path makes Python read past the address buffer. It is a bounded stack over-read that leaks a few bytes into the returned address string. The prototype bounds the read by <code>addrlen</code>. The related request to allow binding such addresses from Python can be handled separately.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">4</span></h2><details class="t" id="gh-124761" data-s="#124761 add socket.so_reuseport_lb and use it in socket.create_server(reuse_port=true) and baseeventloop.create_server(reuse_port=true) type-feature stdlib extension-modules topic-socket  socket feature partly (constant `socket.so_reuseport_lb` added in 3.14 (9ddc388527, gh-pr 124961, 2024-12-26); `create_server(reuse_port=true)` / asyncio still only set so_reuseport)" data-a="socket" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#124761</span><span class="yr">2024</span><span class="ti">Add socket.SO_REUSEPORT_LB and use it in socket.create_server(reuse_port=True) and BaseEventLoop.create_server(reuse_port=True)</span><span class="bd"></span><span class="vd"><span class="ty">feature · socket</span> PARTLY (constant <code>socket.SO_REUSEPORT_LB</code> added in 3.14 (<a class="h" href="https://github.com/python/cpython/commit/9ddc388527">9ddc388527</a>, <a href="https://github.com/python/cpython/pull/124961">PR <a class="h" href="https://github.com/python/cpython/issues/124961">#124961</a></a>, 2024-12-26); <code>create_server(reuse_port=True)</code> / asyncio still only set SO_RE…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/124761">Open issue #124761</a> · opened 2024-09-29 · <span class="lbl">type-feature</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>PARTLY (constant <code>socket.SO_REUSEPORT_LB</code> added in 3.14 (<a class="h" href="https://github.com/python/cpython/commit/9ddc388527">9ddc388527</a>, <a href="https://github.com/python/cpython/pull/124961">PR <a class="h" href="https://github.com/python/cpython/issues/124961">#124961</a></a>, 2024-12-26); <code>create_server(reuse_port=True)</code> / asyncio still only set SO_REUSEPORT)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c constants; Lib/socket.py <code>create_server()</code>, Lib/asyncio/base_events.py <code>_set_reuseport()</code>
+</li>
+<li><span class="k">Platform</span> OS-freebsd
+</li>
+<li><span class="k">Tested</span> code reading (main Lib/socket.py and Lib/asyncio/base_events.py have no reference to SO_REUSEPORT_LB)
+</li>
+<li><span class="k">Cause</span> the second half of the request (use SO_REUSEPORT_LB where available for load-balancing semantics) was never implemented; reporter reopened for it.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/124961">#124961</a> merged: added the constant only
+</li>
+<li><span class="k">Prototype</span> none (behaviour change needing a design decision: silent switch vs new option; FreeBSD-only)
+</li>
+<li><span class="k">Labels</span> +3.16 +OS-freebsd +topic-asyncio
+</li>
+<li><span class="k">Suggested action</span> <code>socket.SO_REUSEPORT_LB</code> exists since 3.14 (<a class="h" href="https://github.com/python/cpython/issues/124961">gh-124961</a>). What remains is whether <code>create_server(reuse_port=True)</code> and asyncio should set it on FreeBSD; this changes behaviour there, so it needs a decision (and a FreeBSD tester) before a PR. Otherwise close as completed and open a narrower issue.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/124961">PR #124961</a> merged: gh-124761: add socket.SO_REUSEPORT_LB</li></ul></div></details><details class="t" id="gh-108557" data-s="#108557 socket.getaddrinfo() fails to resolve scoped ipv6 addresses due to idna normalization type-bug stdlib topic-socket  socket bug partly (idna failure for zone ids with &quot;..&quot;, or longer than 63 chars still present on 3.16, 3.15, 3.14, 3.13; the null-byte part is fixed by 131a3a66c5f, gh-160898, in 3.16.0a2 and on the 3.15/3.14 branches, unreleased there)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#108557</span><span class="yr">2023</span><span class="ti">socket.getaddrinfo() fails to resolve scoped IPv6 addresses due to IDNA normalization</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · socket</span> PARTLY (IDNA failure for zone ids with "..", or longer than 63 chars still present on 3.16, 3.15, 3.14, 3.13; the null-byte part is fixed by <a class="h" href="https://github.com/python/cpython/commit/131a3a66c5f">131a3a66c5</a>, gh-16…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/108557">Open issue #108557</a> · opened 2023-08-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>PARTLY (IDNA failure for zone ids with "..", or longer than 63 chars still present on 3.16, 3.15, 3.14, 3.13; the null-byte part is fixed by <a class="h" href="https://github.com/python/cpython/commit/131a3a66c5f">131a3a66c5</a>, <a class="h" href="https://github.com/python/cpython/issues/160898">gh-160898</a>, in 3.16.0a2 and on the 3.15/3.14 branches, unreleased there)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/socket · Modules/socketmodule.c:socket_getaddrinfo (also idna_converter)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>getaddrinfo('fe80::%interface..name', None, AF_INET6, 0, 0, AI_NUMERICHOST)</code> raises UnicodeEncodeError; bytes works; null bytes now raise ValueError on 3.14+
+</li>
+<li><span class="k">Cause</span> socket_getaddrinfo encodes any str host with the "idna" codec, which applies DNS label rules to IPv6 literals with zone ids
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/108957">#108957</a> open: still needed (skip IDNA for IPv6 literals); null-byte part now obsolete
+</li>
+<li><span class="k">Prototype</span> none (open PR covers it)
+</li>
+<li><span class="k">Labels</span> +extension-modules +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The null-character part was fixed by <a class="h" href="https://github.com/python/cpython/issues/160898">gh-160898</a>. The IDNA encoding of scoped IPv6 literals still fails on main; <a class="h" href="https://github.com/python/cpython/issues/108957">#108957</a> (encode hosts containing ':' without IDNA) is still relevant and could be reviewed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/108957">PR #108957</a> open: gh-108557: Fixed socket_getaddrinfo() not to encode IPv6 addresses as IDNA</li></ul></div></details><details class="t" id="gh-79345" data-s="#79345 socket.getfqdn and socket.gethostbyname fail on macos type-bug os-mac extension-modules 3.13 3.14 3.15 topic-socket  socket bug partly (the original gethostbyname failure is a macos host-name configuration issue; the later-reported `getfqdn()` returning `1.0.0.…ip6.arpa` is a real bug in getfqdn&#x27;s alias selection, present on 3.14–main and the security-only 3.13)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#79345</span><span class="yr">2018</span><span class="ti">socket.getfqdn and socket.gethostbyname fail on MacOS</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79345.patch">patch</a></span><span class="vd"><span class="ty">bug · socket</span> PARTLY (the original gethostbyname failure is a macOS host-name configuration issue; the later-reported <code>getfqdn()</code> returning <code>1.0.0.…ip6.arpa</code> is a real bug i…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/79345">Open issue #79345</a> · opened 2018-11-04 · <span class="lbl">type-bug</span> <span class="lbl">OS-mac</span> <span class="lbl">extension-modules</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">3.15</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>PARTLY (the original gethostbyname failure is a macOS host-name configuration issue; the later-reported <code>getfqdn()</code> returning <code>1.0.0.…ip6.arpa</code> is a real bug in getfqdn's alias selection, present on 3.14–main and the security-only 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Lib/socket.py getfqdn
+</li>
+<li><span class="k">Platform</span> OS-mac (getfqdn logic is generic)
+</li>
+<li><span class="k">Tested</span> main (code reading plus a mocked gethostbyaddr returning the macOS result from the comments)
+</li>
+<li><span class="k">Cause</span> Lib/socket.py:getfqdn returns the first alias containing a dot, which on macOS is the reverse-lookup label <code>….ip6.arpa</code>/<code>….in-addr.arpa</code>
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/79345.patch">79345.patch</a> (14 changed lines incl. NEWS; test test_getfqdn_skip_arpa) — skips aliases ending in <code>.arpa</code>, as Ronald Oussoren suggested. Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100298.patch">100298.patch</a> (<a class="h" href="#gh-100298">#100298</a>) in Lib/socket.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.16 -extension-modules +stdlib -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> <code>getfqdn()</code> takes the first alias containing a dot, and macOS <code>gethostbyaddr()</code> lists reverse-zone labels like <code>1.0.0.127.in-addr.arpa</code> as aliases. Skipping aliases ending in <code>.arpa</code> fixes the <code>getfqdn()</code> part (patch ready); the original <code>gethostbyname(gethostname())</code> failure depends on the local resolver configuration.
+</li></ul></div></details><details class="t" id="gh-68357" data-s="#68357 sockets convert out-of-range port numbers % 2**16 type-feature extension-modules topic-socket  socket bug partly (connect()/bind() reject out-of-range ports since 2.7/3.1 (issue #5104), but getaddrinfo() — and so create_connection()/asyncio — still lets glibc truncate: port 65616 becomes 80)" data-a="socket" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68357</span><span class="yr">2015</span><span class="ti">sockets convert out-of-range port numbers % 2**16</span><span class="bd"></span><span class="vd"><span class="ty">bug · socket</span> PARTLY (connect()/bind() reject out-of-range ports since 2.7/3.1 (Issue <a class="h" href="https://github.com/python/cpython/issues/5104">#5104</a>), but getaddrinfo() — and so create_connection()/asyncio — still lets glibc trunc…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68357">Open issue #68357</a> · opened 2015-05-12 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-socket</span></p><div class="lab">Verdict</div><p>PARTLY (connect()/bind() reject out-of-range ports since 2.7/3.1 (Issue <a class="h" href="https://github.com/python/cpython/issues/5104">#5104</a>), but getaddrinfo() — and so create_connection()/asyncio — still lets glibc truncate: port 65616 becomes 80)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> socket · Modules/socketmodule.c:_socket_getaddrinfo_impl, Lib/socket.py:create_connection
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> 3.16 (main), 3.14 on Linux: <code>socket().connect(('127.0.0.1', 2<strong>16+80))</code> raises OverflowError; <code>getaddrinfo('127.0.0.1', 2</strong>16+80, AF_INET, SOCK_STREAM, 0, AI_NUMERICHOST)</code> returns port 80 (also for the string '65616').
+</li>
+<li><span class="k">Cause</span> getaddrinfo() passes the port as a decimal service string to the C library, which wraps it modulo 2**16. <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> (<a class="h" href="https://github.com/python/cpython/commit/928752ce4c2">928752ce4c</a>, 3.12) deliberately removed Python-side range checks from getaddrinfo() because the API is protocol-agnostic (see test_getaddrinfo_int_port_overflow).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (a getaddrinfo() range check contradicts the <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> decision; the fix belongs in the higher-level TCP/UDP helpers and needs agreement)
+</li>
+<li><span class="k">Labels</span> +3.16 (behaviour change for a feature release only)
+</li>
+<li><span class="k">Suggested action</span> <code>connect()</code>/<code>bind()</code> already reject ports outside 0-65535, but <code>getaddrinfo()</code> passes the number to libc, which wraps it, so <code>create_connection(('host', 65616))</code> connects to port 80. Since <a class="h" href="https://github.com/python/cpython/issues/74895">gh-74895</a> decided against range checks in <code>getaddrinfo()</code> itself, a check for int ports in <code>socket.create_connection()</code>/<code>create_server()</code> (and asyncio's <code>create_connection</code>) seems the right place, in 3.16 only.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

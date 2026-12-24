@@ -1,0 +1,506 @@
+<title>CPython Issue Triage: Confirmed bugs — os.path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — os.path</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="os.path">os.path (10)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (9)</option><option value="security">security (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">8</span></h2><details class="t" id="gh-122143" data-s="#122143 `ntpath.splitroot` raises `unicodedecodeerror` when given `bytes` on windows type-bug os-windows stdlib extension-modules 3.13 3.14 os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#122143</span><span class="yr">2024</span><span class="ti">`ntpath.splitroot` raises `UnicodeDecodeError` when given `bytes` on Windows</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/122143">Open issue #122143</a> · opened 2024-07-22 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Modules/posixmodule.c <code>os__path_splitroot_ex_impl</code>, <code>os__path_normpath_impl</code> (used by Lib/ntpath.py on Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main on Linux (not affected, pure-Python <code>splitroot</code>); Windows repro script vm/Windows/122143.py
+</li>
+<li><span class="k">Cause</span> Modules/posixmodule.c <code>os__path_splitroot_ex_impl</code> (C acceleration added in 3.13) converts bytes to wide chars with the filesystem encoding (<code>surrogatepass</code>), so undecodable bytes raise <code>UnicodeDecodeError</code> instead of falling back to <code>ntpath._splitroot_fallback</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/154585">#154585</a> open: still needed (fixes <code>splitroot()</code> and <code>normpath()</code> for undecodable bytes paths); no equivalent change on main
+</li>
+<li><span class="k">Prototype</span> none (open PR exists; needs Windows to verify)
+</li>
+<li><span class="k">Labels</span> +3.15 +3.16; ok -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> The 3.13 regression is still present on main by code reading (no fallback for undecodable bytes in <code>nt._path_splitroot_ex</code>/<code>_path_normpath</code>). Review and merge <a class="h" href="https://github.com/python/cpython/issues/154585">#154585</a> with backports to 3.13–3.15.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Modules/posixmodule.c <code>os__path_splitroot_ex_impl</code>, <code>os__path_normpath_impl</code>
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>splitroot</code>, <code>normpath</code> and <code>splitdrive</code> of a bytes path with byte 0x88 raise <code>UnicodeDecodeError: 'utf-8' codec can't decode byte 0x88</code>
+</li>
+<li><span class="k">Cause</span> the C accelerators (3.13+) decode bytes with the strict file system error handler and have no fallback to the pure-Python code for undecodable input.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/154585">#154585</a> open: still needed
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with 3.13.14 and main: <code>ntpath.splitroot()</code>, <code>normpath()</code> and <code>splitdrive()</code> raise <code>UnicodeDecodeError</code> for undecodable bytes. Review and merge <a class="h" href="https://github.com/python/cpython/issues/154585">#154585</a> with backports to 3.15 and 3.14.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/154585">PR #154585</a> open: gh-122143: Fix os.path.splitroot() and os.path.normpath() for undecodable bytes paths on Windows</li></ul></div></details><details class="t" id="gh-110495" data-s="#110495 ensure `ntpath.realpath()` result is a final, normalized pathname. type-bug os-windows os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110495</span><span class="yr">2023</span><span class="ti">Ensure `ntpath.realpath()` result is a final, normalized pathname.</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110495">Open issue #110495</a> · opened 2023-10-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:_getfinalpathname_nonstrict, _readlink_deep
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (main, after the 2026 realpath fixes <a class="h" href="https://github.com/python/cpython/issues/160506">gh-160506</a>, <a class="h" href="https://github.com/python/cpython/issues/89760">gh-89760</a>, <a class="h" href="https://github.com/python/cpython/issues/102475">gh-102475</a>); repro script vm/Windows/110495.py
+</li>
+<li><span class="k">Cause</span> Lib/ntpath.py:_getfinalpathname_nonstrict returns the first <code>_readlink_deep()</code> result, which may still contain directory symlinks/junctions/short names; eryksun's suggested fix is to share the <code>seen</code> set with <code>_readlink_deep</code> and continue the loop.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/110751">#110751</a> open: still needed (no equivalent change on main), needs rebase over the recent ntpath.realpath changes
+</li>
+<li><span class="k">Prototype</span> none (Windows-only, cannot be tested here)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main by code reading: <code>_getfinalpathname_nonstrict()</code> returns the <code>_readlink_deep()</code> result unresolved. <a href="https://github.com/python/cpython/pull/110751">PR <a class="h" href="https://github.com/python/cpython/issues/110751">#110751</a></a> implements the suggested approach and needs a rebase and review.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:_getfinalpathname_nonstrict, _readlink_deep
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14. The reporter's variant (file made inaccessible with <code>icacls /deny (S)</code>) does not reproduce any more: <code>nt._getfinalpathname()</code> opens with no access rights and still resolves the link, so the fallback is not reached. With a dangling link the same flaw shows: <code>symlink2 -&gt; symlink1 -&gt; real</code>, <code>symlink2\filelink.txt -&gt; symlink1\missing.txt</code>; <code>realpath('symlink2\\filelink.txt')</code> returns <code>…\symlink1\missing.txt</code> instead of <code>…\real\missing.txt</code> on both versions (<code>_readlink_deep()</code> alone also returns <code>…\symlink1\file.txt</code> in the original layout).
+</li>
+<li><span class="k">Cause</span> Lib/ntpath.py:_getfinalpathname_nonstrict returns the first <code>_readlink_deep()</code> result unresolved, so it may still contain directory links.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/110751">#110751</a> open: still needed, needs a rebase over the 2026 ntpath.realpath changes
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present on main. The ACL example no longer triggers it, but a dangling link does: with <code>symlink2\filelink.txt -&gt; symlink1\missing.txt</code> and <code>symlink1 -&gt; real</code>, <code>realpath()</code> returns <code>symlink1\missing.txt</code>. <a href="https://github.com/python/cpython/pull/110751">PR <a class="h" href="https://github.com/python/cpython/issues/110751">#110751</a></a> implements eryksun's approach and needs a rebase and review.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/110751">PR #110751</a> open: gh-110495: ensure `ntpath.realpath()` result is a final, normalized pathname.</li></ul></div></details><details class="t" id="gh-103593" data-s="#103593 `os.path.splitroot()` splits &quot;global&quot; and &quot;globalroot&quot; device paths incorrectly type-bug os-windows 3.12 3.13 os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#103593</span><span class="yr">2023</span><span class="ti">`os.path.splitroot()` splits &quot;Global&quot; and &quot;GLOBALROOT&quot; device paths incorrectly</span><span class="bd"></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/103593">Open issue #103593</a> · opened 2023-04-17 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:splitroot (and nt._path_splitroot_ex in Modules/posixmodule.c, used on Windows)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (pure-Python ntpath.splitroot on Linux; same algorithm as the C implementation)
+</li>
+<li><span class="k">Cause</span> splitroot treats <code>\\.\</code> / <code>\\?\</code> + first component as the drive and only special-cases <code>UNC</code>; the <code>Global</code> qualifier and the <code>GLOBALROOT</code> device (which should consume further components like UNC) are not recognised.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs coordinated changes in the Python fallback and the Windows-only C implementation, plus a design decision on how many components GLOBALROODevice/Mup paths consume)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: <code>splitroot('//?/Global/UNC/server/share/dir')</code> returns <code>('//?/Global', '/', 'UNC/server/share/dir')</code>. A fix needs to change both <code>ntpath.splitroot</code> and <code>nt._path_splitroot_ex</code>, treating <code>Global</code> as part of the device prefix and <code>GLOBALROOT</code> like <code>UNC</code> (as eryksun suggested).
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:splitroot, Modules/posixmodule.c:os__path_splitroot_ex_impl
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14 (C implementation <code>nt._path_splitroot_ex</code>): <code>splitroot('//?/Global/UNC/server/share/dir')</code> → <code>('//?/Global', '/', 'UNC/server/share/dir')</code>, <code>splitroot('//?/GLOBALROODevice/Mup/server/share/dir')</code> → <code>('//?/GLOBALROOT', '/', 'Device/Mup/server/share/dir')</code>; same as the pure-Python version on Linux.
+</li>
+<li><span class="k">Cause</span> both implementations take <code>\\?\</code>/<code>\\.\</code> plus the first component as the drive and only special-case <code>UNC</code>; <code>Global</code> and <code>GLOBALROOT</code> are not recognised.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs matching changes in the Python fallback and the C implementation, and a decision on how many components GLOBALROODevice paths consume)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.14 +3.15 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows with the C implementation: <code>splitroot('//?/Global/UNC/server/share/dir')</code> still returns <code>('//?/Global', '/', 'UNC/server/share/dir')</code>. Both <code>ntpath.splitroot</code> and <code>nt._path_splitroot_ex</code> need to treat <code>Global</code> as part of the prefix and <code>GLOBALROOT</code> like <code>UNC</code>.
+</li></ul></div></div></details><details class="t" id="gh-88102" data-s="#88102 os.path.realpath() normalizes paths before resolving links on windows os-windows stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol)  os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#88102</span><span class="yr">2021</span><span class="ti">os.path.realpath() normalizes paths before resolving links on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/88102">Open issue #88102</a> · opened 2021-04-24 · <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:realpath, _readlink_deep
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading on main (realpath still starts with <code>normpath(path)</code> and <code>_readlink_deep</code> does <code>normpath(join(link_dir, target))</code>, resolving ".." in relative symlink targets before the symlink preceding it); repro script vm/Windows/88102.py (sanity-checked on Linux: posixpath gives the expected result)
+</li>
+<li><span class="k">Cause</span> Lib/ntpath.py: <code>_readlink_deep()</code> normalises relative link targets naively; for the input path itself this matches Win32 semantics (CreateFileW also collapses ".."), but for relative symlink targets the kernel resolves ".." POSIX-style, so the non-strict fallback (missing/inaccessible targets) can return a wrong path.
+</li>
+<li><span class="k">Linked PRs</span> none in this repository (the write-up came from a review on <a href="https://github.com/python/cpython/pull/25264">PR <a class="h" href="https://github.com/python/cpython/issues/25264">#25264</a></a>, merged for <a href="https://bugs.python.org/issue43757">bpo-43757</a>)
+</li>
+<li><span class="k">Prototype</span> none (needs Windows to verify; the fix is a POSIX-like resolution of link targets, larger design work as outlined by eryksun)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 -3.11 (EOL) +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Pending a Windows check: a link <code>l -&gt; s\..\missing</code> with <code>s -&gt; d1\d2</code> should resolve to <code>d1\missing</code>, but the non-strict path in <code>_readlink_deep</code> normalises it to <code>missing</code>. If confirmed, link targets need to be resolved component by component instead of <code>normpath(join(...))</code>.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:realpath, _readlink_deep
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: with <code>s -&gt; d1\d2</code> and <code>l -&gt; s\..\missing</code>, <code>realpath('l')</code> returns <code>…\missing</code> instead of <code>…\d1\missing</code>
+</li>
+<li><span class="k">Cause</span> <code>_readlink_deep()</code> normalises relative link targets with <code>normpath(join(...))</code>, collapsing <code>..</code> before the preceding link is resolved.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (link targets must be resolved component by component; larger design work)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: a dangling link <code>l -&gt; s\..\missing</code> with <code>s -&gt; d1\d2</code> resolves to <code>missing</code> instead of <code>d1\missing</code>. The non-strict fallback needs to resolve link targets component by component, as eryksun outlined.
+</li></ul></div></div></details><details class="t" id="gh-83129" data-s="#83129 [windows] require an existing directory and suport junctions in ntpath.ismount() type-bug os-windows stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#83129</span><span class="yr">2019</span><span class="ti">[Windows] require an existing directory and suport junctions in ntpath.ismount()</span><span class="bd"></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/83129">Open issue #83129</a> · opened 2019-12-01 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:ismount
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main and 3.14 on Linux (ntpath logic): ismount("F:") is now False on POSIX (the vacuous <code>rest in seps</code> check is gone, it uses splitroot()); ismount("F:\\") and ismount(r"\\server\share") are True without any existence check. Repro script for the VM in vm/Windows/83129.py.
+</li>
+<li><span class="k">Cause</span> ntpath.ismount() returns True for any drive root or UNC share root by name only (no os.stat()/isdir() check), and relies on GetVolumePathNameW otherwise, so junctions to volumes and non-existing drives are handled per eryksun's analysis. The relative "C:" case is resolved via abspath() correctly.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change requested by eryksun; needs Windows to verify)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.16 (if treated as behaviour change) or +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> On main <code>ntpath.ismount()</code> still returns True for a non-existing drive root such as <code>F:\</code> (name-only check), and does not use reparse-point tags for junctions. eryksun's proposed implementation (require <code>isdir()</code>, accept <code>IO_REPARSE_TAG_MOUNT_POINT</code>) is still applicable; it is a behaviour change, so main only.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:ismount
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, vm/Windows/83129.py: main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>ismount('Z:')</code>, <code>ismount('Z:\\')</code> (no Z: drive) and <code>ismount(r'\\nonexistent-server-xyz\share')</code> are all True (decided by name, no lookup).
+</li>
+<li><span class="k">Cause</span> ntpath.ismount() returns True for any drive root or UNC share root by name only, and relies on GetVolumePathNameW otherwise.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (behaviour change requested by eryksun)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>ntpath.ismount()</code> is True for non-existent drive and share roots. eryksun's proposed implementation (require <code>isdir()</code>, accept <code>IO_REPARSE_TAG_MOUNT_POINT</code>) still applies; it is a behaviour change, so main only.
+</li></ul></div></div></details><details class="t" id="gh-82051" data-s="#82051 os.path.ismount returns false for disconnected cifs mounts in linux type-bug stdlib os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13; by code reading)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#82051</span><span class="yr">2019</span><span class="ti">os.path.ismount returns false for disconnected CIFS mounts in Linux</span><span class="bd"></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/82051">Open issue #82051</a> · opened 2019-08-15 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13; by code reading)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/posixpath.py:ismount
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.14); a stale CIFS mount cannot be set up here
+</li>
+<li><span class="k">Cause</span> posixpath.ismount() treats every OSError from os.lstat(path) as "does not exist" and returns False; for a stale CIFS/NFS mount lstat() fails with EIO (or ESTALE) although the path is a mount point.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (needs a design decision: re-raise non-ENOENENOTDIR errors, or fall back to /proc/self/mountinfo; both change behaviour)
+</li>
+<li><span class="k">Labels</span> +OS-linux +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>posixpath.ismount()</code> still swallows every <code>OSError</code> from <code>lstat()</code>, so a stale network mount (EIO/ESTALE) reports <code>False</code>. Options are to propagate errors other than ENOENENOTDIR/ELOOP/EACCES or to consult <code>/proc/self/mountinfo</code> as a fallback on Linux; this needs a decision since <code>ismount()</code> has never raised for such errors.
+</li></ul></div></details><details class="t" id="gh-78116" data-s="#78116 [windows] samefile() should not use zero-valued st_dev and st_ino type-bug os-windows stdlib extension-modules 3.10 (eol) 3.9 (eol) 3.8 (eol) os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13 — by code reading: `ntpath.samefile` is still `genericpath.samefile`; no webdav/offline-files volume on the vm to show zero ids)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#78116</span><span class="yr">2018</span><span class="ti">[Windows] samefile() should not use zero-valued st_dev and st_ino</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78116.patch">patch</a></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: <code>ntpath.samefile</code> is still <code>genericpath.samefile</code>; no WebDAV/offline-files volume on the VM to show zero …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/78116">Open issue #78116</a> · opened 2018-06-22 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">extension-modules</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: <code>ntpath.samefile</code> is still <code>genericpath.samefile</code>; no WebDAV/offline-files volume on the VM to show zero IDs)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py / Lib/genericpath.py: samefile
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; prototype test with mocked os.stat on Linux main build
+</li>
+<li><span class="k">Cause</span> genericpath.samestat assumes the POSIX guarantee that (st_dev, st_ino) is unique; on Windows WebDAV, offline files, Google Drive etc. report 0 for the volume serial number and/or file index.
+</li>
+<li><span class="k">Linked PRs</span> none printed (bpo era, none)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78116.patch">78116.patch</a> (25 changed lines, test test_ntpath.test_samefile_zero_ino_dev; adds an <code>ntpath.samefile</code> that falls back to comparing <code>normcase(realpath())</code> when st_dev or st_ino is 0; NEWS entry). Does not cover <code>sameopenfile()</code> or the <code>os.DirEntry</code> branch of <code>shutil._samefile</code> (which calls <code>samestat</code> directly); eryksun's fuller design (fd support in <code>_getfinalpathname</code>, VOLUME_NAME_NT) remains an option.
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>samefile()</code> treats any two files with zero <code>st_dev</code>/<code>st_ino</code> as the same, causing spurious <code>shutil.SameFileError</code>. A minimal fix is an ntpath-specific <code>samefile()</code> that falls back to comparing final paths when either value is 0; <code>shutil._samefile</code>'s DirEntry branch needs the same treatment.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py / Lib/genericpath.py: samefile
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13 — by code reading: <code>ntpath.samefile</code> is still <code>genericpath.samefile</code>; no WebDAV/offline-files volume on the VM to show zero IDs)
+</li>
+<li><span class="k">Tested</span> code reading; <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78116.patch">78116.patch</a> applied on Windows main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> (rebuilt, ntpath is frozen): test_ntpath and test_shutil pass, and <code>samefile(python_d.exe, python_d.exe)</code> / <code>samefile(python_d.exe, python.exe)</code> give True/False.
+</li>
+<li><span class="k">Cause</span> genericpath.samestat assumes (st_dev, st_ino) is unique; WebDAV, offline files, Google Drive etc. report 0.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78116.patch">78116.patch</a> (25 changed lines, test test_ntpath.test_samefile_zero_ino_dev); does not cover <code>sameopenfile()</code> or the DirEntry branch of <code>shutil._samefile</code>. Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73045.patch">73045.patch</a> (<a class="h" href="#gh-73045">#73045</a>) in Lib/ntpath.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>samefile()</code> treats any two files with zero <code>st_dev</code>/<code>st_ino</code> as the same, causing spurious <code>shutil.SameFileError</code>. An ntpath-specific <code>samefile()</code> falling back to comparing final paths when either value is 0 fixes it (draft patch available); <code>shutil._samefile</code>'s DirEntry branch needs the same treatment.
+</li></ul></div></div></details><details class="t" id="gh-73045" data-s="#73045 os.path.ismount sometimes raises filenotfounderror on windows type-bug os-windows stdlib os issues 💻 (todo) os.path bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#73045</span><span class="yr">2016</span><span class="ti">os.path.ismount sometimes raises FileNotFoundError on Windows</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73045.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · os.path</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/73045">Open issue #73045</a> · opened 2016-12-02 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py: ismount
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading of main; prototype test (mocked <code>_getvolumepathname</code>) run on Linux main build
+</li>
+<li><span class="k">Cause</span> Lib/ntpath.py:ismount calls <code>nt._getvolumepathname()</code> (GetVolumePathNameW) without catching <code>OSError</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139907">#139907</a> open: still needed, but per the 2026-04-30 maintainer review it should be reduced to just catching <code>OSError</code> around <code>_getvolumepathname</code> plus one test; <a class="h" href="https://github.com/python/cpython/issues/19109">#19109</a> (old, closed) superseded
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73045.patch">73045.patch</a> (19 changed lines, test test_ntpath.test_ismount_getvolumepathname_error; implements exactly the reviewed approach: <code>except OSError: return False</code>, test mocks <code>_getvolumepathname</code> so it runs on all OSes; NEWS entry)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>ntpath.ismount()</code> still lets <code>OSError</code> from <code>_getvolumepathname()</code> escape. The fix is to wrap that call in <code>try/except OSError: return False</code>, as requested in the review of <a class="h" href="https://github.com/python/cpython/issues/139907">#139907</a>; that PR should be simplified accordingly.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py: ismount
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>ntpath.ismount('Z:\\x\\y')</code> (no Z: drive) raises <code>FileNotFoundError: [WinError 2]</code>. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73045.patch">73045.patch</a> (rebuilt, ntpath is frozen) it returns False; test_ntpath passes.
+</li>
+<li><span class="k">Cause</span> Lib/ntpath.py:ismount calls <code>nt._getvolumepathname()</code> without catching <code>OSError</code>.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/139907">#139907</a> open: still needed, but per the maintainer review it should be reduced to catching <code>OSError</code> around <code>_getvolumepathname</code> plus one test; <a class="h" href="https://github.com/python/cpython/issues/19109">#19109</a> (old, closed) superseded
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73045.patch">73045.patch</a> (19 changed lines, test test_ntpath.test_ismount_getvolumepathname_error; also verified on the VM). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/78116.patch">78116.patch</a> (<a class="h" href="#gh-78116">#78116</a>) in Lib/ntpath.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on Windows: <code>ntpath.ismount()</code> lets <code>OSError</code> from <code>_getvolumepathname()</code> escape for paths on a non-existent drive. Wrapping that call in <code>try/except OSError: return False</code>, as requested in the review of <a class="h" href="https://github.com/python/cpython/issues/139907">#139907</a>, fixes it.
+</li></ul></div><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/139907">PR #139907</a> open: gh-73045 Fixed behaviour of os.path.ismount(), for Windows, for non-existent drives and paths</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">2</span></h2><details class="t" id="gh-100162" data-s="#100162 os.path.normpath of relative path r&quot;.\c:\x&quot; returns absolute path r&quot;c:\x&quot; on windows, similar in pathlib type-bug type-security os-windows stdlib 3.11 3.10 (eol) 3.9 (eol) 3.8 (eol) 3.7 (eol) 3.12 os issues 💻 (todo) os.path security partly (pathlib part fixed in 3.12 by 90f1d777177, gh-102454; `ntpath.normpath(r&#x27;.\c:\x&#x27;)` still returns `c:\x` on 3.16, 3.15, 3.14, 3.13)" data-a="os.path" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#100162</span><span class="yr">2022</span><span class="ti">os.path.normpath of relative path r&quot;.\C:\x&quot; returns absolute path r&quot;C:\x&quot; on Windows, similar in pathlib</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100162.patch">patch</a></span><span class="vd"><span class="ty">security · os.path</span> PARTLY (pathlib part fixed in 3.12 by <a class="h" href="https://github.com/python/cpython/commit/90f1d777177">90f1d77717</a>, <a href="https://github.com/python/cpython/pull/102454">GH-102454</a>; <code>ntpath.normpath(r'.\C:\x')</code> still returns <code>C:\x</code> on 3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/100162">Open issue #100162</a> · opened 2022-12-10 · <span class="lbl">type-bug</span> <span class="lbl">type-security</span> <span class="lbl">OS-windows</span> <span class="lbl">stdlib</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">3.12</span> · projects: OS issues 💻 (Todo)</p><div class="lab">Verdict</div><p>PARTLY (pathlib part fixed in 3.12 by <a class="h" href="https://github.com/python/cpython/commit/90f1d777177">90f1d77717</a>, <a href="https://github.com/python/cpython/pull/102454">GH-102454</a>; <code>ntpath.normpath(r'.\C:\x')</code> still returns <code>C:\x</code> on 3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:normpath, Python/fileutils.c:_Py_normpath_and_size
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (ntpath pure-Python fallback on Linux; the Windows C implementation by code reading)
+</li>
+<li><span class="k">Cause</span> both normpath implementations drop a leading <code>.</code> component and never re-add it when the first remaining component starts with <code>X:</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100162.patch">100162.patch</a> (26 changed lines, test test_ntpath.TestNtpath.test_normpath) — prepends <code>.\</code> when a path without drive/root normalizes to a first component with a colon at index 1, in the Python fallback and (under <code>MS_WINDOWS</code>, not compiled here, needs a Windows build/CI) in <code>_Py_normpath_and_size</code>; NEWS entry included
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 -3.11 -3.12 (EOL/security-only) +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> pathlib was fixed by <a href="https://github.com/python/cpython/pull/102454">GH-102454</a> (3.12). <code>ntpath.normpath()</code> still turns <code>.\C:\x</code> into <code>C:\x</code>; the minimal fix discussed here (prepend <code>.\</code> when the normalized first component looks like a drive, as pathlib does) is small — a PR implementing it in both the Python and C versions could be opened. Preserving every explicit leading <code>.\</code> is a separate, more breaking change.
+</li></ul><div class="winrun"><div class="lab">Windows 1</div><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> os.path · Lib/ntpath.py:normpath, Python/fileutils.c:_Py_normpath_and_size
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> PARTLY (pathlib part fixed in 3.12 by <a class="h" href="https://github.com/python/cpython/commit/90f1d777177">90f1d77717</a>, <a href="https://github.com/python/cpython/pull/102454">GH-102454</a>; <code>ntpath.normpath(r'.\C:\x')</code> still returns <code>C:\x</code> on 3.16, 3.15, 3.14, 3.13)
+</li>
+<li><span class="k">Tested</span> Windows 11 (C implementation <code>_path_normpath</code>), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14: <code>normpath(r'.\C:\x')</code> → <code>C:\x</code> (isabs True), <code>normpath(r'a\..\C:eggs')</code> → <code>C:eggs</code>, <code>normpath(r'.\x\..\C:\y')</code> → <code>C:\y</code>; pathlib keeps <code>.\</code>. With <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100162.patch">100162.patch</a> (C part compiled on the VM): <code>.\C:\x</code>, <code>.\C:eggs</code>, <code>.\C:\y</code>, all relative; test_ntpath passes.
+</li>
+<li><span class="k">Cause</span> both normpath implementations drop a leading <code>.</code> component and never re-add it when the first remaining component starts with <code>X:</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/100162.patch">100162.patch</a> (26 changed lines, test test_ntpath.TestNtpath.test_normpath; Python and C implementations, C part now verified on Windows)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 -3.10 -3.11 -3.12 (EOL/security-only) +3.13 +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> pathlib was fixed by <a href="https://github.com/python/cpython/pull/102454">GH-102454</a> (3.12). <code>ntpath.normpath()</code> on Windows still turns <code>.\C:\x</code> into the absolute <code>C:\x</code>. Prepending <code>.\</code> when the normalized first component looks like a drive, as pathlib does, is a small change in both the Python and C versions (draft patch available).
+</li></ul></div></div></details><details class="t" id="gh-90445" data-s="#90445 unc path normalisation issues on windows type-bug os-windows extension-modules 3.11  os.path bug partly (the abspath part was fixed in 3.11.0a5 by d4e64cd4b0e, gh-30571; normpath of invalid unc paths is unchanged)" data-a="os.path" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#90445</span><span class="yr">2022</span><span class="ti">UNC path normalisation issues on Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · os.path</span> PARTLY (the abspath part was fixed in 3.11.0a5 by <a class="h" href="https://github.com/python/cpython/commit/d4e64cd4b0e">d4e64cd4b0</a>, <a href="https://github.com/python/cpython/pull/30571">GH-30571</a>; normpath of invalid UNC paths is unchanged)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/90445">Open issue #90445</a> · opened 2022-01-06 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">3.11</span></p><div class="lab">Verdict</div><p>PARTLY (the abspath part was fixed in 3.11.0a5 by <a class="h" href="https://github.com/python/cpython/commit/d4e64cd4b0e">d4e64cd4b0</a>, <a href="https://github.com/python/cpython/pull/30571">GH-30571</a>; normpath of invalid UNC paths is unchanged)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path (ntpath) · Python/fileutils.c:_Py_normpath, Lib/ntpath.py:normpath/abspath
+</li>
+<li><span class="k">Platform</span> OS-windows (normpath part testable on Linux)
+</li>
+<li><span class="k">Tested</span> ntpath.normpath/splitroot on Linux with main, 3.14, 3.13 (identical results)
+</li>
+<li><span class="k">Cause</span> <code>splitroot()</code> treats <code>//spam/</code> as a UNC drive with an empty share and <code>//server/..</code> as a drive with share <code>..</code>, so normpath keeps the extra separator and the <code>..</code> share. This is consistent with splitroot, but differs from GetFullPathNameW.
+</li>
+<li><span class="k">Linked PRs</span> <a href="https://github.com/python/cpython/pull/30571">GH-30571</a> merged (<a href="https://bugs.python.org/issue46362">bpo-46362</a>): fixed the abspath part
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on the semantics for invalid UNC paths)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.11; -extension-modules +stdlib
+</li>
+<li><span class="k">Suggested action</span> The abspath part was fixed by <a href="https://github.com/python/cpython/pull/30571">GH-30571</a> (3.11). What remains is how normpath should treat invalid UNC roots (empty share, <code>..</code> as share). Decide whether to follow GetFullPathNameW and add the tests Eryk suggested; otherwise close as not planned.
+</li></ul><div class="winrun"><div class="lab">Windows 2</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> os.path · Python/fileutils.c:_Py_normpath, Lib/ntpath.py:normpath
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> PARTLY (the abspath part was fixed in 3.11.0a5 by <a class="h" href="https://github.com/python/cpython/commit/d4e64cd4b0e">d4e64cd4b0</a>, <a href="https://github.com/python/cpython/pull/30571">GH-30571</a>; normpath of invalid UNC paths is unchanged)
+</li>
+<li><span class="k">Tested</span> Windows 11, main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a> and 3.13.14 (C normpath): <code>normpath('//spam///eggs')</code> → <code>'\\\\spam\\\\eggs'</code> while <code>abspath()</code> gives <code>'\\\\spam\\eggs'</code>; <code>normpath('//server/../..')</code> → <code>'\\\\server\\..\\'</code>; same as on Linux
+</li>
+<li><span class="k">Cause</span> <code>splitroot()</code> treats <code>//spam/</code> as a UNC drive with an empty share and <code>..</code> as a share name.
+</li>
+<li><span class="k">Linked PRs</span> <a href="https://github.com/python/cpython/pull/30571">GH-30571</a> merged: fixed the abspath part
+</li>
+<li><span class="k">Prototype</span> none (needs a decision on semantics)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 -3.11
+</li>
+<li><span class="k">Suggested action</span> The abspath part is fixed (<a href="https://github.com/python/cpython/pull/30571">GH-30571</a>). Remaining: <code>normpath()</code> and <code>abspath()</code> disagree on invalid UNC roots such as <code>//spam///eggs</code>. Decide whether normpath should follow GetFullPathNameW; otherwise close as not planned.
+</li></ul></div></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

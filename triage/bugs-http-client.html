@@ -1,0 +1,364 @@
+<title>CPython Issue Triage: Confirmed bugs — http.client</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — http.client</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="http.client">http.client (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (11)</option><option value="feature">feature (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">9</span></h2><details class="t" id="gh-115997" data-s="#115997 `read(n)`, `read1`, `readinto` and `readline` of `httpresponse` do not raise `incompleteread` type-bug stdlib http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115997</span><span class="yr">2024</span><span class="ti">`read(N)`, `read1`, `readinto` and `readline` of `HTTPResponse` do not raise `IncompleteRead`</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115997">Open issue #115997</a> · opened 2024-02-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPResponse.read1/readline/readinto/read(amt)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (Content-Length: 20 with only 7 body bytes and then EOF: <code>read1()</code>, <code>readline()</code>, <code>readinto()</code> and <code>read(10)</code> all end with <code>b''</code> and raise nothing; only <code>read()</code> raises IncompleteRead)
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py — the non-chunked paths of <code>read(amt)</code>/<code>readinto</code>/<code>read1</code>/<code>readline</code> treat a short read from the socket as EOF and only reduce <code>self.length</code>; nothing checks that <code>self.length</code> is non-zero at EOF. Silent truncation affects <code>shutil.copyfileobj(urlopen(...))</code> (see the closed <a class="h" href="https://github.com/python/cpython/issues/129264">gh-129264</a>).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/115998">#115998</a> open (raises IncompleteRead in read1/readline/readinto/read(N)) — still needed; per later comments it should also cover incomplete lines from <code>readline()</code> and the <code>read(amt)</code> path
+</li>
+<li><span class="k">Prototype</span> none (open PR; behaviour change for main only)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 (bug) — or treat as a behaviour change for 3.16 only
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: on a truncated non-chunked body, every method except <code>read()</code> returns <code>b''</code> silently, so <code>shutil.copyfileobj()</code> on a urlopen response loses data without an error. <a href="https://github.com/python/cpython/pull/115998">GH-115998</a> is the way forward; extend it to <code>read(amt)</code> and review it for 3.16.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/115998">PR #115998</a> open: gh-115997: Make `read(N)`, `read1`, `readinto` and `readline` of `HTTPResponse` raise `IncompleteRead`</li></ul></div></details><details class="t" id="gh-87884" data-s="#87884 http connect response not subject to debug level stdlib 3.10 (eol) 3.9 (eol) 3.8 (eol) http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87884</span><span class="yr">2021</span><span class="ti">HTTP CONNECT response not subject to debug level</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87884.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87884">Open issue #87884</a> · opened 2021-04-03 · <span class="lbl">stdlib</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPConnection._tunnel
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (test_httplib TunnelTests with debuglevel 1: the <code>reply:</code> line for the CONNECT response is not printed; <code>header:</code> lines are, since 3.12); 3.15/3.14/3.13 by code reading (same code)
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py:HTTPConnection._tunnel creates <code>self.response_class(self.sock, method=self._method)</code> without <code>self.debuglevel</code>, so <code>HTTPResponse._read_status()</code> doesn't print the status line.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/26932">#26932</a> open: still needed, same one-line change (needs a rebase; the debug printing of the headers was meanwhile done in <code>_tunnel</code> itself).
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/87884.patch">87884.patch</a> (9 changed lines incl. NEWS, test test_httplib.TunnelTests.test_tunnel_debuglog extended)
+</li>
+<li><span class="k">Labels</span> +type-bug -3.8 -3.9 -3.10 (EOL) +3.14 +3.15 +3.16 +easy
+</li>
+<li><span class="k">Suggested action</span> <code>_tunnel()</code> still creates the response without the connection's debug level, so the CONNECT status line is never printed. Pass <code>self.debuglevel</code> when it is &gt; 0, as <code>getresponse()</code> does; <a href="https://github.com/python/cpython/pull/26932">GH-26932</a> does this and can be rebased and merged.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/26932">PR #26932</a> open: gh-87884: in HTTPConnection._tunnel, propagate debuglevel to HTTPResponse</li></ul></div></details><details class="t" id="gh-86228" data-s="#86228 usage of httpresponse.url stdlib http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#86228</span><span class="yr">2020</span><span class="ti">Usage of HTTPResponse.url</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86228.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/86228">Open issue #86228</a> · opened 2020-10-17 · <span class="lbl">stdlib</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPResponse.__init__ / geturl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading on main/3.15/3.14/3.13 (<code>HTTPResponse.__init__</code> accepts <code>url=None</code> but never stores it; only <code>urllib.request.AbstractHTTPHandler.do_open</code> sets <code>r.url</code>)
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py:HTTPResponse.__init__ ignores its <code>url</code> argument, so <code>.url</code>/<code>.geturl()</code> raise AttributeError on responses from <code>HTTPConnection.getresponse()</code>, although both are documented attributes.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/22738">#22738</a> open ("Set HTTPResponse.url at init"): still needed, same approach as the prototype (cannot be fetched; probably needs a rebase).
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/86228.patch">86228.patch</a> (16 changed lines incl. docs and NEWS, test test_httplib.BasicTest.test_url)
+</li>
+<li><span class="k">Labels</span> +type-bug +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> <code>HTTPResponse.__init__()</code> takes a <code>url</code> argument but never stores it; only <code>urlopen()</code> sets <code>.url</code> afterwards, so the documented <code>HTTPResponse.url</code>/<code>geturl()</code> raise <code>AttributeError</code> for plain <code>http.client</code> use. Storing <code>self.url = url</code> (default <code>None</code>) and documenting that <code>getresponse()</code> doesn't set it fixes this; <a href="https://github.com/python/cpython/pull/22738">GH-22738</a> does that and could be revived.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/22738">PR #22738</a> open: gh-86228: Set HTTPResponse.url at init</li></ul></div></details><details class="t" id="gh-81274" data-s="#81274 http.client aborts header parsing upon encountering non-ascii header names type-bug stdlib 3.9 (eol) 3.8 (eol) 3.7 (eol) http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#81274</span><span class="yr">2019</span><span class="ti">http.client aborts header parsing upon encountering non-ASCII header names</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/81274">Open issue #81274</a> · opened 2019-05-29 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · Lib/http/client.py _parse_header_lines → Lib/email/feedparser.py headerRE
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — <code>http.client.parse_headers()</code> on a block with <code>s\xc3\xb6me-UT\xc6\x92-8: ...</code> returns only the preceding headers, records MissingHeaderBodySeparatorDefect, and puts the rest (including a later Content-Length) in the payload
+</li>
+<li><span class="k">Cause</span> http.client has already split off the header block but hands it to email.parser, whose <code>headerRE</code> (<code>[\041-\071\073-\176]*:</code>) treats the first line with a non-ASCII name as the start of the body, silently dropping all following headers. The reporter already pointed out in the issue that the dropped headers (e.g. Content-Length in http.server requests) can cause front-end/back-end disagreement (request smuggling).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/13788">#13788</a> open: still needed (main has no equivalent change); needs review/rebase
+</li>
+<li><span class="k">Prototype</span> none (open PR exists; the fix belongs in http.client, not in email's RFC 5322 rule)
+</li>
+<li><span class="k">Labels</span> -3.7 -3.8 -3.9 (EOL) +3.13 +3.14 +3.15 +3.16 +type-security?; project HTTP issues
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: <code>parse_headers()</code> stops at the first header whose name has non-ASCII bytes and loses all later headers, including framing headers. Since http.client has already isolated the header lines, it should not rely on email's body-detection heuristic; <a href="https://github.com/python/cpython/pull/13788">PR <a class="h" href="https://github.com/python/cpython/issues/13788">#13788</a></a> does that and needs review.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/13788">PR #13788</a> open: gh-81274: Allow http.client to parse non-ASCII header names</li></ul></div></details><details class="t" id="gh-80407" data-s="#80407 multipart/related header causes false positive startboundarynotfounddefect and multipartinvariantviolationdefect type-bug stdlib 3.7 (eol)  http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80407</span><span class="yr">2019</span><span class="ti">multipart/related header causes false positive StartBoundaryNotFoundDefect and MultipartInvariantViolationDefect</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80407.patch">patch</a><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80407">Open issue #80407</a> · opened 2019-03-07 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · Lib/http/client.py _parse_header_lines
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (<code>http.client.parse_headers()</code> with <code>Content-Type: multipart/related; boundary="==="</code> gives <code>[StartBoundaryNotFoundDefect(), MultipartInvariantViolationDefect()]</code>)
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py _parse_header_lines calls <code>email.parser.Parser().parsestr(hstring)</code> without <code>headersonly=True</code>, so the email parser expects a multipart body. The feedparser already skips MultipartInvariantViolationDefect in headers-only mode since <a class="h" href="https://github.com/python/cpython/issues/106186">gh-106186</a> (<a class="h" href="https://github.com/python/cpython/commit/c65592c4d6d">c65592c4d6</a>, 3.13), so only the http.client side remains.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/12214">#12214</a> open: still needed in substance, but its second (feedparser) part is superseded by <a class="h" href="https://github.com/python/cpython/issues/106186">gh-106186</a>; it can be reduced to the one-line http.client change plus a test
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80407.patch">80407.patch</a> (17 changed lines, test test_httplib.HeaderTests.test_multipart_headers_no_defects, NEWS entry). Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105973.patch">105973.patch</a> (<a class="h" href="bugs-other-areas.html#gh-105973">#105973</a>) in Lib/http/client.py; conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68551.patch">68551.patch</a> (<a class="h" href="#gh-68551">#68551</a>) in Lib/http/client.py; conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73539.patch">73539.patch</a> (<a class="h" href="duplicates.html#gh-73539">#73539</a>) in Lib/http/client.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: <code>http.client</code> parses the response headers as a full message, so a multipart <code>Content-Type</code> produces <code>StartBoundaryNotFoundDefect</code>/<code>MultipartInvariantViolationDefect</code> (causing warnings in urllib3/requests). Passing <code>headersonly=True</code> to <code>parsestr()</code> in <code>_parse_header_lines()</code> fixes it; the feedparser part of <a href="https://github.com/python/cpython/pull/12214">GH-12214</a> is no longer needed after <a class="h" href="https://github.com/python/cpython/issues/106186">gh-106186</a>. <a href="https://github.com/python/cpython/pull/12214">GH-12214</a> could be updated, or a new PR made from the reduced change.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/12214">PR #12214</a> open: gh-80407: Fix multipart false positive header defects</li></ul></div></details><details class="t" id="gh-77248" data-s="#77248 http.client no longer sends http request in one tcp package type-bug stdlib 3.8 (eol) 3.7 (eol) http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#77248</span><span class="yr">2018</span><span class="ti">http.client no longer sends HTTP request in one TCP package</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77248.patch">patch</a></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/77248">Open issue #77248</a> · opened 2018-03-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · Lib/http/client.py HTTPConnection._send_output
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading + FakeSocket count of sendall() calls on main (headers and a 4-byte body go out in two sendall() calls)
+</li>
+<li><span class="k">Cause</span> <a class="h" href="https://github.com/python/cpython/commit/9d8a3ad02ac">9d8a3ad02a</a> (<a href="https://bugs.python.org/issue23302">bpo-23302</a>, 3.5) enabled TCP_NODELAY and removed the "append small bytes body to headers" optimisation from <code>_send_output()</code>, so headers and body are always sent with separate <code>send()</code> calls and, without Nagle, in separate TCP segments.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/77248.patch">77248.patch</a> (24 changed lines, test test_httplib BasicTest.test_small_body_sent_with_headers) — concatenates a bytes/bytearray body of at most <code>blocksize</code> bytes to the header block when not chunked and not using Expect: 100-continue
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16; project HTTP issues
+</li>
+<li><span class="k">Suggested action</span> Since <a href="https://bugs.python.org/issue23302">bpo-23302</a> (3.5), <code>_send_output()</code> sends headers and body separately, and with TCP_NODELAY they go out as two segments, which breaks naive embedded servers. Restoring the pre-3.5 behaviour of appending a small bytes body (up to <code>blocksize</code>) to the headers fixes it at little cost; a PR based on that is welcome.
+</li></ul></div></details><details class="t" id="gh-72756" data-s="#72756 httplib mishandles unknown 1xx status codes type-bug stdlib 3.7 (eol) http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#72756</span><span class="yr">2016</span><span class="ti">httplib mishandles unknown 1XX status codes</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/72756.patch">patch</a></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/72756">Open issue #72756</a> · opened 2016-10-31 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.7 (EOL)</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPResponse.begin
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — a response stream <code>103 Early Hints</code>, <code>102 Processing</code>, <code>200 OK</code> gives <code>status == 103</code> with an empty body; the real response stays unread in the buffer.
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py HTTPResponse.begin only skips <code>100 Continue</code> interim responses; any other 1xx is returned as the final response (RFC 9110 §15.2: a client MUST be able to parse unexpected 1xx responses and MAY ignore them).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/161082">#161082</a> closed (unmerged; same approach "skip all 1xx interim responses")
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/72756.patch">72756.patch</a> (58 changed lines incl. tests and NEWS; ~10 lines of code; tests test_httplib.BasicTest.test_unknown_interim_responses, test_switching_protocols_response): skip every 1xx except 101 (and except 100 when <code>support_continue=True</code>); test_httpservers.test_send_error no longer checks 102 via http.client, since the client now skips it
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>HTTPResponse.begin()</code> skips only 100 and returns e.g. <code>103 Early Hints</code> as the final response. The fix is to skip all interim 1xx responses except 101 Switching Protocols (100 is still returned when <code>support_continue=True</code>). A prototype is available; <a class="h" href="https://github.com/python/cpython/issues/161082">#161082</a> tried the same and was closed without merging, so a fresh PR is needed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/161082">PR #161082</a> closed: gh-72756: Skip all 1xx interim responses in http.client</li></ul></div></details><details class="t" id="gh-68551" data-s="#68551 httplib fails to handle semivalid http headers type-bug stdlib 3.8 (eol) 3.7 (eol) topic-email  http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#68551</span><span class="yr">2015</span><span class="ti">httplib fails to handle semivalid HTTP headers</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68551.patch">patch</a></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/68551">Open issue #68551</a> · opened 2015-06-02 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">3.7 (EOL)</span> <span class="lbl">topic-email</span></p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · _parse_header_lines (via email.feedparser header loop)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 with <code>http.client.parse_headers()</code> on a header block containing a bare <code>Secure</code> line: everything after it (later <code>Set-Cookie</code>, <code>Transfer-Encoding: chunked</code>) ends up in the payload, with MissingHeaderBodySeparatorDefect
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py:_parse_header_lines hands the already-delimited header block to email.parser, whose FeedParser._parsegen stops header parsing at the first line not matching headerRE and treats the rest as body. Only the 2.7 fix (<a class="h" href="https://github.com/python/cpython/commit/c38e10ad7c89">c38e10ad7c</a>) was ever committed; the Python 3 policy-flag patch was never turned into a PR.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo listed <a class="h" href="https://github.com/python/cpython/issues/12214">#12214</a>, unrelated/never linked here)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/68551.patch">68551.patch</a> (29 changed lines, test test_httplib.HeaderTests.test_malformed_header_line) — in http.client only, since <code>_read_headers</code> already found the blank line, a line not matching the email headerRE gets a leading space so it is treated as an obs-fold continuation of the previous field (the approach preferred by R. David Murray and Cory Benfield; keeps <code>Secure</code> with its cookie). The email package itself is not changed. Textual conflict: conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/105973.patch">105973.patch</a> (<a class="h" href="bugs-other-areas.html#gh-105973">#105973</a>) in Lib/http/client.py; conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/73539.patch">73539.patch</a> (<a class="h" href="duplicates.html#gh-73539">#73539</a>) in Lib/http/client.py; conflicts with <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/80407.patch">80407.patch</a> (<a class="h" href="#gh-80407">#80407</a>) in Lib/http/client.py; merge by hand if both are used.
+</li>
+<li><span class="k">Labels</span> -3.7 (EOL) -3.8 (EOL) +3.14 +3.15 +3.16 +topic-http (it is an http.client bug; keep topic-email if desired)
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: <code>http.client.parse_headers()</code> stops at the first non-header line and pushes the remaining headers into the payload. A small http.client-only fix is to treat such a line as an incorrectly folded continuation line, since the header section has already been delimited by the blank line; needs a decision on recovery strategy (continuation vs. drop vs. reject) given the smuggling concerns raised.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-email.html#gh-70873">#70873</a> (header parsing stops at malformed line)
+</li></ul></div></details><details class="t" id="gh-67566" data-s="#67566 httpresponse may drop buffer holding next response type-bug stdlib http issues (todo) http.client bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#67566</span><span class="yr">2015</span><span class="ti">HTTPResponse may drop buffer holding next response</span><span class="bd"></span><span class="vd"><span class="ty">bug · http.client</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/67566">Open issue #67566</a> · opened 2015-02-02 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPResponse.__init__ (<code>sock.makefile("rb")</code> per response)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 — local server sends two complete responses in one <code>sendall</code>; the first is read correctly, the second <code>getresponse()</code> raises <code>RemoteDisconnected</code> because the bytes buffered by the first response's BufferedReader are discarded on close.
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py: HTTPResponse.__init__ creates a new BufferedReader from the socket for every response and closes it at the end of the body, losing read-ahead data that belongs to the next response; HTTPConnection._tunnel has the same problem.
+</li>
+<li><span class="k">Linked PRs</span> none (bpo patches v1–v4 by the reporter were never converted to a PR)
+</li>
+<li><span class="k">Prototype</span> none (fix needs a per-connection buffered reader and changes to the HTTPResponse constructor contract; not small)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: when a server sends the next response in the same packet as the end of the previous one, <code>HTTPResponse</code> drops it because each response wraps the socket in its own <code>makefile("rb")</code> buffer. A fix requires keeping one buffered reader per connection (see the bpo patches); keep open.
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">3</span></h2><details class="t" id="gh-70107" data-s="#70107 http.client put method ignores error responses sent immediatly after headers type-bug stdlib http issues (todo) http.client feature partly (main gained opt-in `expect: 100-continue` support in 9736a841a1, gh-pr 133276, 2026-11-12, main only, unreleased, which returns the early error response; without that header the client still blocks sending the whole body)" data-a="http.client" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70107</span><span class="yr">2015</span><span class="ti">http.client PUT method ignores error responses sent immediatly after headers</span><span class="bd"></span><span class="vd"><span class="ty">feature · http.client</span> PARTLY (main gained opt-in <code>Expect: 100-Continue</code> support in <a class="h" href="https://github.com/python/cpython/commit/9736a841a1">9736a841a1</a>, <a href="https://github.com/python/cpython/pull/133276">PR <a class="h" href="https://github.com/python/cpython/issues/133276">#133276</a></a>, 2026-11-12, main only, unreleased, which returns the early error respons…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70107">Open issue #70107</a> · opened 2015-12-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>PARTLY (main gained opt-in <code>Expect: 100-Continue</code> support in <a class="h" href="https://github.com/python/cpython/commit/9736a841a1">9736a841a1</a>, <a href="https://github.com/python/cpython/pull/133276">PR <a class="h" href="https://github.com/python/cpython/issues/133276">#133276</a></a>, 2026-11-12, main only, unreleased, which returns the early error response; without that header the client still blocks sending the whole body)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> http.client · HTTPConnection._send_output
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 — local server answers 413 right after the request headers and stops reading; 50 MB PUT body. main with <code>Expect: 100-continue</code> header → 413 immediately; main without it and 3.14 in both cases → <code>TimeoutError</code> after the socket timeout (hangs without one).
+</li>
+<li><span class="k">Cause</span> _send_output sends the whole body with blocking <code>sendall()</code> and only reads the response afterwards; detecting an early response without 100-continue needs interleaved select/send (and is tricky with TLS renegotiation, as discussed).
+</li>
+<li><span class="k">Linked PRs</span> none (fix landed via <a class="h" href="https://github.com/python/cpython/issues/42550">gh-42550</a> / <a class="h" href="https://github.com/python/cpython/issues/133276">#133276</a>)
+</li>
+<li><span class="k">Prototype</span> none (remaining part is a design change)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature +3.16
+</li>
+<li><span class="k">Suggested action</span> Since <a class="h" href="https://github.com/python/cpython/issues/42550">gh-42550</a> (3.16), sending <code>Expect: 100-Continue</code> makes <code>request()</code> wait up to *continue_timeout* and lets <code>getresponse()</code> return the server's early error (e.g. 413) without uploading the body; this is the same mechanism curl uses in the original report. Detecting early responses without that header would need non-blocking interleaved I/O; I suggest closing as completed and treating that as a separate feature if anyone still wants it.
+</li></ul></div></details><details class="t" id="gh-69926" data-s="#69926 multiple issues in http.client type-bug stdlib http issues (todo) http.client bug partly (negative chunk sizes rejected by 2eb2af805c, gh-pr 150752, 2026-10-08 — v3.16.0a1, backported to 3.15/3.14 branches, not yet released; invalid ports in the host string are still accepted; connect still treats only 200 as success)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#69926</span><span class="yr">2015</span><span class="ti">multiple issues in http.client</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69926.patch">patch</a></span><span class="vd"><span class="ty">bug · http.client</span> PARTLY (negative chunk sizes rejected by <a class="h" href="https://github.com/python/cpython/commit/2eb2af805c">2eb2af805c</a>, <a href="https://github.com/python/cpython/pull/150752">PR <a class="h" href="https://github.com/python/cpython/issues/150752">#150752</a></a>, 2026-10-08 — v3.16.0a1, backported to 3.15/3.14 branches, not yet released; invalid ports in…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/69926">Open issue #69926</a> · opened 2015-11-27 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: HTTP issues (Todo)</p><div class="lab">Verdict</div><p>PARTLY (negative chunk sizes rejected by <a class="h" href="https://github.com/python/cpython/commit/2eb2af805c">2eb2af805c</a>, <a href="https://github.com/python/cpython/pull/150752">PR <a class="h" href="https://github.com/python/cpython/issues/150752">#150752</a></a>, 2026-10-08 — v3.16.0a1, backported to 3.15/3.14 branches, not yet released; invalid ports in the host string are still accepted; CONNECT still treats only 200 as success)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · HTTPConnection._get_hostport, HTTPResponse._read_next_chunk_size, HTTPConnection._tunnel
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14: <code>HTTPConnection('a:99999').port == 99999</code>, <code>'a:-1'</code> → -1, <code>'a:+80'</code>, <code>'a: 80'</code>, <code>'a:1_0'</code> and non-ASCII digits all accepted; chunk-size code reading.
+</li>
+<li><span class="k">Cause</span> _get_hostport uses plain <code>int()</code> on the port substring. 205 Reset Content needs no special case: HTTP framing (RFC 9110/9112) only makes 1xx/204/304 and HEAD responses bodiless. The tunnel accepts only 200 although RFC 9110 says any 2xx to CONNECT is success (minor, rarely seen).
+</li>
+<li><span class="k">Linked PRs</span> none (original GitHub PR #19 from 2015 is long gone)
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/69926.patch">69926.patch</a> (16 changed lines, test test_httplib.BasicTest.test_host_port): accept only ASCII digits in the host-string port and reject ports &gt; 65535 with InvalidURL
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Negative chunk sizes are now rejected (<a class="h" href="https://github.com/python/cpython/issues/150751">gh-150751</a>). <code>HTTPConnection("host:-1")</code>, <code>"host:99999"</code>, <code>"host:+80"</code> are still accepted because <code>_get_hostport()</code> uses <code>int()</code>; a small fix validating the port (ASCII digits, ≤ 65535) is proposed. 205 needs no change, so after that fix this umbrella issue can be closed (with the 2xx CONNECT point as a separate low-priority issue if wanted).
+</li></ul></div></details><details class="t" id="gh-61524" data-s="#61524 urllib.request add_header() currently allows trailing spaces (and other weird stuff) type-bug stdlib urllib issues (todo) http.client bug partly (newlines, leading whitespace and colons in header names are rejected at send time since 3.5 by bpo-22928 (a112a8ae478, 2015-03-12); trailing/inner whitespace in names is still sent, deliberately allowed by test_httplib.test_putheader)" data-a="http.client" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#61524</span><span class="yr">2013</span><span class="ti">urllib.request add_header() currently allows trailing spaces (and other weird stuff)</span><span class="bd"></span><span class="vd"><span class="ty">bug · http.client</span> PARTLY (newlines, leading whitespace and colons in header names are rejected at send time since 3.5 by <a href="https://bugs.python.org/issue22928">bpo-22928</a> (<a class="h" href="https://github.com/python/cpython/commit/a112a8ae478">a112a8ae47</a>, 2015-03-12); trailing/inner whit…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/61524">Open issue #61524</a> · opened 2013-02-28 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Urllib issues (Todo)</p><div class="lab">Verdict</div><p>PARTLY (newlines, leading whitespace and colons in header names are rejected at send time since 3.5 by <a href="https://bugs.python.org/issue22928">bpo-22928</a> (<a class="h" href="https://github.com/python/cpython/commit/a112a8ae478">a112a8ae47</a>, 2015-03-12); trailing/inner whitespace in names is still sent, deliberately allowed by test_httplib.test_putheader)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> http.client · Lib/http/client.py:_is_legal_header_name (via urllib.request.Request.add_header)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (<code>putheader('Foo:Bar\nFoo2', ...)</code> raises ValueError; <code>putheader('FoO ', ...)</code> is accepted and sent as <code>FoO : x</code>)
+</li>
+<li><span class="k">Cause</span> Lib/http/client.py: <code>_is_legal_header_name = re.compile(rb'[^:\s][^:\r\n]*')</code> is intentionally more lenient than RFC 9110's token for backward compatibility; Request.add_header() does no validation.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (rejecting trailing whitespace is a one-line regex change, but it contradicts an explicit test <code>putheader('KeySpace ', 'value')</code>, so it is a behaviour decision; would need a deprecation period)
+</li>
+<li><span class="k">Labels</span> +3.16 -type-bug +type-feature; project +HTTP issues
+</li>
+<li><span class="k">Suggested action</span> The header-injection part was fixed by <a href="https://bugs.python.org/issue22928">bpo-22928</a> in 3.5 (http.client now rejects CR/LF, leading whitespace and colons in names). Trailing whitespace is still accepted on purpose (see <code>test_putheader</code>); if we want RFC 9110 conformance, that needs a DeprecationWarning first. Otherwise close as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

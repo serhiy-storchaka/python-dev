@@ -1,0 +1,383 @@
+<title>CPython Issue Triage: Close as completed — core: startup and lifecycle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as completed — core: startup and lifecycle</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">The bug was fixed, the feature implemented or the docs corrected, but the issue is still open. Each entry names the fixing commit or PR.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-completed-docs.html"><span class="n">74</span> docs</a><a class="navchip" href="close-completed-core-eval-loop.html"><span class="n">47</span> core: eval loop</a><a class="navchip" href="close-completed-build.html"><span class="n">42</span> build</a><a class="navchip" href="close-completed-c-api.html"><span class="n">27</span> c-api</a><a class="navchip" href="close-completed-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="close-completed-tests.html"><span class="n">24</span> tests</a><a class="navchip" href="close-completed-multiprocessing.html"><span class="n">20</span> multiprocessing</a><a class="navchip" href="close-completed-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-completed-core-compiler.html"><span class="n">19</span> core: compiler</a><a class="navchip" href="close-completed-idle.html"><span class="n">19</span> idle</a><a class="navchip" href="close-completed-interpreter-core.html"><span class="n">17</span> interpreter-core</a><a class="navchip" href="close-completed-subprocess.html"><span class="n">15</span> subprocess</a><a class="navchip" href="close-completed-core-type-objects.html"><span class="n">14</span> core: type objects</a><a class="navchip" href="close-completed-email.html"><span class="n">13</span> email</a><a class="navchip" href="close-completed-core-startup-and-lifecycle.html"><span class="n">12</span> core: startup and lifecycle</a><a class="navchip" href="close-completed-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-completed-inspect.html"><span class="n">11</span> inspect</a><a class="navchip" href="close-completed-os.html"><span class="n">10</span> os</a><a class="navchip" href="close-completed-other-areas.html"><span class="n">263</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed cur" href="close-completed.html" aria-current="page"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="core: startup and lifecycle">core: startup and lifecycle (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (6)</option><option value="crash">crash (2)</option><option value="feature">feature (1)</option><option value="security">security (3)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="completed"><h2><span class="dot c-completed"></span>Fixed or implemented <span class="cnt">12</span></h2><details class="t" id="gh-128022" data-s="#128022 update usages of `pysys_formatstderr` with locale-dependent `strerror` type-bug extension-modules  core: startup and lifecycle bug fixed (3.16.0a1; 1b41c7b722b, gh-pr 153461, 2026-07-10)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128022</span><span class="yr">2024</span><span class="ti">Update usages of `PySys_FormatStderr` with locale-dependent `strerror`</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.16.0a1; <a class="h" href="https://github.com/python/cpython/commit/1b41c7b722b">1b41c7b722</a>, <a href="https://github.com/python/cpython/pull/153461">PR <a class="h" href="https://github.com/python/cpython/issues/153461">#153461</a></a>, 2026-07-10)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128022">Open issue #128022</a> · opened 2024-12-17 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span></p><div class="lab">Verdict</div><p>FIXED (3.16.0a1; <a class="h" href="https://github.com/python/cpython/commit/1b41c7b722b">1b41c7b722</a>, <a href="https://github.com/python/cpython/pull/153461">PR <a class="h" href="https://github.com/python/cpython/issues/153461">#153461</a></a>, 2026-07-10)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/main.c:pymain_run_file_obj
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading: main no longer calls <code>strerror()</code> in Modules/main.c (it displays the OSError from <code>Py_fopen()</code> instead); 3.15 still has the old code with the TODO.
+</li>
+<li><span class="k">Cause</span> Modules/main.c:pymain_run_file_obj formatted <code>strerror(errno)</code> (locale-encoded) with PySys_FormatStderr (UTF-8).
+</li>
+<li><span class="k">Linked PRs</span> none (fixed in <a class="h" href="https://github.com/python/cpython/issues/152132">gh-152132</a>'s <a href="https://github.com/python/cpython/pull/153461">PR <a class="h" href="https://github.com/python/cpython/issues/153461">#153461</a></a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed on main by <a class="h" href="https://github.com/python/cpython/issues/152132">gh-152132</a> (<a href="https://github.com/python/cpython/pull/153461">GH-153461</a>): the <code>strerror()</code> call was removed and the OSError raised by <code>Py_fopen()</code> is displayed instead. Not worth backporting (the message is in the C locale at this point); close as completed.
+</li></ul></div></details><details class="t" id="gh-121957" data-s="#121957 missing audit events for `python -i` and `python -m asyncio` type-security 3.11 3.10 (eol) 3.12 3.13 3.14 topic-repl release and deferred blockers 🚫 (todo) core: startup and lifecycle security fixed (3.14.0a1, 3.13.0rc1, 3.12.5 and older security branches; dc93d1125f, gh-pr 121958, 2024-07-22)" data-a="core: startup and lifecycle" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#121957</span><span class="yr">2024</span><span class="ti">Missing audit events for `python -i` and `python -m asyncio`</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/121957.patch">patch</a></span><span class="vd"><span class="ty">security · core: startup and lifecycle</span> FIXED (3.14.0a1, 3.13.0rc1, 3.12.5 and older security branches; <a class="h" href="https://github.com/python/cpython/commit/dc93d1125f">dc93d1125f</a>, <a href="https://github.com/python/cpython/pull/121958">PR <a class="h" href="https://github.com/python/cpython/issues/121958">#121958</a></a>, 2024-07-22)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/121957">Open issue #121957</a> · opened 2024-07-18 · <span class="lbl">type-security</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> <span class="lbl">3.14</span> <span class="lbl">topic-repl</span> · projects: Release and Deferred blockers 🚫 (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.14.0a1, 3.13.0rc1, 3.12.5 and older security branches; <a class="h" href="https://github.com/python/cpython/commit/dc93d1125f">dc93d1125f</a>, <a href="https://github.com/python/cpython/pull/121958">PR <a class="h" href="https://github.com/python/cpython/issues/121958">#121958</a></a>, 2024-07-22)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/main.c:pymain_repl, Lib/asyncio/__main__.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>python -i -c &lt;add hook&gt;</code> and the asyncio REPL both emit <code>cpython.run_stdin</code>
+</li>
+<li><span class="k">Cause</span> fixed; the issue was kept open only for a regression test, which main still lacks (no <code>run_stdin</code> test in test_audit).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/121958">#121958</a> merged (main) and <a class="h" href="https://github.com/python/cpython/issues/122115">#122115</a>/#122117/#122118/#122119/#122120/#122121 merged (3.13 … 3.8): fixed it fully
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/121957.patch">121957.patch</a> (25 changed lines, test test_audit.AuditTest.test_interactive_run_stdin; uses <code>-i -c</code> and <code>runpy</code> with a Python audit hook, so no special audit binary is needed)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 (EOL); project "Release and Deferred blockers" Status → Done
+</li>
+<li><span class="k">Suggested action</span> The events were added in <a href="https://github.com/python/cpython/pull/121958">GH-121958</a> and backported. The missing test does not need an embedded audit binary: a subprocess running <code>-i -c "sys.addaudithook(...)"</code> (and the asyncio REPL via <code>runpy</code>) with stdin input is enough; see the attached patch. Close as completed once the test lands.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/121958">PR #121958</a> merged: gh-121957: Emit audit events for `python -i` and `python -m asyncio`</li><li><a href="https://github.com/python/cpython/pull/122115">PR #122115</a> merged: [3.13] gh-121957: Emit audit events for `python -i` and `python -m asyncio` (GH-121958)</li><li><a href="https://github.com/python/cpython/pull/122117">PR #122117</a> merged: [3.12] gh-121957: Emit audit events for python -i and python -m asyncio</li><li><a href="https://github.com/python/cpython/pull/122118">PR #122118</a> merged: [3.11] gh-121957: Emit audit events for python -i and python -m asyncio</li><li><a href="https://github.com/python/cpython/pull/122119">PR #122119</a> merged: [3.10] gh-121957: Emit audit events for python -i and python -m asyncio</li><li><a href="https://github.com/python/cpython/pull/122120">PR #122120</a> merged: [3.9] gh-121957: Emit audit events for python -i and python -m asyncio</li><li><a href="https://github.com/python/cpython/pull/122121">PR #122121</a> merged: [3.8] gh-121957: Emit audit events for python -i and python -m asyncio</li></ul></div></details><details class="t" id="gh-113964" data-s="#113964 3.12 regression: &quot;can&#x27;t create new thread at interpreter shutdown&quot; from non-daemon threads or atexit handlers type-bug docs interpreter-core 3.12  core: startup and lifecycle bug fixed (3.12.3, 3.13.0a6; 60e105c1c11, gh-pr 116677, 2024-03-19; 3.12 backport 92564331def, pr 117029)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113964</span><span class="yr">2024</span><span class="ti">3.12 regression: &quot;can&#x27;t create new thread at interpreter shutdown&quot; from non-daemon threads or atexit handlers</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.12.3, 3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/60e105c1c11">60e105c1c1</a>, <a href="https://github.com/python/cpython/pull/116677">PR <a class="h" href="https://github.com/python/cpython/issues/116677">#116677</a></a>, 2024-03-19; 3.12 backport <a class="h" href="https://github.com/python/cpython/commit/92564331def">92564331de</a>, <a href="https://github.com/python/cpython/pull/117029">PR <a class="h" href="https://github.com/python/cpython/issues/117029">#117029</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113964">Open issue #113964</a> · opened 2024-01-11 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.12.3, 3.13.0a6; <a class="h" href="https://github.com/python/cpython/commit/60e105c1c11">60e105c1c1</a>, <a href="https://github.com/python/cpython/pull/116677">PR <a class="h" href="https://github.com/python/cpython/issues/116677">#116677</a></a>, 2024-03-19; 3.12 backport <a class="h" href="https://github.com/python/cpython/commit/92564331def">92564331de</a>, <a href="https://github.com/python/cpython/pull/117029">PR <a class="h" href="https://github.com/python/cpython/issues/117029">#117029</a></a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:Py_FinalizeEx / make_pre_finalization_calls
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 (also a local 3.12 build): starting a thread from a non-daemon thread after the main module ends and from an atexit handler both work. Starting a thread from <code>__del__</code> during final GC still raises <code>PythonFinalizationError</code>, which is the documented behaviour.
+</li>
+<li><span class="k">Cause</span> <a class="h" href="https://github.com/python/cpython/commit/ce558e69d40">ce558e69d4</a> (<a class="h" href="https://github.com/python/cpython/issues/104826">gh-104826</a>) set the finalizing flag before joining non-daemon threads. <a class="h" href="https://github.com/python/cpython/commit/60e105c1c11">60e105c1c1</a> moved the flag after <code>wait_for_thread_shutdown()</code> and the atexit calls. Since <a class="h" href="https://github.com/python/cpython/issues/136003">gh-136003</a> (21914979335, 3.15.0a1), threads, pending calls and atexit handlers also run in a loop until none of them starts new work.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/116677">#116677</a> merged: fixed it; <a class="h" href="https://github.com/python/cpython/issues/117029">#117029</a> merged: 3.12 backport; <a class="h" href="https://github.com/python/cpython/issues/116982">#116982</a> open: obsolete (threads can already be started from atexit handlers on 3.13+ and 3.12.3+)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.12 (security-only)
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a href="https://github.com/python/cpython/pull/116677">GH-116677</a> (3.13.0a6, backported to 3.12.3): new threads can again be started from non-daemon threads after the main module ends and from atexit handlers. <a href="https://github.com/python/cpython/pull/116982">GH-116982</a> can be closed as obsolete. Starting a thread from a finalizer during interpreter finalization still raises <code>PythonFinalizationError</code>, as documented. Close as completed.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/116677">PR #116677</a> merged: gh-113964: Don&#x27;t prevent new threads until all non-daemon threads exit</li><li><a href="https://github.com/python/cpython/pull/116982">PR #116982</a> open: gh-113964: Restore the ability to start threads from atexit handler functions.</li><li><a href="https://github.com/python/cpython/pull/117029">PR #117029</a> merged: [3.12] gh-113964: Don&#x27;t prevent new threads until all non-daemon threads exit (GH-116677)</li></ul></div></details><details class="t" id="gh-113793" data-s="#113793 segfault with pydebug mode with python 3.12.0a5+ type-crash 3.12  core: startup and lifecycle crash fixed (3.14.0a6; 052cb717f5f, gh-pr 130649, 2025-03-06; 3.13 is security-only)" data-a="core: startup and lifecycle" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#113793</span><span class="yr">2024</span><span class="ti">Segfault with pydebug mode with Python 3.12.0a5+</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: startup and lifecycle</span> FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/052cb717f5f">052cb717f5</a>, <a href="https://github.com/python/cpython/pull/130649">PR <a class="h" href="https://github.com/python/cpython/issues/130649">#130649</a></a>, 2025-03-06; 3.13 is security-only)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/113793">Open issue #113793</a> · opened 2024-01-07 · <span class="lbl">type-crash</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>FIXED (3.14.0a6; <a class="h" href="https://github.com/python/cpython/commit/052cb717f5f">052cb717f5</a>, <a href="https://github.com/python/cpython/pull/130649">PR <a class="h" href="https://github.com/python/cpython/issues/130649">#130649</a></a>, 2025-03-06; 3.13 is security-only)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c:PyGILState_Ensure / Python/pylifecycle.c:Py_FinalizeEx
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14 OK; 3.13, 3.12 segfault — minimal C extension: a daemon thread releases the GIL, sleeps, then calls <code>PyGILState_Ensure()</code> while the main thread is still finalizing (slow <code>__del__</code> during module teardown)
+</li>
+<li><span class="k">Cause</span> Py_FinalizeEx deletes the thread states of daemon threads, but the daemon thread's gilstate TSS still points to the freed state, so <code>PyGILState_Ensure()</code> uses freed memory (<code>holds_gil()</code> assertion / <code>PyEval_RestoreThread</code>). Since 3.14, thread states are refcounted and daemon threads hang safely.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed on 3.14+; backport of the refcounting rework is not small)
+</li>
+<li><span class="k">Labels</span> -3.12 -3.13 (security-only)
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.14 by <a class="h" href="https://github.com/python/cpython/issues/130649">gh-130649</a> (<a class="h" href="https://github.com/python/cpython/issues/124878">gh-124878</a>), which keeps thread states of daemon threads alive and hangs them on GIL acquisition during finalization; a minimal reproducer (daemon thread calling <code>PyGILState_Ensure()</code> during finalization) still segfaults on 3.13 only, which is security-only (and the fix is too large to backport). Close as completed.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-core-startup-and-lifecycle.html#gh-124619">#124619</a> (PyGILState_Ensure during finalization)
+</li></ul></div></details><details class="t" id="gh-107848" data-s="#107848 3.12: py_finalizeex: the function must be called with the gil held (_pyobject_debugmallocstats) type-bug interpreter-core  core: startup and lifecycle crash fixed (3.12.4; 5a1205b641d, gh-pr 120021, 2024-06-04; backports 6e67fd5beaa to 3.13, e3e7607167a to 3.12)" data-a="core: startup and lifecycle" data-t="crash" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#107848</span><span class="yr">2023</span><span class="ti">3.12: Py_FinalizeEx: the function must be called with the GIL held (_PyObject_DebugMallocStats)</span><span class="bd"></span><span class="vd"><span class="ty">crash · core: startup and lifecycle</span> FIXED (3.12.4; <a class="h" href="https://github.com/python/cpython/commit/5a1205b641d">5a1205b641</a>, <a href="https://github.com/python/cpython/pull/120021">PR <a class="h" href="https://github.com/python/cpython/issues/120021">#120021</a></a>, 2024-06-04; backports <a class="h" href="https://github.com/python/cpython/commit/6e67fd5beaa">6e67fd5bea</a> to 3.13, <a class="h" href="https://github.com/python/cpython/commit/e3e7607167a">e3e7607167</a> to 3.12)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/107848">Open issue #107848</a> · opened 2023-08-10 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.12.4; <a class="h" href="https://github.com/python/cpython/commit/5a1205b641d">5a1205b641</a>, <a href="https://github.com/python/cpython/pull/120021">PR <a class="h" href="https://github.com/python/cpython/issues/120021">#120021</a></a>, 2024-06-04; backports <a class="h" href="https://github.com/python/cpython/commit/6e67fd5beaa">6e67fd5bea</a> to 3.13, <a class="h" href="https://github.com/python/cpython/commit/e3e7607167a">e3e7607167</a> to 3.12)</p><ul>
+<li><span class="k">Type</span> crash
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:Py_FinalizeEx (malloc_stats dump)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13 and 3.12 tip debug builds with <code>PYTHONMALLOCSTATS=1</code> (also <code>-I</code>): stats are printed and the process exits normally
+</li>
+<li><span class="k">Cause</span> Py_FinalizeEx() called _PyObject_DebugMallocStats() after the interpreter had been deleted, so get_state() hit the "GIL must be held" fatal error in debug builds; <a class="h" href="https://github.com/python/cpython/issues/111499">gh-111499</a> moved the call before finalize_interp_delete().
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> This was fixed by <a class="h" href="https://github.com/python/cpython/issues/111499">gh-111499</a> (<a href="https://github.com/python/cpython/pull/120021">GH-120021</a>), which moved the <code>PYTHONMALLOCSTATS</code> dump in <code>Py_FinalizeEx()</code> before the interpreter is deleted; released in 3.12.4 and 3.13.0. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/111499">gh-111499</a>).
+</li></ul></div></details><details class="t" id="gh-102496" data-s="#102496 sys.executable is broken in virtualenv in windows for python 3.11 using nushell type-bug os-windows extension-modules 3.11 3.12  core: startup and lifecycle bug fixed (3.14.11/3.15.3, unreleased; c4f492884ae, gh-pr 158465, 2026-11-15)" data-a="core: startup and lifecycle" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#102496</span><span class="yr">2023</span><span class="ti">sys.executable is broken in VirtualEnv in Windows for Python 3.11 using Nushell</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.14.11/3.15.3, unreleased; <a class="h" href="https://github.com/python/cpython/commit/c4f492884ae">c4f492884a</a>, <a href="https://github.com/python/cpython/pull/158465">PR <a class="h" href="https://github.com/python/cpython/issues/158465">#158465</a></a>, 2026-11-15)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/102496">Open issue #102496</a> · opened 2023-03-07 · <span class="lbl">type-bug</span> <span class="lbl">OS-windows</span> <span class="lbl">extension-modules</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-06 as completed</li><li>💬 2026-12-06 <strong>maurycy</strong>: The reporter confirmed above that it works with the current Nushell on all supported versions, so this can be closed. https://github.com/python/cpython/issues/102496#issuecomment-3563196325 cc @StanF…</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.14.11/3.15.3, unreleased; <a class="h" href="https://github.com/python/cpython/commit/c4f492884ae">c4f492884a</a>, <a href="https://github.com/python/cpython/pull/158465">PR <a class="h" href="https://github.com/python/cpython/issues/158465">#158465</a></a>, 2026-11-15)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.c env_to_dict / PC/venvlauncher.c smuggle_path
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading; repro script vm/Windows/102496.py (spawns the venv launcher with a <code>\\?\</code> lpApplicationName)
+</li>
+<li><span class="k">Cause</span> since 3.11 the venv launcher passes <code>GetModuleFileNameW()</code> verbatim in <code>__PYVENV_LAUNCHER__</code> and getpath no longer canonicalizes it (3.10's getpathp.c used <code>PathCchCanonicalizeEx</code>), so an extended path from the parent leaks into <code>sys.executable</code>/<code>sys.prefix</code>/<code>sys.path</code>. Code on main is unchanged; the trigger was Nushell, which no longer does this.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (Windows-only; proposed fix is to canonicalize <code>__PYVENV_LAUNCHER__</code> with <code>PathCchCanonicalizeEx(PATHCCH_ALLOW_LONG_PATHS)</code> in env_to_dict or the launcher)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12 (security-only) +3.13 +3.14 +3.15 +3.16 (if confirmed); -extension-modules +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> The reporter confirms current Nushell no longer triggers it. CPython still does not canonicalize <code>__PYVENV_LAUNCHER__</code>; if the VM repro still shows <code>\\?\</code> paths, keep open for the agreed fix (canonicalize in <code>env_to_dict</code>), otherwise close as not planned (third-party trigger fixed).
+</li></ul><div class="winrun"><div class="lab">Windows 5</div><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Modules/getpath.py (launcher-provided executable path)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Verdict</span> FIXED (3.14.11/3.15.3, unreleased; <a class="h" href="https://github.com/python/cpython/commit/c4f492884ae">c4f492884a</a>, <a href="https://github.com/python/cpython/pull/158465">PR <a class="h" href="https://github.com/python/cpython/issues/158465">#158465</a></a>, 2026-11-15)
+</li>
+<li><span class="k">Tested</span> Windows 11 (10.0.26200), main <a class="h" href="https://github.com/python/cpython/commit/3b3093726ff">3b3093726f</a>: a venv launcher started via <code>CreateProcess</code> with a <code>\\?\</code> lpApplicationName gives normal <code>sys.executable</code>/<code>sys.prefix</code> (NOT-REPRODUCED); installed 3.13.14: <code>\\?\C:\...\env\Scripts\python.exe</code> and <code>\\?\C:\...\env</code> (REPRODUCED). test_venv, test_importlib, test_compileall pass on main.
+</li>
+<li><span class="k">Cause</span> the venv launcher passes <code>GetModuleFileNameW()</code> (an extended path when the parent used one) in <code>__PYVENV_LAUNCHER__</code>; <a class="h" href="https://github.com/python/cpython/issues/157917">gh-157917</a> added <code>strip_extended_length_prefix()</code> in Modules/getpath.py, applied to the launcher-provided executable (paths that stay too long keep the prefix).
+</li>
+<li><span class="k">Linked PRs</span> none (fixed under <a class="h" href="https://github.com/python/cpython/issues/157917">gh-157917</a>: <a href="https://github.com/python/cpython/pull/158465">GH-158465</a> on main, backports <a href="https://github.com/python/cpython/pull/162063">GH-162063</a> to 3.15 and <a href="https://github.com/python/cpython/pull/162062">GH-162062</a> to 3.14; not backported to 3.13)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 -3.12; -extension-modules +interpreter-core
+</li>
+<li><span class="k">Suggested action</span> Fixed by <a class="h" href="https://github.com/python/cpython/issues/157917">gh-157917</a> (<a href="https://github.com/python/cpython/pull/158465">GH-158465</a>, backported to 3.14 and 3.15): getpath now strips the <code>\\?\</code> prefix from the path that the venv launcher passes, so <code>sys.executable</code> and <code>sys.prefix</code> are normal paths even when the parent starts the launcher with an extended path. Closing as completed (duplicate of <a class="h" href="https://github.com/python/cpython/issues/157917">gh-157917</a>).
+</li></ul></div></div></details><details class="t" id="gh-87311" data-s="#87311 leak of locks from multiprocessing.process type-bug 3.11 topic-c-api topic-multiprocessing multiprocessing issues core: startup and lifecycle bug fixed (3.14; 67f6e08147, gh-pr 125144, 2024-10-14; runtime locks earlier in 3.13 by cf6110ba13, gh-pr 112207)" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87311</span><span class="yr">2021</span><span class="ti">Leak of locks from multiprocessing.Process</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/67f6e08147">67f6e08147</a>, <a href="https://github.com/python/cpython/pull/125144">PR <a class="h" href="https://github.com/python/cpython/issues/125144">#125144</a></a>, 2024-10-14; runtime locks earlier in 3.13 by <a class="h" href="https://github.com/python/cpython/commit/cf6110ba13">cf6110ba13</a>, <a href="https://github.com/python/cpython/pull/112207">PR <a class="h" href="https://github.com/python/cpython/issues/112207">#112207</a></a>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87311">Open issue #87311</a> · opened 2021-02-06 · <span class="lbl">type-bug</span> <span class="lbl">3.11</span> <span class="lbl">topic-C-API</span> <span class="lbl">topic-multiprocessing</span> · projects: Multiprocessing issues</p><div class="lab">Verdict</div><p>FIXED (3.14; <a class="h" href="https://github.com/python/cpython/commit/67f6e08147">67f6e08147</a>, <a href="https://github.com/python/cpython/pull/125144">PR <a class="h" href="https://github.com/python/cpython/issues/125144">#125144</a></a>, 2024-10-14; runtime locks earlier in 3.13 by <a class="h" href="https://github.com/python/cpython/commit/cf6110ba13">cf6110ba13</a>, <a href="https://github.com/python/cpython/pull/112207">PR <a class="h" href="https://github.com/python/cpython/issues/112207">#112207</a></a>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pystate.c, Python/import.c, Modules/_threadmodule.c (lock allocation)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> valgrind <code>--trace-children=yes</code> on a fork-started <code>Process().start(); join()</code>: main/3.14 report 0 bytes definitely lost in parent and child; 3.13 still reports one 32-byte <code>PyThread_allocate_lock</code> block from <code>rlock_new</code> (in the <code>_exit()</code>ed child)
+</li>
+<li><span class="k">Cause</span> Locks allocated with <code>PyThread_allocate_lock()</code> were (re)allocated after fork and never freed because the child leaves via <code>os._exit()</code>. The runtime, import and <code>_thread</code> locks are now <code>PyMutex</code>/<code>_PyRecursiveMutex</code> (no heap allocation): <code>PyThread_allocate_lock</code> no longer appears in pystate.c, import.c or _threadmodule.c.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL); -topic-C-API
+</li>
+<li><span class="k">Suggested action</span> Since the runtime-global locks became <code>PyMutex</code> (<a class="h" href="https://github.com/python/cpython/issues/112207">gh-112207</a>, 3.13) and <code>_thread.lock</code>/<code>RLock</code> use <code>PyMutex</code>/<code>_PyRecursiveMutex</code> (<a class="h" href="https://github.com/python/cpython/issues/125110">gh-125110</a>, <a class="h" href="https://github.com/python/cpython/issues/125144">gh-125144</a>, 3.14), valgrind reports no definite leaks for this scenario on 3.14+. Close as completed.
+</li></ul></div></details><details class="t" id="gh-85334" data-s="#85334 clear audit hooks after destructors type-security interpreter-core 3.10 (eol) 3.9 (eol) 3.8 (eol)  core: startup and lifecycle security fixed (3.10.0a1, 3.8.4; daa0fe03a51, gh-pr 21222, 2020-07-03)" data-a="core: startup and lifecycle" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#85334</span><span class="yr">2020</span><span class="ti">Clear audit hooks after destructors</span><span class="bd"></span><span class="vd"><span class="ty">security · core: startup and lifecycle</span> FIXED (3.10.0a1, 3.8.4; <a class="h" href="https://github.com/python/cpython/commit/daa0fe03a51">daa0fe03a5</a>, <a href="https://github.com/python/cpython/pull/21222">PR <a class="h" href="https://github.com/python/cpython/issues/21222">#21222</a></a>, 2020-07-03)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/85334">Open issue #85334</a> · opened 2020-06-29 · <span class="lbl">type-security</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span></p><div class="lab">Verdict</div><p>FIXED (3.10.0a1, 3.8.4; <a class="h" href="https://github.com/python/cpython/commit/daa0fe03a51">daa0fe03a5</a>, <a href="https://github.com/python/cpython/pull/21222">PR <a class="h" href="https://github.com/python/cpython/issues/21222">#21222</a></a>, 2020-07-03)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:finalize_interp_clear (calls <code>_PySys_ClearAuditHooks</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main: hooks are cleared in <code>finalize_interp_clear()</code>, after <code>finalize_modules()</code> and the final GC collections, as the merged fix did)
+</li>
+<li><span class="k">Cause</span> <code>_PySys_ClearAuditHooks()</code> used to run before module teardown, so <code>__del__</code> methods run later raised audit events that no hook saw.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/21222">#21222</a> merged (main), <a class="h" href="https://github.com/python/cpython/issues/21302">#21302</a>/#21303/#21304 (backports, merged per the bpo messages): fixed the reported problem. The follow-up is open-ended: code that still runs after the hooks are cleared, which the bpo comment notes is very unlikely to do anything useful.
+</li>
+<li><span class="k">Prototype</span> none (already fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL) -3.9 (EOL) -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> The reported problem (destructors run after audit hooks are cleared) was fixed in <a href="https://github.com/python/cpython/pull/21222">GH-21222</a> (3.8.4/3.9/3.10). The remaining code that runs after the hooks are cleared is general hardening with no concrete case. Closing as completed; open a new issue for any specific late-finalization path found.
+</li></ul></div></details><details class="t" id="gh-80657" data-s="#80657 runtime finalization assumes all other threads have exited. type-bug interpreter-core 3.9 (eol) 3.8 (eol) topic-subinterpreters subinterpreters (todo) core: startup and lifecycle bug fixed (3.15.0; series: 8cc5aa47ee, gh-pr 105805, 2024-10-02 (daemon threads hang instead of running during finalization, 3.14); 4be1f37b20, gh-pr 121060, 2024-06-26 (subinterpreters finalized in py_finalize, 3.14); 2191497933, gh-pr 136004, 2025-09-18 (pre-finalization calls in a loop, 3.15); 2b7c28a440, gh-pr 149116, 2026-05-06 (pep 788 guards for non-python threads, 3.15))" data-a="core: startup and lifecycle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80657</span><span class="yr">2019</span><span class="ti">Runtime finalization assumes all other threads have exited.</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.15.0; series: <a class="h" href="https://github.com/python/cpython/commit/8cc5aa47ee">8cc5aa47ee</a>, <a href="https://github.com/python/cpython/pull/105805">PR <a class="h" href="https://github.com/python/cpython/issues/105805">#105805</a></a>, 2024-10-02 (daemon threads hang instead of running during finalization, 3.14); <a class="h" href="https://github.com/python/cpython/commit/4be1f37b20">4be1f37b20</a>, <a href="https://github.com/python/cpython/pull/121060">PR <a class="h" href="https://github.com/python/cpython/issues/121060">#121060</a></a>, 2024-…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80657">Open issue #80657</a> · opened 2019-03-29 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-subinterpreters</span> · projects: Subinterpreters (Todo)</p><div class="lab">Verdict</div><p>FIXED (3.15.0; series: <a class="h" href="https://github.com/python/cpython/commit/8cc5aa47ee">8cc5aa47ee</a>, <a href="https://github.com/python/cpython/pull/105805">PR <a class="h" href="https://github.com/python/cpython/issues/105805">#105805</a></a>, 2024-10-02 (daemon threads hang instead of running during finalization, 3.14); <a class="h" href="https://github.com/python/cpython/commit/4be1f37b20">4be1f37b20</a>, <a href="https://github.com/python/cpython/pull/121060">PR <a class="h" href="https://github.com/python/cpython/issues/121060">#121060</a></a>, 2024-06-26 (subinterpreters finalized in Py_Finalize, 3.14); 2191497933, <a href="https://github.com/python/cpython/pull/136004">PR <a class="h" href="https://github.com/python/cpython/issues/136004">#136004</a></a>, 2025-09-18 (pre-finalization calls in a loop, 3.15); <a class="h" href="https://github.com/python/cpython/commit/2b7c28a440">2b7c28a440</a>, <a href="https://github.com/python/cpython/pull/149116">PR <a class="h" href="https://github.com/python/cpython/issues/149116">#149116</a></a>, 2026-05-06 (PEP 788 guards for non-Python threads, 3.15))</p><ul>
+<li><span class="k">Type</span> bug (meta)
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c:Py_FinalizeEx/make_pre_finalization_calls
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.15, 3.14, 3.13: a non-daemon thread started from an atexit handler is now joined on 3.15+ (it is silently killed on 3.14 and 3.13)
+</li>
+<li><span class="k">Cause</span> all three cases listed in the issue (daemon threads, threads created in atexit handlers, foreign threads calling the C API) now have a mechanism.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> -3.8 -3.9 (EOL); project Subinterpreters Status → Done
+</li>
+<li><span class="k">Suggested action</span> All three cases are now handled: daemon threads hang instead of running during finalization (<a class="h" href="https://github.com/python/cpython/issues/87135">gh-87135</a>, 3.14), threads and atexit callbacks created during shutdown are handled by the pre-finalization loop (<a class="h" href="https://github.com/python/cpython/issues/136003">gh-136003</a>, 3.15), and PEP 788 guards cover foreign threads (3.15). Close as completed; open specific issues for any remaining crash.
+</li></ul></div></details><details class="t" id="gh-80440" data-s="#80440 exception text is being sourced from the wrong file type-bug interpreter-core  core: startup and lifecycle bug fixed (3.9; 3939c321c90, gh-pr 14053, 2019-06-25)" data-a="core: startup and lifecycle" data-t="bug" data-p="closed"><summary><span class="id"><span class="pe" title="Closed">✅</span>#80440</span><span class="yr">2019</span><span class="ti">exception text is being sourced from the wrong file</span><span class="bd"></span><span class="vd"><span class="ty">bug · core: startup and lifecycle</span> FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/3939c321c90">3939c321c9</a>, <a href="https://github.com/python/cpython/pull/14053">PR <a class="h" href="https://github.com/python/cpython/issues/14053">#14053</a></a>, 2019-06-25)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80440">Open issue #80440</a> · opened 2019-03-11 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span></p><div class="since"><div class="lab">✅ Since the triage (updated 2026-12-24)</div><ul><li>✅ closed 2026-12-05 as completed</li><li>💬 2026-12-05 <strong>maurycy</strong>: Fixed in 3939c321c90 (3.9): ```bash maurycy@gimel ~ % ( cd &quot;$(mktemp -d)&quot; || exit mkdir bug printf &#x27;%s\n&#x27; &#x27;import os&#x27; &#x27;&#x27; &#x27;os.chdir(&quot;bug&quot;)&#x27; &#x27;print(7/0)&#x27; &gt; bad.py printf &#x27;%s\n&#x27; &#x27;test 1&#x27; &#x27;test 2&#x27; &#x27;test …</li></ul></div><div class="lab">Verdict</div><p>FIXED (3.9; <a class="h" href="https://github.com/python/cpython/commit/3939c321c90">3939c321c9</a>, <a href="https://github.com/python/cpython/pull/14053">PR <a class="h" href="https://github.com/python/cpython/issues/14053">#14053</a></a>, 2019-06-25)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/initconfig.c (run_filename made absolute) / Python/traceback.c:_Py_FindSourceFile
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13, 3.10 (correct line <code>print(7/0)</code> with absolute path); the relative-<code>co_filename</code> lookup through sys.path still exists for code compiled with a relative filename (for example <code>compile(src, "bad.py", "exec")</code> after <code>chdir</code>)
+</li>
+<li><span class="k">Cause</span> Before 3.9 the <code>__main__</code> code object had the relative <code>co_filename</code> "bad.py", and <code>_Py_FindSourceFile</code> searched cwd/sys.path. <a href="https://bugs.python.org/issue20443">bpo-20443</a> made the script path absolute.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Since Python 3.9 (<a href="https://bugs.python.org/issue20443">bpo-20443</a>) the script filename is absolute in <code>__main__</code> code objects, so <code>chdir()</code> no longer makes the traceback show another file's line. Close as completed. The remaining edge case with explicitly relative filenames falls under <a class="h" href="features-traceback.html#gh-52334">gh-52334</a>.
+</li></ul></div></details><details class="t" id="gh-56447" data-s="#56447 readline module loading in interactive mode type-security interpreter-core  core: startup and lifecycle security fixed (3.11; 8122e8d501, gh-pr 92346, 2022-05-05)" data-a="core: startup and lifecycle" data-t="security" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#56447</span><span class="yr">2011</span><span class="ti">Readline module loading in interactive mode</span><span class="bd"></span><span class="vd"><span class="ty">security · core: startup and lifecycle</span> FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/8122e8d501">8122e8d501</a>, <a href="https://github.com/python/cpython/pull/92346">PR <a class="h" href="https://github.com/python/cpython/issues/92346">#92346</a></a>, 2022-05-05)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/56447">Open issue #56447</a> · opened 2011-06-02 · <span class="lbl">type-security</span> <span class="lbl">interpreter-core</span></p><div class="lab">Verdict</div><p>FIXED (3.11; <a class="h" href="https://github.com/python/cpython/commit/8122e8d501">8122e8d501</a>, <a href="https://github.com/python/cpython/pull/92346">PR <a class="h" href="https://github.com/python/cpython/issues/92346">#92346</a></a>, 2022-05-05)</p><ul>
+<li><span class="k">Type</span> security
+</li>
+<li><span class="k">Area</span> interpreter-core · Lib/site.py:enablerlcompleter, Modules/main.c (interactive startup)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 under a pty with planted readline.py, rlcompleter.py, _pyrepl.py and _colorize.py in the cwd: none of them is loaded, and readline comes from the stdlib build dir
+</li>
+<li><span class="k">Cause</span> Before <a class="h" href="https://github.com/python/cpython/issues/92345">gh-92345</a>, readline and rlcompleter were imported at interactive startup after '' had been prepended to sys.path. <a href="https://github.com/python/cpython/pull/92346">GH-92346</a> imports them before sys.path is extended. 3.11 also added <code>-P</code>/PYTHONSAFEPATH to drop the cwd entirely, and isolated mode was handled in <a href="https://bugs.python.org/issue28192">bpo-28192</a>.
+</li>
+<li><span class="k">Linked PRs</span> none listed (fix is <a href="https://github.com/python/cpython/pull/92346">GH-92346</a> of <a class="h" href="https://github.com/python/cpython/issues/92345">gh-92345</a>)
+</li>
+<li><span class="k">Prototype</span> none (fixed)
+</li>
+<li><span class="k">Labels</span> ok
+</li>
+<li><span class="k">Suggested action</span> Fixed in 3.11 by <a class="h" href="https://github.com/python/cpython/issues/92345">gh-92345</a> (<a href="https://github.com/python/cpython/pull/92346">GH-92346</a>): readline/rlcompleter (and, on 3.13+, the new REPL modules) are imported before the cwd is added to <code>sys.path</code>, so a planted readline in the current directory is no longer loaded at startup. Adding the cwd to <code>sys.path</code> in interactive mode is by design; use <code>-P</code> or <code>-I</code> to avoid it. Closing as completed.
+</li></ul></div></details><details class="t" id="gh-55589" data-s="#55589 improve reporting of broken stdout pipe during interpreter shutdown type-bug topic-io  core: startup and lifecycle feature fixed (3.13; 970e719a7a8, gh-pr 111580, 2023-11-02)" data-a="core: startup and lifecycle" data-t="feature" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#55589</span><span class="yr">2011</span><span class="ti">Improve reporting of broken stdout pipe during interpreter shutdown</span><span class="bd"></span><span class="vd"><span class="ty">feature · core: startup and lifecycle</span> FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/970e719a7a8">970e719a7a</a>, <a href="https://github.com/python/cpython/pull/111580">PR <a class="h" href="https://github.com/python/cpython/issues/111580">#111580</a></a>, 2023-11-02)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/55589">Open issue #55589</a> · opened 2011-03-03 · <span class="lbl">type-bug</span> <span class="lbl">topic-IO</span></p><div class="lab">Verdict</div><p>FIXED (3.13; <a class="h" href="https://github.com/python/cpython/commit/970e719a7a8">970e719a7a</a>, <a href="https://github.com/python/cpython/pull/111580">PR <a class="h" href="https://github.com/python/cpython/issues/111580">#111580</a></a>, 2023-11-02)</p><ul>
+<li><span class="k">Type</span> feature
+</li>
+<li><span class="k">Area</span> interpreter-core · Python/pylifecycle.c flush_std_files
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>python -c 'print("Hello"*10000)' | true</code> prints "Exception ignored while flushing sys.stdout: BrokenPipeError: [Errno 32] Broken pipe" and exits with 120
+</li>
+<li><span class="k">Cause</span> The 2.7 "close failed in file object destructor / lost sys.stderr" message is gone (2.x only). Since <a class="h" href="https://github.com/python/cpython/issues/108082">gh-108082</a> the shutdown flush failure names its context ("while flushing sys.stdout") instead of a bare TextIOWrapper repr.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (no further change needed; a special message for EPIPE would be cosmetic)
+</li>
+<li><span class="k">Labels</span> -type-bug +type-feature (if kept open)
+</li>
+<li><span class="k">Suggested action</span> Python 3 now reports <code>Exception ignored while flushing sys.stdout: BrokenPipeError: [Errno 32] Broken pipe</code> and exits with status 120, which says what happened. The "lost sys.stderr" problem was 2.x only, and ignoring EPIPE is tracked in <a href="https://bugs.python.org/issue33550">bpo-33550</a>. Close as completed.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

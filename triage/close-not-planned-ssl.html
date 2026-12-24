@@ -1,0 +1,361 @@
+<title>CPython Issue Triage: Close as not planned — ssl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Close as not planned — ssl</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Works as designed, applies only to end-of-life versions or removed modules, superseded by another design, or already rejected.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="close-not-planned-build.html"><span class="n">44</span> build</a><a class="navchip" href="close-not-planned-docs.html"><span class="n">34</span> docs</a><a class="navchip" href="close-not-planned-multiprocessing.html"><span class="n">27</span> multiprocessing</a><a class="navchip" href="close-not-planned-interpreter-core.html"><span class="n">23</span> interpreter-core</a><a class="navchip" href="close-not-planned-email.html"><span class="n">22</span> email</a><a class="navchip" href="close-not-planned-importlib.html"><span class="n">20</span> importlib</a><a class="navchip" href="close-not-planned-c-api.html"><span class="n">19</span> c-api</a><a class="navchip" href="close-not-planned-core-built-in-types.html"><span class="n">19</span> core: built-in types</a><a class="navchip" href="close-not-planned-os.html"><span class="n">19</span> os</a><a class="navchip" href="close-not-planned-core-type-objects.html"><span class="n">16</span> core: type objects</a><a class="navchip" href="close-not-planned-concurrent-futures.html"><span class="n">15</span> concurrent.futures</a><a class="navchip" href="close-not-planned-urllib.html"><span class="n">15</span> urllib</a><a class="navchip" href="close-not-planned-subprocess.html"><span class="n">14</span> subprocess</a><a class="navchip" href="close-not-planned-tests.html"><span class="n">14</span> tests</a><a class="navchip" href="close-not-planned-unittest-mock.html"><span class="n">14</span> unittest.mock</a><a class="navchip" href="close-not-planned-io.html"><span class="n">13</span> io</a><a class="navchip" href="close-not-planned-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="close-not-planned-socket.html"><span class="n">12</span> socket</a><a class="navchip" href="close-not-planned-ssl.html"><span class="n">12</span> ssl</a><a class="navchip" href="close-not-planned-unittest.html"><span class="n">12</span> unittest</a><a class="navchip" href="close-not-planned-typing.html"><span class="n">11</span> typing</a><a class="navchip" href="close-not-planned-venv.html"><span class="n">11</span> venv</a><a class="navchip" href="close-not-planned-windows.html"><span class="n">11</span> windows</a><a class="navchip" href="close-not-planned-other-areas.html"><span class="n">285</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned cur" href="close-not-planned.html" aria-current="page"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep" href="bugs.html"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="ssl">ssl (12)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (7)</option><option value="build">build (1)</option><option value="docs">docs (1)</option><option value="performance">performance (2)</option><option value="tests">tests (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="notplanned"><h2><span class="dot c-notplanned"></span>Not a bug, outdated or superseded <span class="cnt">12</span></h2><details class="t" id="gh-135408" data-s="#135408 ssl: certificate_verify_failed when using custom root ca in windows type-bug extension-modules topic-ssl  ssl bug not-a-bug (intended 3.13 change: `create_default_context()` sets `verify_x509_strict`, which rejects certificates without an authority key identifier, here issued by a corporate tls-inspecting firewall ca; documented in what&#x27;s new 3.13 with the opt-out)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135408</span><span class="yr">2025</span><span class="ti">SSL: CERTIFICATE_VERIFY_FAILED when using custom root CA in Windows</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (intended 3.13 change: <code>create_default_context()</code> sets <code>VERIFY_X509_STRICT</code>, which rejects certificates without an Authority Key Identifier, here iss…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135408">Open issue #135408</a> · opened 2025-06-11 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (intended 3.13 change: <code>create_default_context()</code> sets <code>VERIFY_X509_STRICT</code>, which rejects certificates without an Authority Key Identifier, here issued by a corporate TLS-inspecting firewall CA; documented in What's New 3.13 with the opt-out)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:create_default_context (VERIFY_X509_STRICT)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main, 3.13; error message "Missing Authority Key Identifier" is OpenSSL's X509_V_ERR_MISSING_AUTHORITY_KEY_IDENTIFIER under X509_V_FLAG_X509_STRICT); the reporter's plain-OpenSSL tests pass because they don't set the strict flag
+</li>
+<li><span class="k">Cause</span> <a class="h" href="https://github.com/python/cpython/commit/0876b921b28">0876b921b2</a> (<a class="h" href="https://github.com/python/cpython/issues/107361">gh-107361</a>, <a href="https://github.com/python/cpython/pull/112389">GH-112389</a>, 3.13.0a5) added VERIFY_X509_STRICT to the default context; the NGFW-issued leaf certificate lacks the AKI extension required by RFC 5280.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (works as designed)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> This is the intended effect of <code>VERIFY_X509_STRICT</code>, enabled by default in 3.13 (<a class="h" href="https://github.com/python/cpython/issues/107361">gh-107361</a>): the leaf certificate from the firewall CA lacks an Authority Key Identifier, which RFC 5280 requires. Fix the CA/proxy certificates, or opt out with <code>ctx.verify_flags &amp;= ~ssl.VERIFY_X509_STRICT</code> (see What's New in 3.13). Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-123015" data-s="#123015 the running time of the load_verify_locations functions of the ssl module using the cafile and cadata parameters is quite different. type-bug topic-ssl openssl 3 ssl performance not-a-bug (time is spent in openssl&#x27;s ssl_ctx_load_verify_locations, i.e. the openssl 3.0 decoder slowdown; with openssl 3.5.5 the two paths take about the same time)" data-a="ssl" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#123015</span><span class="yr">2024</span><span class="ti">The running time of the load_verify_locations functions of the SSL module using the cafile and cadata parameters is quite different.</span><span class="bd"></span><span class="vd"><span class="ty">performance · ssl</span> NOT-A-BUG (time is spent in OpenSSL's SSL_CTX_load_verify_locations, i.e. the OpenSSL 3.0 decoder slowdown; with OpenSSL 3.5.5 the two paths take about the sam…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/123015">Open issue #123015</a> · opened 2024-08-14 · <span class="lbl">type-bug</span> <span class="lbl">topic-SSL</span> · projects: OpenSSL 3</p><div class="lab">Verdict</div><p>NOT-A-BUG (time is spent in OpenSSL's SSL_CTX_load_verify_locations, i.e. the OpenSSL 3.0 decoder slowdown; with OpenSSL 3.5.5 the two paths take about the same time)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLContext_load_verify_locations_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (OpenSSL 3.5.5, system bundle of about 150 CAs): cafile 3.7/2.6 ms, cadata 3.8/2.7 ms per load
+</li>
+<li><span class="k">Cause</span> <code>cafile</code> is passed straight to SSL_CTX_load_verify_locations, which reads certs and CRLs through OpenSSL's generic decoder (slow in OpenSSL 3.0). <code>cadata</code> uses PEM_read_bio_X509 in <code>_add_ca_certs</code>. Windows builds now ship OpenSSL 3.5.x, which has the OpenSSL 3.1+ decoder speedups.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (OpenSSL behaviour)
+</li>
+<li><span class="k">Labels</span> -type-bug +performance; project OpenSSL 3 Status → Done
+</li>
+<li><span class="k">Suggested action</span> <code>cafile</code> is a thin wrapper around OpenSSL's <code>SSL_CTX_load_verify_locations()</code>. The difference came from OpenSSL 3.0's slow decoder. With current OpenSSL (3.5, also shipped with the Windows installers) both paths take about the same time. Close as not planned; reopen if it reproduces with OpenSSL &gt;= 3.2.
+</li></ul></div></details><details class="t" id="gh-116223" data-s="#116223 freeze in sslsocket.read after returning from sleep type-bug topic-ssl  ssl bug not-a-bug (a blocking read without timeout on a tcp connection whose peer disappeared during hibernation waits forever; this is tcp/os behaviour, not ssl. requests uses no timeout by default. use a socket timeout or tcp keepalive)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#116223</span><span class="yr">2024</span><span class="ti">Freeze in SSLSocket.read after returning from sleep</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (a blocking read without timeout on a TCP connection whose peer disappeared during hibernation waits forever; this is TCP/OS behaviour, not ssl. requ…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/116223">Open issue #116223</a> · opened 2024-03-01 · <span class="lbl">type-bug</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (a blocking read without timeout on a TCP connection whose peer disappeared during hibernation waits forever; this is TCP/OS behaviour, not ssl. requests uses no timeout by default. Use a socket timeout or TCP keepalive)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · SSLSocket.read (blocking socket without timeout)
+</li>
+<li><span class="k">Platform</span> OS-windows
+</li>
+<li><span class="k">Tested</span> code reading (SSLSocket.read -&gt; SSL_read on a blocking socket with no timeout)
+</li>
+<li><span class="k">Cause</span> no read timeout; the dead connection is never detected without keepalive
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> +pending
+</li>
+<li><span class="k">Suggested action</span> Without a timeout, a blocking <code>recv()</code> on a connection that died while the machine was asleep can wait forever; plain sockets do the same. Pass <code>timeout=</code> to <code>requests</code> (or set <code>socket.setdefaulttimeout()</code>) or enable TCP keepalive. Close as not planned unless it can be reproduced with a timeout set.
+</li></ul></div></details><details class="t" id="gh-115402" data-s="#115402 sslerror: unsafe_legacy_renegotiation_disabled docs topic-ssl  ssl docs not-a-bug (not a python default change: openssl 3.0 no longer sets ssl_op_legacy_server_connect by default, and python.org windows/macos builds switched to openssl 3.0 (whatsnew 3.11/3.12); the server lacks rfc 5746 secure renegotiation. workaround `ctx.options |= ssl.op_legacy_server_connect`, documented since 3.12, 79ccc03b62, gh-pr 93927)" data-a="ssl" data-t="docs" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#115402</span><span class="yr">2024</span><span class="ti">SSLError: UNSAFE_LEGACY_RENEGOTIATION_DISABLED</span><span class="bd"></span><span class="vd"><span class="ty">docs · ssl</span> NOT-A-BUG (not a Python default change: OpenSSL 3.0 no longer sets SSL_OP_LEGACY_SERVER_CONNECT by default, and python.org Windows/macOS builds switched to Ope…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/115402">Open issue #115402</a> · opened 2024-02-13 · <span class="lbl">docs</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (not a Python default change: OpenSSL 3.0 no longer sets SSL_OP_LEGACY_SERVER_CONNECT by default, and python.org Windows/macOS builds switched to OpenSSL 3.0 (whatsnew 3.11/3.12); the server lacks RFC 5746 secure renegotiation. Workaround <code>ctx.options |= ssl.OP_LEGACY_SERVER_CONNECT</code>, documented since 3.12, <a class="h" href="https://github.com/python/cpython/commit/79ccc03b62">79ccc03b62</a>, <a href="https://github.com/python/cpython/pull/93927">PR <a class="h" href="https://github.com/python/cpython/issues/93927">#93927</a></a>)</p><ul>
+<li><span class="k">Type</span> docs
+</li>
+<li><span class="k">Area</span> ssl · OpenSSL 3.0 defaults (SSL_OP_LEGACY_SERVER_CONNECT)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (Doc/library/ssl.rst, Modules/_ssl.c)
+</li>
+<li><span class="k">Cause</span> OpenSSL 3.0 behaviour change
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a Python bug; reporter no longer interested)
+</li>
+<li><span class="k">Labels</span> ok (or -docs)
+</li>
+<li><span class="k">Suggested action</span> This error comes from OpenSSL 3.0, which no longer allows legacy renegotiation with servers that don't support RFC 5746 by default. Python 3.12 builds use OpenSSL 3.0, while some 3.11 builds used 1.1.1. If the server cannot be fixed, set <code>context.options |= ssl.OP_LEGACY_SERVER_CONNECT</code> (available since 3.12). Close as not planned.
+</li></ul></div></details><details class="t" id="gh-110197" data-s="#110197 sslcontext.do_handshake() does not raise sslerror when connection is reject by server type-bug topic-ssl  ssl bug not-a-bug (tls 1.3 protocol design: the client sends its (empty) certificate and finished and completes the handshake without waiting for the server, so a server-side rejection of the client certificate only arrives as an alert on the next read; with tls 1.2 the server&#x27;s verdict comes before the client&#x27;s handshake completes, which explains the 3.9/tls 1.2 difference. same in openssl&#x27;s s_client)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#110197</span><span class="yr">2023</span><span class="ti">SSLContext.do_handshake() does not raise SSLError when connection is reject by server</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (TLS 1.3 protocol design: the client sends its (empty) Certificate and Finished and completes the handshake without waiting for the server, so a serv…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/110197">Open issue #110197</a> · opened 2023-10-02 · <span class="lbl">type-bug</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (TLS 1.3 protocol design: the client sends its (empty) Certificate and Finished and completes the handshake without waiting for the server, so a server-side rejection of the client certificate only arrives as an alert on the next read; with TLS 1.2 the server's verdict comes before the client's handshake completes, which explains the 3.9/TLS 1.2 difference. Same in OpenSSL's s_client)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · SSLSocket.do_handshake (TLS 1.3 client authentication)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading; behaviour is OpenSSL's TLS 1.3 state machine (SSL_do_handshake returns 1 after the client Finished)
+</li>
+<li><span class="k">Cause</span> RFC 8446 handshake flow; not something Python can change without an extra read
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> +pending or close; possibly +docs
+</li>
+<li><span class="k">Suggested action</span> This is how TLS 1.3 works: the client finishes its side of the handshake before the server verifies the client certificate, so the <code>TLSV13_ALERT_CERTIFICATE_REQUIRED</code> alert is only seen by the next <code>recv()</code>. Force a round trip after the handshake, or use TLS 1.2 (<code>maximum_version</code>), to detect it early. A note in the ssl docs could help; otherwise close as not planned.
+</li></ul></div></details><details class="t" id="gh-106729" data-s="#106729 ssl module fails to correctly match hostnames in match_hostname type-bug stdlib  ssl bug not-a-bug (rfc 6125/2818: commonname is only consulted when there are no subjectaltname dns entries; here the san `*.nonprod.eu1.ldap-cp.example.net` does not match `ldap-slave.nonprod.example.net`. ssl.match_hostname() was removed in 3.12 (944c7d8a856, gh-94199); hostname checking is done by openssl, which applies the same rule)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#106729</span><span class="yr">2023</span><span class="ti">ssl module fails to correctly match hostnames in match_hostname</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (RFC 6125/2818: commonName is only consulted when there are no subjectAltName DNS entries; here the SAN <code>*.nonprod.eu1.ldap-cp.example.net</code> does not …</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/106729">Open issue #106729</a> · opened 2023-07-13 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (RFC 6125/2818: commonName is only consulted when there are no subjectAltName DNS entries; here the SAN <code>*.nonprod.eu1.ldap-cp.example.net</code> does not match <code>ldap-slave.nonprod.example.net</code>. ssl.match_hostname() was removed in 3.12 (<a class="h" href="https://github.com/python/cpython/commit/944c7d8a856">944c7d8a85</a>, <a class="h" href="https://github.com/python/cpython/issues/94199">gh-94199</a>); hostname checking is done by OpenSSL, which applies the same rule)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py:match_hostname (removed)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> The certificate's SAN does not cover the requested host; ignoring CN when SAN is present is mandated by RFC 6125 §6.4.4 and the CA/B baseline requirements. The check in the report is done by ldap3 (its own match_hostname or the removed stdlib one).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> ok (close)
+</li>
+<li><span class="k">Suggested action</span> This is intended: when a certificate has subjectAltName DNS entries the commonName is ignored (RFC 6125 §6.4.4; OpenSSL does the same). <code>ssl.match_hostname()</code> was also removed in 3.12. Reissue the certificate with the host name in the SAN. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-95031" data-s="#95031 openssl 3.0 performance issue: sslcontext.set_default_verify_paths / load_verify_locations about 5x slower type-bug performance extension-modules 3.12  ssl performance not-a-bug (third-party: openssl 3.0 regression, fixed upstream in openssl 3.5 (openssl/openssl#18814); the official windows builds now bundle 3.5: 3.15.0a7 (543f56fe8d2), 3.14.6 (63c578a733f), 3.13.16 (08e590e404a); macos installer builds 3.5.9)" data-a="ssl" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#95031</span><span class="yr">2022</span><span class="ti">OpenSSL 3.0 performance issue: SSLContext.set_default_verify_paths / load_verify_locations about 5x slower</span><span class="bd"></span><span class="vd"><span class="ty">performance · ssl</span> NOT-A-BUG (third-party: OpenSSL 3.0 regression, fixed upstream in OpenSSL 3.5 (openssl/openssl#18814); the official Windows builds now bundle 3.5: 3.15.0a7 (54…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/95031">Open issue #95031</a> · opened 2022-07-20 · <span class="lbl">type-bug</span> <span class="lbl">performance</span> <span class="lbl">extension-modules</span> <span class="lbl">3.12</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (third-party: OpenSSL 3.0 regression, fixed upstream in OpenSSL 3.5 (openssl/openssl#18814); the official Windows builds now bundle 3.5: 3.15.0a7 (<a class="h" href="https://github.com/python/cpython/commit/543f56fe8d2">543f56fe8d</a>), 3.14.6 (<a class="h" href="https://github.com/python/cpython/commit/63c578a733f">63c578a733</a>), 3.13.16 (<a class="h" href="https://github.com/python/cpython/commit/08e590e404a">08e590e404</a>); macOS installer builds 3.5.9)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c <code>_ssl__SSLContext_load_verify_locations_impl</code> (OpenSSL <code>SSL_CTX_load_verify_locations</code>)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main against system OpenSSL 3.5.5: <code>load_verify_locations()</code> of the full system bundle ≈ 4 ms/call, <code>create_default_context()</code> ≈ 4 ms/call (debug build) — no 3.0-style slowdown.
+</li>
+<li><span class="k">Cause</span> lock/hash-table overhead inside OpenSSL 3.0's X509 store/decoder code, not in CPython.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (third-party)
+</li>
+<li><span class="k">Labels</span> -3.12 +topic-SSL +OS-windows? ; consider "pending"
+</li>
+<li><span class="k">Suggested action</span> The slowdown was in OpenSSL 3.0 and is fixed in OpenSSL 3.5, which the python.org Windows builds bundle since 3.13.16, 3.14.6 and 3.15 (and the macOS installer too). On Linux the speed depends on the distribution's OpenSSL. Reusing one <code>SSLContext</code> is still the recommended way to avoid reloading the CA store. Closing as a third-party issue.
+</li></ul></div></details><details class="t" id="gh-91019" data-s="#91019 python 3.10 openssl configuration issues type-bug 3.10 (eol) topic-ssl  ssl build not-a-bug (resolved in the thread: a pyenv build with the default `--with-ssl-default-suites=python` overrides the system crypto policy; building with `--with-ssl-default-suites=openssl` fixed it, the reporter confirmed)" data-a="ssl" data-t="build" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#91019</span><span class="yr">2022</span><span class="ti">Python 3.10 OpenSSL Configuration Issues</span><span class="bd"></span><span class="vd"><span class="ty">build · ssl</span> NOT-A-BUG (resolved in the thread: a pyenv build with the default <code>--with-ssl-default-suites=python</code> overrides the system crypto policy; building with `--with-…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/91019">Open issue #91019</a> · opened 2022-02-26 · <span class="lbl">type-bug</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (resolved in the thread: a pyenv build with the default <code>--with-ssl-default-suites=python</code> overrides the system crypto policy; building with <code>--with-ssl-default-suites=openssl</code> fixed it, the reporter confirmed)</p><ul>
+<li><span class="k">Type</span> build
+</li>
+<li><span class="k">Area</span> ssl · configure --with-ssl-default-suites
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> code reading
+</li>
+<li><span class="k">Cause</span> configure's default cipher suite string (<code>python</code>) replaces the OpenSSL/system-policy default ciphers, so <code>update-crypto-policies --set LEGACY</code> has no effect. Later comments are unrelated (pyOpenSSL/cryptography import errors in certbot).
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL)
+</li>
+<li><span class="k">Suggested action</span> As found in the discussion, building with <code>./configure --with-ssl-default-suites=openssl</code> makes Python respect the system crypto policy, and the reporter confirmed this fixed it. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-89505" data-s="#89505 wrap_socket fails when load_cert_chain is called without setting the ciphers type-bug 3.8 (eol) topic-ssl  ssl bug outdated (module-level `ssl.wrap_socket()` was removed in 3.12; with `sslcontext` one calls `set_ciphers(&quot;default@seclevel=1&quot;)` before `load_cert_chain()`)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#89505</span><span class="yr">2021</span><span class="ti">wrap_socket fails when load_cert_chain is called without setting the ciphers</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> OUTDATED (module-level <code>ssl.wrap_socket()</code> was removed in 3.12; with <code>SSLContext</code> one calls <code>set_ciphers("DEFAULT@SECLEVEL=1")</code> before <code>load_cert_chain()</code>)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/89505">Open issue #89505</a> · opened 2021-10-01 · <span class="lbl">type-bug</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>OUTDATED (module-level <code>ssl.wrap_socket()</code> was removed in 3.12; with <code>SSLContext</code> one calls <code>set_ciphers("DEFAULT@SECLEVEL=1")</code> before <code>load_cert_chain()</code>)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Lib/ssl.py wrap_socket (module-level)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (main has only <code>SSLContext.wrap_socket</code>)
+</li>
+<li><span class="k">Cause</span> the removed <code>ssl.wrap_socket()</code> called <code>load_cert_chain()</code> before <code>set_ciphers()</code>, so the security level from <code>ciphers</code> was not yet in effect when OpenSSL checked the key size.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (function removed)
+</li>
+<li><span class="k">Labels</span> -3.8 (EOL)
+</li>
+<li><span class="k">Suggested action</span> <code>ssl.wrap_socket()</code> was deprecated and removed in Python 3.12. Use an <code>SSLContext</code>, calling <code>set_ciphers("DEFAULT@SECLEVEL=1")</code> before <code>load_cert_chain()</code>. Closing as not planned.
+</li></ul></div></details><details class="t" id="gh-87957" data-s="#87957 openssl 3.0.0: tls 1.0 / 1.1 connections fail with tlsv1_alert_internal_error type-bug 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-ssl openssl 3 (todo) ssl tests not-a-bug (openssl 3 security level 1 forbids sha-1/md5-sha1 signatures that tls 1.0/1.1 need; `@seclevel=0` works)" data-a="ssl" data-t="tests" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87957</span><span class="yr">2021</span><span class="ti">OpenSSL 3.0.0: TLS 1.0 / 1.1 connections fail with TLSV1_ALERT_INTERNAL_ERROR</span><span class="bd"></span><span class="vd"><span class="ty">tests · ssl</span> NOT-A-BUG (OpenSSL 3 security level 1 forbids SHA-1/MD5-SHA1 signatures that TLS 1.0/1.1 need; <code>@SECLEVEL=0</code> works)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87957">Open issue #87957</a> · opened 2021-04-09 · <span class="lbl">type-bug</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span> · projects: OpenSSL 3 (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (OpenSSL 3 security level 1 forbids SHA-1/MD5-SHA1 signatures that TLS 1.0/1.1 need; <code>@SECLEVEL=0</code> works)</p><ul>
+<li><span class="k">Type</span> tests
+</li>
+<li><span class="k">Area</span> ssl · Lib/test/test_ssl.py:has_tls_version
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 with OpenSSL 3.5.5: TLS 1.0 handshake fails ("no protocols available") at the default level and succeeds with <code>set_ciphers('@SECLEVEL=0:ALL')</code>
+</li>
+<li><span class="k">Cause</span> OpenSSL policy, not CPython; test_ssl has skipped all TLS 1.0/1.1 tests for OpenSSL &gt;= 3.0 since <a href="https://github.com/python/cpython/pull/25304">GH-25304</a> (<a class="h" href="https://github.com/python/cpython/commit/4a5c101936">4a5c101936</a>, 2021-04-09).
+</li>
+<li><span class="k">Linked PRs</span> none in cache (bpo PRs 25304/25307/25308 merged: test skips)
+</li>
+<li><span class="k">Prototype</span> none (OpenSSL behaviour)
+</li>
+<li><span class="k">Labels</span> -type-bug +tests -3.8 -3.9 -3.10 (EOL); project OpenSSL 3 Status → Done
+</li>
+<li><span class="k">Suggested action</span> This is OpenSSL 3's default security level: TLS 1.0/1.1 need SHA-1 signatures, which level 1 forbids. Applications that really need TLS 1.0/1.1 can call <code>ctx.set_ciphers("@SECLEVEL=0:ALL")</code>. The test suite skips these tests under OpenSSL 3 (<a href="https://github.com/python/cpython/pull/25304">GH-25304</a>). A possible follow-up is to run them with <code>@SECLEVEL=0</code> instead of skipping. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-87788" data-s="#87788 tls 1.3, client polling returns event without data type-bug 3.10 (eol) 3.9 (eol) 3.8 (eol) topic-ssl  ssl bug not-a-bug (expected tls 1.3 behaviour: the server sends post-handshake newsessionticket records, so the socket becomes readable with no application data; a non-blocking `recv()` then raises `sslwantreaderror`, as documented in &quot;notes on non-blocking sockets&quot;)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#87788</span><span class="yr">2021</span><span class="ti">TLS 1.3, client polling returns event without data</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (expected TLS 1.3 behaviour: the server sends post-handshake NewSessionTicket records, so the socket becomes readable with no application data; a non…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/87788">Open issue #87788</a> · opened 2021-03-25 · <span class="lbl">type-bug</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> <span class="lbl">3.8 (EOL)</span> <span class="lbl">topic-SSL</span></p><div class="lab">Verdict</div><p>NOT-A-BUG (expected TLS 1.3 behaviour: the server sends post-handshake NewSessionTicket records, so the socket becomes readable with no application data; a non-blocking <code>recv()</code> then raises <code>SSLWantReadError</code>, as documented in "Notes on non-blocking sockets")</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c:_ssl__SSLSocket_read_impl
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> code reading (the reporter later confirmed that the non-blocking recv() raises SSLWantReadError; their test hung only because the exception went uncaught in a thread)
+</li>
+<li><span class="k">Cause</span> TLS 1.3 protocol records (session tickets, key updates) are not application data.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a bug)
+</li>
+<li><span class="k">Labels</span> -type-bug -3.8 -3.9 -3.10 (EOL) +pending
+</li>
+<li><span class="k">Suggested action</span> This is expected with TLS 1.3: post-handshake messages such as session tickets make the socket readable without application data. A non-blocking <code>SSLSocket.recv()</code> raises <code>SSLWantReadError</code> then, as the ssl docs (non-blocking sockets section) describe. Close as not planned.
+</li></ul></div></details><details class="t" id="gh-84904" data-s="#84904 sslcontext.load_verify_locations leaks memory on linux type-bug stdlib topic-ssl asyncio (todo) ssl bug not-a-bug (no leak: glibc malloc does not return the fragmented heap to the os; `malloc_trim(0)` releases it and a second round reuses the same memory)" data-a="ssl" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#84904</span><span class="yr">2020</span><span class="ti">SSLContext.load_verify_locations leaks memory on Linux</span><span class="bd"></span><span class="vd"><span class="ty">bug · ssl</span> NOT-A-BUG (no leak: glibc malloc does not return the fragmented heap to the OS; <code>malloc_trim(0)</code> releases it and a second round reuses the same memory)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/84904">Open issue #84904</a> · opened 2020-05-22 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> <span class="lbl">topic-SSL</span> · projects: asyncio (Todo)</p><div class="lab">Verdict</div><p>NOT-A-BUG (no leak: glibc malloc does not return the fragmented heap to the OS; <code>malloc_trim(0)</code> releases it and a second round reuses the same memory)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> ssl · Modules/_ssl.c _ssl__SSLContext_load_verify_locations_impl (OpenSSL X509_STORE allocations)
+</li>
+<li><span class="k">Platform</span> OS-linux
+</li>
+<li><span class="k">Tested</span> main with OpenSSL 3.5.5 (200 contexts loading the system CA bundle: RSS 19 MB → 206 MB, unchanged after del+gc, 25 MB after malloc_trim(0); a second round stays at ~203 MB instead of growing)
+</li>
+<li><span class="k">Cause</span> OpenSSL allocates many small objects per certificate via libc malloc; after freeing, glibc keeps the pages (top of heap not free / per-thread arenas). Windows/macOS allocators release them, hence the platform difference.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> none (not a CPython bug)
+</li>
+<li><span class="k">Labels</span> -project asyncio (not asyncio-related since 2022); +OS-linux; +pending or close
+</li>
+<li><span class="k">Suggested action</span> Memory is reused and is released by <code>malloc_trim(0)</code>, so this is allocator fragmentation in glibc rather than a leak in <code>_ssl</code>. Reuse one <code>SSLContext</code> (as recommended in the ssl docs) or tune <code>MALLOC_TRIM_THRESHOLD_</code>/<code>MALLOC_ARENA_MAX</code>; closing as not planned.
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>

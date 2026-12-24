@@ -1,0 +1,352 @@
+<title>CPython Issue Triage: Confirmed bugs — pickle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#16202E; --muted:#5A6577; --line:#D9DFE7; --accent:#0B7A83; --accent-soft:#E1F1F2;
+  --code:#EDF0F4;
+  --rep:#C2410C; --partly:#B45309; --docs:#6D28D9; --fixed:#15803D; --notrep:#0369A1; --nab:#64748B; --win:#1D4ED8; --cant:#9A6B4F; --other:#6B7280; --patch:#BE185D; --super:#78716C; --rfe:#0F766E;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+    --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F151D; --panel:#161E29; --ink:#E4E9F0; --muted:#98A3B3; --line:#2A3544; --accent:#4FC3CB; --accent-soft:#12303A; --code:#1F2935;
+  --rep:#FB923C; --partly:#FBBF24; --docs:#A78BFA; --fixed:#4ADE80; --notrep:#38BDF8; --nab:#94A3B8; --win:#7AA2FF; --cant:#D4A582; --other:#9CA3AF; --patch:#F472B6; --super:#A8A29E; --rfe:#2DD4BF;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:20px;padding-block:28px 64px;}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font:13px var(--mono);background:var(--code);padding:1px 4px;border-radius:3px}
+a.h{font-family:var(--mono);font-size:13px}
+header h1{font:600 30px/1.15 var(--cond);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+header .sub{color:var(--muted);max-width:70ch;margin:0 0 18px}
+.sub code{font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#q{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;flex:1 1 260px;min-width:0}
+.btn{font:500 13px var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+#shown{color:var(--muted);font:13px var(--mono)}
+.c-rep{--c:var(--rep)}.c-partly{--c:var(--partly)}.c-docs{--c:var(--docs)}.c-fixed{--c:var(--fixed)}.c-notrep{--c:var(--notrep)}.c-nab{--c:var(--nab)}.c-win{--c:var(--win)}.c-cant{--c:var(--cant)}.c-other{--c:var(--other)}.c-patch{--c:var(--patch)}.c-super{--c:var(--super)}.c-rfe{--c:var(--rfe)}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 22px 14px;margin:26px 0 8px}
+.hl h3{font:600 17px/1.3 var(--cond);margin:18px 0 6px;letter-spacing:.01em}
+.hl ul{margin:4px 0;padding-left:20px}.hl li{margin:4px 0;max-width:95ch}
+.hl summary{cursor:pointer;font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px}
+.grp{margin-top:34px}
+.grp h2{font:600 20px var(--cond);margin:0 0 8px;display:flex;align-items:center;gap:10px;letter-spacing:.01em}
+.grp h2 .cnt{font:500 14px var(--mono);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+details.t{border-top:1px solid var(--line)}
+details.t:last-child{border-bottom:1px solid var(--line)}
+details.t>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:9px 4px;align-items:baseline}
+details.t>summary::-webkit-details-marker{display:none}
+details.t>summary:hover{background:var(--accent-soft)}
+.id{font:500 13px var(--mono);color:var(--accent)}
+.yr{font:13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.ti{font-weight:500;min-width:0;overflow-wrap:anywhere}
+a.patch{text-decoration:none}
+.patch{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;align-self:center}
+.vd{grid-column:3/5;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+details.t[open]>summary{background:var(--accent-soft)}
+.d{padding:4px 4px 16px 4px;max-width:96ch}
+.d ul{padding-left:20px;margin:6px 0}.d li{margin:3px 0;overflow-wrap:anywhere}
+.d p{margin:6px 0;overflow-wrap:anywhere}
+.k,.lab{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.k{margin-right:4px}
+.lab{margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+.winrun{border-left:3px solid var(--win);padding-left:12px;margin-top:12px}
+.pf{margin-top:8px}
+.pchip{font:500 13px var(--sans);color:var(--ink);background:var(--panel);border:1px dashed var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.pchip .n{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.pchip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pe{display:inline-block;width:1.4em;font-size:14px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.since{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0 12px}
+.since ul{padding-left:4px;list-style:none}.since li{margin:5px 0}
+.st{border-collapse:collapse;margin:8px 0 14px;font-size:14px}.st th,.st td{border-bottom:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.st .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.two{display:flex;flex-wrap:wrap;gap:24px}
+.blurb{color:var(--muted);max-width:80ch;margin:-8px 0 16px}
+select{font:14px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;max-width:100%}
+.bd{display:inline-flex;gap:4px;align-self:center}.prb{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.ty{font:500 12px var(--mono);color:var(--accent);margin-right:6px}.lbl{font:12px var(--mono);background:var(--code);border-radius:3px;padding:0 4px;margin-right:2px}
+.c-completed{--c:var(--fixed)}.c-notplanned{--c:var(--nab)}.c-dup{--c:var(--super)}.c-vm{--c:var(--win)}.c-mac{--c:var(--cant)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.t>summary{grid-template-columns:auto 1fr auto}
+  .yr{display:none}.vd{grid-column:1/-1}
+  header h1{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <h1>Open CPython issues: Confirmed bugs — pickle</h1>
+  <p class="sub">Triage of the 5543 open <a href="https://github.com/python/cpython/issues">python/cpython</a> issues opened before 2026 (snapshot of 2026-11-26, updated 2026-12-24): whether a bug still exists on main (3.16), 3.15, 3.14 and 3.13, whether it was fixed or implemented meanwhile, and what to do with the issue on GitHub. 1157 prototype patches with regression tests; rows marked <span class="patch">patch</span> have one. Nothing is committed, posted or closed.</p>
+  <p class="blurb">Still reproducible on maintained branches (3.13–3.16), or fixed on main only. Rows marked <span class="patch">patch</span> have a prototype fix with a regression test.</p><nav class="filters" aria-label="Areas"><a class="navchip" href="bugs-multiprocessing.html"><span class="n">82</span> multiprocessing</a><a class="navchip" href="bugs-email.html"><span class="n">54</span> email</a><a class="navchip" href="bugs-idle.html"><span class="n">54</span> idle</a><a class="navchip" href="bugs-build.html"><span class="n">53</span> build</a><a class="navchip" href="bugs-tests.html"><span class="n">53</span> tests</a><a class="navchip" href="bugs-core-built-in-types.html"><span class="n">35</span> core: built-in types</a><a class="navchip" href="bugs-core-type-objects.html"><span class="n">31</span> core: type objects</a><a class="navchip" href="bugs-interpreter-core.html"><span class="n">31</span> interpreter-core</a><a class="navchip" href="bugs-io.html"><span class="n">26</span> io</a><a class="navchip" href="bugs-urllib.html"><span class="n">25</span> urllib</a><a class="navchip" href="bugs-core-compiler.html"><span class="n">24</span> core: compiler</a><a class="navchip" href="bugs-os.html"><span class="n">22</span> os</a><a class="navchip" href="bugs-pydoc.html"><span class="n">22</span> pydoc</a><a class="navchip" href="bugs-shutil.html"><span class="n">22</span> shutil</a><a class="navchip" href="bugs-socket.html"><span class="n">22</span> socket</a><a class="navchip" href="bugs-tarfile.html"><span class="n">20</span> tarfile</a><a class="navchip" href="bugs-tools.html"><span class="n">20</span> tools</a><a class="navchip" href="bugs-ssl.html"><span class="n">19</span> ssl</a><a class="navchip" href="bugs-unittest.html"><span class="n">18</span> unittest</a><a class="navchip" href="bugs-asyncio.html"><span class="n">17</span> asyncio</a><a class="navchip" href="bugs-dataclasses.html"><span class="n">17</span> dataclasses</a><a class="navchip" href="bugs-inspect.html"><span class="n">17</span> inspect</a><a class="navchip" href="bugs-subprocess.html"><span class="n">17</span> subprocess</a><a class="navchip" href="bugs-core-startup-and-lifecycle.html"><span class="n">16</span> core: startup and lifecycle</a><a class="navchip" href="bugs-importlib.html"><span class="n">16</span> importlib</a><a class="navchip" href="bugs-pdb.html"><span class="n">16</span> pdb</a><a class="navchip" href="bugs-typing.html"><span class="n">16</span> typing</a><a class="navchip" href="bugs-unittest-mock.html"><span class="n">15</span> unittest.mock</a><a class="navchip" href="bugs-concurrent-futures.html"><span class="n">13</span> concurrent.futures</a><a class="navchip" href="bugs-ctypes.html"><span class="n">13</span> ctypes</a><a class="navchip" href="bugs-datetime.html"><span class="n">13</span> datetime</a><a class="navchip" href="bugs-core-eval-loop.html"><span class="n">12</span> core: eval loop</a><a class="navchip" href="bugs-http-client.html"><span class="n">12</span> http.client</a><a class="navchip" href="bugs-zipfile.html"><span class="n">12</span> zipfile</a><a class="navchip" href="bugs-argparse.html"><span class="n">11</span> argparse</a><a class="navchip" href="bugs-encodings.html"><span class="n">11</span> encodings</a><a class="navchip" href="bugs-http-cookiejar.html"><span class="n">11</span> http.cookiejar</a><a class="navchip" href="bugs-http-server.html"><span class="n">11</span> http.server</a><a class="navchip" href="bugs-pickle.html"><span class="n">11</span> pickle</a><a class="navchip" href="bugs-codecs.html"><span class="n">10</span> codecs</a><a class="navchip" href="bugs-core-builtins-and-sys.html"><span class="n">10</span> core: builtins and sys</a><a class="navchip" href="bugs-core-errors-and-warnings.html"><span class="n">10</span> core: errors and warnings</a><a class="navchip" href="bugs-http-cookies.html"><span class="n">10</span> http.cookies</a><a class="navchip" href="bugs-os-path.html"><span class="n">10</span> os.path</a><a class="navchip" href="bugs-other-areas.html"><span class="n">398</span> other areas</a></nav>
+  <nav class="filters" aria-label="Triage pages"><a class="navchip" href="index.html">Overview</a><a class="navchip c-completed" href="close-completed.html"><span class="n">683</span> Close as completed</a><a class="navchip c-notplanned" href="close-not-planned.html"><span class="n">694</span> Close as not planned</a><a class="navchip c-dup" href="duplicates.html"><span class="n">147</span> Close as duplicate</a><a class="navchip c-rep cur" href="bugs.html" aria-current="page"><span class="n">1358</span> Confirmed bugs</a><a class="navchip c-rfe" href="features.html"><span class="n">1881</span> Open feature requests</a><a class="navchip c-docs" href="docs.html"><span class="n">633</span> Documentation</a><a class="navchip c-notrep" href="needs-info.html"><span class="n">61</span> Needs info</a><a class="navchip c-win" href="not-tested.html"><span class="n">79</span> Not tested</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search number, title, label, project, area, verdict" aria-label="Search issues">
+    <select id="area" aria-label="Area"><option value="">All areas</option><option value="pickle">pickle (11)</option></select>
+    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">bug (10)</option><option value="performance">performance (1)</option></select>
+    <button class="btn" id="patchonly" aria-pressed="false">Only with patch</button>
+    <button class="btn" id="expand">Expand shown</button>
+    <span id="shown"></span>
+  </div>
+</header>
+
+<section class="grp" data-cat="rep"><h2><span class="dot c-rep"></span>Reproduced <span class="cnt">9</span></h2><details class="t" id="gh-141749" data-s="#141749 pure python pickle.py raises wrong exceptions for invalid data type-bug stdlib pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.14)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#141749</span><span class="yr">2025</span><span class="ti">Pure Python pickle.py Raises Wrong Exceptions for Invalid Data</span><span class="bd"><span class="prb" title="open linked PRs">2 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/141749">Open issue #141749</a> · opened 2025-11-19 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle · Lib/pickle.py:_Unpickler.load, pop_mark, stack pops
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>b'\xff'</code>: KeyError vs C UnpicklingError "invalid load key"; <code>b't.'</code>, <code>b'0.'</code>, <code>b'(.'</code>: IndexError vs C UnpicklingError "could not find MARK" / "stack underflow" / "unexpected MARK found")
+</li>
+<li><span class="k">Cause</span> Lib/pickle.py does not translate dispatch KeyError and empty stack/metastack pops into UnpicklingError
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/141751">#141751</a>, <a class="h" href="https://github.com/python/cpython/issues/141754">#141754</a> closed; <a class="h" href="https://github.com/python/cpython/issues/158129">#158129</a> open: still needed (nothing equivalent on main), covers the same cases; <a class="h" href="https://github.com/python/cpython/issues/158152">#158152</a> open is unrelated (<a class="h" href="bugs-asyncio.html#gh-130141">gh-130141</a> asyncio, mislinked)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project Pickle and copy issues Status → In Progress
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main. Review <a href="https://github.com/python/cpython/pull/158129">PR <a class="h" href="https://github.com/python/cpython/issues/158129">#158129</a></a>; it should also cover the stack underflow (<code>0.</code>) and unexpected MARK (<code>(.</code>) cases so both implementations raise UnpicklingError. <a href="https://github.com/python/cpython/pull/158152">PR <a class="h" href="https://github.com/python/cpython/issues/158152">#158152</a></a> is mislinked here.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-128965">#128965</a>, <a class="h" href="#gh-70882">#70882</a> (pickle C/Python parity)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/141751">PR #141751</a> closed: gh-141749: fix incorrect exceptions in pure Python Unpickler</li><li><a href="https://github.com/python/cpython/pull/141754">PR #141754</a> closed: gh-141749: align exceptions raised by `pickle.load` with `_pickle.load`</li><li><a href="https://github.com/python/cpython/pull/158129">PR #158129</a> open: gh-141749: Align pure Python unpickler exceptions with the C one</li><li><a href="https://github.com/python/cpython/pull/158152">PR #158152</a> open: gh-130141: Clean up _SelectorTransport in __del__</li></ul></div></details><details class="t" id="gh-135580" data-s="#135580 pickle `float` opcode inconsistency with whitespace type-feature extension-modules pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.14, 3.13)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#135580</span><span class="yr">2025</span><span class="ti">Pickle `FLOAT` opcode inconsistency with whitespace</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/135580">Open issue #135580</a> · opened 2025-06-16 · <span class="lbl">type-feature</span> <span class="lbl">extension-modules</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_pickle · Modules/_pickle.c:load_float
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (<code>b'F 5\n.'</code>, <code>b'F5 \n.'</code>: C ValueError, pickle.py 5.0; INLONG accept whitespace in both)
+</li>
+<li><span class="k">Cause</span> load_float uses <code>PyOS_string_to_double</code> on the raw line (no whitespace stripping, trailing garbage rejected) while pickle.py uses <code>float()</code>
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/135619">#135619</a> open: still needed (switches to <code>PyFloat_FromString</code>); it overlaps with <a class="h" href="#gh-126996">#126996</a> / <a href="https://github.com/python/cpython/pull/157728">PR <a class="h" href="https://github.com/python/cpython/issues/157728">#157728</a></a> (embedded NUL in FLOAT), coordinate both
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> -type-feature +type-bug (minor C/Python discrepancy); project Pickle and copy issues Status → In Progress
+</li>
+<li><span class="k">Suggested action</span> Still inconsistent on main. Making the C implementation tolerant (as for INLONG) is the cheap option; <a href="https://github.com/python/cpython/pull/135619">PR <a class="h" href="https://github.com/python/cpython/issues/135619">#135619</a></a> does this, review it together with <a href="https://github.com/python/cpython/pull/157728">PR <a class="h" href="https://github.com/python/cpython/issues/157728">#157728</a></a> since both change <code>load_float</code>.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/135619">PR #135619</a> open: gh-135580: Pickle `FLOAT` opcode supports whitespace</li></ul></div></details><details class="t" id="gh-128965" data-s="#128965 pickle `load_build` function checks if `state` is none, not false type-bug stdlib pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.14)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#128965</span><span class="yr">2025</span><span class="ti">pickle `load_build` function checks if `state` is None, not False</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/128965">Open issue #128965</a> · opened 2025-01-17 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle · Lib/pickle.py:_Unpickler.load_build vs Modules/_pickle.c:load_build
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>b']]b.'</code>, <code>b'](tb.'</code>: C raises "state is not a dictionary", pickle.py silently ignores; <code>b']}b.'</code>: C AttributeError, pickle.py ignores)
+</li>
+<li><span class="k">Cause</span> pickle.py tests <code>if state:</code> / <code>if slotstate:</code> while _pickle.c tests <code>state != Py_None</code> and requires a dict; C additionally rejects a <code>None</code> slot state (<code>(d, None)</code>), which pickle.py accepts
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/128966">#128966</a> open: still needed (pickle.py unchanged on main); it should also make slotstate handling consistent (C rejects <code>None</code> slotstate)
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project Pickle and copy issues Status → In Progress
+</li>
+<li><span class="k">Suggested action</span> Still inconsistent on main. <a href="https://github.com/python/cpython/pull/128966">PR <a class="h" href="https://github.com/python/cpython/issues/128966">#128966</a></a> (use <code>state is not None</code> in pickle.py) is the right direction; for full consistency, either pickle.py should also reject non-dict states with UnpicklingError, or C should accept <code>None</code> as slot state, with tests for both implementations.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-141749">#141749</a>, <a class="h" href="#gh-70882">#70882</a> (pickle C/Python parity)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/128966">PR #128966</a> open: gh-128965: pickle `load_build` function checks if `state` is None, not False</li></ul></div></details><details class="t" id="gh-126996" data-s="#126996 pickle deserialization null byte discrepancy type-bug extension-modules pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.14)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#126996</span><span class="yr">2024</span><span class="ti">Pickle deserialization null byte discrepancy</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/126996">Open issue #126996</a> · opened 2024-11-19 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_pickle · Modules/_pickle.c:load_int, load_long, load_float, load_get, load_put
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14 (<code>b'I1\x00anything\n.'</code>, <code>L</code>, <code>F</code>, <code>g</code>/<code>p</code> with an embedded NUL: C unpickler accepts and truncates, pickle.py raises ValueError)
+</li>
+<li><span class="k">Cause</span> the operand line is passed to <code>strtol</code>/<code>PyLong_FromString</code>/<code>PyOS_string_to_double</code> as a C string, so it is silently truncated at the first NUL
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/157728">#157728</a> open: still needed (nothing equivalent on main); check it also covers GEPUBINPUT-less text opcodes mentioned in the last comment
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16; project Pickle and copy issues Status → In Progress
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on main: <code>_pickle</code> truncates INLONG/FLOAGEPUT operands at an embedded NUL while pickle.py rejects them. <a href="https://github.com/python/cpython/pull/157728">PR <a class="h" href="https://github.com/python/cpython/issues/157728">#157728</a></a> addresses this; review it, making sure GET and PUT are included.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/157728">PR #157728</a> open: gh-126996: Reject embedded null bytes in numeric pickle operands</li></ul></div></details><details class="t" id="gh-111066" data-s="#111066 assigning a dict to the memo of an unpickler object fails type-bug extension-modules pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#111066</span><span class="yr">2023</span><span class="ti">Assigning a dict to the memo of an Unpickler object fails</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/111066">Open issue #111066</a> · opened 2023-10-19 · <span class="lbl">type-bug</span> <span class="lbl">extension-modules</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_pickle · Modules/_pickle.c <code>Unpickler_set_memo</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13: <code>u.memo = {0: 'x', 1: 'y'}</code> leaves an empty memo, and BINGET 0 then fails with "Memo value not found at index 0"; assigning a memo proxy copies the entries but not <code>memo_len</code>.
+</li>
+<li><span class="k">Cause</span> the dict branch calls <code>_Unpickler_MemoPut(self, ...)</code> into the old memo, which is then freed by <code>_Unpickler_MemoCleanup</code> and replaced by the empty <code>new_memo</code>; neither branch sets <code>self-&gt;memo_len</code> (which also matters for MEMOIZE indices).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/162329">#162329</a> open: preserves memo state on assignment, still needed.
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Confirmed on all maintained branches: the dict entries are written into the old memo, which is then discarded, and <code>memo_len</code> is never updated. <a href="https://github.com/python/cpython/pull/162329">GH-162329</a> fixes this; it should also cover sparse/large keys (index ≥ dict size) and <code>memo_len</code> for the proxy case.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/162329">PR #162329</a> open: gh-111066: Preserve Unpickler memo state on assignment</li></ul></div></details><details class="t" id="gh-105250" data-s="#105250 difference in behavior between pure python pickle and c extension _pickle when unpickling instance of instance of metaclass type-bug stdlib pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.15, 3.14, 3.13)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#105250</span><span class="yr">2023</span><span class="ti">Difference in behavior between pure Python pickle and C extension _pickle when unpickling instance of instance of metaclass</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/105250">Open issue #105250</a> · opened 2023-06-02 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> extension-modules/_pickle · Modules/_pickle.c <code>load_newobj</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (C unpickler does not look up <code>__new__</code> on the class for NEWOBJ; Python unpickler does)
+</li>
+<li><span class="k">Cause</span> <code>load_newobj</code> calls <code>cls-&gt;tp_new</code> directly instead of <code>cls.__new__(cls, *args)</code>, bypassing metaclass <code>__getattribute__</code> (only when the class does not define <code>__new__</code> in Python).
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/155920">#155920</a> open: fixes the C side by looking up <code>__new__</code>, still needed (minor speed cost to check).
+</li>
+<li><span class="k">Prototype</span> none (open PR exists)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16 +extension-modules
+</li>
+<li><span class="k">Suggested action</span> Still reproducible on all maintained branches. <a href="https://github.com/python/cpython/pull/155920">GH-155920</a> aligns <code>_pickle</code> with the Python implementation; review it (watch for unpickling-speed impact).
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/155920">PR #155920</a> open: gh-105250: Fix NEWOBJ handling of custom metaclasses in C pickle</li></ul></div></details><details class="t" id="gh-93050" data-s="#93050 pickle does not work with unbuffered streams type-bug stdlib pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.15, 3.14)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93050</span><span class="yr">2022</span><span class="ti">pickle does not work with unbuffered streams</span><span class="bd"></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.15, 3.14)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93050">Open issue #93050</a> · opened 2022-05-21 · <span class="lbl">type-bug</span> <span class="lbl">stdlib</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle · Modules/_pickle.c <code>_Unpickler_ReadFromFile</code>/<code>_Unpickler_ReadIntoFromFile</code>, <code>_Pickler_FlushToFile</code>; Lib/pickle.py
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14: <code>pickle.load()</code> of a 1 MiB bytes object from an unbuffered pipe (<code>open(fd, 'rb', 0)</code>) raises "pickle data was truncated"; <code>pickle.dump()</code> to a raw stream whose <code>write()</code> does short writes produces a truncated pickle silently (the return value of write() is ignored). The 2 GiB case from the report was not run (memory cap).
+</li>
+<li><span class="k">Cause</span> the unpickler does a single <code>read(n)</code>/<code>readinto()</code> and treats a short read as truncation; the pickler calls <code>write()</code> once and ignores the count.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/100469">#100469</a> closed (protocol &lt; 3 large-object chunking; unrelated to short reads)
+</li>
+<li><span class="k">Prototype</span> none (needs a decision between looping on short reads/writes in both implementations and documenting that a buffered stream is required; changes span C and Python)
+</li>
+<li><span class="k">Labels</span> +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still reproducible: an unbuffered raw stream (or a pipe) with short reads makes <code>load()</code> fail, and short writes make <code>dump()</code> silently write a truncated pickle. Either loop until all data is read/written (raising on a zero-length read or write), or document that *file* must be a buffered binary stream; at minimum <code>dump()</code> should not ignore short writes.
+</li>
+<li><span class="k">Related</span> <a class="h" href="bugs-other-areas.html#gh-72622">#72622</a> (short reads/partial writes on raw streams)
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/100469">PR #100469</a> closed: Gh-69557: Add support of pickling very large bytes and str objects with protocol &lt; 3</li></ul></div></details><details class="t" id="gh-80875" data-s="#80875 excessive memory use or memory fragmentation when unpickling many small objects performance stdlib 3.12 pickle and copy issues 🥒 pickle performance reproduced (3.16, 3.15, 3.14, 3.13)" data-a="pickle" data-t="performance" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#80875</span><span class="yr">2019</span><span class="ti">Excessive memory use or memory fragmentation when unpickling many small objects</span><span class="bd"></span><span class="vd"><span class="ty">performance · pickle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13)</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/80875">Open issue #80875</a> · opened 2019-04-21 · <span class="lbl">performance</span> <span class="lbl">stdlib</span> <span class="lbl">3.12</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13)</p><ul>
+<li><span class="k">Type</span> performance
+</li>
+<li><span class="k">Area</span> pickle · Modules/_pickle.c:save_reduce / save_tuple (memoization of temporary argument tuples)
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main: <code>pickletools.dis(pickle.dumps([P(1.5, 2.5, 3.5), ...], 4))</code> for a namedtuple still emits <code>MEMOIZE</code> after each temporary <code>TUPLE3</code> argument tuple passed to <code>NEWOBJ</code>, so the Unpickler keeps every args tuple alive in its memo until the end of load (the fragmentation cause identified in the discussion)
+</li>
+<li><span class="k">Cause</span> Modules/_pickle.c memoizes the args tuple produced by <code>__reduce_ex__</code> like any other tuple, although it is a temporary object whose identity cannot be shared.
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/13036">#13036</a> closed unmerged (do not memoize temporary objects); its approach needed a prior fix for borrowed references during pickling, per the discussion; nothing equivalent on main
+</li>
+<li><span class="k">Prototype</span> none (the closed PR's approach needs the borrowed-reference safety fix first; not a quick prototype)
+</li>
+<li><span class="k">Labels</span> -3.12 +3.16
+</li>
+<li><span class="k">Suggested action</span> Still present: argument tuples from <code>__reduce__</code> are memoized and kept alive in the unpickler memo, which fragments pymalloc arenas. Reviving <a href="https://github.com/python/cpython/pull/13036">PR <a class="h" href="https://github.com/python/cpython/issues/13036">#13036</a></a> (skip memoization when the args tuple refcount shows it is temporary), together with the borrowed-reference fix mentioned there, would address it.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/13036">PR #13036</a> closed: gh-80875: Do not memoize temporary objects in the C implementation of pickle.</li></ul></div></details><details class="t" id="gh-70882" data-s="#70882 pickle and _pickle accelerator have different behavior when unpickling an object with falsy __getstate__ return type-bug docs 3.11 3.10 (eol) 3.9 (eol) pickle and copy issues 🥒 pickle bug reproduced (3.16, 3.15, 3.14, 3.13) — the docs part was fixed in 3.13 (d5a30a1777f, gh-101062: &quot;state with value none&quot;), the c/python divergence remains: without `__setstate__`, a false non-dict state (false, 0, (), []) is silently ignored by pure-python pickle but raises `unpicklingerror: state is not a dictionary` in `_pickle`" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#70882</span><span class="yr">2016</span><span class="ti">pickle and _pickle accelerator have different behavior when unpickling an object with falsy __getstate__ return</span><span class="bd"><a class="patch" href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70882.patch">patch</a></span><span class="vd"><span class="ty">bug · pickle</span> REPRODUCED (3.16, 3.15, 3.14, 3.13) — the docs part was fixed in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/d5a30a1777f">d5a30a1777</a>, <a class="h" href="https://github.com/python/cpython/issues/101062">gh-101062</a>: "state with value None"), the C/Python divergence remains: witho…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/70882">Open issue #70882</a> · opened 2016-04-05 · <span class="lbl">type-bug</span> <span class="lbl">docs</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.9 (EOL)</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>REPRODUCED (3.16, 3.15, 3.14, 3.13) — the docs part was fixed in 3.13 (<a class="h" href="https://github.com/python/cpython/commit/d5a30a1777f">d5a30a1777</a>, <a class="h" href="https://github.com/python/cpython/issues/101062">gh-101062</a>: "state with value None"), the C/Python divergence remains: without <code>__setstate__</code>, a false non-dict state (False, 0, (), []) is silently ignored by pure-Python pickle but raises <code>UnpicklingError: state is not a dictionary</code> in <code>_pickle</code></p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle · Lib/pickle.py _Unpickler.load_build
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main (both implementations), behaviour code identical on 3.13–3.15
+</li>
+<li><span class="k">Cause</span> Lib/pickle.py <code>load_build</code> uses <code>if state:</code> / <code>if slotstate:</code> instead of <code>is not None</code> plus dict check as in Modules/_pickle.c <code>load_build</code>.
+</li>
+<li><span class="k">Linked PRs</span> none
+</li>
+<li><span class="k">Prototype</span> <a href="https://github.com/serhiy-storchaka/python-dev/blob/main/triage/prototypes/70882.patch">70882.patch</a> (17 changed lines incl. NEWS, test test_bad_state extended): make the pure-Python unpickler raise <code>UnpicklingError</code> like the C one
+</li>
+<li><span class="k">Labels</span> -docs -3.9 (EOL) -3.10 (EOL) -3.11 (EOL) +3.14 +3.15 +3.16
+</li>
+<li><span class="k">Suggested action</span> The documentation was corrected in <a class="h" href="https://github.com/python/cpython/issues/101062">gh-101062</a>. The remaining difference is in <code>pickle._Unpickler.load_build</code>, which ignores false non-dict states; aligning it with the C unpickler (raise <code>UnpicklingError</code>) is a small change, see attached prototype.
+</li>
+<li><span class="k">Related</span> <a class="h" href="#gh-128965">#128965</a>, <a class="h" href="#gh-141749">#141749</a> (pickle C/Python parity)
+</li></ul></div></details></section>
+<section class="grp" data-cat="partly"><h2><span class="dot c-partly"></span>Partly fixed or needs backport <span class="cnt">2</span></h2><details class="t" id="gh-93627" data-s="#93627 inconsistency in handling none handlers in the python and c implementations of pickle type-bug 3.11 3.10 (eol) 3.12 pickle and copy issues 🥒 pickle bug partly (pickle part fixed in 3.13 by 85a5d3dbe19, gh-pr 103035, 2023-09-10; `copy` still falls back to `__reduce__` when `__reduce_ex__` is none and treats any false `__reduce__`/dispatch-table entry as missing)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#93627</span><span class="yr">2022</span><span class="ti">Inconsistency in handling None handlers in the Python and C implementations of pickle</span><span class="bd"><span class="prb" title="open linked PRs">1 PR</span></span><span class="vd"><span class="ty">bug · pickle</span> PARTLY (pickle part fixed in 3.13 by <a class="h" href="https://github.com/python/cpython/commit/85a5d3dbe19">85a5d3dbe1</a>, <a href="https://github.com/python/cpython/pull/103035">PR <a class="h" href="https://github.com/python/cpython/issues/103035">#103035</a></a>, 2023-09-10; <code>copy</code> still falls back to <code>__reduce__</code> when <code>__reduce_ex__</code> is None and treats any…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/93627">Open issue #93627</a> · opened 2022-06-09 · <span class="lbl">type-bug</span> <span class="lbl">3.11</span> <span class="lbl">3.10 (EOL)</span> <span class="lbl">3.12</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>PARTLY (pickle part fixed in 3.13 by <a class="h" href="https://github.com/python/cpython/commit/85a5d3dbe19">85a5d3dbe1</a>, <a href="https://github.com/python/cpython/pull/103035">PR <a class="h" href="https://github.com/python/cpython/issues/103035">#103035</a></a>, 2023-09-10; <code>copy</code> still falls back to <code>__reduce__</code> when <code>__reduce_ex__</code> is None and treats any false <code>__reduce__</code>/dispatch-table entry as missing)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle, copy · Lib/pickle.py <code>_Pickler.save</code>, Lib/copy.py <code>copy</code>/<code>deepcopy</code>
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.14, 3.13 (both pickle implementations now raise TypeError for None <code>__reduce_ex__</code>/<code>__setstate__</code>/<code>reducer_override</code>; <code>copy.copy</code>/<code>deepcopy</code> of an object with <code>__reduce_ex__ = None</code> still succeed)
+</li>
+<li><span class="k">Cause</span> Lib/copy.py uses <code>getattr(x, "__reduce_ex__", None)</code> / <code>if reductor:</code> checks, so None/false means "absent".
+</li>
+<li><span class="k">Linked PRs</span> <a class="h" href="https://github.com/python/cpython/issues/103035">#103035</a> merged: fixed the pickle part fully; <a class="h" href="https://github.com/python/cpython/issues/109498">#109498</a> open: aligns copy with pickle, still needed (needs a decision on the behaviour change + What's New); <a class="h" href="https://github.com/python/cpython/issues/91610">#91610</a> closed: unrelated C deepcopy.
+</li>
+<li><span class="k">Prototype</span> none (copy change is already in open <a href="https://github.com/python/cpython/pull/109498">PR <a class="h" href="https://github.com/python/cpython/issues/109498">#109498</a></a>)
+</li>
+<li><span class="k">Labels</span> -3.10 (EOL) -3.11 (EOL) -3.12 +3.16 (remaining part is a behaviour change, main only)
+</li>
+<li><span class="k">Suggested action</span> The pickle side was aligned in 3.13 (<a href="https://github.com/python/cpython/pull/103035">GH-103035</a>). What remains is the <code>copy</code> module, where <code>__reduce_ex__ = None</code> still falls back to <code>__reduce__</code>; <a href="https://github.com/python/cpython/pull/109498">GH-109498</a> addresses that and could be reviewed for 3.16.
+</li></ul><div class="lab">Linked PRs (as of 2026-11-26)</div><ul><li><a href="https://github.com/python/cpython/pull/91610">PR #91610</a> closed: gh-72793: C implementation of parts of copy.deepcopy</li><li><a href="https://github.com/python/cpython/pull/103035">PR #103035</a> merged: gh-93627: Align Python implementation of pickle with C implementation of pickle</li><li><a href="https://github.com/python/cpython/pull/109498">PR #109498</a> open: gh-93627: Align copy module behaviour with pickle module</li></ul></div></details><details class="t" id="gh-60455" data-s="#60455 pickle special methods are looked up on the instance rather than the type type-bug interpreter-core 3.11 3.12 3.13 pickle and copy issues 🥒 pickle bug partly (the reported failure, a `__getattr__` returning none breaking copy/pickle, is fixed in 3.11 by object.__getstate__ (884eba3c769, gh-2821, 2022-04-06) and `__getnewargs[_ex]__` are looked up on the type since 3.4; `__reduce_ex__`/`__reduce__` and copy&#x27;s `__deepcopy__` are still looked up on the instance, which is a compatibility decision)" data-a="pickle" data-t="bug" data-p="untouched"><summary><span class="id"><span class="pe" title="No change">⬜</span>#60455</span><span class="yr">2012</span><span class="ti">pickle special methods are looked up on the instance rather than the type</span><span class="bd"></span><span class="vd"><span class="ty">bug · pickle</span> PARTLY (the reported failure, a <code>__getattr__</code> returning None breaking copy/pickle, is fixed in 3.11 by object.__getstate__ (<a class="h" href="https://github.com/python/cpython/commit/884eba3c769">884eba3c76</a>, <a href="https://github.com/python/cpython/pull/2821">GH-2821</a>, 2022-04-06) a…</span></summary><div class="d"><p class="meta"><a href="https://github.com/python/cpython/issues/60455">Open issue #60455</a> · opened 2012-10-16 · <span class="lbl">type-bug</span> <span class="lbl">interpreter-core</span> <span class="lbl">3.11</span> <span class="lbl">3.12</span> <span class="lbl">3.13</span> · projects: Pickle and copy issues 🥒</p><div class="lab">Verdict</div><p>PARTLY (the reported failure, a <code>__getattr__</code> returning None breaking copy/pickle, is fixed in 3.11 by object.__getstate__ (<a class="h" href="https://github.com/python/cpython/commit/884eba3c769">884eba3c76</a>, <a href="https://github.com/python/cpython/pull/2821">GH-2821</a>, 2022-04-06) and <code>__getnewargs[_ex]__</code> are looked up on the type since 3.4; <code>__reduce_ex__</code>/<code>__reduce__</code> and copy's <code>__deepcopy__</code> are still looked up on the instance, which is a compatibility decision)</p><ul>
+<li><span class="k">Type</span> bug
+</li>
+<li><span class="k">Area</span> pickle · Objects/typeobject.c reduce_newobj/object_getstate, Lib/copy.py, Modules/_pickle.c save
+</li>
+<li><span class="k">Platform</span> generic
+</li>
+<li><span class="k">Tested</span> main, 3.13 (reporter's example works), 3.10 (fails with TypeError); instance-level <code>__reduce_ex__</code> still honoured by pickle, _pickle, copy, deepcopy on main
+</li>
+<li><span class="k">Cause</span> Lib/pickle.py/Modules/_pickle.c and Lib/copy.py use <code>getattr(obj, "__reduce_ex__")</code>; Lib/copy.py <code>deepcopy</code> uses <code>getattr(x, "__deepcopy__")</code>.
+</li>
+<li><span class="k">Linked PRs</span> none (<a href="https://github.com/python/cpython/pull/3508">PR <a class="h" href="https://github.com/python/cpython/issues/3508">#3508</a></a> from bpo was withdrawn)
+</li>
+<li><span class="k">Prototype</span> none (remaining part is a behaviour change that may break proxies)
+</li>
+<li><span class="k">Labels</span> -3.11 (EOL) -3.12 +3.16 -3.13 (security-only branch)
+</li>
+<li><span class="k">Suggested action</span> The example in the report works since 3.11 (<code>object.__getstate__</code> is now looked up on the type, <a class="h" href="https://github.com/python/cpython/issues/70766">gh-70766</a>); <code>__getnewargs__</code> was fixed in 3.4. The remaining instance lookups of <code>__reduce_ex__</code>/<code>__reduce__</code>/<code>__deepcopy__</code> are deliberate for compatibility; close as completed unless someone wants to pursue changing them (would need discussion).
+</li></ul></div></details></section>
+<footer>Generated from the triage notes of each batch (Linux) and of the VM runs (Windows, BSDs, illumos, musl). Issue data: GitHub, 2026-11-26.</footer>
+</div>
+<script>
+(function(){
+  const chips=[...document.querySelectorAll('.chip')], pchips=[...document.querySelectorAll('.pchip')], q=document.getElementById('q'),
+        po=document.getElementById('patchonly'), shown=document.getElementById('shown'),
+        rows=[...document.querySelectorAll('details.t')], groups=[...document.querySelectorAll('.grp')];
+  function apply(){
+    const act=chips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.cat);
+    const pact=pchips.filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.p);
+    const s=q.value.trim().toLowerCase(), p=po.getAttribute('aria-pressed')==='true', ar=document.getElementById('area').value, ty=document.getElementById('type').value;
+    let n=0;
+    groups.forEach(g=>{
+      const on=!act.length||act.includes(g.dataset.cat); let m=0;
+      g.querySelectorAll('details.t').forEach(r=>{
+        const ok=on&&(!ar||r.dataset.a===ar)&&(!ty||r.dataset.t===ty)&&(!pact.length||pact.includes(r.dataset.p))&&(!s||r.dataset.s.includes(s))&&(!p||r.querySelector('.patch'));
+        r.hidden=!ok; if(ok)m++;
+      });
+      g.hidden=!m; n+=m;
+    });
+    shown.textContent=n+' of '+rows.length+' shown';
+  }
+  pchips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');apply();}));
+  po.addEventListener('click',()=>{po.setAttribute('aria-pressed',po.getAttribute('aria-pressed')==='true'?'false':'true');po.textContent=po.getAttribute('aria-pressed')==='true'?'All tickets':'Only with patch';apply();});
+  q.addEventListener('input',apply);
+  document.getElementById('area').addEventListener('change',apply);document.getElementById('type').addEventListener('change',apply);
+  document.getElementById('expand').addEventListener('click',e=>{
+    const vis=rows.filter(r=>!r.hidden), open=vis.some(r=>!r.open);
+    vis.forEach(r=>r.open=open); e.target.textContent=open?'Collapse shown':'Expand shown';
+  });
+  function openHash(){const id=location.hash.slice(1);const r=id&&document.getElementById(id);if(r&&r.tagName==='DETAILS'){r.open=true;r.scrollIntoView();}}
+  window.addEventListener('hashchange',openHash); openHash(); apply();
+})();
+</script>
